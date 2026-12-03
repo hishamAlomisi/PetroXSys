@@ -1,0 +1,173 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:local="clr-namespace:PetroX.AmanatPreview">
+    <SolidColorBrush x:Key="Ink" Color="#11284F"/>
+    <LinearGradientBrush x:Key="EditorFill" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#F5F8FF" Offset="0"/><GradientStop Color="#FCFDFF" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="LabelFill" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#D5E5FC" Offset="0"/><GradientStop Color="#C8DFFD" Offset="1"/>
+    </LinearGradientBrush>
+    <Geometry x:Key="Chevron">M1,2 L5,6 9,2</Geometry>
+    <Style x:Key="FocusRing" TargetType="Control">
+        <Setter Property="Template"><Setter.Value><ControlTemplate>
+            <Rectangle Margin="2" RadiusX="3" RadiusY="3" Stroke="#14569B" StrokeThickness="1" StrokeDashArray="2 2"/>
+        </ControlTemplate></Setter.Value></Setter>
+    </Style>
+
+    <Style TargetType="{x:Type local:InputField}">
+        <Setter Property="Focusable" Value="False"/><Setter Property="IsTabStop" Value="False"/>
+        <Setter Property="Height" Value="27"/><Setter Property="Margin" Value="0,0,0,5"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="{x:Type local:InputField}">
+            <DockPanel LastChildFill="True" FlowDirection="LeftToRight">
+                <Border DockPanel.Dock="Right" Background="{StaticResource LabelFill}" Width="{TemplateBinding CaptionWidth}" CornerRadius="3">
+                    <TextBlock Text="{TemplateBinding Caption}" Foreground="#133D70" FontWeight="SemiBold" FlowDirection="RightToLeft"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <Border x:Name="Editor" CornerRadius="3" BorderBrush="#ABC1E1" BorderThickness="1" Background="{StaticResource EditorFill}">
+                    <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Focusable="False"/>
+                </Border>
+            </DockPanel>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="Editor" Property="BorderBrush" Value="#3984CD"/></Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="TextEntry" TargetType="TextBox">
+        <Setter Property="Foreground" Value="{StaticResource Ink}"/><Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/><Setter Property="Padding" Value="6,0"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox">
+            <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                <ScrollViewer x:Name="PART_ContentHost" Focusable="False" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+            </Border>
+        </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="{x:Type local:NumberBox}" BasedOn="{StaticResource TextEntry}">
+        <Setter Property="TextAlignment" Value="Center"/><Setter Property="FlowDirection" Value="LeftToRight"/>
+    </Style>
+    <Style x:Key="DropButton" TargetType="ToggleButton">
+        <Setter Property="ClickMode" Value="Press"/><Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ToggleButton">
+            <Border x:Name="Surface" Background="Transparent" CornerRadius="2">
+                <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="#173A87CC"/></Trigger>
+                <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="Background" Value="#183A87CC"/></Trigger>
+                <Trigger Property="IsChecked" Value="True"><Setter TargetName="Surface" Property="Background" Value="#203A87CC"/></Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="ChoiceItem" TargetType="ComboBoxItem">
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Padding" Value="9,5"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem">
+            <Border x:Name="Item" Background="Transparent" Padding="{TemplateBinding Padding}" CornerRadius="2">
+                <ContentPresenter FlowDirection="RightToLeft"/>
+            </Border>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsSelected" Value="True"><Setter TargetName="Item" Property="Background" Value="#DBEAFC"/></Trigger>
+                <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Item" Property="Background" Value="#CBE2FA"/></Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="Choice" TargetType="ComboBox">
+        <Setter Property="Foreground" Value="{StaticResource Ink}"/><Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="FlowDirection" Value="LeftToRight"/><Setter Property="ItemContainerStyle" Value="{StaticResource ChoiceItem}"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBox">
+            <Grid>
+                <ToggleButton x:Name="TriggerButton" Style="{StaticResource DropButton}" Focusable="False"
+                              IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                    <DockPanel Margin="7,0">
+                        <Path DockPanel.Dock="Left" Data="{StaticResource Chevron}" Stroke="#17365C" StrokeThickness="1.4" VerticalAlignment="Center"/>
+                        <ContentPresenter Margin="4,0,0,0" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                          FlowDirection="RightToLeft" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    </DockPanel>
+                </ToggleButton>
+                <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False">
+                    <Border MinWidth="{Binding ActualWidth, ElementName=TriggerButton}" MaxHeight="225" Background="#FAFCFF" CornerRadius="4" BorderBrush="#96B5DC" BorderThickness="1" Padding="2">
+                        <ScrollViewer CanContentScroll="True"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/></ScrollViewer>
+                    </Border>
+                </Popup>
+            </Grid>
+        </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="{x:Type local:DateSelector}">
+        <Setter Property="Focusable" Value="False"/><Setter Property="IsTabStop" Value="False"/>
+        <Setter Property="FlowDirection" Value="LeftToRight"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="{x:Type local:DateSelector}">
+            <Grid>
+                <ToggleButton x:Name="Open" Style="{StaticResource DropButton}" AutomationProperties.Name="اختيار التاريخ">
+                    <DockPanel Margin="7,0">
+                        <Path DockPanel.Dock="Right" Data="{StaticResource Chevron}" Stroke="#17365C" StrokeThickness="1.4" VerticalAlignment="Center"/>
+                        <TextBlock Language="en-US" FontSize="14" Foreground="{StaticResource Ink}" Text="{Binding Value, RelativeSource={RelativeSource TemplatedParent}, StringFormat={}{0:yyyy/MM/dd}, ConverterCulture=en-US}"/>
+                    </DockPanel>
+                </ToggleButton>
+                <Popup x:Name="Popup" PlacementTarget="{Binding ElementName=Open}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True"
+                       IsOpen="{Binding IsChecked, ElementName=Open, Mode=TwoWay}">
+                    <Border BorderThickness="1" BorderBrush="#9FB8D6" Background="White" CornerRadius="4" Padding="3">
+                        <Calendar x:Name="Calendar" Language="ar-EG" SelectionMode="SingleDate" FlowDirection="RightToLeft"/>
+                    </Border>
+                </Popup>
+            </Grid>
+        </ControlTemplate></Setter.Value></Setter>
+    </Style>
+
+    <Style x:Key="Action" TargetType="Button">
+        <Setter Property="Height" Value="42"/><Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Margin" Value="2,0"/><Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+            <Grid>
+                <Border CornerRadius="7" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"/>
+                <Border x:Name="Glaze" Margin="1" CornerRadius="6" Background="Transparent"/>
+                <StackPanel x:Name="Inlay" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" FlowDirection="LeftToRight">
+                    <Path Width="19" Height="19" Stretch="Uniform" Fill="{TemplateBinding Foreground}" Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"/>
+                    <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True" FlowDirection="RightToLeft"/>
+                </StackPanel>
+            </Grid>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Glaze" Property="Background" Value="#59FFFFFF"/></Trigger>
+                <Trigger Property="IsPressed" Value="True"><Setter TargetName="Glaze" Property="Background" Value="#20012859"/><Setter TargetName="Inlay" Property="RenderTransform"><Setter.Value><TranslateTransform Y="1"/></Setter.Value></Setter></Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate></Setter.Value></Setter>
+    </Style>
+
+    <Style x:Key="LedgerHeader" TargetType="DataGridColumnHeader">
+        <Setter Property="Foreground" Value="#0F2C57"/><Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="DataGridColumnHeader">
+            <Border BorderBrush="#9FBADD" BorderThickness="0,0,1,1">
+                <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#F0F6FF" Offset="0"/><GradientStop Color="#D7E7FC" Offset=".44"/><GradientStop Color="#B9D2F8" Offset="1"/>
+                </LinearGradientBrush></Border.Background>
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+        </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="LedgerCell" TargetType="DataGridCell">
+        <Setter Property="Foreground" Value="#1F3859"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="DataGridCell">
+            <Border BorderBrush="#C4D4EB" BorderThickness="0,0,1,0" Background="Transparent" Padding="5,0">
+                <ContentPresenter VerticalAlignment="Center"/>
+            </Border>
+        </ControlTemplate></Setter.Value></Setter>
+        <Style.Triggers><Trigger Property="IsSelected" Value="True"><Setter Property="Foreground" Value="#082F5D"/></Trigger></Style.Triggers>
+    </Style>
+    <Style x:Key="LedgerRow" TargetType="DataGridRow">
+        <Setter Property="Background" Value="#F8FAFE"/>
+        <Style.Triggers>
+            <Trigger Property="AlternationIndex" Value="1"><Setter Property="Background" Value="#EDF2FD"/></Trigger>
+            <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#E0EDFE"/></Trigger>
+            <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#CDDEF7"/></Trigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="CellText" TargetType="TextBlock">
+        <Setter Property="TextAlignment" Value="Center"/><Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="CellNumber" TargetType="TextBlock" BasedOn="{StaticResource CellText}">
+        <Setter Property="FlowDirection" Value="LeftToRight"/><Setter Property="Language" Value="en-US"/>
+    </Style>
+</ResourceDictionary>

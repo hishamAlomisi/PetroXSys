@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.WindowsDesktop">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>PetroX.AmanatIncome.Preview</AssemblyName>
+    <RootNamespace>PetroX.AmanatPreview</RootNamespace>
+    <OutDir>$(MSBuildProjectDirectory)\bin\$(Configuration)\</OutDir>
+    <StartupObject>PetroX.AmanatPreview.Program</StartupObject>
+    <ApplicationIcon>..\..\PetroX\Station_System.Branding.PetroX.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.Printing"/>
+    <Reference Include="ReachFramework"/>
+  </ItemGroup>
+</Project>

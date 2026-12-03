@@ -1,0 +1,43 @@
+Composite migration compatibility audit
+
+Scope: PetroX and dataAcess C# source, excluding verification programs and newly
+authored PetroX display/component infrastructure.
+
+No legacy native-input Parent casts, Parent.Controls assumptions, indexed child
+lookups, Controls.Find with nonrecursive lookup, GetNextControl/SelectNextControl,
+or GetControlFromPosition accesses were found in business handlers. Matches on
+Parent in accounting screens refer to TreeNode hierarchy, which is unaffected.
+
+The only existing GetControlFromPosition accesses belong to the independent
+display-settings preview. Its composite preview adaptation is handled separately.
+
+dataAcess.BaseForm.ConfigureDatePickers and Station_System.BaseForm date setup
+traverse every child recursively through HasChildren. They still reach the exact
+original DateTimePicker instances beneath a composite.
+
+dataAcess.applayPermissions.GetAllControl and Station_System.BL.Cls_Permissions
+GetAll recurse through generic Control.Controls. Their exact native type filters
+continue to find the original controls. dataAcess.layoutSettings stops recursion
+when it finds a table, as before; composites do not introduce nested tables.
+
+Native handlers in dataAcess.events use the original sender type and Tag. These
+properties remain on the adopted leaf controls rather than on their wrappers.
+
+The migration preserves the original native instances and event delegates.
+Synthetic verification exercises live data binding, native change events,
+validation, click, Tab key handlers, focus Enter/Leave events, Tag, and TabIndex.
+The registered-form verification snapshots every original control's event list
+and DataBinding objects and checks they remain reachable and retain all delegates.
+It does not invoke business/database handlers.
+
+Verified current migration: 107 registered designer forms, 3310 original controls,
+3591 original event delegates, 541 composites, 563 successful assertions.
+The registered designers contain no DataBinding objects; a live synthetic binding
+separately verifies identity, binding-manager identity, and bidirectional updates.
+
+Stacked captions in the immediately preceding table row were audited separately.
+Sixteen direct stacked fields are adopted across the five tank screens. The nested
+numeric/action row in TanksSetup is adopted through its exact existing editor host;
+the numeric and stock action retain their original parent and every delegate.
+Synthetic nested-host verification checks unchanged native parent relationships,
+exactly-once value/action events, and no second native padding inset.

@@ -1,0 +1,137 @@
+using System;
+using System.Data;
+using System.Data.SqlClient;
+using System.Globalization;
+using System.Linq;
+
+namespace dataAcess.forms
+{
+    internal sealed class ReceiptValues
+    {
+        public decimal Amount, Rate;
+        public long Currency, Fund, Account;
+        public DateTime Date;
+        public string Notes, Handler, AccountName, FundName;
+    }
+
+    internal static class ReceiptStore
+    {
+        internal const string Query = @"SELECT r.ID AS [الرقم], r.ThePay AS [الدفع], abs(r.PayAmount) AS [مبلغ الدفع],
+            pc.CurrencyName AS [عملة الدفع], abs(r.AccountAmount) AS [مبلغ الحساب], ac.CurrencyName AS [عملة الحساب],
+            a.AccountName AS [اسم الحساب], e.TheDate AS [التاريخ], r.Notes AS [ملاحظات], r.Monawalat AS [مناولة],
+            f.AccountName AS [الصندوق], u.UserName AS [المستخدم], r.Prints AS [الطبعات], r.EnterTime AS [وقت الإدخال],
+            r.EntryID, r.ToAccountID, r.FromAccountID, r.PayCurrencyID
+            FROM tblReceiving r JOIN tblEntries e ON e.ID=r.EntryID
+            JOIN tblCurrencies pc ON pc.ID=r.PayCurrencyID JOIN tblCurrencies ac ON ac.ID=r.AccountCurrencyID
+            JOIN tblAccounts a ON a.ID=r.ToAccountID JOIN tblAccounts f ON f.ID=r.FromAccountID
+            JOIN tblUsers u ON u.ID=r.UserID";
+
+        private static SqlConnection Open()
+        {
+            var db=(SqlConnection)((ICloneable)dataAccessLayer.con).Clone();
+            try { db.Open(); return db; } catch { db.Dispose(); throw; }
+        }
+
+        public static DataTable Load(DateTime? date,bool userOnly)
+        {
+            using(var db=Open())
+            using(var cmd=new SqlCommand(Query+" WHERE r.ID<>0"+(date.HasValue?" AND e.TheDate=@date":"")+
+                (userOnly?" AND r.UserID=@user":"")+" ORDER BY r.ID DESC",db))
+            {
+                if(date.HasValue) cmd.Parameters.Add("@date",SqlDbType.DateTime).Value=date.Value.Date;
+                if(userOnly) cmd.Parameters.Add("@user",SqlDbType.BigInt).Value=Convert.ToInt64(clsSettings.userID);
+                var table=new DataTable();
+                using(var reader=cmd.ExecuteReader()) table.Load(reader);
+                return table;
+            }
+        }
+
+        private const string Insert = @"
+            INSERT tblEntries (EntryNumber,DocNumber,DocType,DocID,TheDate,Notes,UserID,Debited,Prints,EnterTime,TheYear)
+              VALUES (0,0,N'قبض عملاء',0,@date,@note,@user,1,0,@time,YEAR(@date));
+            SET @entry=CONVERT(bigint,SCOPE_IDENTITY());
+            INSERT tblReceiving (TheNumber,ThePay,PayAmount,PayCurrencyID,AccountAmount,AccountCurrencyID,ToAccountID,
+                TheDate,Notes,Monawalat,FromAccountID,ChequeNumber,ChequeDate,ChequeBank,UserID,Prints,EnterTime,EntryID,TheYear)
+              VALUES (@entry,N'نقداً',@amount,@currency,@amount,@currency,@account,CONVERT(varchar(10),@date,23),
+                @note,@handler,@fund,'','','',@user,0,@time,@entry,YEAR(@date));
+            DECLARE @doc bigint=CONVERT(bigint,SCOPE_IDENTITY());
+            UPDATE tblEntries SET EntryNumber=@doc,DocNumber=@doc,DocID=@doc WHERE ID=@entry;
+            INSERT tblEntriesDetails (ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime)
+            VALUES (@entry,-@amount,@currency,-@amount*@rate,@fund,@debitNote,0,@user,@time),
+                   (@entry,@amount,@currency,@amount*@rate,@account,@creditNote,0,@user,@time);";
+
+        private const string Update = @"
+            UPDATE tblReceiving SET PayAmount=@amount,PayCurrencyID=@currency,AccountAmount=@amount,AccountCurrencyID=@currency,
+                ToAccountID=@account,TheDate=CONVERT(varchar(10),@date,23),Notes=@note,Monawalat=@handler,FromAccountID=@fund,
+                UserID=@user,EnterTime=@time,TheYear=YEAR(@date) WHERE EntryID=@entry;
+            UPDATE tblEntries SET TheDate=@date,Notes=@note,UserID=@user,EnterTime=@time,TheYear=YEAR(@date) WHERE ID=@entry;
+            UPDATE tblEntriesDetails SET Amount=-@amount,CurrencyID=@currency,MCAmount=-@amount*@rate,AccountID=@fund,
+                Notes=@debitNote,UserID=@user,EnterTime=@time WHERE ParentID=@entry AND Amount<0;
+            UPDATE tblEntriesDetails SET Amount=@amount,CurrencyID=@currency,MCAmount=@amount*@rate,AccountID=@account,
+                Notes=@creditNote,UserID=@user,EnterTime=@time WHERE ParentID=@entry AND Amount>0;";
+
+        private static DataRow ReadForChange(SqlCommand cmd)
+        {
+            cmd.CommandText=Query.Replace("FROM tblReceiving r ", "FROM tblReceiving r WITH(UPDLOCK,HOLDLOCK) ")+" WHERE r.EntryID=@entry";
+            var t=new DataTable();
+            using(var reader=cmd.ExecuteReader()) t.Load(reader);
+            if(t.Rows.Count!=1) throw new InvalidOperationException("تغير السند. حدّث الجدول ثم اختره مجدداً.");
+            return t.Rows[0];
+        }
+
+        private static string Snapshot(DataRow row) => string.Join("$",row.ItemArray.Take(15).Select(Convert.ToString));
+
+        // Update the voucher, both journal lines and the existing audit record in one transaction.
+        public static void Save(long? entry,ReceiptValues values)
+        {
+            string plan=values==null ? "" : AccountCeilingPosting.Line(values.Fund,-values.Amount,-values.Amount*values.Rate)
+                +AccountCeilingPosting.Line(values.Account,values.Amount,values.Amount*values.Rate);
+            AccountCeilingPosting.Execute(entry??0,(db,tx)=>{
+                using(var cmd=db.CreateCommand())
+                {
+                    cmd.Transaction=tx;
+                    cmd.Parameters.Add("@entry",SqlDbType.BigInt).Value=entry.GetValueOrDefault();
+                    cmd.Parameters.Add("@user",SqlDbType.BigInt).Value=Convert.ToInt64(clsSettings.userID);
+                    cmd.Parameters.AddWithValue("@time",DateTime.Now.ToString(CultureInfo.CurrentCulture));
+                    DataRow before=entry.HasValue ? ReadForChange(cmd) : null;
+                    if(values==null)
+                    {
+                        if(before==null) throw new ArgumentException("اختر السند أولاً.");
+                        cmd.CommandText="DELETE FROM tblReceiving WHERE EntryID=@entry; DELETE FROM tblEntries WHERE ID=@entry;";
+                    }
+                    else
+                    {
+                        cmd.Parameters.Add("@date",SqlDbType.DateTime).Value=values.Date.Date;
+                        cmd.Parameters.Add("@amount",SqlDbType.Float).Value=(double)values.Amount;
+                        cmd.Parameters.Add("@rate",SqlDbType.Float).Value=(double)values.Rate;
+                        cmd.Parameters.AddWithValue("@currency",values.Currency);
+                        cmd.Parameters.AddWithValue("@account",values.Account);
+                        cmd.Parameters.AddWithValue("@fund",values.Fund);
+                        cmd.Parameters.AddWithValue("@note",values.Notes);
+                        cmd.Parameters.AddWithValue("@handler",values.Handler);
+                        string suffix=(string.IsNullOrWhiteSpace(values.Handler)?"":" مناولة "+values.Handler)+" "+values.Notes;
+                        cmd.Parameters.AddWithValue("@debitNote","قبض الى حساب "+values.AccountName+suffix);
+                        cmd.Parameters.AddWithValue("@creditNote","قبض الى حسابكم توريد في "+values.FundName+suffix);
+                        cmd.CommandText=entry.HasValue ? Update : Insert;
+                    }
+                    cmd.ExecuteNonQuery();
+                    if(before!=null)
+                    {
+                        string after=values==null ? "" : Snapshot(ReadForChange(cmd));
+                        cmd.CommandText=@"INSERT tblHistory (DocID,OpType,DocType,columnsname,Description,DescriptionNew,TheDate,UserID,EnterTime)
+                            VALUES (@docId,@action,N'سند قبض عملاء',@cols,@old,@new,@historyDate,@user,@time)";
+                        cmd.Parameters.AddWithValue("@docId",before[0]);
+                        cmd.Parameters.AddWithValue("@action",values==null?"حذف":"تعديل");
+                        cmd.Parameters.AddWithValue("@cols",string.Join("$",before.Table.Columns.Cast<DataColumn>().Take(15).Select(c=>c.ColumnName)));
+                        cmd.Parameters.AddWithValue("@old",Snapshot(before));
+                        cmd.Parameters.AddWithValue("@new",after);
+                        cmd.Parameters.AddWithValue("@historyDate",values?.Date ?? Convert.ToDateTime(before["التاريخ"]));
+                        cmd.ExecuteNonQuery();
+                    }
+                    return true;
+                }
+            },plan);
+        }
+    }
+}
+

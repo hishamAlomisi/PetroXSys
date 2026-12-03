@@ -1,0 +1,585 @@
+<Project Sdk="Microsoft.NET.Sdk.WindowsDesktop">
+  <PropertyGroup>
+    <AssemblyName>PetroX</AssemblyName>
+    <GenerateAssemblyInfo>False</GenerateAssemblyInfo>
+    <OutputType>WinExe</OutputType>
+    <UseWindowsForms>True</UseWindowsForms>
+    <UseWPF>true</UseWPF>
+    <TargetFramework>net48</TargetFramework>
+    <Prefer32Bit>True</Prefer32Bit>
+  </PropertyGroup>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <PropertyGroup>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <RootNamespace />
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.Web" />
+    <EmbeddedResource Include="Station_System/PL/ActionGlyphs.png" LogicalName="PetroX.ActionGlyphs.png" />
+    <Compile Remove="-PetroXDashboardLiveChartsImplementationDetails-.cs" />
+    <Compile Remove="-PetroXDashboardMemoryImplementationDetails-.cs" />
+    <None Remove="PetroX.exe.licenses" />
+    <None Remove="Station_System.PL.stationSystem.reports.ajoorRpt1.rdlc" />
+    <None Remove="Station_System.PL.stationSystem.reports.ajoorRpt2.rdlc" />
+    <None Remove="Station_System.PL.stationSystem.reports.buyDetailsRpt.rdlc" />
+    <None Remove="Station_System.PL.stationSystem.reports.buyDetailsRpt1.rdlc" />
+    <None Remove="Station_System.PL.stationSystem.reports.generalDetailsRpt.rdlc" />
+    <None Remove="Station_System.PL.stationSystem.reports.generalIncomRpt.rdlc" />
+    <None Remove="Station_System.PL.stationSystem.reports.generalOutcomRpt.rdlc" />
+    <None Remove="Station_System.PL.stationSystem.reports.rpt_buyBill.rdlc" />
+    <None Remove="Station_System.PL.stationSystem.reports.rpt_imports.rdlc" />
+    <None Remove="Station_System.PL.stationSystem.reports.rpt_returnSalse.rdlc" />
+    <None Remove="Station_System.PL.stationSystem.reports.rpt_saleBill.rdlc" />
+    <None Remove="Station_System.PL.stationSystem.reports.salseDetailsRpt.rdlc" />
+    <None Remove="Station_System.PL.stationSystem.reports.salseDetailsRpt1.rdlc" />
+    <None Remove="Station_System.PL.stationSystem.reports.salseDetailsRpt2.rdlc" />
+    <None Remove="Station_System.PL.stationSystem.reports.salseDetailsRpt3.rdlc" />
+    <None Remove="Station_System.PL.stationSystem.reports.salseDetailsRpt4.rdlc" />
+    <None Remove="Station_System.PL.stationSystem.reports.specialBuyRpt.rdlc" />
+    <None Remove="Station_System.PL.stationSystem.reports.storeRpt1.rdlc" />
+    <None Remove="Station_System.PL.stationSystem.reports.storeRpt2.rdlc" />
+    <None Remove="Station_System.PL.stationSystem.reports.storeRpt3.rdlc" />
+    <None Remove="Station_System.Report.AccountReport.rdlc" />
+    <None Remove="Station_System.Report.AccountReportByTotal.rdlc" />
+    <None Remove="Station_System.Report.AccountReportNotDetails.rdlc" />
+    <None Remove="Station_System.Report.AccountReportNotDetails2.rdlc" />
+    <None Remove="Station_System.Report.AllAccountByAllCurrencyReport.rdlc" />
+    <None Remove="Station_System.Report.AllAccountReport.rdlc" />
+    <None Remove="Station_System.Report.AllAccountsRpt.rdlc" />
+    <None Remove="Station_System.Report.AllBuySellReport.rdlc" />
+    <None Remove="Station_System.Report.AllSimpleTiesReport.rdlc" />
+    <None Remove="Station_System.Report.ArbaahAndKhasaerRpt.rdlc" />
+    <None Remove="Station_System.Report.BuyCurrencyRpt.rdlc" />
+    <None Remove="Station_System.Report.BuysBillRpt.rdlc" />
+    <None Remove="Station_System.Report.BuysBillRptWithDesc.rdlc" />
+    <None Remove="Station_System.Report.DialyDetailsRpt.rdlc" />
+    <None Remove="Station_System.Report.DocumentsAmountRpt.rdlc" />
+    <None Remove="Station_System.Report.MixesTies.rdlc" />
+    <None Remove="Station_System.Report.MonthAmounts.rdlc" />
+    <None Remove="Station_System.Report.OutTransfer.rdlc" />
+    <None Remove="Station_System.Report.OutTransfer_maden.rdlc" />
+    <None Remove="Station_System.Report.ProfessorRpt.rdlc" />
+    <None Remove="Station_System.Report.ReceiveFundRpt.rdlc" />
+    <None Remove="Station_System.Report.ReceiveFundRpt_Small.rdlc" />
+    <None Remove="Station_System.Report.salsePoints_reports.BillsDetails_rpt.rdlc" />
+    <None Remove="Station_System.Report.salsePoints_reports.Bills_rptBuies.rdlc" />
+    <None Remove="Station_System.Report.salsePoints_reports.Bills_rptFirstAmount.rdlc" />
+    <None Remove="Station_System.Report.salsePoints_reports.Bills_rptSalse.rdlc" />
+    <None Remove="Station_System.Report.salsePoints_reports.productsPrice_Rpt.rdlc" />
+    <None Remove="Station_System.Report.salsePoints_reports.productsPrice_Rpt2.rdlc" />
+    <None Remove="Station_System.Report.salsePoints_reports.Products_Rpt.rdlc" />
+    <None Remove="Station_System.Report.salsePoints_reports.storages_Rpt1.rdlc" />
+    <None Remove="Station_System.Report.salsePoints_reports.storages_Rpt3.rdlc" />
+    <None Remove="Station_System.Report.salsePoints_reports.storages_Rpt4.rdlc" />
+    <None Remove="Station_System.Report.salsePoints_reports.storages_Rpt5.rdlc" />
+    <None Remove="Station_System.Report.salsePoints_reports.storages_Rpt6.rdlc" />
+    <None Remove="Station_System.Report.salsePoints_reports.storages_Rpt7.rdlc" />
+    <None Remove="Station_System.Report.SelseBillRpt.rdlc" />
+    <None Remove="Station_System.Report.SelseBillRptWithDesc.rdlc" />
+    <None Remove="Station_System.Report.SpindingRpt.rdlc" />
+    <None Remove="Station_System.Report.SpindingRpt_Small.rdlc" />
+    <None Remove="Station_System.Report_withoutClish.AccountReport.rdlc" />
+    <None Remove="Station_System.Report_withoutClish.AccountReportByTotal.rdlc" />
+    <None Remove="Station_System.Report_withoutClish.AccountReportNotDetails.rdlc" />
+    <None Remove="Station_System.Report_withoutClish.AllAccountByAllCurrencyReport.rdlc" />
+    <None Remove="Station_System.Report_withoutClish.AllAccountReport.rdlc" />
+    <None Remove="Station_System.Report_withoutClish.AllAccountsRpt.rdlc" />
+    <None Remove="Station_System.Report_withoutClish.AllBuySellReport.rdlc" />
+    <None Remove="Station_System.Report_withoutClish.AllSimpleTiesReport.rdlc" />
+    <None Remove="Station_System.Report_withoutClish.ArbaahAndKhasaerRpt.rdlc" />
+    <None Remove="Station_System.Report_withoutClish.BuyCurrencyRpt.rdlc" />
+    <None Remove="Station_System.Report_withoutClish.DialyDetailsRpt.rdlc" />
+    <None Remove="Station_System.Report_withoutClish.DocumentsAmountRpt.rdlc" />
+    <None Remove="Station_System.Report_withoutClish.MonthAmounts.rdlc" />
+    <None Remove="Station_System.Report_withoutClish.OutTransfer.rdlc" />
+    <None Remove="Station_System.Report_withoutClish.OutTransfer_maden.rdlc" />
+    <None Remove="Station_System.Report_withoutClish.ProfessorRpt.rdlc" />
+    <None Remove="Station_System.Report_withoutClish.ReceiveFundRpt.rdlc" />
+    <None Remove="Station_System.Report_withoutClish.ReceiveFundRpt_Small.rdlc" />
+    <None Remove="Station_System.Report_withoutClish.SpindingRpt.rdlc" />
+    <None Remove="Station_System.Report_withoutClish.SpindingRpt_Small.rdlc" />
+    <None Remove="Station_System.Branding.Tajawal-Regular.ttf" />
+    <None Remove="Station_System.Branding.Tajawal-Bold.ttf" />
+    <None Remove="Station_System.Branding.PetroX.ico" />
+    <None Remove="Station_System.Branding.Logo.png" />
+    <None Remove="Station_System.Branding.HeaderLogo.png" />
+    <None Remove="Station_System.Branding.Login.png" />
+    <None Remove="Station_System.Branding.Splash.png" />
+    <None Remove="Station_System.Reports.TankQuantityDetails.rdlc" />
+    <None Remove="Station_System.Reports.TankQuantitySummary.rdlc" />
+    <None Remove="Station_System.Reports.TankQuantityTotals.rdlc" />
+    <EmbeddedResource Include="PetroX.exe.licenses" LogicalName="PetroX.exe.licenses" />
+    <EmbeddedResource Include="Station_System.PL.stationSystem.reports.ajoorRpt1.rdlc" LogicalName="Station_System.PL.stationSystem.reports.ajoorRpt1.rdlc" />
+    <EmbeddedResource Include="Station_System.PL.stationSystem.reports.ajoorRpt2.rdlc" LogicalName="Station_System.PL.stationSystem.reports.ajoorRpt2.rdlc" />
+    <EmbeddedResource Include="Station_System.PL.stationSystem.reports.buyDetailsRpt.rdlc" LogicalName="Station_System.PL.stationSystem.reports.buyDetailsRpt.rdlc" />
+    <EmbeddedResource Include="Station_System.PL.stationSystem.reports.buyDetailsRpt1.rdlc" LogicalName="Station_System.PL.stationSystem.reports.buyDetailsRpt1.rdlc" />
+    <EmbeddedResource Include="Station_System.PL.stationSystem.reports.generalDetailsRpt.rdlc" LogicalName="Station_System.PL.stationSystem.reports.generalDetailsRpt.rdlc" />
+    <EmbeddedResource Include="Station_System.PL.stationSystem.reports.generalIncomRpt.rdlc" LogicalName="Station_System.PL.stationSystem.reports.generalIncomRpt.rdlc" />
+    <EmbeddedResource Include="Station_System.PL.stationSystem.reports.generalOutcomRpt.rdlc" LogicalName="Station_System.PL.stationSystem.reports.generalOutcomRpt.rdlc" />
+    <EmbeddedResource Include="Station_System.PL.stationSystem.reports.rpt_buyBill.rdlc" LogicalName="Station_System.PL.stationSystem.reports.rpt_buyBill.rdlc" />
+    <EmbeddedResource Include="Station_System.PL.stationSystem.reports.rpt_imports.rdlc" LogicalName="Station_System.PL.stationSystem.reports.rpt_imports.rdlc" />
+    <EmbeddedResource Include="Station_System.PL.stationSystem.reports.rpt_returnSalse.rdlc" LogicalName="Station_System.PL.stationSystem.reports.rpt_returnSalse.rdlc" />
+    <EmbeddedResource Include="Station_System.PL.stationSystem.reports.rpt_saleBill.rdlc" LogicalName="Station_System.PL.stationSystem.reports.rpt_saleBill.rdlc" />
+    <EmbeddedResource Include="Station_System.PL.stationSystem.reports.salseDetailsRpt.rdlc" LogicalName="Station_System.PL.stationSystem.reports.salseDetailsRpt.rdlc" />
+    <EmbeddedResource Include="Station_System.PL.stationSystem.reports.salseDetailsRpt1.rdlc" LogicalName="Station_System.PL.stationSystem.reports.salseDetailsRpt1.rdlc" />
+    <EmbeddedResource Include="Station_System.PL.stationSystem.reports.salseDetailsRpt2.rdlc" LogicalName="Station_System.PL.stationSystem.reports.salseDetailsRpt2.rdlc" />
+    <EmbeddedResource Include="Station_System.PL.stationSystem.reports.salseDetailsRpt3.rdlc" LogicalName="Station_System.PL.stationSystem.reports.salseDetailsRpt3.rdlc" />
+    <EmbeddedResource Include="Station_System.PL.stationSystem.reports.salseDetailsRpt4.rdlc" LogicalName="Station_System.PL.stationSystem.reports.salseDetailsRpt4.rdlc" />
+    <EmbeddedResource Include="Station_System.PL.stationSystem.reports.specialBuyRpt.rdlc" LogicalName="Station_System.PL.stationSystem.reports.specialBuyRpt.rdlc" />
+    <EmbeddedResource Include="Station_System.PL.stationSystem.reports.storeRpt1.rdlc" LogicalName="Station_System.PL.stationSystem.reports.storeRpt1.rdlc" />
+    <EmbeddedResource Include="Station_System.PL.stationSystem.reports.storeRpt2.rdlc" LogicalName="Station_System.PL.stationSystem.reports.storeRpt2.rdlc" />
+    <EmbeddedResource Include="Station_System.PL.stationSystem.reports.storeRpt3.rdlc" LogicalName="Station_System.PL.stationSystem.reports.storeRpt3.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.AccountReport.rdlc" LogicalName="Station_System.Report.AccountReport.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.AccountReportByTotal.rdlc" LogicalName="Station_System.Report.AccountReportByTotal.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.AccountReportNotDetails.rdlc" LogicalName="Station_System.Report.AccountReportNotDetails.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.AccountReportNotDetails2.rdlc" LogicalName="Station_System.Report.AccountReportNotDetails2.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.AllAccountByAllCurrencyReport.rdlc" LogicalName="Station_System.Report.AllAccountByAllCurrencyReport.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.AllAccountReport.rdlc" LogicalName="Station_System.Report.AllAccountReport.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.AllAccountsRpt.rdlc" LogicalName="Station_System.Report.AllAccountsRpt.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.AllBuySellReport.rdlc" LogicalName="Station_System.Report.AllBuySellReport.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.AllSimpleTiesReport.rdlc" LogicalName="Station_System.Report.AllSimpleTiesReport.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.ArbaahAndKhasaerRpt.rdlc" LogicalName="Station_System.Report.ArbaahAndKhasaerRpt.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.BuyCurrencyRpt.rdlc" LogicalName="Station_System.Report.BuyCurrencyRpt.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.BuysBillRpt.rdlc" LogicalName="Station_System.Report.BuysBillRpt.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.BuysBillRptWithDesc.rdlc" LogicalName="Station_System.Report.BuysBillRptWithDesc.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.DialyDetailsRpt.rdlc" LogicalName="Station_System.Report.DialyDetailsRpt.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.DocumentsAmountRpt.rdlc" LogicalName="Station_System.Report.DocumentsAmountRpt.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.MixesTies.rdlc" LogicalName="Station_System.Report.MixesTies.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.MonthAmounts.rdlc" LogicalName="Station_System.Report.MonthAmounts.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.OutTransfer.rdlc" LogicalName="Station_System.Report.OutTransfer.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.OutTransfer_maden.rdlc" LogicalName="Station_System.Report.OutTransfer_maden.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.ProfessorRpt.rdlc" LogicalName="Station_System.Report.ProfessorRpt.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.ReceiveFundRpt.rdlc" LogicalName="Station_System.Report.ReceiveFundRpt.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.ReceiveFundRpt_Small.rdlc" LogicalName="Station_System.Report.ReceiveFundRpt_Small.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.salsePoints_reports.BillsDetails_rpt.rdlc" LogicalName="Station_System.Report.salsePoints_reports.BillsDetails_rpt.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.salsePoints_reports.Bills_rptBuies.rdlc" LogicalName="Station_System.Report.salsePoints_reports.Bills_rptBuies.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.salsePoints_reports.Bills_rptFirstAmount.rdlc" LogicalName="Station_System.Report.salsePoints_reports.Bills_rptFirstAmount.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.salsePoints_reports.Bills_rptSalse.rdlc" LogicalName="Station_System.Report.salsePoints_reports.Bills_rptSalse.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.salsePoints_reports.productsPrice_Rpt.rdlc" LogicalName="Station_System.Report.salsePoints_reports.productsPrice_Rpt.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.salsePoints_reports.productsPrice_Rpt2.rdlc" LogicalName="Station_System.Report.salsePoints_reports.productsPrice_Rpt2.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.salsePoints_reports.Products_Rpt.rdlc" LogicalName="Station_System.Report.salsePoints_reports.Products_Rpt.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.salsePoints_reports.storages_Rpt1.rdlc" LogicalName="Station_System.Report.salsePoints_reports.storages_Rpt1.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.salsePoints_reports.storages_Rpt3.rdlc" LogicalName="Station_System.Report.salsePoints_reports.storages_Rpt3.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.salsePoints_reports.storages_Rpt4.rdlc" LogicalName="Station_System.Report.salsePoints_reports.storages_Rpt4.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.salsePoints_reports.storages_Rpt5.rdlc" LogicalName="Station_System.Report.salsePoints_reports.storages_Rpt5.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.salsePoints_reports.storages_Rpt6.rdlc" LogicalName="Station_System.Report.salsePoints_reports.storages_Rpt6.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.salsePoints_reports.storages_Rpt7.rdlc" LogicalName="Station_System.Report.salsePoints_reports.storages_Rpt7.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.SelseBillRpt.rdlc" LogicalName="Station_System.Report.SelseBillRpt.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.SelseBillRptWithDesc.rdlc" LogicalName="Station_System.Report.SelseBillRptWithDesc.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.SpindingRpt.rdlc" LogicalName="Station_System.Report.SpindingRpt.rdlc" />
+    <EmbeddedResource Include="Station_System.Report.SpindingRpt_Small.rdlc" LogicalName="Station_System.Report.SpindingRpt_Small.rdlc" />
+    <EmbeddedResource Include="Station_System.Report_withoutClish.AccountReport.rdlc" LogicalName="Station_System.Report_withoutClish.AccountReport.rdlc" />
+    <EmbeddedResource Include="Station_System.Report_withoutClish.AccountReportByTotal.rdlc" LogicalName="Station_System.Report_withoutClish.AccountReportByTotal.rdlc" />
+    <EmbeddedResource Include="Station_System.Report_withoutClish.AccountReportNotDetails.rdlc" LogicalName="Station_System.Report_withoutClish.AccountReportNotDetails.rdlc" />
+    <EmbeddedResource Include="Station_System.Report_withoutClish.AllAccountByAllCurrencyReport.rdlc" LogicalName="Station_System.Report_withoutClish.AllAccountByAllCurrencyReport.rdlc" />
+    <EmbeddedResource Include="Station_System.Report_withoutClish.AllAccountReport.rdlc" LogicalName="Station_System.Report_withoutClish.AllAccountReport.rdlc" />
+    <EmbeddedResource Include="Station_System.Report_withoutClish.AllAccountsRpt.rdlc" LogicalName="Station_System.Report_withoutClish.AllAccountsRpt.rdlc" />
+    <EmbeddedResource Include="Station_System.Report_withoutClish.AllBuySellReport.rdlc" LogicalName="Station_System.Report_withoutClish.AllBuySellReport.rdlc" />
+    <EmbeddedResource Include="Station_System.Report_withoutClish.AllSimpleTiesReport.rdlc" LogicalName="Station_System.Report_withoutClish.AllSimpleTiesReport.rdlc" />
+    <EmbeddedResource Include="Station_System.Report_withoutClish.ArbaahAndKhasaerRpt.rdlc" LogicalName="Station_System.Report_withoutClish.ArbaahAndKhasaerRpt.rdlc" />
+    <EmbeddedResource Include="Station_System.Report_withoutClish.BuyCurrencyRpt.rdlc" LogicalName="Station_System.Report_withoutClish.BuyCurrencyRpt.rdlc" />
+    <EmbeddedResource Include="Station_System.Report_withoutClish.DialyDetailsRpt.rdlc" LogicalName="Station_System.Report_withoutClish.DialyDetailsRpt.rdlc" />
+    <EmbeddedResource Include="Station_System.Report_withoutClish.DocumentsAmountRpt.rdlc" LogicalName="Station_System.Report_withoutClish.DocumentsAmountRpt.rdlc" />
+    <EmbeddedResource Include="Station_System.Report_withoutClish.MonthAmounts.rdlc" LogicalName="Station_System.Report_withoutClish.MonthAmounts.rdlc" />
+    <EmbeddedResource Include="Station_System.Report_withoutClish.OutTransfer.rdlc" LogicalName="Station_System.Report_withoutClish.OutTransfer.rdlc" />
+    <EmbeddedResource Include="Station_System.Report_withoutClish.OutTransfer_maden.rdlc" LogicalName="Station_System.Report_withoutClish.OutTransfer_maden.rdlc" />
+    <EmbeddedResource Include="Station_System.Report_withoutClish.ProfessorRpt.rdlc" LogicalName="Station_System.Report_withoutClish.ProfessorRpt.rdlc" />
+    <EmbeddedResource Include="Station_System.Report_withoutClish.ReceiveFundRpt.rdlc" LogicalName="Station_System.Report_withoutClish.ReceiveFundRpt.rdlc" />
+    <EmbeddedResource Include="Station_System.Report_withoutClish.ReceiveFundRpt_Small.rdlc" LogicalName="Station_System.Report_withoutClish.ReceiveFundRpt_Small.rdlc" />
+    <EmbeddedResource Include="Station_System.Report_withoutClish.SpindingRpt.rdlc" LogicalName="Station_System.Report_withoutClish.SpindingRpt.rdlc" />
+    <EmbeddedResource Include="Station_System.Report_withoutClish.SpindingRpt_Small.rdlc" LogicalName="Station_System.Report_withoutClish.SpindingRpt_Small.rdlc" />
+    <EmbeddedResource Include="Station_System.Branding.Tajawal-Regular.ttf" LogicalName="Station_System.Branding.Tajawal-Regular.ttf" />
+    <EmbeddedResource Include="Station_System.Branding.Tajawal-Bold.ttf" LogicalName="Station_System.Branding.Tajawal-Bold.ttf" />
+    <EmbeddedResource Include="Station_System.Branding.PetroX.ico" LogicalName="Station_System.Branding.PetroX.ico" />
+    <EmbeddedResource Include="Station_System.Branding.Logo.png" LogicalName="Station_System.Branding.Logo.png" />
+    <EmbeddedResource Include="Station_System.Branding.Container.jpg" LogicalName="Station_System.Branding.Container.jpg" />
+    <EmbeddedResource Include="Station_System.Branding.HeaderLogo.png" LogicalName="Station_System.Branding.HeaderLogo.png" />
+    <EmbeddedResource Include="Station_System.Branding.Login.png" LogicalName="Station_System.Branding.Login.png" />
+    <EmbeddedResource Include="Station_System.Branding.Splash.png" LogicalName="Station_System.Branding.Splash.png" />
+    <EmbeddedResource Include="Station_System.Reports.TankQuantityDetails.rdlc" LogicalName="Station_System.Reports.TankQuantityDetails.rdlc" />
+    <EmbeddedResource Include="Station_System.Reports.AmanatIncome.rdlc" LogicalName="Station_System.Reports.AmanatIncome.rdlc" />
+    <EmbeddedResource Include="Station_System.Reports.DailySalesPayment.rdlc" LogicalName="Station_System.Reports.DailySalesPayment.rdlc" />
+    <EmbeddedResource Include="Station_System.Reports.TankQuantitySummary.rdlc" LogicalName="Station_System.Reports.TankQuantitySummary.rdlc" />
+    <EmbeddedResource Include="Station_System.Reports.TankQuantityTotals.rdlc" LogicalName="Station_System.Reports.TankQuantityTotals.rdlc" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="System.Core" />
+    <Reference Include="System.Xml" />
+    <Reference Include="System.Data" />
+    <Reference Include="Microsoft.ReportViewer.WinForms">
+      <HintPath>..\lib\Microsoft.ReportViewer.WinForms.dll</HintPath>
+    </Reference>
+    <Reference Include="DevComponents.DotNetBar2">
+      <HintPath>..\lib\DevComponents.DotNetBar2.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Management" />
+    <Reference Include="System.Configuration" />
+    <Reference Include="PresentationFramework" />
+    <Reference Include="PresentationCore" />
+    <Reference Include="WindowsBase" />
+    <Reference Include="System.Data.DataSetExtensions" />
+    <Reference Include="LiveChartsCore.SkiaSharpView.WinForms">
+      <HintPath>..\lib\LiveChartsCore.SkiaSharpView.WinForms.dll</HintPath>
+    </Reference>
+    <Reference Include="LiveChartsCore.SkiaSharpView">
+      <HintPath>..\lib\LiveChartsCore.SkiaSharpView.dll</HintPath>
+    </Reference>
+    <Reference Include="SkiaSharp">
+      <HintPath>..\lib\SkiaSharp.dll</HintPath>
+    </Reference>
+    <Reference Include="LiveChartsCore">
+      <HintPath>..\lib\LiveChartsCore.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\dataAcess\dataAcess.csproj" />
+    <ProjectReference Include="..\special_layout\special layout.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Update="BL\xDialog\MsgBox.resx">
+      <LogicalName>BL.xDialog.MsgBox.resources</LogicalName>
+      <DependentUpon>MsgBox.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_AccountingReport.resx">
+      <LogicalName>Station_System.PL.frm_AccountingReport.resources</LogicalName>
+      <DependentUpon>frm_AccountingReport.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_accounts.resx">
+      <LogicalName>Station_System.PL.frm_accounts.resources</LogicalName>
+      <DependentUpon>frm_accounts.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_AccountsCeiling.resx">
+      <LogicalName>Station_System.PL.frm_AccountsCeiling.resources</LogicalName>
+      <DependentUpon>frm_AccountsCeiling.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_AccountsGroups.resx">
+      <LogicalName>Station_System.PL.frm_AccountsGroups.resources</LogicalName>
+      <DependentUpon>frm_AccountsGroups.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_AccountsMatching.resx">
+      <LogicalName>Station_System.PL.frm_AccountsMatching.resources</LogicalName>
+      <DependentUpon>frm_AccountsMatching.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_AddAccountsToGroups.resx">
+      <LogicalName>Station_System.PL.frm_AddAccountsToGroups.resources</LogicalName>
+      <DependentUpon>frm_AddAccountsToGroups.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_addNewsBar.resx">
+      <LogicalName>Station_System.PL.frm_addNewsBar.resources</LogicalName>
+      <DependentUpon>frm_addNewsBar.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_arbahLock.resx">
+      <LogicalName>Station_System.PL.frm_arbahLock.resources</LogicalName>
+      <DependentUpon>frm_arbahLock.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_BranchesAccountingReport.resx">
+      <LogicalName>Station_System.PL.frm_BranchesAccountingReport.resources</LogicalName>
+      <DependentUpon>frm_BranchesAccountingReport.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_BranchesGroups.resx">
+      <LogicalName>Station_System.PL.frm_BranchesGroups.resources</LogicalName>
+      <DependentUpon>frm_BranchesGroups.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_BranshesAccounts.resx">
+      <LogicalName>Station_System.PL.frm_BranshesAccounts.resources</LogicalName>
+      <DependentUpon>frm_BranshesAccounts.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_buy_currencies.resx">
+      <LogicalName>Station_System.PL.frm_buy_currencies.resources</LogicalName>
+      <DependentUpon>frm_buy_currencies.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_buy_currenciesCash.resx">
+      <LogicalName>Station_System.PL.frm_buy_currenciesCash.resources</LogicalName>
+      <DependentUpon>frm_buy_currenciesCash.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_categoriesConfi.resx">
+      <LogicalName>Station_System.PL.frm_categoriesConfi.resources</LogicalName>
+      <DependentUpon>frm_categoriesConfi.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_ChangePassword.resx">
+      <LogicalName>Station_System.PL.frm_ChangePassword.resources</LogicalName>
+      <DependentUpon>frm_ChangePassword.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_ConfNotesMessagebox.resx">
+      <LogicalName>Station_System.PL.frm_ConfNotesMessagebox.resources</LogicalName>
+      <DependentUpon>frm_ConfNotesMessagebox.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_connectionMessage.resx">
+      <LogicalName>Station_System.PL.frm_connectionMessage.resources</LogicalName>
+      <DependentUpon>frm_connectionMessage.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_ConstLocks.resx">
+      <LogicalName>Station_System.PL.frm_ConstLocks.resources</LogicalName>
+      <DependentUpon>frm_ConstLocks.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_container.resx">
+      <LogicalName>Station_System.PL.frm_container.resources</LogicalName>
+      <DependentUpon>frm_container.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_currencies.resx">
+      <LogicalName>Station_System.PL.frm_currencies.resources</LogicalName>
+      <DependentUpon>frm_currencies.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_CurrenciesExchDeffReport.resx">
+      <LogicalName>Station_System.PL.frm_CurrenciesExchDeffReport.resources</LogicalName>
+      <DependentUpon>frm_CurrenciesExchDeffReport.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_Daily.resx">
+      <LogicalName>Station_System.PL.frm_Daily.resources</LogicalName>
+      <DependentUpon>frm_Daily.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_databaseBackUp.resx">
+      <LogicalName>Station_System.PL.frm_databaseBackUp.resources</LogicalName>
+      <DependentUpon>frm_databaseBackUp.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_DeliveringTransfers.resx">
+      <LogicalName>Station_System.PL.frm_DeliveringTransfers.resources</LogicalName>
+      <DependentUpon>frm_DeliveringTransfers.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_Document_inventory.resx">
+      <LogicalName>Station_System.PL.frm_Document_inventory.resources</LogicalName>
+      <DependentUpon>frm_Document_inventory.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_DocumentFound.resx">
+      <LogicalName>Station_System.PL.frm_DocumentFound.resources</LogicalName>
+      <DependentUpon>frm_DocumentFound.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_ExchangeDefrent.resx">
+      <LogicalName>Station_System.PL.frm_ExchangeDefrent.resources</LogicalName>
+      <DependentUpon>frm_ExchangeDefrent.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_FoundAmounts.resx">
+      <LogicalName>Station_System.PL.frm_FoundAmounts.resources</LogicalName>
+      <DependentUpon>frm_FoundAmounts.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_getContent.resx">
+      <LogicalName>Station_System.PL.frm_getContent.resources</LogicalName>
+      <DependentUpon>frm_getContent.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_History.resx">
+      <LogicalName>Station_System.PL.frm_History.resources</LogicalName>
+      <DependentUpon>frm_History.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_LockProsesses.resx">
+      <LogicalName>Station_System.PL.frm_LockProsesses.resources</LogicalName>
+      <DependentUpon>frm_LockProsesses.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_login.resx">
+      <LogicalName>Station_System.PL.frm_login.resources</LogicalName>
+      <DependentUpon>frm_login.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_MixesTies.resx">
+      <LogicalName>Station_System.PL.frm_MixesTies.resources</LogicalName>
+      <DependentUpon>frm_MixesTies.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_MoniesCenterMenu.resx">
+      <LogicalName>Station_System.PL.frm_MoniesCenterMenu.resources</LogicalName>
+      <DependentUpon>frm_MoniesCenterMenu.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_MonthAmounts.resx">
+      <LogicalName>Station_System.PL.frm_MonthAmounts.resources</LogicalName>
+      <DependentUpon>frm_MonthAmounts.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_permissions.resx">
+      <LogicalName>Station_System.PL.frm_permissions.resources</LogicalName>
+      <DependentUpon>frm_permissions.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_PersonalInfo.resx">
+      <LogicalName>Station_System.PL.frm_PersonalInfo.resources</LogicalName>
+      <DependentUpon>frm_PersonalInfo.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_ProfessorNoteBook.resx">
+      <LogicalName>Station_System.PL.frm_ProfessorNoteBook.resources</LogicalName>
+      <DependentUpon>frm_ProfessorNoteBook.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_ProtectedAccountException.resx">
+      <LogicalName>Station_System.PL.frm_ProtectedAccountException.resources</LogicalName>
+      <DependentUpon>frm_ProtectedAccountException.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_RecivingFound.resx">
+      <LogicalName>Station_System.PL.frm_RecivingFound.resources</LogicalName>
+      <DependentUpon>frm_RecivingFound.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_Searsh.resx">
+      <LogicalName>Station_System.PL.frm_Searsh.resources</LogicalName>
+      <DependentUpon>frm_Searsh.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_SearshAccount.resx">
+      <LogicalName>Station_System.PL.frm_SearshAccount.resources</LogicalName>
+      <DependentUpon>frm_SearshAccount.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_sell_currencies.resx">
+      <LogicalName>Station_System.PL.frm_sell_currencies.resources</LogicalName>
+      <DependentUpon>frm_sell_currencies.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_Sell_currenciesCash.resx">
+      <LogicalName>Station_System.PL.frm_Sell_currenciesCash.resources</LogicalName>
+      <DependentUpon>frm_Sell_currenciesCash.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_SellsAndBuyCashReports.resx">
+      <LogicalName>Station_System.PL.frm_SellsAndBuyCashReports.resources</LogicalName>
+      <DependentUpon>frm_SellsAndBuyCashReports.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_SellsAndBuyReports.resx">
+      <LogicalName>Station_System.PL.frm_SellsAndBuyReports.resources</LogicalName>
+      <DependentUpon>frm_SellsAndBuyReports.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_sendToEmail.resx">
+      <LogicalName>Station_System.PL.frm_sendToEmail.resources</LogicalName>
+      <DependentUpon>frm_sendToEmail.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_SimpleTies.resx">
+      <LogicalName>Station_System.PL.frm_SimpleTies.resources</LogicalName>
+      <DependentUpon>frm_SimpleTies.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_SpeandingFound.resx">
+      <LogicalName>Station_System.PL.frm_SpeandingFound.resources</LogicalName>
+      <DependentUpon>frm_SpeandingFound.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_Sql.resx">
+      <LogicalName>Station_System.PL.frm_Sql.resources</LogicalName>
+      <DependentUpon>frm_Sql.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_StartsAmount.resx">
+      <LogicalName>Station_System.PL.frm_StartsAmount.resources</LogicalName>
+      <DependentUpon>frm_StartsAmount.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_TrialBalance.resx">
+      <LogicalName>Station_System.PL.frm_TrialBalance.resources</LogicalName>
+      <DependentUpon>frm_TrialBalance.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_Users.resx">
+      <LogicalName>Station_System.PL.frm_Users.resources</LogicalName>
+      <DependentUpon>frm_Users.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frm_UsersGroups.resx">
+      <LogicalName>Station_System.PL.frm_UsersGroups.resources</LogicalName>
+      <DependentUpon>frm_UsersGroups.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frmAjoorReprt.resx">
+      <LogicalName>Station_System.PL.frmAjoorReprt.resources</LogicalName>
+      <DependentUpon>frmAjoorReprt.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frmAmanatReport.resx">
+      <LogicalName>Station_System.PL.frmAmanatReport.resources</LogicalName>
+      <DependentUpon>frmAmanatReport.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frmBuies.resx">
+      <LogicalName>Station_System.PL.frmBuies.resources</LogicalName>
+      <DependentUpon>frmBuies.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frmBuyReports.resx">
+      <LogicalName>Station_System.PL.frmBuyReports.resources</LogicalName>
+      <DependentUpon>frmBuyReports.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frmChangePrices.resx">
+      <LogicalName>Station_System.PL.frmChangePrices.resources</LogicalName>
+      <DependentUpon>frmChangePrices.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frmDailySalse2.resx">
+      <LogicalName>Station_System.PL.frmDailySalse2.resources</LogicalName>
+      <DependentUpon>frmDailySalse2.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frmDailySalse3.resx">
+      <LogicalName>Station_System.PL.frmDailySalse3.resources</LogicalName>
+      <DependentUpon>frmDailySalse3.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frmDakhl.resx">
+      <LogicalName>Station_System.PL.frmDakhl.resources</LogicalName>
+      <DependentUpon>frmDakhl.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frmFirstAmountMaterials.resx">
+      <LogicalName>Station_System.PL.frmFirstAmountMaterials.resources</LogicalName>
+      <DependentUpon>frmFirstAmountMaterials.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frmGeneralReport.resx">
+      <LogicalName>Station_System.PL.frmGeneralReport.resources</LogicalName>
+      <DependentUpon>frmGeneralReport.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frmImportMaterials.resx">
+      <LogicalName>Station_System.PL.frmImportMaterials.resources</LogicalName>
+      <DependentUpon>frmImportMaterials.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frmIncomMaterials.resx">
+      <LogicalName>Station_System.PL.frmIncomMaterials.resources</LogicalName>
+      <DependentUpon>frmIncomMaterials.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frmPumps.resx">
+      <LogicalName>Station_System.PL.frmPumps.resources</LogicalName>
+      <DependentUpon>frmPumps.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frmReports.resx">
+      <LogicalName>Station_System.PL.frmReports.resources</LogicalName>
+      <DependentUpon>frmReports.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frmReturnsMaterials.resx">
+      <LogicalName>Station_System.PL.frmReturnsMaterials.resources</LogicalName>
+      <DependentUpon>frmReturnsMaterials.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frmSettlement.resx">
+      <LogicalName>Station_System.PL.frmSettlement.resources</LogicalName>
+      <DependentUpon>frmSettlement.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frmSpecialBuies.resx">
+      <LogicalName>Station_System.PL.frmSpecialBuies.resources</LogicalName>
+      <DependentUpon>frmSpecialBuies.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frmSpendMaterial.resx">
+      <LogicalName>Station_System.PL.frmSpendMaterial.resources</LogicalName>
+      <DependentUpon>frmSpendMaterial.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frmSplash.resx">
+      <LogicalName>Station_System.PL.frmSplash.resources</LogicalName>
+      <DependentUpon>frmSplash.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\frmStoreReport.resx">
+      <LogicalName>Station_System.PL.frmStoreReport.resources</LogicalName>
+      <DependentUpon>frmStoreReport.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\messageBoxForm.resx">
+      <LogicalName>Station_System.PL.messageBoxForm.resources</LogicalName>
+      <DependentUpon>messageBoxForm.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\newPassword.resx">
+      <LogicalName>Station_System.PL.newPassword.resources</LogicalName>
+      <DependentUpon>newPassword.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\stationSystem\frmAddAjoor.resx">
+      <LogicalName>Station_System.PL.stationSystem.frmAddAjoor.resources</LogicalName>
+      <DependentUpon>frmAddAjoor.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\stationSystem\tss.resx">
+      <LogicalName>Station_System.PL.stationSystem.tss.resources</LogicalName>
+      <DependentUpon>tss.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\PL\xDialog\Form1.resx">
+      <LogicalName>Station_System.PL.xDialog.Form1.resources</LogicalName>
+      <DependentUpon>Form1.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\Properties\Resources.resx">
+      <LogicalName>Station_System.Properties.Resources.resources</LogicalName>
+      <DependentUpon>Resources.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\Report\frm_ShowReport.resx">
+      <LogicalName>Station_System.Report.frm_ShowReport.resources</LogicalName>
+      <DependentUpon>frm_ShowReport.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\Settings\frm_BackupData.resx">
+      <LogicalName>Station_System.Settings.frm_BackupData.resources</LogicalName>
+      <DependentUpon>frm_BackupData.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\Settings\frm_dataBaseName.resx">
+      <LogicalName>Station_System.Settings.frm_dataBaseName.resources</LogicalName>
+      <DependentUpon>frm_dataBaseName.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Station_System\Settings\frm_RestoreData.resx">
+      <LogicalName>Station_System.Settings.frm_RestoreData.resources</LogicalName>
+      <DependentUpon>frm_RestoreData.cs</DependentUpon>
+    </EmbeddedResource>
+  </ItemGroup>
+</Project>

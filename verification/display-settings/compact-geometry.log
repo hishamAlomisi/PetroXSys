@@ -1,0 +1,4 @@
+System.InvalidOperationException: لا يحتوي التسلسل على عناصر
+   عند System.Linq.Enumerable.First[TSource](IEnumerable`1 source)
+   عند CompactGeometryRegression.MainTable(Form form)
+   عند CompactGeometryRegression.Main(String[] args)

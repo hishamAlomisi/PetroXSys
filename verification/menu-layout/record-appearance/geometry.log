@@ -1,0 +1,16 @@
+PASS 93 submenu icons, six renamed screen/search routes and five hidden commands
+PASS two aligned settings columns, materials grid, internal tab events and main tab close/cancel
+PASS grouped trial balance headers on both forms, including a hidden credit column
+PASS WinForms clicked column, data-only counts/totals, resize, rebind, persistence, protected columns and temporary restore
+PASS WPF themed header resizer, numeric-only totals, explicit save and temporary restore
+PASS native, legacy voucher and hosted pins: late-bound, empty, changed, reordered, reset, posting IDs, missing accounts and unpin
+PASS purchase editor direction, programmatic focus writes, precise values and invoice layout
+PASS receipt, payment and purchase notes match the preceding caption in their column
+PASS purchase grid default widths, exact date fit, manual column resizing and data refresh
+PASS editable combo defaults, focus, rebinding, drop-down choice, manual drag, Ctrl+A and typing
+PASS modal fees, visible columns, aligned totals, editing and save
+PASS modal title, grid and footer frmDailySalesPayment
+PASS modal title, grid and footer frmSalesReturnTankDistribution
+PASS modal title, grid and footer frm_Searsh
+Record editors and quick-entry layout passed.
+PASS four difference-account selectors include all subaccounts with prefix 3 and exclude parent accounts and other prefixes

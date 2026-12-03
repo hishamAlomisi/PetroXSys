@@ -1,0 +1,5 @@
+System.Exception: en-US-ltr-9-Short: native segment selection stays visible while focused
+   عند NativeDateRenderingRegression.Check(Boolean value, String message)
+   عند NativeDateRenderingRegression.FocusPair(DateTimePicker picker, Control other, String name, Boolean save)
+   عند NativeDateRenderingRegression.Cases(String culture)
+   عند NativeDateRenderingRegression.Main(String[] args)

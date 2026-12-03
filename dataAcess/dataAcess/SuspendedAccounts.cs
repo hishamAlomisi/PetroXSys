@@ -1,0 +1,37 @@
+using System;
+using System.Data;
+using System.Data.SqlClient;
+using System.Globalization;
+
+namespace dataAcess
+{
+    public static class SuspendedAccounts
+    {
+        public const string Message = "الحساب موقف ولا يمكن التعامل معه.";
+
+        internal static string Exclusion(string accountIdColumn) =>
+            "NOT EXISTS (SELECT 1 FROM dbo.tblAccountsGroups AS suspendedGroup " +
+            "CROSS APPLY dbo.fn_split(CONVERT(nvarchar(max), suspendedGroup.AccountsList), ',') AS suspendedId " +
+            "WHERE suspendedGroup.ID = 5 AND LTRIM(RTRIM(suspendedId.value)) = CONVERT(nvarchar(25), " + accountIdColumn + "))";
+
+        public static bool IsSuspended(object value)
+        {
+            if (!long.TryParse(Convert.ToString(value, CultureInfo.InvariantCulture), out long id) || id <= 0) return false;
+            var result = Requests.GetDataWithParameters("SELECT CAST(CASE WHEN " + Exclusion("@account") +
+                " THEN 0 ELSE 1 END AS bit) AS Suspended", new SqlParameter("@account", SqlDbType.BigInt) { Value = id });
+            if (result.Columns.Contains("error")) throw new InvalidOperationException(Convert.ToString(result.Rows[0][0]));
+            return Convert.ToBoolean(result.Rows[0]["Suspended"]);
+        }
+
+        public static bool CanUse(object value)
+        {
+            try
+            {
+                if (!IsSuspended(value)) return true;
+                msg.errorMsg(Message);
+            }
+            catch (InvalidOperationException ex) { msg.errorMsg(ex.Message); }
+            return false;
+        }
+    }
+}

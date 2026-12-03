@@ -1,0 +1,63 @@
+<UserControl x:Class="dataAcess.Presentation.RecordPage"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:dataAcess.Presentation"
+        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+        UseLayoutRounding="True" SnapsToDevicePixels="True" FontFamily="Segoe UI" FontSize="13"
+        Foreground="#11284F" Language="ar-EG" FlowDirection="LeftToRight" Background="Transparent">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries><ResourceDictionary Source="RecordStyles.xaml"/></ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <Grid x:Name="Screen" FlowDirection="LeftToRight">
+        <Grid.Background>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                <GradientStop Color="#F6F8FE" Offset="0"/><GradientStop Color="#EAF1FC" Offset=".5"/><GradientStop Color="#E1EBFA" Offset="1"/>
+            </LinearGradientBrush>
+        </Grid.Background>
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <ScrollViewer x:Name="Upper" HorizontalContentAlignment="Center" VerticalContentAlignment="Top" Focusable="False"
+                      HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+        <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition x:Name="SideColumn" Width="0"/><ColumnDefinition Width="Auto"/><ColumnDefinition x:Name="BalanceColumn" Width="0"/></Grid.ColumnDefinitions>
+            <Canvas ClipToBounds="True"><ContentPresenter x:Name="SideContent" Canvas.Left="10" Canvas.Top="15" Height="{Binding ActualHeight,ElementName=InputCard}"/></Canvas>
+        <Grid Grid.Column="1" VerticalAlignment="Top" x:Name="InputCard" Width="794" HorizontalAlignment="Stretch" Margin="{x:Static local:RecordPage.CardMargin}">
+            <Border Background="#EDF3FD" BorderBrush="#9DB8DB" BorderThickness="1" CornerRadius="9">
+                <Border.Effect><DropShadowEffect Color="#5279A6" ShadowDepth="4" Direction="270" BlurRadius="8" Opacity=".36"/></Border.Effect>
+            </Border>
+            <DockPanel Margin="1">
+                <local:RecordHeading x:Name="PageHeading" DockPanel.Dock="Top"/>
+                <ScrollViewer Focusable="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="{x:Static local:RecordPage.CardContentMargin}">
+                    <ContentPresenter x:Name="FieldsHost" Grid.IsSharedSizeScope="True"/>
+                    <Border x:Name="ActionSeparator" Height="1" Background="#C2D3E9" Margin="0,7,0,6"/>
+                    <Grid x:Name="Actions" Margin="-2,0">
+                    </Grid>
+                </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Grid>
+        </Grid>
+        </ScrollViewer>
+        <Grid Grid.Row="1" Margin="{x:Static local:RecordPage.LedgerMargin}">
+            <Border Background="#F2F6FE" BorderBrush="#C1D2E9" BorderThickness="1" CornerRadius="9">
+                <Border.Effect><DropShadowEffect Color="#5279A6" ShadowDepth="3" Direction="270" BlurRadius="5" Opacity=".35"/></Border.Effect>
+            </Border>
+            <Border Padding="1" Margin="7" BorderThickness="1" BorderBrush="#AEC5E4" CornerRadius="5" Background="#D8E7FB">
+                <Grid x:Name="LedgerLayer" ClipToBounds="True">
+                    <local:LedgerPaper x:Name="Paper" IsHitTestVisible="False"/>
+                    <DataGrid x:Name="Ledger" FlowDirection="RightToLeft" Background="Transparent" BorderThickness="0" HeadersVisibility="Column"
+                              AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="False"
+                              CanUserReorderColumns="False" CanUserResizeColumns="True" CanUserResizeRows="False" IsReadOnly="True"
+                              SelectionMode="Single" SelectionUnit="FullRow" AlternationCount="2" RowHeight="27" ColumnHeaderHeight="33"
+                              ColumnHeaderStyle="{StaticResource LedgerHeader}" RowStyle="{StaticResource LedgerRow}"
+                              CellStyle="{StaticResource LedgerCell}" GridLinesVisibility="None" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                              ScrollViewer.HorizontalScrollBarVisibility="Auto" TabIndex="14" AutomationProperties.Name="جدول السجلات">
+                        
+                    </DataGrid>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

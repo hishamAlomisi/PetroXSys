@@ -1,0 +1,16 @@
+Constructing frm_BasicSystemSettings
+Applying frm_BasicSystemSettings {Width=1280, Height=640}/9
+Header {X=120,Y=0,Width=1040,Height=334}; page {X=0,Y=0,Width=1280,Height=640}
+Applying frm_BasicSystemSettings {Width=1280, Height=640}/18
+Applying frm_BasicSystemSettings {Width=1280, Height=640}/7
+Applying frm_BasicSystemSettings {Width=1280, Height=640}/9
+Header {X=120,Y=0,Width=1040,Height=342}; page {X=0,Y=0,Width=1280,Height=640}
+Applying frm_BasicSystemSettings {Width=1040, Height=600}/9
+Applying frm_BasicSystemSettings {Width=1040, Height=600}/18
+Applying frm_BasicSystemSettings {Width=1040, Height=600}/7
+Applying frm_BasicSystemSettings {Width=1040, Height=600}/9
+Applying frm_BasicSystemSettings {Width=1600, Height=820}/9
+Applying frm_BasicSystemSettings {Width=1600, Height=820}/18
+Applying frm_BasicSystemSettings {Width=1600, Height=820}/7
+Applying frm_BasicSystemSettings {Width=1600, Height=820}/9
+Passed=1728 Failed=0

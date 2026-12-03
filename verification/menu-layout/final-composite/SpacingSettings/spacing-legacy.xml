@@ -1,0 +1,12 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<PetroXDisplay version="1" screenBack="-986896" gridBack="-1" fieldBorder="-6115398" buttonColors="false">
+  <Title font="Segoe UI" size="9" style="0" fore="-16777216" back="16777215" />
+  <Label font="Segoe UI" size="9" style="0" fore="-16364466" back="-1642001" />
+  <TextBox font="Segoe UI" size="9" style="0" fore="-16777216" back="-1" />
+  <ComboBox font="Segoe UI" size="9" style="0" fore="-16777216" back="-1" />
+  <GridHeader font="Segoe UI" size="9.75" style="1" fore="-16777216" back="-986896" />
+  <GridCell font="Segoe UI" size="9.75" style="0" fore="-16777216" back="-1" />
+  <DateTime font="Segoe UI" size="9" style="0" fore="-16777216" back="-1" />
+  <MainMenu font="Segoe UI" size="10.5" style="1" fore="-1" back="-16441527" />
+  <Button font="Segoe UI" size="9" style="0" fore="-16777216" back="-986896" />
+</PetroXDisplay>

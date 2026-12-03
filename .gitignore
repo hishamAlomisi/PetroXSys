@@ -1,0 +1,8 @@
+.vs/
+**/bin/
+**/obj/
+artifacts/
+build-*.log
+*.user
+*.suo
+TankDailySales.connection

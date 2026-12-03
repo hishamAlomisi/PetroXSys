@@ -1,0 +1,234 @@
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Globalization;
+using System.Linq;
+using System.Windows;
+using dataAcess.Presentation;
+using Microsoft.Reporting.WinForms;
+using Station_System.PL.AmanatIncome;
+using dataAcess;
+using Forms = System.Windows.Forms;
+
+namespace Station_System.PL
+{
+    public class frmIncomMaterials : dataAcess.BaseForm, IHostedFormPermissions, IRecordPageHost
+    {
+        private IncomeView view;
+        public RecordPage Page => view?.Page;
+        private List<DailySalesPaymentAccount> accounts;
+        private readonly HashSet<string> restricted=new HashSet<string>(StringComparer.Ordinal);
+        private IncomeRecord CurrentRecord => view.Ledger.SelectedItem as IncomeRecord;
+        private bool ByDate => view.FilterMode.SelectedIndex==0;
+
+        public frmIncomMaterials()
+        {
+            InitializeComponent();
+            DataTable table=myData.cloneDataTable(dataClass.dtAllAccounts,"accountNumber not like '1211%' and system=0");
+            accounts=table.Rows.Count==0 ? new List<DailySalesPaymentAccount>() : DailySalesPaymentAccountCatalog.FromDataTable(table);
+            view.Account.SetAccounts(accounts);
+            view.FilterMode.ItemsSource=dataClass.dtShowTypes.Rows.Cast<DataRow>().Select(r=>Convert.ToString(r["theText"])).ToArray();
+            view.FilterMode.SelectedIndex=0;
+            LoadMaterials();
+            RefreshLedger();
+            view.FilterMode.SelectionChanged+=(s,e)=>RefreshLedger();
+            view.FilterDate.ValueChanged+=(s,e)=> { if(ByDate) RefreshLedger(); };
+        }
+
+        private void InitializeComponent()
+        {
+            Name="frmIncomMaterials";
+            Text="إضافة كمية أمانات جديدة";
+            AutoScaleMode=Forms.AutoScaleMode.None;
+            FormBorderStyle=Forms.FormBorderStyle.None;
+            ClientSize=new System.Drawing.Size(1174,735);
+            view=new IncomeView();
+            Controls.Add(RecordTemplates.Host(view,"incomeScreen"));
+            ApplyIncomeDisplay(PetroXDisplay.Current);
+            view.Ledger.SelectionChanged+=(s,e)=>SelectRecord();
+            view.Quantity.TextChanged+=(s,e)=>UpdateInterest();
+            view.Percent.TextChanged+=(s,e)=>UpdateInterest();
+            view.AddButton.Click+=(s,e)=>SaveRecord(false);
+            view.EditButton.Click+=(s,e)=>SaveRecord(true);
+            view.RemoveButton.Click+=(s,e)=>DeleteRecord();
+            view.RefreshButton.Click+=(s,e)=> { LoadMaterials(); RefreshLedger(); };
+            view.PrintButton.Click+=(s,e)=>PrintIncome();
+            view.ExitButton.Click+=(s,e)=>Close();
+            view.AddButton.IsDefault=true;
+            Deactivate+=(s,e)=>view.Account.CloseList();
+        }
+
+        internal void ApplyIncomeDisplay(DisplayPreferences prefs) => view?.ApplyDisplay(prefs);
+
+        void IHostedFormPermissions.ApplyRestrictedControls(ICollection<string> names)
+        {
+            restricted.Clear();
+            restricted.UnionWith(names);
+            ApplyAvailability();
+        }
+
+        private void ApplyAvailability()
+        {
+            bool selected=CurrentRecord!=null;
+            view.AddButton.IsEnabled=!restricted.Contains("btnAddPump");
+            view.EditButton.IsEnabled=selected && !restricted.Contains("btnPumpEdit");
+            view.RemoveButton.IsEnabled=selected && !restricted.Contains("btnPumpDelete");
+            view.PrintButton.IsEnabled=selected && !restricted.Contains("btnPrint");
+            view.RefreshButton.IsEnabled=!restricted.Contains("btnPumpRef");
+            view.ExitButton.IsEnabled=!restricted.Contains("buttonX4");
+            view.Account.IsEnabled=!restricted.Contains("cmbAccounts");
+            view.Account.LookupEnabled=!restricted.Contains("incomeAccountSearch");
+            view.Material.IsEnabled=!restricted.Contains("cmbMaterial");
+            view.Quantity.IsEnabled=!restricted.Contains("txtQuantity");
+            view.Percent.IsEnabled=!restricted.Contains("txtPercent");
+            view.Notes.IsEnabled=!restricted.Contains("txtNote");
+            view.EntryDate.IsEnabled=!restricted.Contains("dtp");
+            view.FilterMode.IsEnabled=!restricted.Contains("cmbShow");
+            view.FilterDate.IsEnabled=ByDate && !restricted.Contains("dtp_show");
+            view.Ledger.IsEnabled=!restricted.Contains("dgvPumps");
+        }
+
+        private void LoadMaterials()
+        {
+            var table=Requests.getData("select m.* from tblMaterials as m");
+            if(HasError(table)) return;
+            view.Material.ItemsSource=table.Rows.Cast<DataRow>().Select(r=>new MaterialChoice {
+                Id=Convert.ToInt64(r["id"]),Name=Convert.ToString(r["materialName"]) }).ToList();
+            view.Material.SelectedValuePath="Id";
+            view.Material.SelectedIndex=view.Material.Items.Count>0 ? 0 : -1;
+        }
+
+        private sealed class MaterialChoice
+        {
+            public long Id { get; set; }
+            public string Name { get; set; }
+            public override string ToString() => Name;
+        }
+
+        private static bool HasError(DataTable table)
+        {
+            if(!table.Columns.Contains("error")) return false;
+            msg.errorMsg(Convert.ToString(table.Rows[0][0]));
+            return true;
+        }
+
+        private void RefreshLedger()
+        {
+            using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
+            const string query=@"select a.id as [الرقم], ac.accountName as [حساب الامانات], m.materialName as [المادة],
+                    s.quantity as [الكمية], a.percents as [نسبة الفائدة], s.thedate as [التاريخ],
+                    a.notes as [ملاحظات], u.userName as [المستخدم], s.EnterTime as [وقت الادخال],
+                    a.storeEntryID, s.accountID, s.materialID
+                from tblIncomAmanat a join tblAmanatStore s on a.storeEntryID=s.id
+                join tblMaterials m on s.materialID=m.id join tblAccounts ac on s.accountID=ac.id
+                join tblUsers u on s.userID=u.id";
+            var table=Requests.getData(query+(ByDate ? " where s.thedate="+dataTypes.dataBaseDateFormat(view.FilterDate.Value) : ""));
+            if(HasError(table)) return;
+            view.Ledger.ItemsSource=table.Rows.Cast<DataRow>().Select(row=>new IncomeRecord(row)).ToList();
+            view.Ledger.SelectedItem=null;
+            view.FilterDateBorder.Visibility=ByDate ? Visibility.Visible : Visibility.Hidden;
+            view.Material.SelectedIndex=view.Material.Items.Count>0 ? 0 : -1;
+            view.Quantity.SetNumber(null);
+            view.Percent.SetNumber(0);
+            view.Notes.Clear();
+            view.Account.Choose(null);
+            view.EntryDate.Value=ByDate ? view.FilterDate.Value : DateTime.Today;
+            view.Feedback.Text="";
+            ApplyAvailability();
+        }
+
+        private void SelectRecord()
+        {
+            var record=CurrentRecord;
+            ApplyAvailability();
+            if(record==null) return;
+            view.Material.SelectedValue=record.MaterialId;
+            view.Account.SelectId(record.AccountId);
+            view.Quantity.SetNumber(record.Quantity);
+            view.Percent.SetNumber(record.Percent);
+            view.Notes.Text=record.Note;
+            view.EntryDate.Value=record.Date;
+            view.Feedback.Text="";
+        }
+
+        private void UpdateInterest()
+        {
+            bool valid=view.Quantity.TryNumber(out var quantity) && quantity>0;
+            view.Interest.Text=valid && view.Percent.TryNumber(out var percent) && percent>0 && percent<=100
+                ? "كمية الفائدة باللتر  "+DisplayNumbers.Format(quantity*(percent/100m)) : "";
+        }
+
+        private bool Fail(string text,UIElement editor)
+        {
+            view.Feedback.Text=text;
+            editor.Focus();
+            return false;
+        }
+
+        private bool ReadValues(out decimal quantity,out decimal percent)
+        {
+            quantity=percent=0;
+            if(!view.EntryDate.TryCommit()) return Fail("أدخل تاريخاً صحيحاً.",view.EntryDate);
+            if(view.Material.SelectedValue==null) return Fail("اختر المادة.",view.Material);
+            if(!view.Quantity.TryNumber(out quantity) || quantity<=0) return Fail("أدخل كمية باللتر أكبر من صفر.",view.Quantity);
+            if(view.Account.SelectedAccount==null) return Fail("اختر حساب الأمانات من النتائج.",view.Account.Editor);
+            if(view.Percent.Text.Trim()!="" && (!view.Percent.TryNumber(out percent) || percent<0 || percent>100))
+                return Fail("أدخل نسبة من 0 إلى 100.",view.Percent);
+            return true;
+        }
+
+        private bool CheckLast(IncomeRecord record,long accountId,long materialId)
+        {
+            string query=string.Format(CultureInfo.InvariantCulture,
+                "select top 1 id from tblAmanatStore where id>{0} and ((accountID={1} and materialID={2}) or (accountID={3} and materialID={4}))",
+                record.StoreId,record.AccountId,record.MaterialId,accountId,materialId);
+            var later=Requests.getData(query);
+            if(HasError(later)) return false;
+            if(later.Rows.Count==0) return true;
+            msg.infMsg("لايمكنك حذف او تعديل عملية قد تمت اضافة عمليات بيع من بعدها");
+            return false;
+        }
+
+        private void SaveRecord(bool editing)
+        {
+            var record=CurrentRecord;
+            if(editing && record==null || !ReadValues(out var quantity,out var percent)) return;
+            long accountId=view.Account.SelectedAccount.Id, materialId=(long)view.Material.SelectedValue;
+            if(editing && (!msg.questionMsg("هل ترغب في تعديل السجل المحدد؟") || !CheckLast(record,accountId,materialId))) return;
+            var date=dataTypes.dataBaseDateFormat(view.EntryDate.Value);
+            var note=view.Notes.Text.Trim().Replace("'","''");
+            var query=editing ? FormattableString.Invariant($@"update tblAmanatStore set accountID={accountId},materialID={materialId},quantity={quantity},
+                  thedate={date},userID={clsSettings.userID} where id={record.StoreId};
+                  update tblIncomAmanat set notes=N'{note}',percents={percent} where storeEntryID={record.StoreId};")
+                : FormattableString.Invariant($@"declare @storeEntryID bigint;
+                  insert into tblAmanatStore values({materialId},{quantity},{accountId},{date},{clsSettings.userID},'{DateTime.Now.ToString(CultureInfo.CurrentCulture).Replace("'","''")}');
+                  set @storeEntryID=scope_identity();
+                  insert into tblIncomAmanat values(@storeEntryID,{percent},N'{note}');");
+            var result=Requests.setDataWithTransaction(query);
+            if(!string.Equals(result,"ok",StringComparison.OrdinalIgnoreCase)) { msg.errorMsg(result); return; }
+            if(editing) msg.infMsg();
+            RefreshLedger();
+        }
+
+        private void DeleteRecord()
+        {
+            var record=CurrentRecord;
+            if(record!=null && CheckLast(record,record.AccountId,record.MaterialId) &&
+                Requests.deleteWithParam("tblAmanatStore",new[]{"id"},new[]{record.StoreId.ToString(CultureInfo.InvariantCulture)}))
+                RefreshLedger();
+        }
+
+        private void PrintIncome()
+        {
+            var r=CurrentRecord;
+            if(r==null) return;
+            var values=new[]{r.Id.ToString(),r.Account,r.Material,r.QuantityText,r.PercentText,r.DateText,r.Note,r.User,r.RawTime};
+            using(var preview=new dataAcess.Reports.frmShowReport("سند استلام كمية أمانات",values.Select((v,i)=>new ReportParameter("Value"+i,v)).ToArray()))
+            {
+                preview.Text="معاينة سند استلام كمية أمانات";
+                preview.reportViewer1.LocalReport.ReportEmbeddedResource="Station_System.Reports.AmanatIncome.rdlc";
+                preview.ShowDialog(this);
+            }
+        }
+    }
+}

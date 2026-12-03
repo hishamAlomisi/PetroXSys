@@ -1,0 +1,23 @@
+{
+  "ContractsPassed": 36,
+  "DatabaseIntegrationPassed": 11,
+  "SpacingRegressionPassed": 35,
+  "DatabaseGuard": "PetroXApi_Test_* on SQL2019",
+  "FinancialWrites": false,
+  "PersonalSettingsWritten": false,
+  "OriginalTestSettingsRestored": true,
+  "DesktopBuildSucceeded": true,
+  "Executable": "D:\\TestApp\\PetroXSys\\artifacts\\Release\\PetroX.exe",
+  "ExecutableSha256": "54008692B5B611A6404E52F8FB4E64596A4F2684907213C8B18EFC69B04C43F3",
+  "ApiEndpoint": "/api/v1/display-settings",
+  "Table": "dbo.tblDisplaySettings",
+  "Sql2008Compatible": true,
+  "ProductionSettingsMigrated": true,
+  "ProductionSettingsRows": 1,
+  "ProductionSettingsRevision": 1,
+  "ApiReadsSameProductionSettings": true,
+  "OriginalLocalSettingsFileUnchanged": true,
+  "DisplayRegressionPassed": 147,
+  "FormsChecked": 107,
+  "VerificationComplete": true
+}

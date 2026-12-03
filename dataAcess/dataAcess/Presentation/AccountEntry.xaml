@@ -1,0 +1,63 @@
+<UserControl x:Class="dataAcess.Presentation.AccountEntry"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    FlowDirection="LeftToRight" Focusable="False">
+    <UserControl.Resources>
+        <Style x:Key="FieldButton" TargetType="Button">
+            <Setter Property="Focusable" Value="False"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+                <Border x:Name="Surface" Background="{TemplateBinding Background}" CornerRadius="2"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+                <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="#CDE1F9"/></Trigger></ControlTemplate.Triggers>
+            </ControlTemplate></Setter.Value></Setter>
+        </Style>
+    </UserControl.Resources>
+    <Grid x:Name="Surface">
+        <DockPanel>
+            <Button x:Name="Lookup" Style="{StaticResource FieldButton}" DockPanel.Dock="Left" Width="24" Background="#CCE1FC"
+                    ToolTip="بحث باسم الحساب أو رقمه (F2)" AutomationProperties.Name="بحث باسم الحساب أو رقمه">
+                <Canvas Width="24" Height="25" IsHitTestVisible="False">
+                    <Ellipse Canvas.Left="5.5" Canvas.Top="5" Width="11" Height="11" Stroke="#102A4E" StrokeThickness="2"/>
+                    <Path Stroke="#102A4E" StrokeThickness="2" Data="M14,14 L19.5,20"/>
+                </Canvas>
+            </Button>
+            <Button x:Name="ShowList" Style="{StaticResource FieldButton}" DockPanel.Dock="Left" Width="18" AutomationProperties.Name="عرض الحسابات">
+                <Path Data="M1,2 L5,6 9,2" Stroke="#17365C" StrokeThickness="1.4"/>
+            </Button>
+            <Grid>
+                <TextBox x:Name="Query" Style="{DynamicResource AccountQuery}" FlowDirection="RightToLeft"
+                         FontWeight="SemiBold" Padding="0" Margin="5,0" TabIndex="2" AutomationProperties.Name="حساب الأمانات"/>
+                <TextBlock Text="{Binding Text,ElementName=Query}" FontWeight="SemiBold" Foreground="Black" FlowDirection="RightToLeft"
+                           HorizontalAlignment="Right" VerticalAlignment="Center" Margin="7,0" IsHitTestVisible="False">
+                    <TextBlock.Style><Style TargetType="TextBlock">
+                        <Style.Triggers><DataTrigger Binding="{Binding IsKeyboardFocused,ElementName=Query}" Value="True">
+                            <Setter Property="Visibility" Value="Hidden"/>
+                        </DataTrigger></Style.Triggers>
+                    </Style></TextBlock.Style>
+                </TextBlock>
+            </Grid>
+        </DockPanel>
+        <Popup x:Name="Results" PlacementTarget="{Binding ElementName=Surface}" Placement="Bottom" AllowsTransparency="True"
+               StaysOpen="True" Focusable="False">
+            <Border x:Name="ResultsBorder" Width="{Binding ActualWidth,ElementName=Surface}" Background="#FAFCFF"
+                    BorderBrush="#96B5DC" BorderThickness="1" CornerRadius="3">
+                <ListBox x:Name="Matches" FlowDirection="RightToLeft" DisplayMemberPath="DisplayName"
+                         Background="Transparent" BorderThickness="0" Padding="0" Focusable="False"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                         ScrollViewer.CanContentScroll="True" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                         AutomationProperties.Name="نتائج بحث الحساب">
+                    <ListBox.Template><ControlTemplate TargetType="ListBox">
+                        <ScrollViewer Focusable="False" Padding="0" CanContentScroll="True"
+                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <ItemsPresenter/>
+                        </ScrollViewer>
+                    </ControlTemplate></ListBox.Template>
+                    <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem">
+                        <Setter Property="Height" Value="{Binding RelativeSource={RelativeSource AncestorType=ListBox}, Path=Tag}"/>
+                        <Setter Property="Focusable" Value="False"/><Setter Property="VerticalContentAlignment" Value="Center"/>
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Padding" Value="7,0"/>
+                    </Style></ListBox.ItemContainerStyle>
+                </ListBox>
+            </Border>
+        </Popup>
+    </Grid>
+</UserControl>

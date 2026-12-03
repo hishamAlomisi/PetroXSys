@@ -1,0 +1,24 @@
+<Project>
+  <PropertyGroup>
+    <ApiSource>$(MSBuildThisFileDirectory)..\..\PetroXApi\petroX_api</ApiSource>
+    <LiveMigrations Condition="Exists('$(ApiSource)\Infrastructure\SchemaMigrationRunner.cs')">true</LiveMigrations>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Condition="'$(LiveMigrations)' == 'true'" Include="$(ApiSource)\Infrastructure\SchemaMigrationRunner.cs" Link="Database\SchemaMigrationRunner.cs" />
+    <Compile Condition="'$(LiveMigrations)' != 'true'" Include="..\database\versioned\SchemaMigrationRunner.cs" Link="Database\SchemaMigrationRunner.cs" />
+    <DesktopMigration Include="..\database\versioned\**\*.sql" MigrationKey="%(RecursiveDir)%(Filename)%(Extension)" />
+    <DesktopMigration Include="..\database\Install-DisplaySettings.sql" MigrationKey="003-display-settings.sql" />
+    <DesktopMigration Include="..\database\Install-TankDailySales.sql" MigrationKey="Station/002-station-tank-daily-sales.sql" />
+    <DesktopMigration Include="..\database\Upgrade-TankInvoiceGuards.sql" MigrationKey="Station/003-station-tank-invoice-guards.sql" />
+    <DesktopMigration Include="..\database\Install-IncomingTankAllocation.sql" MigrationKey="Station/004-station-incoming-allocation.sql" />
+    <DesktopMigration Include="..\database\Install-SalesReturnTankAllocation.sql" MigrationKey="Station/005-station-return-allocation.sql" />
+    <DesktopMigration Include="..\database\Install-DashboardConfiguration.sql" MigrationKey="System/002-dashboard-configuration.sql" />
+    <DesktopMigration Include="..\database\Install-AccountNotifications.sql" MigrationKey="System/003-account-notifications.sql" />
+    <!-- Historical receipts use the API script bytes when both sources are installed. -->
+    <ApiMigration Condition="'$(LiveMigrations)' == 'true'" Include="$(ApiSource)\Database\**\*.sql"
+                  Exclude="$(ApiSource)\Database\System\005-print-identity.sql;$(ApiSource)\Database\System\007-print-identity.sql"
+                  MigrationKey="%(RecursiveDir)%(Filename)%(Extension)" />
+    <DesktopMigration Remove="@(ApiMigration)" MatchOnMetadata="MigrationKey" MatchOnMetadataOptions="PathLike" />
+    <EmbeddedResource Include="@(DesktopMigration);@(ApiMigration)" LogicalName="PetroX.Migrations/%(MigrationKey)" WithCulture="false" />
+  </ItemGroup>
+</Project>

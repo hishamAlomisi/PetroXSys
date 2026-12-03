@@ -1,0 +1,18 @@
+{
+  "Executable": "D:\\TestApp\\PetroXSys\\artifacts\\Release\\PetroX.exe",
+  "SHA256": "CB7B562D02C2E913568B149EEEECEE10BAA3EC099C60F2B76733AD5A0DBB956C",
+  "BuildSucceeded": true,
+  "Display": 147,
+  "Forms": 107,
+  "FieldColumns": 168,
+  "CompositeEvents": 563,
+  "NaturalFieldHeight": 722,
+  "ModernMenuPages": 10200,
+  "LegacyMenuPages": 3888,
+  "VoucherLayout": 860,
+  "ActionIcons": 125,
+  "NativeDateRendering": 744,
+  "DatabaseAccess": false,
+  "UserSettingsModified": false,
+  "VerificationComplete": true
+}

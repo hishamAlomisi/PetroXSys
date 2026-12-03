@@ -1,0 +1,7 @@
+Glyph 7 coverage=57.396 referenceCoverage=59.482 strictPixels=35 referenceStrictPixels=43 height=15 font=[Font: Name=Segoe UI, Size=7, Units=3, GdiCharSet=1, GdiVerticalFont=False]
+ActualRows=4:7,5:4,6:4,7:13,8:14,9:15,10:18,11:2,12:3; RefRows=47:7,48:4,49:4,50:13,51:14,52:15,53:18,54:2,55:3
+Glyph 9 coverage=77.357 referenceCoverage=80.498 strictPixels=58 referenceStrictPixels=62 height=18 font=[Font: Name=Segoe UI, Size=9, Units=3, GdiCharSet=1, GdiVerticalFont=False]
+ActualRows=4:2,5:8,6:4,7:3,8:12,9:13,10:11,11:15,12:21,13:3,14:2,15:3; RefRows=45:2,46:8,47:4,48:3,49:12,50:13,51:11,52:15,53:21,54:3,55:2,56:3
+Glyph 18 coverage=288.686 referenceCoverage=294.918 strictPixels=217 referenceStrictPixels=261 height=34 font=[Font: Name=Segoe UI, Size=18, Units=3, GdiCharSet=1, GdiVerticalFont=False]
+ActualRows=9:4,10:4,11:10,12:13,13:10,14:7,15:6,16:9,17:22,18:26,19:23,20:19,21:23,22:22,23:24,24:31,25:40,26:35,29:3,30:2,31:2,32:5; RefRows=42:4,43:4,44:10,45:13,46:10,47:7,48:6,49:9,50:22,51:26,52:23,53:19,54:23,55:22,56:24,57:31,58:40,59:35,62:3,63:2,64:2,65:5
+Passed=34 Failed=0

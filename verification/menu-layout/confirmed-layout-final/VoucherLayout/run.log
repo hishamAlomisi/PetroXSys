@@ -1,0 +1,37 @@
+Run frm_SpeandingFound {Width=1280, Height=720}
+Constructed frm_SpeandingFound
+Removed lifecycle callbacks frm_SpeandingFound keys=7 handlers=3
+Shown frm_SpeandingFound
+Apply frm_SpeandingFound {Width=1280, Height=720}/9
+Apply frm_SpeandingFound {Width=1280, Height=720}/14
+Apply frm_SpeandingFound {Width=1280, Height=720}/18
+Apply frm_SpeandingFound {Width=1280, Height=720}/7
+Apply frm_SpeandingFound {Width=1280, Height=720}/9
+Run frm_RecivingFound {Width=1280, Height=720}
+Constructed frm_RecivingFound
+Removed lifecycle callbacks frm_RecivingFound keys=7 handlers=3
+Shown frm_RecivingFound
+Apply frm_RecivingFound {Width=1280, Height=720}/9
+Apply frm_RecivingFound {Width=1280, Height=720}/14
+Apply frm_RecivingFound {Width=1280, Height=720}/18
+Apply frm_RecivingFound {Width=1280, Height=720}/7
+Apply frm_RecivingFound {Width=1280, Height=720}/9
+Run frm_SpeandingFound {Width=1600, Height=900}
+Constructed frm_SpeandingFound
+Removed lifecycle callbacks frm_SpeandingFound keys=7 handlers=3
+Shown frm_SpeandingFound
+Apply frm_SpeandingFound {Width=1600, Height=900}/9
+Apply frm_SpeandingFound {Width=1600, Height=900}/14
+Apply frm_SpeandingFound {Width=1600, Height=900}/18
+Apply frm_SpeandingFound {Width=1600, Height=900}/7
+Apply frm_SpeandingFound {Width=1600, Height=900}/9
+Run frm_RecivingFound {Width=1600, Height=900}
+Constructed frm_RecivingFound
+Removed lifecycle callbacks frm_RecivingFound keys=7 handlers=3
+Shown frm_RecivingFound
+Apply frm_RecivingFound {Width=1600, Height=900}/9
+Apply frm_RecivingFound {Width=1600, Height=900}/14
+Apply frm_RecivingFound {Width=1600, Height=900}/18
+Apply frm_RecivingFound {Width=1600, Height=900}/7
+Apply frm_RecivingFound {Width=1600, Height=900}/9
+Passed=860 Failed=0

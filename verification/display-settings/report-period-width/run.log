@@ -1,0 +1,4 @@
+System.InvalidOperationException: {Width=1280, Height=640}/9/tab0: statement fills the host
+   عند PeriodStatementRegression.Check(Boolean result, String message)
+   عند PeriodStatementRegression.Statement(String output)
+   عند PeriodStatementRegression.Main(String[] args)

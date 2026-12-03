@@ -1,0 +1,11 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <PlatformTarget>x86</PlatformTarget>
+    <Deterministic>true</Deterministic>
+    <NuGetAudit>false</NuGetAudit>
+    <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
+    <OutDir>$(MSBuildThisFileDirectory)artifacts\$(Configuration)\</OutDir>
+  </PropertyGroup>
+</Project>

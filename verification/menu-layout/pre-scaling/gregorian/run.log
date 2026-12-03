@@ -1,0 +1,495 @@
+Test process calendar: GregorianCalendar
+Run frm_AccountingReport {Width=1280, Height=720}
+Constructed frm_AccountingReport
+Removed lifecycle callbacks frm_AccountingReport keys=7 handlers=4
+Shown frm_AccountingReport
+Apply frm_AccountingReport {Width=1280, Height=720}/9
+frm_AccountingReport 1280x720/9 tab=0: lower grid region fills its data area dgv_currency {X=-29976,Y=-29594,Width=1248,Height=329} page={X=-29992,Y=-29969,Width=1280,Height=720}
+frm_AccountingReport 1280x720/9 tab=0: lower grid region fills remaining lower area bottom=-29265 page=-29249
+frm_AccountingReport 1280x720/9 tab=1: complete action is visible pin_cmb_accounts  full={X=-29782,Y=-29839,Width=22,Height=98} clip={X=-29782,Y=-29839,Width=22,Height=16}
+frm_AccountingReport 1280x720/9 tab=1: complete action is visible btn_Confi مطـــــــــابقة full={X=-29784,Y=-29840,Width=196,Height=100} clip={X=-29784,Y=-29840,Width=196,Height=17}
+frm_AccountingReport 1280x720/9 tab=1: complete action is visible button1 تحديث full={X=-29784,Y=-29840,Width=196,Height=100} clip={X=-29784,Y=-29840,Width=196,Height=17}
+frm_AccountingReport 1280x720/9 tab=1: complete action is visible button3 طباعة الكل full={X=-29784,Y=-29840,Width=196,Height=100} clip={X=-29784,Y=-29840,Width=196,Height=17}
+frm_AccountingReport 1280x720/9 tab=1: complete action is visible button4 طباعة المحدد full={X=-29784,Y=-29840,Width=196,Height=100} clip={X=-29784,Y=-29840,Width=196,Height=17}
+frm_AccountingReport 1280x720/9 tab=1: complete action is visible btn_update تعديل المستند full={X=-29784,Y=-29840,Width=196,Height=100} clip={X=-29784,Y=-29840,Width=196,Height=17}
+frm_AccountingReport 1280x720/9 tab=1: complete action is visible button5 خروج full={X=-29784,Y=-29840,Width=196,Height=100} clip={X=-29784,Y=-29840,Width=196,Height=17}
+frm_AccountingReport 1280x720/9 tab=1: lower grid region fills its data area dgv_currency {X=-29976,Y=-29736,Width=1248,Height=471} page={X=-29992,Y=-29969,Width=1280,Height=720}
+frm_AccountingReport 1280x720/9 tab=1: lower grid region fills remaining lower area bottom=-29265 page=-29249
+frm_AccountingReport 1280x720/9 tab=1: single-line input stays reachable cmb_accounts full={X=-29760,Y=-29799,Width=110,Height=18} clip={X=0,Y=0,Width=0,Height=0} native={X=26,Y=41,Width=110,Height=18} parent=PetroXTextField:field_cmb_accounts {X=0,Y=0,Width=200,Height=100}
+frm_AccountingReport 1280x720/9 tab=1: single-line input stays reachable cmb_branch2 full={X=-29786,Y=-29802,Width=200,Height=24} clip={X=0,Y=0,Width=0,Height=0} native={X=0,Y=38,Width=200,Height=24} parent=Slot: {X=0,Y=0,Width=200,Height=100}
+frm_AccountingReport 1280x720/9 tab=1: single-line input stays reachable cmb_OneCurrency full={X=-29786,Y=-29802,Width=200,Height=24} clip={X=0,Y=0,Width=0,Height=0} native={X=0,Y=38,Width=200,Height=24} parent=Slot: {X=0,Y=0,Width=200,Height=100}
+frm_AccountingReport 1280x720/9 tab=1: single-line input stays reachable cmb_doc full={X=-29786,Y=-29802,Width=200,Height=24} clip={X=0,Y=0,Width=0,Height=0} native={X=0,Y=38,Width=200,Height=24} parent=Slot: {X=0,Y=0,Width=200,Height=100}
+frm_AccountingReport 1280x720/9 tab=1: single-line input stays reachable cmb_OneShowType full={X=-29664,Y=-29801,Width=106,Height=22} clip={X=0,Y=0,Width=0,Height=0} native={X=122,Y=39,Width=106,Height=22} parent=PetroXPeriodField:period_cmb_OneShowType {X=0,Y=0,Width=232,Height=100}
+frm_AccountingReport 1280x720/9 tab=1: single-line input stays reachable dtp_OneSelected full={X=-29782,Y=-29802,Width=111,Height=23} clip={X=0,Y=0,Width=0,Height=0} native={X=4,Y=38,Width=111,Height=23} parent=PetroXPeriodField:period_cmb_OneShowType {X=0,Y=0,Width=232,Height=100}
+frm_AccountingReport 1280x720/9 end-date: complete action is visible pin_cmb_accounts  full={X=-29782,Y=-29839,Width=22,Height=98} clip={X=-29782,Y=-29839,Width=22,Height=16}
+frm_AccountingReport 1280x720/9 end-date: complete action is visible btn_Confi مطـــــــــابقة full={X=-29784,Y=-29840,Width=196,Height=100} clip={X=-29784,Y=-29840,Width=196,Height=17}
+frm_AccountingReport 1280x720/9 end-date: complete action is visible button1 تحديث full={X=-29784,Y=-29840,Width=196,Height=100} clip={X=-29784,Y=-29840,Width=196,Height=17}
+frm_AccountingReport 1280x720/9 end-date: complete action is visible button3 طباعة الكل full={X=-29784,Y=-29840,Width=196,Height=100} clip={X=-29784,Y=-29840,Width=196,Height=17}
+frm_AccountingReport 1280x720/9 end-date: complete action is visible button4 طباعة المحدد full={X=-29784,Y=-29840,Width=196,Height=100} clip={X=-29784,Y=-29840,Width=196,Height=17}
+frm_AccountingReport 1280x720/9 end-date: complete action is visible btn_update تعديل المستند full={X=-29784,Y=-29840,Width=196,Height=100} clip={X=-29784,Y=-29840,Width=196,Height=17}
+frm_AccountingReport 1280x720/9 end-date: complete action is visible button5 خروج full={X=-29784,Y=-29840,Width=196,Height=100} clip={X=-29784,Y=-29840,Width=196,Height=17}
+frm_AccountingReport 1280x720/9 end-date: lower grid region fills its data area dgv_currency {X=-29976,Y=-29736,Width=1248,Height=471} page={X=-29992,Y=-29969,Width=1280,Height=720}
+frm_AccountingReport 1280x720/9 end-date: lower grid region fills remaining lower area bottom=-29265 page=-29249
+frm_AccountingReport 1280x720/9 end-date: single-line input stays reachable cmb_accounts full={X=-29760,Y=-29799,Width=110,Height=18} clip={X=0,Y=0,Width=0,Height=0} native={X=26,Y=41,Width=110,Height=18} parent=PetroXTextField:field_cmb_accounts {X=0,Y=0,Width=200,Height=100}
+frm_AccountingReport 1280x720/9 end-date: single-line input stays reachable cmb_branch2 full={X=-29786,Y=-29802,Width=200,Height=24} clip={X=0,Y=0,Width=0,Height=0} native={X=0,Y=38,Width=200,Height=24} parent=Slot: {X=0,Y=0,Width=200,Height=100}
+frm_AccountingReport 1280x720/9 end-date: single-line input stays reachable cmb_OneCurrency full={X=-29786,Y=-29802,Width=200,Height=24} clip={X=0,Y=0,Width=0,Height=0} native={X=0,Y=38,Width=200,Height=24} parent=Slot: {X=0,Y=0,Width=200,Height=100}
+frm_AccountingReport 1280x720/9 end-date: single-line input stays reachable cmb_doc full={X=-29786,Y=-29802,Width=200,Height=24} clip={X=0,Y=0,Width=0,Height=0} native={X=0,Y=38,Width=200,Height=24} parent=Slot: {X=0,Y=0,Width=200,Height=100}
+frm_AccountingReport 1280x720/9 end-date: single-line input stays reachable cmb_OneShowType full={X=-29664,Y=-29801,Width=106,Height=22} clip={X=0,Y=0,Width=0,Height=0} native={X=122,Y=39,Width=106,Height=22} parent=PetroXPeriodField:period_cmb_OneShowType {X=0,Y=0,Width=232,Height=100}
+frm_AccountingReport 1280x720/9 end-date: single-line input stays reachable dtp_OneSelected full={X=-29782,Y=-29802,Width=111,Height=23} clip={X=0,Y=0,Width=0,Height=0} native={X=4,Y=38,Width=111,Height=23} parent=PetroXPeriodField:period_cmb_OneShowType {X=0,Y=0,Width=232,Height=100}
+frm_AccountingReport 1280x720/9 end-date: single-line input stays reachable dtp_OneSelected2 full={X=-29786,Y=-29802,Width=200,Height=23} clip={X=0,Y=0,Width=0,Height=0} native={X=0,Y=38,Width=200,Height=23} parent=Slot: {X=0,Y=0,Width=200,Height=100}
+Apply frm_AccountingReport {Width=1280, Height=720}/14
+frm_AccountingReport 1280x720/14 tab=0: lower grid region fills its data area dgv_currency {X=-29976,Y=-29582,Width=1248,Height=317} page={X=-29992,Y=-29969,Width=1280,Height=720}
+frm_AccountingReport 1280x720/14 tab=0: lower grid region fills remaining lower area bottom=-29265 page=-29249
+frm_AccountingReport 1280x720/14 tab=1: complete action is visible pin_cmb_accounts  full={X=-29909,Y=-29827,Width=22,Height=98} clip={X=-29909,Y=-29827,Width=22,Height=16}
+frm_AccountingReport 1280x720/14 tab=1: complete action is visible btn_Confi مطـــــــــابقة full={X=-29911,Y=-29828,Width=196,Height=100} clip={X=-29911,Y=-29828,Width=196,Height=17}
+frm_AccountingReport 1280x720/14 tab=1: complete action is visible button1 تحديث full={X=-29911,Y=-29828,Width=196,Height=100} clip={X=-29911,Y=-29828,Width=196,Height=17}
+frm_AccountingReport 1280x720/14 tab=1: complete action is visible button3 طباعة الكل full={X=-29911,Y=-29828,Width=196,Height=100} clip={X=-29911,Y=-29828,Width=196,Height=17}
+frm_AccountingReport 1280x720/14 tab=1: complete action is visible button4 طباعة المحدد full={X=-29911,Y=-29828,Width=196,Height=100} clip={X=-29911,Y=-29828,Width=196,Height=17}
+frm_AccountingReport 1280x720/14 tab=1: complete action is visible btn_update تعديل المستند full={X=-29911,Y=-29828,Width=196,Height=100} clip={X=-29911,Y=-29828,Width=196,Height=17}
+frm_AccountingReport 1280x720/14 tab=1: complete action is visible button5 خروج full={X=-29911,Y=-29828,Width=196,Height=100} clip={X=-29911,Y=-29828,Width=196,Height=17}
+frm_AccountingReport 1280x720/14 tab=1: lower grid region fills its data area dgv_currency {X=-29976,Y=-29724,Width=1248,Height=459} page={X=-29992,Y=-29969,Width=1280,Height=720}
+frm_AccountingReport 1280x720/14 tab=1: lower grid region fills remaining lower area bottom=-29265 page=-29249
+frm_AccountingReport 1280x720/14 tab=1: single-line input stays reachable cmb_accounts full={X=-29887,Y=-29792,Width=77,Height=27} clip={X=0,Y=0,Width=0,Height=0} native={X=26,Y=36,Width=77,Height=27} parent=PetroXTextField:field_cmb_accounts {X=0,Y=0,Width=200,Height=100}
+frm_AccountingReport 1280x720/14 tab=1: single-line input stays reachable cmb_branch2 full={X=-29913,Y=-29795,Width=200,Height=33} clip={X=0,Y=0,Width=0,Height=0} native={X=0,Y=33,Width=200,Height=33} parent=Slot: {X=0,Y=0,Width=200,Height=100}
+frm_AccountingReport 1280x720/14 tab=1: single-line input stays reachable cmb_OneCurrency full={X=-29913,Y=-29795,Width=200,Height=33} clip={X=0,Y=0,Width=0,Height=0} native={X=0,Y=33,Width=200,Height=33} parent=Slot: {X=0,Y=0,Width=200,Height=100}
+frm_AccountingReport 1280x720/14 tab=1: single-line input stays reachable cmb_doc full={X=-29913,Y=-29795,Width=200,Height=33} clip={X=0,Y=0,Width=0,Height=0} native={X=0,Y=33,Width=200,Height=33} parent=Slot: {X=0,Y=0,Width=200,Height=100}
+frm_AccountingReport 1280x720/14 tab=1: single-line input stays reachable cmb_OneShowType full={X=-29719,Y=-29794,Width=186,Height=31} clip={X=0,Y=0,Width=0,Height=0} native={X=194,Y=34,Width=186,Height=31} parent=PetroXPeriodField:period_cmb_OneShowType {X=0,Y=0,Width=384,Height=100}
+frm_AccountingReport 1280x720/14 tab=1: single-line input stays reachable dtp_OneSelected full={X=-29909,Y=-29794,Width=183,Height=32} clip={X=0,Y=0,Width=0,Height=0} native={X=4,Y=34,Width=183,Height=32} parent=PetroXPeriodField:period_cmb_OneShowType {X=0,Y=0,Width=384,Height=100}
+frm_AccountingReport 1280x720/14 end-date: complete action is visible pin_cmb_accounts  full={X=-29909,Y=-29827,Width=22,Height=98} clip={X=-29909,Y=-29827,Width=22,Height=16}
+frm_AccountingReport 1280x720/14 end-date: complete action is visible btn_Confi مطـــــــــابقة full={X=-29911,Y=-29828,Width=196,Height=100} clip={X=-29911,Y=-29828,Width=196,Height=17}
+frm_AccountingReport 1280x720/14 end-date: complete action is visible button1 تحديث full={X=-29911,Y=-29828,Width=196,Height=100} clip={X=-29911,Y=-29828,Width=196,Height=17}
+frm_AccountingReport 1280x720/14 end-date: complete action is visible button3 طباعة الكل full={X=-29911,Y=-29828,Width=196,Height=100} clip={X=-29911,Y=-29828,Width=196,Height=17}
+frm_AccountingReport 1280x720/14 end-date: complete action is visible button4 طباعة المحدد full={X=-29911,Y=-29828,Width=196,Height=100} clip={X=-29911,Y=-29828,Width=196,Height=17}
+frm_AccountingReport 1280x720/14 end-date: complete action is visible btn_update تعديل المستند full={X=-29911,Y=-29828,Width=196,Height=100} clip={X=-29911,Y=-29828,Width=196,Height=17}
+frm_AccountingReport 1280x720/14 end-date: complete action is visible button5 خروج full={X=-29911,Y=-29828,Width=196,Height=100} clip={X=-29911,Y=-29828,Width=196,Height=17}
+frm_AccountingReport 1280x720/14 end-date: lower grid region fills its data area dgv_currency {X=-29976,Y=-29724,Width=1248,Height=459} page={X=-29992,Y=-29969,Width=1280,Height=720}
+frm_AccountingReport 1280x720/14 end-date: lower grid region fills remaining lower area bottom=-29265 page=-29249
+frm_AccountingReport 1280x720/14 end-date: single-line input stays reachable cmb_accounts full={X=-29887,Y=-29792,Width=77,Height=27} clip={X=0,Y=0,Width=0,Height=0} native={X=26,Y=36,Width=77,Height=27} parent=PetroXTextField:field_cmb_accounts {X=0,Y=0,Width=200,Height=100}
+frm_AccountingReport 1280x720/14 end-date: single-line input stays reachable cmb_branch2 full={X=-29913,Y=-29795,Width=200,Height=33} clip={X=0,Y=0,Width=0,Height=0} native={X=0,Y=33,Width=200,Height=33} parent=Slot: {X=0,Y=0,Width=200,Height=100}
+frm_AccountingReport 1280x720/14 end-date: single-line input stays reachable cmb_OneCurrency full={X=-29913,Y=-29795,Width=200,Height=33} clip={X=0,Y=0,Width=0,Height=0} native={X=0,Y=33,Width=200,Height=33} parent=Slot: {X=0,Y=0,Width=200,Height=100}
+frm_AccountingReport 1280x720/14 end-date: single-line input stays reachable cmb_doc full={X=-29913,Y=-29795,Width=200,Height=33} clip={X=0,Y=0,Width=0,Height=0} native={X=0,Y=33,Width=200,Height=33} parent=Slot: {X=0,Y=0,Width=200,Height=100}
+frm_AccountingReport 1280x720/14 end-date: single-line input stays reachable cmb_OneShowType full={X=-29719,Y=-29794,Width=186,Height=31} clip={X=0,Y=0,Width=0,Height=0} native={X=194,Y=34,Width=186,Height=31} parent=PetroXPeriodField:period_cmb_OneShowType {X=0,Y=0,Width=384,Height=100}
+frm_AccountingReport 1280x720/14 end-date: single-line input stays reachable dtp_OneSelected full={X=-29909,Y=-29794,Width=183,Height=32} clip={X=0,Y=0,Width=0,Height=0} native={X=4,Y=34,Width=183,Height=32} parent=PetroXPeriodField:period_cmb_OneShowType {X=0,Y=0,Width=384,Height=100}
+frm_AccountingReport 1280x720/14 end-date: single-line input stays reachable dtp_OneSelected2 full={X=-29913,Y=-29794,Width=200,Height=32} clip={X=0,Y=0,Width=0,Height=0} native={X=0,Y=34,Width=200,Height=32} parent=Slot: {X=0,Y=0,Width=200,Height=100}
+Apply frm_AccountingReport {Width=1280, Height=720}/7
+frm_AccountingReport 1280x720/7 tab=0: lower grid region fills its data area dgv_currency {X=-29976,Y=-29597,Width=1248,Height=332} page={X=-29992,Y=-29969,Width=1280,Height=720}
+frm_AccountingReport 1280x720/7 tab=0: lower grid region fills remaining lower area bottom=-29265 page=-29249
+frm_AccountingReport 1280x720/7 tab=1: complete action is visible pin_cmb_accounts  full={X=-29782,Y=-29842,Width=22,Height=98} clip={X=-29782,Y=-29842,Width=22,Height=16}
+frm_AccountingReport 1280x720/7 tab=1: complete action is visible btn_Confi مطـــــــــابقة full={X=-29784,Y=-29843,Width=196,Height=100} clip={X=-29784,Y=-29843,Width=196,Height=17}
+frm_AccountingReport 1280x720/7 tab=1: complete action is visible button1 تحديث full={X=-29784,Y=-29843,Width=196,Height=100} clip={X=-29784,Y=-29843,Width=196,Height=17}
+frm_AccountingReport 1280x720/7 tab=1: complete action is visible button3 طباعة الكل full={X=-29784,Y=-29843,Width=196,Height=100} clip={X=-29784,Y=-29843,Width=196,Height=17}
+frm_AccountingReport 1280x720/7 tab=1: complete action is visible button4 طباعة المحدد full={X=-29784,Y=-29843,Width=196,Height=100} clip={X=-29784,Y=-29843,Width=196,Height=17}
+frm_AccountingReport 1280x720/7 tab=1: complete action is visible btn_update تعديل المستند full={X=-29784,Y=-29843,Width=196,Height=100} clip={X=-29784,Y=-29843,Width=196,Height=17}
+frm_AccountingReport 1280x720/7 tab=1: complete action is visible button5 خروج full={X=-29784,Y=-29843,Width=196,Height=100} clip={X=-29784,Y=-29843,Width=196,Height=17}
+frm_AccountingReport 1280x720/7 tab=1: lower grid region fills its data area dgv_currency {X=-29976,Y=-29739,Width=1248,Height=474} page={X=-29992,Y=-29969,Width=1280,Height=720}
+frm_AccountingReport 1280x720/7 tab=1: lower grid region fills remaining lower area bottom=-29265 page=-29249
+frm_AccountingReport 1280x720/7 tab=1: single-line input stays reachable cmb_accounts full={X=-29760,Y=-29801,Width=123,Height=15} clip={X=0,Y=0,Width=0,Height=0} native={X=26,Y=42,Width=123,Height=15} parent=PetroXTextField:field_cmb_accounts {X=0,Y=0,Width=200,Height=100}
+frm_AccountingReport 1280x720/7 tab=1: single-line input stays reachable cmb_branch2 full={X=-29786,Y=-29804,Width=200,Height=21} clip={X=0,Y=0,Width=0,Height=0} native={X=0,Y=39,Width=200,Height=21} parent=Slot: {X=0,Y=0,Width=200,Height=100}
+frm_AccountingReport 1280x720/7 tab=1: single-line input stays reachable cmb_OneCurrency full={X=-29786,Y=-29804,Width=200,Height=21} clip={X=0,Y=0,Width=0,Height=0} native={X=0,Y=39,Width=200,Height=21} parent=Slot: {X=0,Y=0,Width=200,Height=100}
+frm_AccountingReport 1280x720/7 tab=1: single-line input stays reachable cmb_doc full={X=-29786,Y=-29804,Width=200,Height=21} clip={X=0,Y=0,Width=0,Height=0} native={X=0,Y=39,Width=200,Height=21} parent=Slot: {X=0,Y=0,Width=200,Height=100}
+frm_AccountingReport 1280x720/7 tab=1: single-line input stays reachable cmb_OneShowType full={X=-29664,Y=-29803,Width=106,Height=19} clip={X=0,Y=0,Width=0,Height=0} native={X=122,Y=40,Width=106,Height=19} parent=PetroXPeriodField:period_cmb_OneShowType {X=0,Y=0,Width=232,Height=100}
+frm_AccountingReport 1280x720/7 tab=1: single-line input stays reachable dtp_OneSelected full={X=-29782,Y=-29803,Width=111,Height=20} clip={X=0,Y=0,Width=0,Height=0} native={X=4,Y=40,Width=111,Height=20} parent=PetroXPeriodField:period_cmb_OneShowType {X=0,Y=0,Width=232,Height=100}
+frm_AccountingReport 1280x720/7 end-date: complete action is visible pin_cmb_accounts  full={X=-29782,Y=-29842,Width=22,Height=98} clip={X=-29782,Y=-29842,Width=22,Height=16}
+frm_AccountingReport 1280x720/7 end-date: complete action is visible btn_Confi مطـــــــــابقة full={X=-29784,Y=-29843,Width=196,Height=100} clip={X=-29784,Y=-29843,Width=196,Height=17}
+frm_AccountingReport 1280x720/7 end-date: complete action is visible button1 تحديث full={X=-29784,Y=-29843,Width=196,Height=100} clip={X=-29784,Y=-29843,Width=196,Height=17}
+frm_AccountingReport 1280x720/7 end-date: complete action is visible button3 طباعة الكل full={X=-29784,Y=-29843,Width=196,Height=100} clip={X=-29784,Y=-29843,Width=196,Height=17}
+frm_AccountingReport 1280x720/7 end-date: complete action is visible button4 طباعة المحدد full={X=-29784,Y=-29843,Width=196,Height=100} clip={X=-29784,Y=-29843,Width=196,Height=17}
+frm_AccountingReport 1280x720/7 end-date: complete action is visible btn_update تعديل المستند full={X=-29784,Y=-29843,Width=196,Height=100} clip={X=-29784,Y=-29843,Width=196,Height=17}
+frm_AccountingReport 1280x720/7 end-date: complete action is visible button5 خروج full={X=-29784,Y=-29843,Width=196,Height=100} clip={X=-29784,Y=-29843,Width=196,Height=17}
+frm_AccountingReport 1280x720/7 end-date: lower grid region fills its data area dgv_currency {X=-29976,Y=-29739,Width=1248,Height=474} page={X=-29992,Y=-29969,Width=1280,Height=720}
+frm_AccountingReport 1280x720/7 end-date: lower grid region fills remaining lower area bottom=-29265 page=-29249
+frm_AccountingReport 1280x720/7 end-date: single-line input stays reachable cmb_accounts full={X=-29760,Y=-29801,Width=123,Height=15} clip={X=0,Y=0,Width=0,Height=0} native={X=26,Y=42,Width=123,Height=15} parent=PetroXTextField:field_cmb_accounts {X=0,Y=0,Width=200,Height=100}
+frm_AccountingReport 1280x720/7 end-date: single-line input stays reachable cmb_branch2 full={X=-29786,Y=-29804,Width=200,Height=21} clip={X=0,Y=0,Width=0,Height=0} native={X=0,Y=39,Width=200,Height=21} parent=Slot: {X=0,Y=0,Width=200,Height=100}
+frm_AccountingReport 1280x720/7 end-date: single-line input stays reachable cmb_OneCurrency full={X=-29786,Y=-29804,Width=200,Height=21} clip={X=0,Y=0,Width=0,Height=0} native={X=0,Y=39,Width=200,Height=21} parent=Slot: {X=0,Y=0,Width=200,Height=100}
+frm_AccountingReport 1280x720/7 end-date: single-line input stays reachable cmb_doc full={X=-29786,Y=-29804,Width=200,Height=21} clip={X=0,Y=0,Width=0,Height=0} native={X=0,Y=39,Width=200,Height=21} parent=Slot: {X=0,Y=0,Width=200,Height=100}
+frm_AccountingReport 1280x720/7 end-date: single-line input stays reachable cmb_OneShowType full={X=-29664,Y=-29803,Width=106,Height=19} clip={X=0,Y=0,Width=0,Height=0} native={X=122,Y=40,Width=106,Height=19} parent=PetroXPeriodField:period_cmb_OneShowType {X=0,Y=0,Width=232,Height=100}
+frm_AccountingReport 1280x720/7 end-date: single-line input stays reachable dtp_OneSelected full={X=-29782,Y=-29803,Width=111,Height=20} clip={X=0,Y=0,Width=0,Height=0} native={X=4,Y=40,Width=111,Height=20} parent=PetroXPeriodField:period_cmb_OneShowType {X=0,Y=0,Width=232,Height=100}
+frm_AccountingReport 1280x720/7 end-date: single-line input stays reachable dtp_OneSelected2 full={X=-29786,Y=-29803,Width=200,Height=20} clip={X=0,Y=0,Width=0,Height=0} native={X=0,Y=40,Width=200,Height=20} parent=Slot: {X=0,Y=0,Width=200,Height=100}
+Apply frm_AccountingReport {Width=1280, Height=720}/9
+frm_AccountingReport 1280x720/9 tab=0: lower grid region fills its data area dgv_currency {X=-29976,Y=-29594,Width=1248,Height=329} page={X=-29992,Y=-29969,Width=1280,Height=720}
+frm_AccountingReport 1280x720/9 tab=0: lower grid region fills remaining lower area bottom=-29265 page=-29249
+frm_AccountingReport 1280x720/9 tab=1: complete action is visible pin_cmb_accounts  full={X=-29782,Y=-29839,Width=22,Height=98} clip={X=-29782,Y=-29839,Width=22,Height=16}
+frm_AccountingReport 1280x720/9 tab=1: complete action is visible btn_Confi مطـــــــــابقة full={X=-29784,Y=-29840,Width=196,Height=100} clip={X=-29784,Y=-29840,Width=196,Height=17}
+frm_AccountingReport 1280x720/9 tab=1: complete action is visible button1 تحديث full={X=-29784,Y=-29840,Width=196,Height=100} clip={X=-29784,Y=-29840,Width=196,Height=17}
+frm_AccountingReport 1280x720/9 tab=1: complete action is visible button3 طباعة الكل full={X=-29784,Y=-29840,Width=196,Height=100} clip={X=-29784,Y=-29840,Width=196,Height=17}
+frm_AccountingReport 1280x720/9 tab=1: complete action is visible button4 طباعة المحدد full={X=-29784,Y=-29840,Width=196,Height=100} clip={X=-29784,Y=-29840,Width=196,Height=17}
+frm_AccountingReport 1280x720/9 tab=1: complete action is visible btn_update تعديل المستند full={X=-29784,Y=-29840,Width=196,Height=100} clip={X=-29784,Y=-29840,Width=196,Height=17}
+frm_AccountingReport 1280x720/9 tab=1: complete action is visible button5 خروج full={X=-29784,Y=-29840,Width=196,Height=100} clip={X=-29784,Y=-29840,Width=196,Height=17}
+frm_AccountingReport 1280x720/9 tab=1: lower grid region fills its data area dgv_currency {X=-29976,Y=-29736,Width=1248,Height=471} page={X=-29992,Y=-29969,Width=1280,Height=720}
+frm_AccountingReport 1280x720/9 tab=1: lower grid region fills remaining lower area bottom=-29265 page=-29249
+frm_AccountingReport 1280x720/9 tab=1: single-line input stays reachable cmb_accounts full={X=-29760,Y=-29799,Width=110,Height=18} clip={X=0,Y=0,Width=0,Height=0} native={X=26,Y=41,Width=110,Height=18} parent=PetroXTextField:field_cmb_accounts {X=0,Y=0,Width=200,Height=100}
+frm_AccountingReport 1280x720/9 tab=1: single-line input stays reachable cmb_branch2 full={X=-29786,Y=-29802,Width=200,Height=24} clip={X=0,Y=0,Width=0,Height=0} native={X=0,Y=38,Width=200,Height=24} parent=Slot: {X=0,Y=0,Width=200,Height=100}
+frm_AccountingReport 1280x720/9 tab=1: single-line input stays reachable cmb_OneCurrency full={X=-29786,Y=-29802,Width=200,Height=24} clip={X=0,Y=0,Width=0,Height=0} native={X=0,Y=38,Width=200,Height=24} parent=Slot: {X=0,Y=0,Width=200,Height=100}
+frm_AccountingReport 1280x720/9 tab=1: single-line input stays reachable cmb_doc full={X=-29786,Y=-29802,Width=200,Height=24} clip={X=0,Y=0,Width=0,Height=0} native={X=0,Y=38,Width=200,Height=24} parent=Slot: {X=0,Y=0,Width=200,Height=100}
+frm_AccountingReport 1280x720/9 tab=1: single-line input stays reachable cmb_OneShowType full={X=-29664,Y=-29801,Width=106,Height=22} clip={X=0,Y=0,Width=0,Height=0} native={X=122,Y=39,Width=106,Height=22} parent=PetroXPeriodField:period_cmb_OneShowType {X=0,Y=0,Width=232,Height=100}
+frm_AccountingReport 1280x720/9 tab=1: single-line input stays reachable dtp_OneSelected full={X=-29782,Y=-29802,Width=111,Height=23} clip={X=0,Y=0,Width=0,Height=0} native={X=4,Y=38,Width=111,Height=23} parent=PetroXPeriodField:period_cmb_OneShowType {X=0,Y=0,Width=232,Height=100}
+frm_AccountingReport 1280x720/9 end-date: complete action is visible pin_cmb_accounts  full={X=-29782,Y=-29839,Width=22,Height=98} clip={X=-29782,Y=-29839,Width=22,Height=16}
+frm_AccountingReport 1280x720/9 end-date: complete action is visible btn_Confi مطـــــــــابقة full={X=-29784,Y=-29840,Width=196,Height=100} clip={X=-29784,Y=-29840,Width=196,Height=17}
+frm_AccountingReport 1280x720/9 end-date: complete action is visible button1 تحديث full={X=-29784,Y=-29840,Width=196,Height=100} clip={X=-29784,Y=-29840,Width=196,Height=17}
+frm_AccountingReport 1280x720/9 end-date: complete action is visible button3 طباعة الكل full={X=-29784,Y=-29840,Width=196,Height=100} clip={X=-29784,Y=-29840,Width=196,Height=17}
+frm_AccountingReport 1280x720/9 end-date: complete action is visible button4 طباعة المحدد full={X=-29784,Y=-29840,Width=196,Height=100} clip={X=-29784,Y=-29840,Width=196,Height=17}
+frm_AccountingReport 1280x720/9 end-date: complete action is visible btn_update تعديل المستند full={X=-29784,Y=-29840,Width=196,Height=100} clip={X=-29784,Y=-29840,Width=196,Height=17}
+frm_AccountingReport 1280x720/9 end-date: complete action is visible button5 خروج full={X=-29784,Y=-29840,Width=196,Height=100} clip={X=-29784,Y=-29840,Width=196,Height=17}
+frm_AccountingReport 1280x720/9 end-date: lower grid region fills its data area dgv_currency {X=-29976,Y=-29736,Width=1248,Height=471} page={X=-29992,Y=-29969,Width=1280,Height=720}
+frm_AccountingReport 1280x720/9 end-date: lower grid region fills remaining lower area bottom=-29265 page=-29249
+frm_AccountingReport 1280x720/9 end-date: single-line input stays reachable cmb_accounts full={X=-29760,Y=-29799,Width=110,Height=18} clip={X=0,Y=0,Width=0,Height=0} native={X=26,Y=41,Width=110,Height=18} parent=PetroXTextField:field_cmb_accounts {X=0,Y=0,Width=200,Height=100}
+frm_AccountingReport 1280x720/9 end-date: single-line input stays reachable cmb_branch2 full={X=-29786,Y=-29802,Width=200,Height=24} clip={X=0,Y=0,Width=0,Height=0} native={X=0,Y=38,Width=200,Height=24} parent=Slot: {X=0,Y=0,Width=200,Height=100}
+frm_AccountingReport 1280x720/9 end-date: single-line input stays reachable cmb_OneCurrency full={X=-29786,Y=-29802,Width=200,Height=24} clip={X=0,Y=0,Width=0,Height=0} native={X=0,Y=38,Width=200,Height=24} parent=Slot: {X=0,Y=0,Width=200,Height=100}
+frm_AccountingReport 1280x720/9 end-date: single-line input stays reachable cmb_doc full={X=-29786,Y=-29802,Width=200,Height=24} clip={X=0,Y=0,Width=0,Height=0} native={X=0,Y=38,Width=200,Height=24} parent=Slot: {X=0,Y=0,Width=200,Height=100}
+frm_AccountingReport 1280x720/9 end-date: single-line input stays reachable cmb_OneShowType full={X=-29664,Y=-29801,Width=106,Height=22} clip={X=0,Y=0,Width=0,Height=0} native={X=122,Y=39,Width=106,Height=22} parent=PetroXPeriodField:period_cmb_OneShowType {X=0,Y=0,Width=232,Height=100}
+frm_AccountingReport 1280x720/9 end-date: single-line input stays reachable dtp_OneSelected full={X=-29782,Y=-29802,Width=111,Height=23} clip={X=0,Y=0,Width=0,Height=0} native={X=4,Y=38,Width=111,Height=23} parent=PetroXPeriodField:period_cmb_OneShowType {X=0,Y=0,Width=232,Height=100}
+frm_AccountingReport 1280x720/9 end-date: single-line input stays reachable dtp_OneSelected2 full={X=-29786,Y=-29802,Width=200,Height=23} clip={X=0,Y=0,Width=0,Height=0} native={X=0,Y=38,Width=200,Height=23} parent=Slot: {X=0,Y=0,Width=200,Height=100}
+Run dataAcess.forms.frmAccountsReports {Width=1280, Height=720}
+Constructed dataAcess.forms.frmAccountsReports
+Removed lifecycle callbacks frmAccountsReports keys=7 handlers=2
+Shown dataAcess.forms.frmAccountsReports
+Apply dataAcess.forms.frmAccountsReports {Width=1280, Height=720}/9
+dataAcess.forms.frmAccountsReports 1280x720/9 tab=0: full-height account tree fills the left region
+dataAcess.forms.frmAccountsReports 1280x720/9 tab=0: lower grid region fills its data area dgv {X=-29975,Y=-29650,Width=1248,Height=392} page={X=-29991,Y=-29962,Width=1280,Height=720}
+dataAcess.forms.frmAccountsReports 1280x720/9 tab=0: lower grid region fills remaining lower area bottom=-29258 page=-29242
+dataAcess.forms.frmAccountsReports 1280x720/9 tab=1: full-height account tree fills the left region
+dataAcess.forms.frmAccountsReports 1280x720/9 tab=1: lower grid region fills its data area dgv {X=-29975,Y=-29641,Width=1248,Height=383} page={X=-29991,Y=-29962,Width=1280,Height=720}
+dataAcess.forms.frmAccountsReports 1280x720/9 tab=1: lower grid region fills remaining lower area bottom=-29258 page=-29242
+dataAcess.forms.frmAccountsReports 1280x720/9 end-date: full-height account tree fills the left region
+dataAcess.forms.frmAccountsReports 1280x720/9 end-date: lower grid region fills its data area dgv {X=-29975,Y=-29641,Width=1248,Height=383} page={X=-29991,Y=-29962,Width=1280,Height=720}
+dataAcess.forms.frmAccountsReports 1280x720/9 end-date: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Apply dataAcess.forms.frmAccountsReports {Width=1280, Height=720}/14
+dataAcess.forms.frmAccountsReports 1280x720/14 tab=0: full-height account tree fills the left region
+dataAcess.forms.frmAccountsReports 1280x720/14 tab=0: lower grid region fills its data area dgv {X=-29975,Y=-29603,Width=1248,Height=345} page={X=-29991,Y=-29962,Width=1280,Height=720}
+dataAcess.forms.frmAccountsReports 1280x720/14 tab=0: lower grid region fills remaining lower area bottom=-29258 page=-29242
+dataAcess.forms.frmAccountsReports 1280x720/14 tab=1: full-height account tree fills the left region
+dataAcess.forms.frmAccountsReports 1280x720/14 tab=1: lower grid region fills its data area dgv {X=-29975,Y=-29560,Width=1248,Height=302} page={X=-29991,Y=-29962,Width=1280,Height=720}
+dataAcess.forms.frmAccountsReports 1280x720/14 tab=1: lower grid region fills remaining lower area bottom=-29258 page=-29242
+dataAcess.forms.frmAccountsReports 1280x720/14 end-date: full-height account tree fills the left region
+dataAcess.forms.frmAccountsReports 1280x720/14 end-date: lower grid region fills its data area dgv {X=-29975,Y=-29560,Width=1248,Height=302} page={X=-29991,Y=-29962,Width=1280,Height=720}
+dataAcess.forms.frmAccountsReports 1280x720/14 end-date: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Apply dataAcess.forms.frmAccountsReports {Width=1280, Height=720}/7
+dataAcess.forms.frmAccountsReports 1280x720/7 tab=0: full-height account tree fills the left region
+dataAcess.forms.frmAccountsReports 1280x720/7 tab=0: lower grid region fills its data area dgv {X=-29975,Y=-29652,Width=1248,Height=394} page={X=-29991,Y=-29962,Width=1280,Height=720}
+dataAcess.forms.frmAccountsReports 1280x720/7 tab=0: lower grid region fills remaining lower area bottom=-29258 page=-29242
+dataAcess.forms.frmAccountsReports 1280x720/7 tab=1: full-height account tree fills the left region
+dataAcess.forms.frmAccountsReports 1280x720/7 tab=1: lower grid region fills its data area dgv {X=-29975,Y=-29645,Width=1248,Height=387} page={X=-29991,Y=-29962,Width=1280,Height=720}
+dataAcess.forms.frmAccountsReports 1280x720/7 tab=1: lower grid region fills remaining lower area bottom=-29258 page=-29242
+dataAcess.forms.frmAccountsReports 1280x720/7 end-date: full-height account tree fills the left region
+dataAcess.forms.frmAccountsReports 1280x720/7 end-date: lower grid region fills its data area dgv {X=-29975,Y=-29645,Width=1248,Height=387} page={X=-29991,Y=-29962,Width=1280,Height=720}
+dataAcess.forms.frmAccountsReports 1280x720/7 end-date: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Apply dataAcess.forms.frmAccountsReports {Width=1280, Height=720}/9
+dataAcess.forms.frmAccountsReports 1280x720/9 tab=0: full-height account tree fills the left region
+dataAcess.forms.frmAccountsReports 1280x720/9 tab=0: lower grid region fills its data area dgv {X=-29975,Y=-29650,Width=1248,Height=392} page={X=-29991,Y=-29962,Width=1280,Height=720}
+dataAcess.forms.frmAccountsReports 1280x720/9 tab=0: lower grid region fills remaining lower area bottom=-29258 page=-29242
+dataAcess.forms.frmAccountsReports 1280x720/9 tab=1: full-height account tree fills the left region
+dataAcess.forms.frmAccountsReports 1280x720/9 tab=1: lower grid region fills its data area dgv {X=-29975,Y=-29641,Width=1248,Height=383} page={X=-29991,Y=-29962,Width=1280,Height=720}
+dataAcess.forms.frmAccountsReports 1280x720/9 tab=1: lower grid region fills remaining lower area bottom=-29258 page=-29242
+dataAcess.forms.frmAccountsReports 1280x720/9 end-date: full-height account tree fills the left region
+dataAcess.forms.frmAccountsReports 1280x720/9 end-date: lower grid region fills its data area dgv {X=-29975,Y=-29641,Width=1248,Height=383} page={X=-29991,Y=-29962,Width=1280,Height=720}
+dataAcess.forms.frmAccountsReports 1280x720/9 end-date: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Run frm_TanksSetup {Width=1280, Height=720}
+Constructed frm_TanksSetup
+Removed lifecycle callbacks frm_TanksSetup keys=7 handlers=0
+Shown frm_TanksSetup
+Apply frm_TanksSetup {Width=1280, Height=720}/9
+frm_TanksSetup 1280x720/9: lower grid region fills its data area gridTanks {X=-29975,Y=-29713,Width=1248,Height=455} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_TanksSetup 1280x720/9: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Apply frm_TanksSetup {Width=1280, Height=720}/14
+frm_TanksSetup 1280x720/14: lower grid region fills its data area gridTanks {X=-29975,Y=-29689,Width=1248,Height=431} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_TanksSetup 1280x720/14: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Apply frm_TanksSetup {Width=1280, Height=720}/7
+frm_TanksSetup 1280x720/7: lower grid region fills its data area gridTanks {X=-29975,Y=-29716,Width=1248,Height=458} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_TanksSetup 1280x720/7: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Apply frm_TanksSetup {Width=1280, Height=720}/9
+frm_TanksSetup 1280x720/9: lower grid region fills its data area gridTanks {X=-29975,Y=-29713,Width=1248,Height=455} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_TanksSetup 1280x720/9: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Run frm_TankQuantityReport {Width=1280, Height=720}
+Constructed frm_TankQuantityReport
+Removed lifecycle callbacks frm_TankQuantityReport keys=7 handlers=0
+Shown frm_TankQuantityReport
+Apply frm_TankQuantityReport {Width=1280, Height=720}/9
+frm_TankQuantityReport 1280x720/9: lower grid region fills its data area gridReport {X=-29975,Y=-29716,Width=1248,Height=458} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_TankQuantityReport 1280x720/9: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Apply frm_TankQuantityReport {Width=1280, Height=720}/14
+frm_TankQuantityReport 1280x720/14: lower grid region fills its data area gridReport {X=-29975,Y=-29636,Width=1248,Height=378} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_TankQuantityReport 1280x720/14: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Apply frm_TankQuantityReport {Width=1280, Height=720}/7
+frm_TankQuantityReport 1280x720/7: lower grid region fills its data area gridReport {X=-29975,Y=-29722,Width=1248,Height=464} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_TankQuantityReport 1280x720/7: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Apply frm_TankQuantityReport {Width=1280, Height=720}/9
+frm_TankQuantityReport 1280x720/9: lower grid region fills its data area gridReport {X=-29975,Y=-29716,Width=1248,Height=458} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_TankQuantityReport 1280x720/9: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Run frm_TankTransfer {Width=1280, Height=720}
+Constructed frm_TankTransfer
+Removed lifecycle callbacks frm_TankTransfer keys=7 handlers=0
+Shown frm_TankTransfer
+Apply frm_TankTransfer {Width=1280, Height=720}/9
+frm_TankTransfer 1280x720/9: lower grid region fills its data area gridTransfers {X=-29975,Y=-29719,Width=1248,Height=461} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_TankTransfer 1280x720/9: lower grid region fills remaining lower area bottom=-29258 page=-29242
+frm_TankTransfer 1280x720/9: growing details preserve quantity geometry
+Apply frm_TankTransfer {Width=1280, Height=720}/14
+frm_TankTransfer 1280x720/14: lower grid region fills its data area gridTransfers {X=-29975,Y=-29674,Width=1248,Height=416} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_TankTransfer 1280x720/14: lower grid region fills remaining lower area bottom=-29258 page=-29242
+frm_TankTransfer 1280x720/14: growing details preserve quantity geometry
+Apply frm_TankTransfer {Width=1280, Height=720}/7
+frm_TankTransfer 1280x720/7: lower grid region fills its data area gridTransfers {X=-29975,Y=-29722,Width=1248,Height=464} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_TankTransfer 1280x720/7: lower grid region fills remaining lower area bottom=-29258 page=-29242
+frm_TankTransfer 1280x720/7: growing details preserve quantity geometry
+Apply frm_TankTransfer {Width=1280, Height=720}/9
+frm_TankTransfer 1280x720/9: lower grid region fills its data area gridTransfers {X=-29975,Y=-29719,Width=1248,Height=461} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_TankTransfer 1280x720/9: lower grid region fills remaining lower area bottom=-29258 page=-29242
+frm_TankTransfer 1280x720/9: growing details preserve quantity geometry
+Run frm_TankConsumptionStart {Width=1280, Height=720}
+Constructed frm_TankConsumptionStart
+Removed lifecycle callbacks frm_TankConsumptionStart keys=7 handlers=0
+Shown frm_TankConsumptionStart
+Apply frm_TankConsumptionStart {Width=1280, Height=720}/9
+frm_TankConsumptionStart 1280x720/9: lower grid region fills its data area gridPumps {X=-29975,Y=-29707,Width=1248,Height=449} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_TankConsumptionStart 1280x720/9: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Apply frm_TankConsumptionStart {Width=1280, Height=720}/14
+frm_TankConsumptionStart 1280x720/14: lower grid region fills its data area gridPumps {X=-29975,Y=-29644,Width=1248,Height=386} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_TankConsumptionStart 1280x720/14: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Apply frm_TankConsumptionStart {Width=1280, Height=720}/7
+frm_TankConsumptionStart 1280x720/7: lower grid region fills its data area gridPumps {X=-29975,Y=-29707,Width=1248,Height=449} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_TankConsumptionStart 1280x720/7: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Apply frm_TankConsumptionStart {Width=1280, Height=720}/9
+frm_TankConsumptionStart 1280x720/9: lower grid region fills its data area gridPumps {X=-29975,Y=-29707,Width=1248,Height=449} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_TankConsumptionStart 1280x720/9: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Run frm_TankConsumptionHistory {Width=1280, Height=720}
+Constructed frm_TankConsumptionHistory
+Removed lifecycle callbacks frm_TankConsumptionHistory keys=7 handlers=0
+Shown frm_TankConsumptionHistory
+Apply frm_TankConsumptionHistory {Width=1280, Height=720}/9
+frm_TankConsumptionHistory 1280x720/9: lower grid region fills its data area gridHistory {X=-29975,Y=-29689,Width=1248,Height=431} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_TankConsumptionHistory 1280x720/9: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Apply frm_TankConsumptionHistory {Width=1280, Height=720}/14
+frm_TankConsumptionHistory 1280x720/14: lower grid region fills its data area gridHistory {X=-29975,Y=-29567,Width=1248,Height=309} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_TankConsumptionHistory 1280x720/14: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Apply frm_TankConsumptionHistory {Width=1280, Height=720}/7
+frm_TankConsumptionHistory 1280x720/7: lower grid region fills its data area gridHistory {X=-29975,Y=-29692,Width=1248,Height=434} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_TankConsumptionHistory 1280x720/7: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Apply frm_TankConsumptionHistory {Width=1280, Height=720}/9
+frm_TankConsumptionHistory 1280x720/9: lower grid region fills its data area gridHistory {X=-29975,Y=-29689,Width=1248,Height=431} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_TankConsumptionHistory 1280x720/9: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Run frm_BasicSystemSettings {Width=1280, Height=720}
+Constructed frm_BasicSystemSettings
+Removed lifecycle callbacks frm_BasicSystemSettings keys=7 handlers=1
+Shown frm_BasicSystemSettings
+Apply frm_BasicSystemSettings {Width=1280, Height=720}/9
+Apply frm_BasicSystemSettings {Width=1280, Height=720}/14
+Apply frm_BasicSystemSettings {Width=1280, Height=720}/7
+Apply frm_BasicSystemSettings {Width=1280, Height=720}/9
+Run frm_AccountNotifications {Width=1280, Height=720}
+Constructed frm_AccountNotifications
+Removed lifecycle callbacks frm_AccountNotifications keys=7 handlers=0
+Shown frm_AccountNotifications
+Apply frm_AccountNotifications {Width=1280, Height=720}/9
+frm_AccountNotifications 1280x720/9: complete action is visible btnClose إغلاق full={X=-29116,Y=-29398,Width=148,Height=42} clip={X=-29116,Y=-29398,Width=148,Height=28}
+frm_AccountNotifications 1280x720/9: complete action is visible btnRefresh تحديث full={X=-29281,Y=-29398,Width=156,Height=42} clip={X=-29281,Y=-29398,Width=156,Height=28}
+frm_AccountNotifications 1280x720/9: complete action is visible btnDelete حذف full={X=-29437,Y=-29398,Width=147,Height=42} clip={X=-29437,Y=-29398,Width=147,Height=28}
+frm_AccountNotifications 1280x720/9: complete action is visible btnEdit تعديل full={X=-29598,Y=-29398,Width=152,Height=42} clip={X=-29598,Y=-29398,Width=152,Height=28}
+frm_AccountNotifications 1280x720/9: complete action is visible btnSave حفظ full={X=-29752,Y=-29398,Width=145,Height=42} clip={X=-29752,Y=-29398,Width=145,Height=28}
+frm_AccountNotifications 1280x720/9: lower grid region fills its data area gridNotifications {X=-29975,Y=-29346,Width=1248,Height=88} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_AccountNotifications 1280x720/9: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Apply frm_AccountNotifications {Width=1280, Height=720}/14
+frm_AccountNotifications 1280x720/14: complete action is visible chkBalance إرسال رصيد الحساب full={X=-29070,Y=-29389,Width=240,Height=38} clip={X=-29070,Y=-29389,Width=240,Height=19}
+frm_AccountNotifications 1280x720/14: complete action is visible btnClose إغلاق full={X=-29034,Y=-29348,Width=202,Height=42} clip={X=0,Y=0,Width=0,Height=0}
+frm_AccountNotifications 1280x720/14: complete action is visible btnRefresh تحديث full={X=-29257,Y=-29348,Width=214,Height=42} clip={X=0,Y=0,Width=0,Height=0}
+frm_AccountNotifications 1280x720/14: complete action is visible btnDelete حذف full={X=-29466,Y=-29348,Width=200,Height=42} clip={X=0,Y=0,Width=0,Height=0}
+frm_AccountNotifications 1280x720/14: complete action is visible btnEdit تعديل full={X=-29683,Y=-29348,Width=208,Height=42} clip={X=0,Y=0,Width=0,Height=0}
+frm_AccountNotifications 1280x720/14: complete action is visible btnSave حفظ full={X=-29888,Y=-29348,Width=196,Height=42} clip={X=0,Y=0,Width=0,Height=0}
+frm_AccountNotifications 1280x720/14: lower grid region fills its data area gridNotifications {X=-29975,Y=-29346,Width=1248,Height=88} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_AccountNotifications 1280x720/14: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Apply frm_AccountNotifications {Width=1280, Height=720}/7
+frm_AccountNotifications 1280x720/7: complete action is visible btnClose إغلاق full={X=-29156,Y=-29370,Width=122,Height=42} clip={X=-29156,Y=-29370,Width=122,Height=0}
+frm_AccountNotifications 1280x720/7: complete action is visible btnRefresh تحديث full={X=-29293,Y=-29370,Width=128,Height=42} clip={X=-29293,Y=-29370,Width=128,Height=0}
+frm_AccountNotifications 1280x720/7: complete action is visible btnDelete حذف full={X=-29423,Y=-29370,Width=121,Height=42} clip={X=-29423,Y=-29370,Width=121,Height=0}
+frm_AccountNotifications 1280x720/7: complete action is visible btnEdit تعديل full={X=-29557,Y=-29370,Width=125,Height=42} clip={X=-29557,Y=-29370,Width=125,Height=0}
+frm_AccountNotifications 1280x720/7: complete action is visible btnSave حفظ full={X=-29685,Y=-29370,Width=119,Height=42} clip={X=-29685,Y=-29370,Width=119,Height=0}
+frm_AccountNotifications 1280x720/7: lower grid region fills its data area gridNotifications {X=-29975,Y=-29346,Width=1248,Height=88} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_AccountNotifications 1280x720/7: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Apply frm_AccountNotifications {Width=1280, Height=720}/9
+frm_AccountNotifications 1280x720/9: complete action is visible btnClose إغلاق full={X=-29116,Y=-29398,Width=148,Height=42} clip={X=-29116,Y=-29398,Width=148,Height=28}
+frm_AccountNotifications 1280x720/9: complete action is visible btnRefresh تحديث full={X=-29281,Y=-29398,Width=156,Height=42} clip={X=-29281,Y=-29398,Width=156,Height=28}
+frm_AccountNotifications 1280x720/9: complete action is visible btnDelete حذف full={X=-29437,Y=-29398,Width=147,Height=42} clip={X=-29437,Y=-29398,Width=147,Height=28}
+frm_AccountNotifications 1280x720/9: complete action is visible btnEdit تعديل full={X=-29598,Y=-29398,Width=152,Height=42} clip={X=-29598,Y=-29398,Width=152,Height=28}
+frm_AccountNotifications 1280x720/9: complete action is visible btnSave حفظ full={X=-29752,Y=-29398,Width=145,Height=42} clip={X=-29752,Y=-29398,Width=145,Height=28}
+frm_AccountNotifications 1280x720/9: lower grid region fills its data area gridNotifications {X=-29975,Y=-29346,Width=1248,Height=88} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_AccountNotifications 1280x720/9: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Run frm_DashboardItems {Width=1280, Height=720}
+Constructed frm_DashboardItems
+Removed lifecycle callbacks frm_DashboardItems keys=7 handlers=1
+Shown frm_DashboardItems
+Apply frm_DashboardItems {Width=1280, Height=720}/9
+frm_DashboardItems 1280x720/9: lower grid region fills its data area dgvItems {X=-29975,Y=-29614,Width=1248,Height=356} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_DashboardItems 1280x720/9: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Apply frm_DashboardItems {Width=1280, Height=720}/14
+frm_DashboardItems 1280x720/14: lower grid region fills its data area dgvItems {X=-29975,Y=-29513,Width=1248,Height=255} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_DashboardItems 1280x720/14: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Apply frm_DashboardItems {Width=1280, Height=720}/7
+frm_DashboardItems 1280x720/7: lower grid region fills its data area dgvItems {X=-29975,Y=-29645,Width=1248,Height=387} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_DashboardItems 1280x720/7: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Apply frm_DashboardItems {Width=1280, Height=720}/9
+frm_DashboardItems 1280x720/9: lower grid region fills its data area dgvItems {X=-29975,Y=-29618,Width=1248,Height=360} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_DashboardItems 1280x720/9: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Run frm_DashboardPermissions {Width=1280, Height=720}
+Constructed frm_DashboardPermissions
+Removed lifecycle callbacks frm_DashboardPermissions keys=7 handlers=2
+Shown frm_DashboardPermissions
+Apply frm_DashboardPermissions {Width=1280, Height=720}/9
+frm_DashboardPermissions 1280x720/9: lower grid region fills its data area gridDashboardItems {X=-29975,Y=-29747,Width=1248,Height=489} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_DashboardPermissions 1280x720/9: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Apply frm_DashboardPermissions {Width=1280, Height=720}/14
+frm_DashboardPermissions 1280x720/14: lower grid region fills its data area gridDashboardItems {X=-29975,Y=-29711,Width=1248,Height=453} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_DashboardPermissions 1280x720/14: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Apply frm_DashboardPermissions {Width=1280, Height=720}/7
+frm_DashboardPermissions 1280x720/7: lower grid region fills its data area gridDashboardItems {X=-29975,Y=-29751,Width=1248,Height=493} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_DashboardPermissions 1280x720/7: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Apply frm_DashboardPermissions {Width=1280, Height=720}/9
+frm_DashboardPermissions 1280x720/9: lower grid region fills its data area gridDashboardItems {X=-29975,Y=-29747,Width=1248,Height=489} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_DashboardPermissions 1280x720/9: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Run frm_accounts {Width=1280, Height=720}
+Constructed frm_accounts
+Removed lifecycle callbacks frm_accounts keys=7 handlers=3
+Shown frm_accounts
+Apply frm_accounts {Width=1280, Height=720}/9
+frm_accounts 1280x720/9: lower grid region fills its data area dgv_accounts {X=-29975,Y=-29609,Width=1248,Height=351} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_accounts 1280x720/9: lower grid region fills remaining lower area bottom=-29258 page=-29242
+frm_accounts 1280x720/9: tree spans precisely the fields and actions
+Apply frm_accounts {Width=1280, Height=720}/14
+frm_accounts 1280x720/14: lower grid region fills its data area dgv_accounts {X=-29975,Y=-29540,Width=1248,Height=282} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_accounts 1280x720/14: lower grid region fills remaining lower area bottom=-29258 page=-29242
+frm_accounts 1280x720/14: tree spans precisely the fields and actions
+Apply frm_accounts {Width=1280, Height=720}/7
+frm_accounts 1280x720/7: lower grid region fills its data area dgv_accounts {X=-29975,Y=-29609,Width=1248,Height=351} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_accounts 1280x720/7: lower grid region fills remaining lower area bottom=-29258 page=-29242
+frm_accounts 1280x720/7: tree spans precisely the fields and actions
+Apply frm_accounts {Width=1280, Height=720}/9
+frm_accounts 1280x720/9: lower grid region fills its data area dgv_accounts {X=-29975,Y=-29609,Width=1248,Height=351} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_accounts 1280x720/9: lower grid region fills remaining lower area bottom=-29258 page=-29242
+frm_accounts 1280x720/9: tree spans precisely the fields and actions
+Run frm_Users {Width=1280, Height=720}
+Constructed frm_Users
+Removed lifecycle callbacks frm_Users keys=7 handlers=3
+Shown frm_Users
+Apply frm_Users {Width=1280, Height=720}/9
+frm_Users 1280x720/9: lower grid region fills its data area dgv_currency {X=-29975,Y=-29671,Width=1248,Height=413} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_Users 1280x720/9: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Run frm_RecivingFound {Width=1280, Height=720}
+Constructed frm_RecivingFound
+Removed lifecycle callbacks frm_RecivingFound keys=7 handlers=3
+Shown frm_RecivingFound
+Apply frm_RecivingFound {Width=1280, Height=720}/9
+frm_RecivingFound 1280x720/9: lower grid region fills its data area dgv_currency {X=-29975,Y=-29620,Width=1248,Height=362} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_RecivingFound 1280x720/9: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Run frm_SpeandingFound {Width=1280, Height=720}
+Constructed frm_SpeandingFound
+Removed lifecycle callbacks frm_SpeandingFound keys=7 handlers=3
+Shown frm_SpeandingFound
+Apply frm_SpeandingFound {Width=1280, Height=720}/9
+frm_SpeandingFound 1280x720/9: lower grid region fills its data area dgv_currency {X=-29975,Y=-29620,Width=1248,Height=362} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_SpeandingFound 1280x720/9: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Run frmBuies {Width=1280, Height=720}
+Constructed frmBuies
+Removed lifecycle callbacks frmBuies keys=7 handlers=2
+Shown frmBuies
+Apply frmBuies {Width=1280, Height=720}/9
+frmBuies 1280x720/9: lower grid region fills its data area dgvPumps {X=-29975,Y=-29536,Width=1248,Height=278} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frmBuies 1280x720/9: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Run frmReturnsMaterials {Width=1280, Height=720}
+Constructed frmReturnsMaterials
+Removed lifecycle callbacks frmReturnsMaterials keys=7 handlers=1
+Shown frmReturnsMaterials
+Apply frmReturnsMaterials {Width=1280, Height=720}/9
+Run frmDailySalse3 {Width=1280, Height=720}
+Constructed frmDailySalse3
+Removed lifecycle callbacks frmDailySalse3 keys=7 handlers=1
+Shown frmDailySalse3
+Apply frmDailySalse3 {Width=1280, Height=720}/9
+Run frmDailySalse2 {Width=1280, Height=720}
+Constructed frmDailySalse2
+Removed lifecycle callbacks frmDailySalse2 keys=7 handlers=2
+Shown frmDailySalse2
+Apply frmDailySalse2 {Width=1280, Height=720}/9
+frmDailySalse2 1280x720/9: complete action is visible btnAddPump اضافة full={X=-29035,Y=-29369,Width=203,Height=42} clip={X=0,Y=0,Width=0,Height=0}
+frmDailySalse2 1280x720/9: complete action is visible btnPumpDelete حذف full={X=-29240,Y=-29369,Width=196,Height=42} clip={X=0,Y=0,Width=0,Height=0}
+frmDailySalse2 1280x720/9: complete action is visible btnPumpEdit تعديل full={X=-29450,Y=-29369,Width=201,Height=42} clip={X=0,Y=0,Width=0,Height=0}
+frmDailySalse2 1280x720/9: complete action is visible btnPumpRef تحديث full={X=-29664,Y=-29369,Width=205,Height=42} clip={X=0,Y=0,Width=0,Height=0}
+frmDailySalse2 1280x720/9: complete action is visible buttonX5 بحــــــــث full={X=-29889,Y=-29369,Width=216,Height=42} clip={X=0,Y=0,Width=0,Height=0}
+frmDailySalse2 1280x720/9: lower grid region fills its data area dgvPumps {X=-29975,Y=-29346,Width=1248,Height=88} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frmDailySalse2 1280x720/9: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Run frmFirstAmountMaterials {Width=1280, Height=720}
+Constructed frmFirstAmountMaterials
+Removed lifecycle callbacks frmFirstAmountMaterials keys=7 handlers=1
+Shown frmFirstAmountMaterials
+Apply frmFirstAmountMaterials {Width=1280, Height=720}/9
+frmFirstAmountMaterials 1280x720/9: lower grid region fills its data area dgvPumps {X=-29975,Y=-29687,Width=1248,Height=429} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frmFirstAmountMaterials 1280x720/9: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Run frmPumps {Width=1280, Height=720}
+Constructed frmPumps
+Removed lifecycle callbacks frmPumps keys=7 handlers=2
+Shown frmPumps
+Apply frmPumps {Width=1280, Height=720}/9
+frmPumps 1280x720/9: lower grid region fills its data area dgvMaterials {X=-29975,Y=-29596,Width=1248,Height=338} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frmPumps 1280x720/9: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Run dataAcess.forms.frmFirstAmounts {Width=1280, Height=720}
+Constructed dataAcess.forms.frmFirstAmounts
+Removed lifecycle callbacks frmFirstAmounts keys=7 handlers=1
+Shown dataAcess.forms.frmFirstAmounts
+Apply dataAcess.forms.frmFirstAmounts {Width=1280, Height=720}/9
+dataAcess.forms.frmFirstAmounts 1280x720/9: lower grid region fills its data area dgvPumps {X=-29975,Y=-29621,Width=1248,Height=363} page={X=-29991,Y=-29962,Width=1280,Height=720}
+dataAcess.forms.frmFirstAmounts 1280x720/9: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Run dataAcess.forms.frmSpending {Width=1280, Height=720}
+Constructed dataAcess.forms.frmSpending
+Removed lifecycle callbacks frmSpending keys=7 handlers=2
+Shown dataAcess.forms.frmSpending
+Apply dataAcess.forms.frmSpending {Width=1280, Height=720}/9
+dataAcess.forms.frmSpending 1280x720/9: lower grid region fills its data area dgv {X=-29975,Y=-29651,Width=1248,Height=393} page={X=-29991,Y=-29962,Width=1280,Height=720}
+dataAcess.forms.frmSpending 1280x720/9: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Run dataAcess.forms.frmRecivingFound {Width=1280, Height=720}
+Constructed dataAcess.forms.frmRecivingFound
+Removed lifecycle callbacks frmRecivingFound keys=7 handlers=2
+Shown dataAcess.forms.frmRecivingFound
+Apply dataAcess.forms.frmRecivingFound {Width=1280, Height=720}/9
+Run frm_BranshesAccounts {Width=1280, Height=720}
+Constructed frm_BranshesAccounts
+Removed lifecycle callbacks frm_BranshesAccounts keys=7 handlers=3
+Shown frm_BranshesAccounts
+Apply frm_BranshesAccounts {Width=1280, Height=720}/9
+frm_BranshesAccounts 1280x720/9: lower grid region fills its data area dgv_currency {X=-29975,Y=-29626,Width=1248,Height=368} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_BranshesAccounts 1280x720/9: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Run frm_AccountsGroups {Width=1280, Height=720}
+Constructed frm_AccountsGroups
+Removed lifecycle callbacks frm_AccountsGroups keys=7 handlers=3
+Shown frm_AccountsGroups
+Apply frm_AccountsGroups {Width=1280, Height=720}/9
+frm_AccountsGroups 1280x720/9: lower grid region fills its data area dgv_currency {X=-29975,Y=-29760,Width=1248,Height=502} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_AccountsGroups 1280x720/9: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Run frm_BranchesGroups {Width=1280, Height=720}
+Constructed frm_BranchesGroups
+Removed lifecycle callbacks frm_BranchesGroups keys=7 handlers=3
+Shown frm_BranchesGroups
+Apply frm_BranchesGroups {Width=1280, Height=720}/9
+frm_BranchesGroups 1280x720/9: lower grid region fills its data area dgv_currency {X=-29975,Y=-29697,Width=1248,Height=439} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_BranchesGroups 1280x720/9: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Run frm_ProtectedAccountException {Width=1280, Height=720}
+Constructed frm_ProtectedAccountException
+Removed lifecycle callbacks frm_ProtectedAccountException keys=7 handlers=3
+Shown frm_ProtectedAccountException
+Apply frm_ProtectedAccountException {Width=1280, Height=720}/9
+frm_ProtectedAccountException 1280x720/9: lower grid region fills its data area dgv_currency {X=-29975,Y=-29669,Width=1248,Height=411} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_ProtectedAccountException 1280x720/9: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Run frm_PersonalInfo {Width=1280, Height=720}
+Constructed frm_PersonalInfo
+Removed lifecycle callbacks frm_PersonalInfo keys=7 handlers=3
+Shown frm_PersonalInfo
+Apply frm_PersonalInfo {Width=1280, Height=720}/9
+frm_PersonalInfo 1280x720/9: lower grid region fills its data area dgv_currency {X=-29975,Y=-29399,Width=1248,Height=141} page={X=-29991,Y=-29962,Width=1280,Height=720}
+frm_PersonalInfo 1280x720/9: lower grid region fills remaining lower area bottom=-29258 page=-29242
+Run frm_getContent {Width=1280, Height=720}
+Constructed frm_getContent
+Removed lifecycle callbacks frm_getContent keys=7 handlers=3
+Shown frm_getContent
+Apply frm_getContent {Width=1280, Height=720}/9
+System.InvalidOperationException: لا يحتوي التسلسل على عنصر متطابق
+   عند System.Linq.Enumerable.Single[TSource](IEnumerable`1 source, Func`2 predicate)
+   عند MenuLayoutRegression.Named(Control root, String name)
+   عند MenuLayoutRegression.Geometry(Form form, String context, Boolean naturalFields)
+   عند MenuLayoutRegression.Run(String name, Size viewport, Single[] points, String output, Boolean modern)
+   عند MenuLayoutRegression.Main(String[] args)

@@ -1,0 +1,128 @@
+<Project Sdk="Microsoft.NET.Sdk.WindowsDesktop">
+  <PropertyGroup>
+    <AssemblyName>dataAcess</AssemblyName>
+    <GenerateAssemblyInfo>False</GenerateAssemblyInfo>
+    <UseWindowsForms>True</UseWindowsForms>
+    <UseWPF>true</UseWPF>
+    <TargetFramework>net48</TargetFramework>
+  </PropertyGroup>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>True</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <PropertyGroup>
+    <RootNamespace />
+  </PropertyGroup>
+  <ItemGroup>
+    <None Remove="dataAcess.Reports.MixesTies.rdlc" />
+    <None Remove="dataAcess.Reports.MultiReceipt.rdlc" />
+    <EmbeddedResource Include="dataAcess.Reports.MultiReceipt.rdlc" LogicalName="dataAcess.Reports.MultiReceipt.rdlc" />
+    <None Remove="dataAcess.Reports.ReceiveFundRpt.rdlc" />
+    <None Remove="dataAcess.Reports.rptAllAccounts.rdlc" />
+    <None Remove="dataAcess.Reports.rptAllAccountsByOneCurrency.rdlc" />
+    <None Remove="dataAcess.Reports.rptOneAccountTotal.rdlc" />
+    <None Remove="dataAcess.Reports.rptOneDetails1.rdlc" />
+    <None Remove="dataAcess.Reports.rptOneDetails2.rdlc" />
+    <None Remove="dataAcess.Reports.rptTrialBalance.rdlc" />
+    <None Remove="dataAcess.Reports.simpleTiesRpt.rdlc" />
+    <EmbeddedResource Include="dataAcess.Reports.MixesTies.rdlc" LogicalName="dataAcess.Reports.MixesTies.rdlc" />
+    <EmbeddedResource Include="dataAcess.Reports.ReceiveFundRpt.rdlc" LogicalName="dataAcess.Reports.ReceiveFundRpt.rdlc" />
+    <EmbeddedResource Include="dataAcess.Reports.rptAllAccounts.rdlc" LogicalName="dataAcess.Reports.rptAllAccounts.rdlc" />
+    <EmbeddedResource Include="dataAcess.Reports.rptAllAccountsByOneCurrency.rdlc" LogicalName="dataAcess.Reports.rptAllAccountsByOneCurrency.rdlc" />
+    <EmbeddedResource Include="dataAcess.Reports.rptOneAccountTotal.rdlc" LogicalName="dataAcess.Reports.rptOneAccountTotal.rdlc" />
+    <EmbeddedResource Include="dataAcess.Reports.rptOneDetails1.rdlc" LogicalName="dataAcess.Reports.rptOneDetails1.rdlc" />
+    <EmbeddedResource Include="dataAcess.Reports.rptOneDetails2.rdlc" LogicalName="dataAcess.Reports.rptOneDetails2.rdlc" />
+    <EmbeddedResource Include="dataAcess.Reports.rptTrialBalance.rdlc" LogicalName="dataAcess.Reports.rptTrialBalance.rdlc" />
+    <EmbeddedResource Include="dataAcess.Reports.simpleTiesRpt.rdlc" LogicalName="dataAcess.Reports.simpleTiesRpt.rdlc" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="System.Data" />
+    <Reference Include="DevComponents.DotNetBar2">
+      <HintPath>..\lib\DevComponents.DotNetBar2.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.VisualBasic" />
+    <Reference Include="Microsoft.ReportViewer.WinForms">
+      <HintPath>..\lib\Microsoft.ReportViewer.WinForms.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Data.DataSetExtensions" />
+    <Reference Include="System.Core" />
+    <Reference Include="PresentationFramework" />
+    <Reference Include="PresentationCore" />
+    <Reference Include="WindowsBase" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Update="dataAcess\forms\frm_Emploies.resx">
+      <LogicalName>dataAcess.forms.frm_Emploies.resources</LogicalName>
+      <DependentUpon>frm_Emploies.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="dataAcess\forms\frm_TrialBalance.resx">
+      <LogicalName>dataAcess.forms.frm_TrialBalance.resources</LogicalName>
+      <DependentUpon>frm_TrialBalance.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="dataAcess\forms\frmAccounts.resx">
+      <LogicalName>dataAcess.forms.frmAccounts.resources</LogicalName>
+      <DependentUpon>frmAccounts.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="dataAcess\forms\frmAccountsReports.resx">
+      <LogicalName>dataAcess.forms.frmAccountsReports.resources</LogicalName>
+      <DependentUpon>frmAccountsReports.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="dataAcess\forms\frmActiveSys.resx">
+      <LogicalName>dataAcess.forms.frmActiveSys.resources</LogicalName>
+      <DependentUpon>frmActiveSys.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="dataAcess\forms\frmBuyCurrencies.resx">
+      <LogicalName>dataAcess.forms.frmBuyCurrencies.resources</LogicalName>
+      <DependentUpon>frmBuyCurrencies.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="dataAcess\forms\frmFirstAmounts.resx">
+      <LogicalName>dataAcess.forms.frmFirstAmounts.resources</LogicalName>
+      <DependentUpon>frmFirstAmounts.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="dataAcess\forms\frmFirstSettings.resx">
+      <LogicalName>dataAcess.forms.frmFirstSettings.resources</LogicalName>
+      <DependentUpon>frmFirstSettings.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="dataAcess\forms\frmMixTies.resx">
+      <LogicalName>dataAcess.forms.frmMixTies.resources</LogicalName>
+      <DependentUpon>frmMixTies.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="dataAcess\forms\frmRecivingFound.resx">
+      <LogicalName>dataAcess.forms.frmRecivingFound.resources</LogicalName>
+      <DependentUpon>frmRecivingFound.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="dataAcess\forms\frmSearch.resx">
+      <LogicalName>dataAcess.forms.frmSearch.resources</LogicalName>
+      <DependentUpon>frmSearch.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="dataAcess\forms\frmSellCurrencies.resx">
+      <LogicalName>dataAcess.forms.frmSellCurrencies.resources</LogicalName>
+      <DependentUpon>frmSellCurrencies.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="dataAcess\forms\frmSettings.resx">
+      <LogicalName>dataAcess.forms.frmSettings.resources</LogicalName>
+      <DependentUpon>frmSettings.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="dataAcess\forms\frmSimpleTies.resx">
+      <LogicalName>dataAcess.forms.frmSimpleTies.resources</LogicalName>
+      <DependentUpon>frmSimpleTies.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="dataAcess\forms\frmSpending.resx">
+      <LogicalName>dataAcess.forms.frmSpending.resources</LogicalName>
+      <DependentUpon>frmSpending.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="dataAcess\Properties\Resources.resx">
+      <LogicalName>dataAcess.Properties.Resources.resources</LogicalName>
+      <DependentUpon>Resources.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="dataAcess\Reports\frmShowReport.resx">
+      <LogicalName>dataAcess.Reports.frmShowReport.resources</LogicalName>
+      <DependentUpon>frmShowReport.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Update="forms\frm_databaseBackUp.resx">
+      <LogicalName>forms.frm_databaseBackUp.resources</LogicalName>
+      <DependentUpon>frm_databaseBackUp.cs</DependentUpon>
+    </EmbeddedResource>
+  </ItemGroup>
+  <Import Project="DatabaseMigrations.targets" />
+</Project>

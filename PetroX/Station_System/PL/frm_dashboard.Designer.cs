@@ -1,0 +1,101 @@
+namespace Station_System.PL
+{
+    partial class frm_dashboard
+    {
+        private System.ComponentModel.IContainer components;
+        private System.Windows.Forms.TableLayoutPanel toolbar;
+        private System.Windows.Forms.Button btnTheme;
+        private System.Windows.Forms.Button btnPeriod;
+        private System.Windows.Forms.Button btnRefresh;
+        private System.Drawing.Font refreshIconFont;
+        private System.Windows.Forms.Label lblStatus;
+        private System.Windows.Forms.Label lblDate;
+        private System.Windows.Forms.ToolTip tips;
+        private DashboardView dashboardView;
+        private void InitializeComponent()
+        {
+            this.components = new System.ComponentModel.Container();
+            this.toolbar = new System.Windows.Forms.TableLayoutPanel();
+            this.btnTheme = new System.Windows.Forms.Button();
+            this.btnPeriod = new System.Windows.Forms.Button();
+            this.btnRefresh = new System.Windows.Forms.Button();
+            this.refreshIconFont = new System.Drawing.Font("Segoe UI Symbol", 25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Pixel);
+            this.lblStatus = new System.Windows.Forms.Label();
+            this.lblDate = new System.Windows.Forms.Label();
+            this.tips = new System.Windows.Forms.ToolTip(this.components);
+            this.dashboardView = new DashboardView();
+            this.SuspendLayout();
+            this.toolbar.SuspendLayout();
+            this.toolbar.Dock = System.Windows.Forms.DockStyle.Top;
+            this.toolbar.Height = 62;
+            this.toolbar.Padding = new System.Windows.Forms.Padding(20, 12, 20, 8);
+            this.toolbar.BackColor = Station_System.PetroXBrand.Navy;
+            this.toolbar.RightToLeft = System.Windows.Forms.RightToLeft.No;
+            this.toolbar.ColumnCount = 5;
+            this.toolbar.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 48));
+            this.toolbar.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 48));
+            this.toolbar.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 48));
+            this.toolbar.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100));
+            this.toolbar.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 240));
+            this.toolbar.RowCount = 1;
+            this.toolbar.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100));
+            this.btnTheme.Name = "btnTheme";
+            this.btnTheme.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.btnTheme.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnTheme.FlatAppearance.BorderSize = 0;
+            this.btnTheme.Margin = new System.Windows.Forms.Padding(0, 0, 8, 0);
+            this.btnTheme.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnTheme.TabIndex = 0;
+            this.btnTheme.Click += new System.EventHandler(this.Theme_Click);
+            this.btnPeriod.Name = "btnPeriod";
+            this.btnPeriod.AccessibleName = "تحديد فترة عرض الإحصائية";
+            this.btnPeriod.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.btnPeriod.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnPeriod.FlatAppearance.BorderSize = 0;
+            this.btnPeriod.Margin = new System.Windows.Forms.Padding(0, 0, 8, 0);
+            this.btnPeriod.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnPeriod.TabIndex = 1;
+            this.btnPeriod.Click += new System.EventHandler(this.Period_Click);
+            this.btnRefresh.Name = "btnRefresh";
+            this.btnRefresh.AccessibleName = "تحديث البيانات";
+            this.btnRefresh.Text = "\u21bb";
+            this.btnRefresh.Font = this.refreshIconFont;
+            this.btnRefresh.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.btnRefresh.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnRefresh.FlatAppearance.BorderSize = 0;
+            this.btnRefresh.Margin = new System.Windows.Forms.Padding(0, 0, 8, 0);
+            this.btnRefresh.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnRefresh.TabIndex = 2;
+            this.btnRefresh.Click += new System.EventHandler(this.Refresh_Click);
+            this.lblDate.Text = "لوحة الإحصائيات";
+            this.lblDate.Font = Station_System.PetroXTypography.Create(20, System.Drawing.FontStyle.Bold);
+            this.lblDate.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.lblDate.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+            this.lblStatus.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.lblStatus.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.lblStatus.RightToLeft = System.Windows.Forms.RightToLeft.No;
+            this.lblStatus.AutoEllipsis = true;
+            this.lblStatus.Font = Station_System.PetroXTypography.Create(10);
+            this.toolbar.Controls.Add(this.btnTheme, 0, 0);
+            this.toolbar.Controls.Add(this.btnPeriod, 1, 0);
+            this.toolbar.Controls.Add(this.btnRefresh, 2, 0);
+            this.toolbar.Controls.Add(this.lblStatus, 3, 0);
+            this.toolbar.Controls.Add(this.lblDate, 4, 0);
+            this.dashboardView.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.dashboardView.Name = "dashboardView";
+            this.Controls.Add(this.dashboardView);
+            this.Controls.Add(this.toolbar);
+            this.Name = "frm_dashboard";
+            this.Text = "لوحة الإحصائيات";
+            this.Icon = Station_System.PetroXBrand.Icon;
+            this.BackColor = Station_System.PetroXBrand.Navy;
+            this.Font = Station_System.PetroXTypography.Create(10);
+            this.AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
+            this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
+            this.ClientSize = new System.Drawing.Size(1360, 860);
+            this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.None;
+            this.toolbar.ResumeLayout(false);
+            this.ResumeLayout(false);
+        }
+    }
+}

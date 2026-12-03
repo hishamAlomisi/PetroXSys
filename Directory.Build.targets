@@ -1,0 +1,8 @@
+<Project>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'PetroX'">
+    <RuntimeLibrary Include="$(MSBuildThisFileDirectory)lib\*.dll" />
+  </ItemGroup>
+  <Target Name="CopyNativeAndSupportLibraries" AfterTargets="Build" Condition="'$(MSBuildProjectName)' == 'PetroX'">
+    <Copy SourceFiles="@(RuntimeLibrary)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

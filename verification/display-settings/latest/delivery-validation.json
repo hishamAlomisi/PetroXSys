@@ -1,0 +1,24 @@
+{
+  "passed": true,
+  "displayChecks": 147,
+  "registeredForms": 107,
+  "compactFieldChecks": 29,
+  "plainFieldChecks": 41,
+  "compactGeometryChecks": 134,
+  "plainGeometryChecks": 2974,
+  "isolationChecks": 34,
+  "dpiSimulation": [
+    96,
+    120,
+    144,
+    192
+  ],
+  "fontPoints": [
+    7,
+    9,
+    18
+  ],
+  "productionDatabaseWrites": false,
+  "userDisplaySettingsModified": false,
+  "executableSha256": "1c923f71349b0f7f7bd5d1ec1843f97d770ce9a3d5be4ab133ed8f64a0258023"
+}
