@@ -190,13 +190,13 @@ namespace Station_System.PL
 					else
 					{
 						MessageBox.Show("مجموعة الحسابات هذه موجودة ظمن فرع آخر", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-						cmb_groupAccount.Focus();
+						dataAcess.Presentation.NativeInputState.Focus(cmb_groupAccount);
 					}
 				}
 				else
 				{
 					MessageBox.Show("مجموعة الفرع هذه مضافة مسبقا\u064b ", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-					cmb_group.Focus();
+					dataAcess.Presentation.NativeInputState.Focus(cmb_group);
 					chk = false;
 				}
 			}
@@ -306,7 +306,7 @@ namespace Station_System.PL
 				return true;
 			}
 			MessageBox.Show("ان حساب " + cmb_descAccounts.Text + " خاص فقط بالمركز الرئيسي\nيرجى اختيار حساب آخر");
-			cmb_descAccounts.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(cmb_descAccounts);
 			return false;
 		}
 
@@ -323,73 +323,73 @@ namespace Station_System.PL
 			if (dtRows.Select(string.Concat("accountID=", cmb_founds.SelectedValue, " and groupId<>", cmb_group.SelectedValue)).Length != 0)
 			{
 				MessageBox.Show("حساب الصندوق هذا موجود ظمن فرع آخر", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-				cmb_founds.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmb_founds);
 				chk = false;
 			}
 			else if (dtRows.Select(string.Concat("accountID=", cmb_storages.SelectedValue, " and groupId<>", cmb_group.SelectedValue)).Length != 0)
 			{
 				MessageBox.Show("حساب المخزون هذا موجود ظمن فرع آخر", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-				cmb_storages.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmb_storages);
 				chk = false;
 			}
 			else if (dtRows.Select(string.Concat("accountID=", cmb_brock.SelectedValue, " and groupId<>", cmb_group.SelectedValue)).Length != 0)
 			{
 				MessageBox.Show("حساب الكسر هذا موجود ظمن فرع آخر", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-				cmb_brock.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmb_brock);
 				chk = false;
 			}
 			else if (dtRows.Select(string.Concat("accountID=", cmb_customers.SelectedValue, " and groupId<>", cmb_group.SelectedValue)).Length != 0)
 			{
 				MessageBox.Show("حساب العملاء هذا موجود ظمن فرع آخر", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-				cmb_customers.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmb_customers);
 				chk = false;
 			}
 			else if (dtRows.Select(string.Concat("accountID=", cmb_mordeen.SelectedValue, " and groupId<>", cmb_group.SelectedValue)).Length != 0)
 			{
 				MessageBox.Show("حساب الموردين هذا موجود ظمن فرع آخر", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-				cmb_mordeen.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmb_mordeen);
 				chk = false;
 			}
 			else if (dtRows.Select(string.Concat("accountID=", cmb_BuyGoldDeff.SelectedValue, " and groupId<>", cmb_group.SelectedValue)).Length != 0)
 			{
 				MessageBox.Show("حساب فوارق شراء الذهب هذا موجود ظمن فرع آخر", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-				cmb_BuyGoldDeff.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmb_BuyGoldDeff);
 				chk = false;
 			}
 			else if (dtRows.Select(string.Concat("accountID=", cmb_sellGoldDef.SelectedValue, " and groupId<>", cmb_group.SelectedValue)).Length != 0)
 			{
 				MessageBox.Show("حساب بيع الذهب هذا موجود ظمن فرع آخر", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-				cmb_sellGoldDef.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmb_sellGoldDef);
 				chk = false;
 			}
 			else if (dtRows.Select(string.Concat("accountID=", cmb_buyCurrDef.SelectedValue, " and groupId<>", cmb_group.SelectedValue)).Length != 0)
 			{
 				MessageBox.Show("حساب شراء العملات هذا موجود ظمن فرع آخر", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-				cmb_buyCurrDef.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmb_buyCurrDef);
 				chk = false;
 			}
 			else if (dtRows.Select(string.Concat("accountID=", cmb_sellCurrDef.SelectedValue, " and groupId<>", cmb_group.SelectedValue)).Length != 0)
 			{
 				MessageBox.Show("حساب فوارق بيع العملات هذا موجود ظمن فرع آخر", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-				cmb_sellCurrDef.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmb_sellCurrDef);
 				chk = false;
 			}
 			else if (dtRows.Select(string.Concat("accountID=", cmb_Ajoor.SelectedValue, " and groupId<>", cmb_group.SelectedValue)).Length != 0)
 			{
 				MessageBox.Show("حساب المتبقيات هذا موجود ظمن فرع آخر", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-				cmb_Ajoor.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmb_Ajoor);
 				chk = false;
 			}
 			else if (dtRows.Select(string.Concat("accountID=", cmb_exchangePrice.SelectedValue, " and groupId<>", cmb_group.SelectedValue)).Length != 0)
 			{
 				MessageBox.Show("حساب فوارق تغيير سعر التحويل هذا موجود ظمن فرع آخر", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-				cmb_exchangePrice.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmb_exchangePrice);
 				chk = false;
 			}
 			else if (dtRows.Select(string.Concat("accountID=", cmb_descAccounts.SelectedValue, " and groupId<>", cmb_group.SelectedValue)).Length != 0)
 			{
 				MessageBox.Show("حساب الخصوم هذا موجود ظمن فرع آخر", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-				cmb_descAccounts.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmb_descAccounts);
 				chk = false;
 			}
 		}
@@ -523,7 +523,7 @@ namespace Station_System.PL
 						else
 						{
 							MessageBox.Show("مجموعة الحسابات هذه موجودة ظمن فرع آخر", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-							cmb_groupAccount.Focus();
+							dataAcess.Presentation.NativeInputState.Focus(cmb_groupAccount);
 						}
 					}
 					else

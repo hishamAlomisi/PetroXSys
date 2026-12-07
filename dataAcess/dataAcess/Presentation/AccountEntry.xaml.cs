@@ -20,6 +20,9 @@ namespace dataAcess.Presentation
         private Forms.Form ownerForm;
         public DailySalesPaymentAccount SelectedAccount { get; private set; }
         public event EventHandler SelectionChanged;
+        public event EventHandler DropDownOpened;
+        public event EventHandler DropDownClosed;
+        public Action LookupAction {get;set;}
         public void SelectName(string name)
         {
             var catalog=items?.SourceCollection as List<DailySalesPaymentAccount>;
@@ -154,6 +157,7 @@ namespace dataAcess.Presentation
         private void OpenLookup()
         {
             CloseList();
+            if(LookupAction!=null){LookupAction();return;}
             if (!Lookup.IsEnabled || !IsEnabled || items==null) return;
             var accounts=(List<DailySalesPaymentAccount>)items.SourceCollection;
             var handle=(PresentationSource.FromVisual(this) as HwndSource)?.Handle ?? IntPtr.Zero;
@@ -167,6 +171,7 @@ namespace dataAcess.Presentation
 
         private void OnListOpened(object sender, EventArgs e)
         {
+            DropDownOpened?.Invoke(this,EventArgs.Empty);
             var source = PresentationSource.FromVisual(this) as HwndSource;
             ownerVisual = source?.RootVisual as UIElement;
             if (ownerVisual != null) ownerVisual.PreviewMouseDown += OnHostMouseDown;
@@ -178,6 +183,7 @@ namespace dataAcess.Presentation
 
         private void OnListClosed(object sender, EventArgs e)
         {
+            DropDownClosed?.Invoke(this,EventArgs.Empty);
             Forms.Application.RemoveMessageFilter(this);
             if (ownerVisual != null) ownerVisual.PreviewMouseDown -= OnHostMouseDown;
             if (ownerForm != null) ownerForm.Deactivate -= OnOwnerDeactivate;

@@ -1,0 +1,27 @@
+<TabControl x:Class="Station_System.PL.InvoiceTabs"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    FlowDirection="RightToLeft" SelectedIndex="0" TabStripPlacement="Top">
+    <TabControl.ItemContainerStyle>
+        <Style TargetType="TabItem">
+            <Setter Property="Padding" Value="10,6"/><Setter Property="Foreground" Value="#234C78"/>
+            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TabItem">
+                <Border x:Name="TabFace" Background="#EAF1FA" BorderBrush="#EAF1FA" BorderThickness="0,0,0,2" Padding="{TemplateBinding Padding}">
+                    <ContentPresenter ContentSource="Header" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="TabFace" Property="Background" Value="#DEECFC"/><Setter TargetName="TabFace" Property="BorderBrush" Value="#DEECFC"/></Trigger>
+                    <Trigger Property="IsSelected" Value="True"><Setter TargetName="TabFace" Property="Background" Value="#CFE3FA"/><Setter TargetName="TabFace" Property="BorderBrush" Value="#246FB1"/><Setter Property="Foreground" Value="#103969"/><Setter Property="FontWeight" Value="Bold"/></Trigger>
+                    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="TabFace" Property="BorderBrush" Value="#246FB1"/></Trigger>
+                </ControlTemplate.Triggers>
+            </ControlTemplate></Setter.Value></Setter>
+        </Style>
+    </TabControl.ItemContainerStyle>
+    <TabControl.Template>
+        <ControlTemplate TargetType="TabControl">
+            <UniformGrid Rows="1" IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
+        </ControlTemplate>
+    </TabControl.Template>
+    <TabItem Header="إضافة فاتورة"/>
+    <TabItem Header="عرض الفواتير"/>
+</TabControl>

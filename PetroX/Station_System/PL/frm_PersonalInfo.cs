@@ -112,9 +112,7 @@ namespace Station_System.PL
 
 		private ComboItem comboItem10;
 
-		private GroupBox groupBox4;
 
-		private GroupBox groupBox2;
 
 		private Label label17;
 
@@ -126,7 +124,6 @@ namespace Station_System.PL
 
 		private Label label18;
 
-		private GroupBox groupBox3;
 
 		private Label label19;
 
@@ -142,7 +139,6 @@ namespace Station_System.PL
 
 		private TextBoxX txt_Email;
 
-		private GroupBox groupBox1;
 
 		private Label label22;
 
@@ -154,16 +150,12 @@ namespace Station_System.PL
 
 		private Label label27;
 
-		private PanelEx panelEx2;
 
-		private GroupBox groupBox5;
 
-		private TableLayoutPanel tableLayoutPanel1;
 
 		public frm_PersonalInfo()
 		{
 			InitializeComponent();
-			layoutSettings.checkTableLay(this);
 		}
 
 		private void button5_Click(object sender, EventArgs e)
@@ -226,7 +218,6 @@ namespace Station_System.PL
 			dtp_product.Format = DateTimePickerFormat.Custom;
 			dtp_product.CustomFormat = "dd/MM/yyyy";
 			x = 0;
-			refresh();
 		}
 
 		private void button1_Click(object sender, EventArgs e)
@@ -652,14 +643,11 @@ namespace Station_System.PL
 			this.button1 = new System.Windows.Forms.Button();
 			this.dgv_currency = new System.Windows.Forms.DataGridView();
 			this.ballon = new DevComponents.DotNetBar.BalloonTip();
-			this.groupBox4 = new System.Windows.Forms.GroupBox();
-			this.groupBox2 = new System.Windows.Forms.GroupBox();
 			this.label17 = new System.Windows.Forms.Label();
 			this.label32 = new System.Windows.Forms.Label();
 			this.label31 = new System.Windows.Forms.Label();
 			this.label30 = new System.Windows.Forms.Label();
 			this.label18 = new System.Windows.Forms.Label();
-			this.groupBox3 = new System.Windows.Forms.GroupBox();
 			this.label19 = new System.Windows.Forms.Label();
 			this.label20 = new System.Windows.Forms.Label();
 			this.label25 = new System.Windows.Forms.Label();
@@ -667,22 +655,12 @@ namespace Station_System.PL
 			this.label26 = new System.Windows.Forms.Label();
 			this.label21 = new System.Windows.Forms.Label();
 			this.txt_Email = new DevComponents.DotNetBar.Controls.TextBoxX();
-			this.groupBox1 = new System.Windows.Forms.GroupBox();
 			this.label22 = new System.Windows.Forms.Label();
 			this.label23 = new System.Windows.Forms.Label();
 			this.label29 = new System.Windows.Forms.Label();
 			this.label24 = new System.Windows.Forms.Label();
 			this.label27 = new System.Windows.Forms.Label();
-			this.panelEx2 = new DevComponents.DotNetBar.PanelEx();
-			this.groupBox5 = new System.Windows.Forms.GroupBox();
-			this.tableLayoutPanel1 = new System.Windows.Forms.TableLayoutPanel();
 			((System.ComponentModel.ISupportInitialize)this.dgv_currency).BeginInit();
-			this.groupBox4.SuspendLayout();
-			this.groupBox2.SuspendLayout();
-			this.groupBox3.SuspendLayout();
-			this.groupBox1.SuspendLayout();
-			this.groupBox5.SuspendLayout();
-			this.tableLayoutPanel1.SuspendLayout();
 			base.SuspendLayout();
 			this.dtp_product.Font = new System.Drawing.Font("Tahoma", 8f, System.Drawing.FontStyle.Bold);
 			this.dtp_product.Location = new System.Drawing.Point(5, 43);
@@ -1089,38 +1067,6 @@ namespace Station_System.PL
 			this.ballon.DefaultBalloonWidth = 60;
 			this.ballon.MinimumBalloonWidth = 40;
 			this.ballon.ShowBalloonOnFocus = true;
-			this.groupBox4.Anchor = System.Windows.Forms.AnchorStyles.Top;
-			this.groupBox4.Controls.Add(this.groupBox2);
-			this.groupBox4.Controls.Add(this.groupBox3);
-			this.groupBox4.Controls.Add(this.groupBox1);
-			this.groupBox4.Controls.Add(this.panelEx2);
-			this.groupBox4.Controls.Add(this.groupBox5);
-			this.groupBox4.Location = new System.Drawing.Point(242, 3);
-			this.groupBox4.Margin = new System.Windows.Forms.Padding(2, 3, 2, 3);
-			this.groupBox4.Name = "groupBox4";
-			this.groupBox4.Padding = new System.Windows.Forms.Padding(2, 3, 2, 3);
-			this.groupBox4.Size = new System.Drawing.Size(1013, 425);
-			this.groupBox4.TabIndex = 260;
-			this.groupBox4.TabStop = false;
-			this.groupBox2.Controls.Add(this.dtp_product);
-			this.groupBox2.Controls.Add(this.label17);
-			this.groupBox2.Controls.Add(this.txt_notes);
-			this.groupBox2.Controls.Add(this.label32);
-			this.groupBox2.Controls.Add(this.label31);
-			this.groupBox2.Controls.Add(this.label30);
-			this.groupBox2.Controls.Add(this.label18);
-			this.groupBox2.Controls.Add(this.cmb_cardtype);
-			this.groupBox2.Controls.Add(this.txt_cardID);
-			this.groupBox2.Controls.Add(this.cmb_ProduceTarget);
-			this.groupBox2.Font = new System.Drawing.Font("Tahoma", 8f);
-			this.groupBox2.Location = new System.Drawing.Point(12, 225);
-			this.groupBox2.Margin = new System.Windows.Forms.Padding(2, 3, 2, 3);
-			this.groupBox2.Name = "groupBox2";
-			this.groupBox2.Padding = new System.Windows.Forms.Padding(2, 3, 2, 3);
-			this.groupBox2.Size = new System.Drawing.Size(985, 123);
-			this.groupBox2.TabIndex = 13;
-			this.groupBox2.TabStop = false;
-			this.groupBox2.Text = "الهـــــــــوية الشخصية";
 			this.label17.AutoSize = true;
 			this.label17.ForeColor = System.Drawing.Color.Black;
 			this.label17.ImeMode = System.Windows.Forms.ImeMode.NoControl;
@@ -1166,27 +1112,6 @@ namespace Station_System.PL
 			this.label18.Size = new System.Drawing.Size(63, 17);
 			this.label18.TabIndex = 23;
 			this.label18.Text = "نوع الهوية";
-			this.groupBox3.Controls.Add(this.label19);
-			this.groupBox3.Controls.Add(this.txt_fax);
-			this.groupBox3.Controls.Add(this.label20);
-			this.groupBox3.Controls.Add(this.txt_phone);
-			this.groupBox3.Controls.Add(this.label25);
-			this.groupBox3.Controls.Add(this.label28);
-			this.groupBox3.Controls.Add(this.label26);
-			this.groupBox3.Controls.Add(this.label21);
-			this.groupBox3.Controls.Add(this.cmb_type);
-			this.groupBox3.Controls.Add(this.txt_Tell);
-			this.groupBox3.Controls.Add(this.txt_Email);
-			this.groupBox3.Controls.Add(this.txt_name);
-			this.groupBox3.Font = new System.Drawing.Font("Tahoma", 8f);
-			this.groupBox3.Location = new System.Drawing.Point(512, 66);
-			this.groupBox3.Margin = new System.Windows.Forms.Padding(2, 3, 2, 3);
-			this.groupBox3.Name = "groupBox3";
-			this.groupBox3.Padding = new System.Windows.Forms.Padding(2, 3, 2, 3);
-			this.groupBox3.Size = new System.Drawing.Size(485, 152);
-			this.groupBox3.TabIndex = 0;
-			this.groupBox3.TabStop = false;
-			this.groupBox3.Text = "البيانات الشخصية";
 			this.label19.AutoSize = true;
 			this.label19.ForeColor = System.Drawing.Color.Black;
 			this.label19.ImeMode = System.Windows.Forms.ImeMode.NoControl;
@@ -1252,25 +1177,6 @@ namespace Station_System.PL
 			this.txt_Email.PreventEnterBeep = true;
 			this.txt_Email.Size = new System.Drawing.Size(162, 26);
 			this.txt_Email.TabIndex = 6;
-			this.groupBox1.Controls.Add(this.label22);
-			this.groupBox1.Controls.Add(this.label23);
-			this.groupBox1.Controls.Add(this.label29);
-			this.groupBox1.Controls.Add(this.label24);
-			this.groupBox1.Controls.Add(this.cmb_country);
-			this.groupBox1.Controls.Add(this.txt_identfy);
-			this.groupBox1.Controls.Add(this.txt_Address);
-			this.groupBox1.Controls.Add(this.label27);
-			this.groupBox1.Controls.Add(this.cmb_styeType);
-			this.groupBox1.Controls.Add(this.cmb_nationality);
-			this.groupBox1.Font = new System.Drawing.Font("Tahoma", 8f);
-			this.groupBox1.Location = new System.Drawing.Point(12, 70);
-			this.groupBox1.Margin = new System.Windows.Forms.Padding(2, 3, 2, 3);
-			this.groupBox1.Name = "groupBox1";
-			this.groupBox1.Padding = new System.Windows.Forms.Padding(2, 3, 2, 3);
-			this.groupBox1.Size = new System.Drawing.Size(429, 152);
-			this.groupBox1.TabIndex = 7;
-			this.groupBox1.TabStop = false;
-			this.groupBox1.Text = "الجنسية والاقامة";
 			this.label22.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right;
 			this.label22.AutoSize = true;
 			this.label22.ForeColor = System.Drawing.Color.Black;
@@ -1320,182 +1226,75 @@ namespace Station_System.PL
 			this.label27.Size = new System.Drawing.Size(58, 17);
 			this.label27.TabIndex = 18;
 			this.label27.Text = "الجنسية";
-			this.panelEx2.CanvasColor = System.Drawing.SystemColors.Control;
-			this.panelEx2.ColorSchemeStyle = DevComponents.DotNetBar.eDotNetBarStyle.Office2000;
-			this.panelEx2.DisabledBackColor = System.Drawing.Color.Empty;
-			this.panelEx2.Dock = System.Windows.Forms.DockStyle.Top;
-			this.panelEx2.Font = new System.Drawing.Font("Tahoma", 8f, System.Drawing.FontStyle.Bold);
-			this.panelEx2.Location = new System.Drawing.Point(2, 20);
-			this.panelEx2.Margin = new System.Windows.Forms.Padding(2, 3, 2, 3);
-			this.panelEx2.Name = "panelEx2";
-			this.panelEx2.Size = new System.Drawing.Size(1009, 34);
-			this.panelEx2.Style.Alignment = System.Drawing.StringAlignment.Center;
-			this.panelEx2.Style.BackColor1.ColorSchemePart = DevComponents.DotNetBar.eColorSchemePart.PanelBackground;
-			this.panelEx2.Style.BackColor2.ColorSchemePart = DevComponents.DotNetBar.eColorSchemePart.PanelBackground2;
-			this.panelEx2.Style.BackgroundImage = Station_System.Properties.Resources.inner;
-			this.panelEx2.Style.BackgroundImageAlpha = 30;
-			this.panelEx2.Style.BackgroundImagePosition = DevComponents.DotNetBar.eBackgroundImagePosition.Tile;
-			this.panelEx2.Style.Border = DevComponents.DotNetBar.eBorderType.SingleLine;
-			this.panelEx2.Style.BorderColor.ColorSchemePart = DevComponents.DotNetBar.eColorSchemePart.PanelBorder;
-			this.panelEx2.Style.Font = new System.Drawing.Font("Tahoma", 9f, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);
-			this.panelEx2.Style.ForeColor.ColorSchemePart = DevComponents.DotNetBar.eColorSchemePart.PanelText;
-			this.panelEx2.Style.GradientAngle = 255;
-			this.panelEx2.Style.UseMnemonic = false;
-			this.panelEx2.TabIndex = 237;
-			this.panelEx2.Text = "المعلومات الشخصية";
-			this.groupBox5.Controls.Add(this.button4);
-			this.groupBox5.Controls.Add(this.button1);
-			this.groupBox5.Controls.Add(this.button3);
-			this.groupBox5.Controls.Add(this.btn_delete);
-			this.groupBox5.Controls.Add(this.button5);
-			this.groupBox5.Controls.Add(this.button2);
-			this.groupBox5.Controls.Add(this.btn_update);
-			this.groupBox5.Controls.Add(this.btn_add);
-			this.groupBox5.Location = new System.Drawing.Point(12, 353);
-			this.groupBox5.Margin = new System.Windows.Forms.Padding(2, 3, 2, 3);
-			this.groupBox5.Name = "groupBox5";
-			this.groupBox5.Padding = new System.Windows.Forms.Padding(2, 3, 2, 3);
-			this.groupBox5.Size = new System.Drawing.Size(985, 62);
-			this.groupBox5.TabIndex = 19;
-			this.groupBox5.TabStop = false;
-			this.tableLayoutPanel1.ColumnCount = 1;
-			this.tableLayoutPanel1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100f));
-			this.tableLayoutPanel1.Controls.Add(this.dgv_currency, 0, 1);
-			this.tableLayoutPanel1.Controls.Add(this.groupBox4, 0, 0);
-			this.tableLayoutPanel1.Dock = System.Windows.Forms.DockStyle.Fill;
-			this.tableLayoutPanel1.Location = new System.Drawing.Point(0, 0);
-			this.tableLayoutPanel1.Margin = new System.Windows.Forms.Padding(2, 3, 2, 3);
-			this.tableLayoutPanel1.Name = "tableLayoutPanel1";
-			this.tableLayoutPanel1.RowCount = 2;
-			this.tableLayoutPanel1.RowStyles.Add(new System.Windows.Forms.RowStyle());
-			this.tableLayoutPanel1.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100f));
-			this.tableLayoutPanel1.Size = new System.Drawing.Size(1496, 613);
-			this.tableLayoutPanel1.TabIndex = 261;
 			base.AcceptButton = this.btn_add;
 			base.AutoScaleDimensions = new System.Drawing.SizeF(96f, 96f);
 			base.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
 			this.BackColor = Station_System.Properties.Settings.Default.backColor;
 			base.CancelButton = this.button5;
 			base.ClientSize = new System.Drawing.Size(1496, 613);
-			base.Controls.Add(this.tableLayoutPanel1);
 			base.Margin = new System.Windows.Forms.Padding(3, 4, 3, 4);
 			base.Name = "frm_PersonalInfo";
 			this.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
 			this.RightToLeftLayout = true;
 			base.StartPosition = System.Windows.Forms.FormStartPosition.CenterParent;
-			this.Text = "معلومات شخصية";
+			this.Text = "معلومات الحسابات";
 			base.WindowState = System.Windows.Forms.FormWindowState.Maximized;
 			base.FormClosing += new System.Windows.Forms.FormClosingEventHandler(frm_PersonalInfo_FormClosing);
 			base.Load += new System.EventHandler(frm_PersonalInfo_Load);
 			base.Shown += new System.EventHandler(frm_PersonalInfo_Shown);
 			((System.ComponentModel.ISupportInitialize)this.dgv_currency).EndInit();
-			this.groupBox4.ResumeLayout(false);
-			this.groupBox2.ResumeLayout(false);
-			this.groupBox2.PerformLayout();
-			this.groupBox3.ResumeLayout(false);
-			this.groupBox3.PerformLayout();
-			this.groupBox1.ResumeLayout(false);
-			this.groupBox1.PerformLayout();
-			this.groupBox5.ResumeLayout(false);
-			this.tableLayoutPanel1.ResumeLayout(false);
-			ConfigureResponsiveFields();
+			ConfigureAccountInformationFields();
 			base.ResumeLayout(false);
 		}
 
-		private void ConfigureResponsiveFields()
+		private void ConfigureAccountInformationFields()
 		{
-			var location = CreatePersonalFieldTable("personalLocationFields", 5);
-			groupBox1.Controls.Clear();
-			AddIdentityField(location, cmb_country, label22, 0, 0);
-			AddIdentityField(location, cmb_nationality, label27, 0, 1);
-			AddIdentityField(location, cmb_styeType, label23, 0, 2);
-			AddIdentityField(location, txt_Address, label24, 0, 3);
-			AddIdentityField(location, txt_identfy, label29, 0, 4);
-			groupBox1.Controls.Add(location);
+			AddInformationField(cmb_type, label19);
+			AddInformationField(cmb_country, label22);
+			AddInformationField(cmb_styeType, label23);
+			AddInformationField(txt_identfy, label29);
+			AddInformationField(txt_name, label20);
+			AddInformationField(cmb_nationality, label27);
+			AddInformationField(txt_phone, label25);
+			AddInformationField(txt_Address, label24);
+			AddInformationField(txt_Tell, label21);
+			AddInformationField(txt_Email, label28);
+			AddInformationField(txt_fax, label26);
 
-			var contact = CreatePersonalFieldTable("personalContactFields", 6);
-			groupBox3.Controls.Clear();
-			AddIdentityField(contact, cmb_type, label19, 0, 0);
-			AddIdentityField(contact, txt_name, label20, 0, 1);
-			AddIdentityField(contact, txt_phone, label25, 0, 2);
-			AddIdentityField(contact, txt_Tell, label21, 0, 3);
-			AddIdentityField(contact, txt_Email, label28, 0, 4);
-			AddIdentityField(contact, txt_fax, label26, 0, 5);
-			groupBox3.Controls.Add(contact);
+			Controls.Add(new Label
+			{
+				Name = "identityHeading", Text = "الهوية الشخصية", TextAlign = ContentAlignment.MiddleRight,
+				RightToLeft = RightToLeft.No, AutoSize = false
+			});
+			AddInformationField(txt_cardID, label17);
+			AddInformationField(cmb_cardtype, label18);
+			AddInformationField(dtp_product, label31);
+			AddInformationField(cmb_ProduceTarget, label30);
+			AddInformationField(txt_notes, label32);
 
-			var identity = new TableLayoutPanel
-			{
-				Name = "personalIdentityFields", Tag = "PetroX.MenuFields", Dock = DockStyle.Top,
-				ColumnCount = 4, RowCount = 3, Margin = System.Windows.Forms.Padding.Empty, Padding = System.Windows.Forms.Padding.Empty,
-				RightToLeft = RightToLeft.No
-			};
-			foreach (float width in new[] { 42f, 8f, 42f, 8f }) identity.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, width));
-			for (int row = 0; row < 3; row++) identity.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-			groupBox2.Controls.Clear();
-			AddIdentityField(identity, dtp_product, label31, 0, 0);
-			AddIdentityField(identity, txt_cardID, label17, 2, 0);
-			AddIdentityField(identity, cmb_ProduceTarget, label30, 0, 1);
-			AddIdentityField(identity, cmb_cardtype, label18, 2, 1);
-			AddIdentityField(identity, txt_notes, label32, 0, 2);
-			identity.SetColumnSpan(txt_notes, 3);
-			identity.SetColumn(label32, 3);
-			groupBox2.Controls.Add(identity);
-
-			var actions = new PetroXMenuLayout.MenuActionFlowPanel
-			{
-				Name = "personalActions", Dock = DockStyle.Top, AutoSize = true,
-				AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = true,
-				FlowDirection = FlowDirection.LeftToRight, Margin = System.Windows.Forms.Padding.Empty, Padding = System.Windows.Forms.Padding.Empty
-			};
-			foreach (Control button in groupBox5.Controls.Cast<Control>().OrderBy(button => button.Left).ToArray())
-			{
-				groupBox5.Controls.Remove(button); button.Dock = DockStyle.None;
-				button.Anchor = AnchorStyles.Top | AnchorStyles.Left; actions.Controls.Add(button);
-			}
-			groupBox5.Controls.Add(actions);
-
-			var header = tableLayoutPanel1;
-			header.Controls.Clear();
-			header.ColumnCount = 2; header.RowCount = 4;
-			header.ColumnStyles.Clear(); header.RowStyles.Clear();
-			header.Margin = System.Windows.Forms.Padding.Empty; header.Padding = System.Windows.Forms.Padding.Empty;
-			header.RightToLeft = RightToLeft.No;
-			header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-			header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
-			for (int row = 0; row < 4; row++) header.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-			groupBox4.Controls.Clear();
-			header.Controls.Add(panelEx2, 0, 0); header.SetColumnSpan(panelEx2, 2);
-			header.Controls.Add(groupBox1, 0, 1); header.Controls.Add(groupBox3, 1, 1);
-			header.Controls.Add(groupBox2, 0, 2); header.SetColumnSpan(groupBox2, 2);
-			header.Controls.Add(groupBox5, 0, 3); header.SetColumnSpan(groupBox5, 2);
-			panelEx2.Dock = DockStyle.Top;
-			foreach (GroupBox group in new[] { groupBox1, groupBox2, groupBox3, groupBox5 })
-			{
-				group.Dock = DockStyle.Top; group.AutoSize = true; group.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-				group.MinimumSize = Size.Empty; group.Margin = new System.Windows.Forms.Padding(2, 0, 2, 0);
-			}
-			PetroXMenuLayout.Install(this, header, dgv_currency, 1120);
+			button2.Visible = false;
+			button2.TabStop = false;
+			dgv_currency.RightToLeft = RightToLeft.No;
+			Controls.AddRange(new Control[] { btn_add, btn_update, btn_delete, button1, button4, button3,
+				button5, button2, dgv_currency });
 		}
 
-		private static TableLayoutPanel CreatePersonalFieldTable(string name, int rows)
+		private void AddInformationField(Control input, Label caption)
 		{
-			var table = new TableLayoutPanel
-			{
-				Name = name, Tag = "PetroX.MenuFields", Dock = DockStyle.Top,
-				ColumnCount = 2, RowCount = rows, Margin = System.Windows.Forms.Padding.Empty,
-				Padding = System.Windows.Forms.Padding.Empty, RightToLeft = RightToLeft.No
-			};
-			table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 80));
-			table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 20));
-			for (int row = 0; row < rows; row++) table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-			return table;
-		}
-
-		private static void AddIdentityField(TableLayoutPanel table, Control input, Label caption, int column, int row)
-		{
-			input.Dock = DockStyle.Top; input.Margin = new System.Windows.Forms.Padding(1);
-			caption.Dock = DockStyle.Fill; caption.AutoSize = false; caption.Margin = new System.Windows.Forms.Padding(1);
-			table.Controls.Add(input, column, row); table.Controls.Add(caption, column + 1, row);
+			if (input is TextBoxBase text && input != txt_notes && input != txt_Address)
+				text.Multiline = false;
+			input.RightToLeft = input is DateTimePicker ? RightToLeft.No : RightToLeft.Yes;
+			caption.RightToLeft = RightToLeft.Yes;
+			caption.AutoSize = false;
+			var editors = new[] { input };
+			PetroXLabeledField field;
+			if (input is DateTimePicker) field = new PetroXDateField(caption, editors);
+			else if (input is ComboBox) field = new PetroXComboField(caption, editors);
+			else field = new PetroXTextField(caption, editors);
+			field.Name = "field_" + input.Name;
+			field.TabIndex = input.TabIndex;
+			field.UseVoucherAppearance();
+			Controls.Add(field);
 		}
 	}
 }

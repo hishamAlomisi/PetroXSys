@@ -48,7 +48,7 @@ namespace Station_System
             }
             var renderer=cache.GetValue(c,b=>new RecordActionSurface(b));
             var p=PetroXDisplay.Current.Button;
-            int dpi = RecordFormLayout.IsReceiptVoucher(c.FindForm()) ? PetroXDpi.SystemDpi : c.DeviceDpi;
+            int dpi = RecordFormLayout.IsInstalled(c.FindForm()) ? PetroXDpi.SystemDpi : c.DeviceDpi;
             string current=string.Join("|",key,c.Text,c.Size,c.Font.Name,c.Font.Size,dpi,c.Enabled,c.Padding);
             if(current!=renderer.stamp)
             {

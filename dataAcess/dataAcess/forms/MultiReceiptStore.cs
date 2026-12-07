@@ -50,12 +50,12 @@ namespace dataAcess.forms
             command.Parameters.Add("@user",SqlDbType.BigInt).Value=UserID;
             return command;
         }
-        internal static DataTable List(DateTime? date,bool userOnly)
+        internal static DataTable List(DateTime? date,bool userOnly,long entry=0)
         {
             using(var connection=Open())
             using(var command=Command(connection,null,Headers+@" WHERE e.DocType=@type
                 AND (@allUsers=1 OR e.UserID=@user) AND (@mine=0 OR e.UserID=@user)
-                AND (@date IS NULL OR e.TheDate=@date) ORDER BY e.DocID DESC"))
+                AND (@date IS NULL OR e.TheDate=@date) AND (@entry=0 OR e.ID=@entry) ORDER BY e.DocID DESC",entry))
             {
                 command.Parameters.Add("@mine",SqlDbType.Bit).Value=userOnly;
                 command.Parameters.Add("@date",SqlDbType.DateTime).Value=(object)date??DBNull.Value;

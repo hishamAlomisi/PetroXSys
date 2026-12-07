@@ -632,7 +632,7 @@ namespace Station_System.PL
 
 		private static int PaymentPixels(int value)
 		{
-			return Math.Max(1, (int)Math.Round(value * PetroXDpi.ScaleFactor));
+            return Math.Max(1, (int)Math.Round(value * PetroXDpi.ScaleFactor * PetroXDisplay.Current.ScreenDesignPercent / 100f));
 		}
 
 		private static Rectangle AccountSearchBounds(Rectangle cell)

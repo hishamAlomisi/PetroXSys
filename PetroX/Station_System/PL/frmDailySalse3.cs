@@ -216,9 +216,6 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 			appliedDate=view.Filter.Date.Value;
 			ready=true;
 			view.New.IsEnabled = true;
-			getAllBills();
-			getBillRows();
-			refColumns();
 		}
 
 		private void refColumns()
@@ -244,10 +241,10 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 			dtAllAccounts = myData.cloneDataTable(dataClass.dtAllAccounts);
 			BindAccounts(view.DifferenceAccount, myData.cloneDataTable(dtAllAccounts));
 			view.DifferenceAccount.SelectName("");
-			dtCurrencies = Requests.getData("select * from tblCurrencies");
+			dtCurrencies = ReferenceData.Read(ReferenceKind.Currencies, "select * from tblCurrencies");
 			BindChoice(view.Currency, dtCurrencies, "currencyName", "id");
-			BindChoice(view.Shift, Requests.getData("select * from tblWorkTimes"), "workTime", "id");
-			dtMaterials = Requests.getData("select * from tblMaterials");
+			BindChoice(view.Shift, ReferenceData.Read(ReferenceKind.Shifts, "select * from tblWorkTimes"), "workTime", "id");
+			dtMaterials = ReferenceData.Read(ReferenceKind.Materials, "select * from tblMaterials");
 			materialTotals=new MaterialSalesTotals(dtMaterials);
 			if(dtMaterials.Rows.Count>0) Page.SidePanel=materialTotals;
 			DataTable dataTable = new DataTable();
@@ -265,9 +262,9 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 			dataTable2.Rows.Add("آجل من حساب", "آجل من حساب");
 			BindChoice(view.PaymentType, dataTable2, "theText", "thevalue");
 			EnsureDailySalesPaymentTypes();
-			dtWorkers = Requests.getData("select dbo.tblWorkers.id as id,dbo.tblWorkers.workerName,dbo.tblWorkTimes.workTime,tblWorkers.accountID from dbo.tblWorkers, tblWorkTimes where dbo.tblWorkers.workTime = dbo.tblWorkTimes.id");
+			dtWorkers = ReferenceData.Read(ReferenceKind.Workers, "select dbo.tblWorkers.id as id,dbo.tblWorkers.workerName,dbo.tblWorkTimes.workTime,tblWorkers.accountID from dbo.tblWorkers, tblWorkTimes where dbo.tblWorkers.workTime = dbo.tblWorkTimes.id");
 			dtCellWorkers = myData.cloneDataTable(dtWorkers);
-			dtPumpWorkerAssignments = Requests.getData(PumpWorkerAssignmentsSql);
+			dtPumpWorkerAssignments = ReferenceData.Read(ReferenceKind.Workers, PumpWorkerAssignmentsSql);
 			DataRow dataRow2 = dtWorkers.NewRow();
 			dataRow2[0] = "0";
 			dataRow2[1] = "كافة العمال";
@@ -876,7 +873,7 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 					st_EntryIDs = dataGridViewX1.Rows[dataGridViewX1.Rows.Count - 2].Cells["رقم الفاتورة"].FormattedValue.ToString();
 				}
 			}
-			dtPumpWorkerAssignments = Requests.getData(PumpWorkerAssignmentsSql);
+			dtPumpWorkerAssignments = ReferenceData.Read(ReferenceKind.Workers, PumpWorkerAssignmentsSql);
 			newInvoiceNumber = st_EntryIDs;
 			for (int i = dtBillRows.Rows.Count - 1; i >= 0; i--)
 				if (Convert.ToString(dtBillRows.Rows[i]["st_EntryID"], CultureInfo.InvariantCulture) == st_EntryIDs) dtBillRows.Rows.RemoveAt(i);
@@ -950,7 +947,7 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 		private void getBillRows()
 		{
 			newInvoiceNumber = null;
-			dtPumpWorkerAssignments = Requests.getData(PumpWorkerAssignmentsSql);
+			dtPumpWorkerAssignments = ReferenceData.Read(ReferenceKind.Workers, PumpWorkerAssignmentsSql);
 			dtBillRows = Requests.getData(BuildSavedInvoiceRowsQuery(view.Filter.Mode.SelectedIndex==0, view.Filter.Date.Value));
 			getAllRows("0");
 			hideColumns();
@@ -1013,6 +1010,8 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 					return;
 				}
 			}
+			if (dtAllBills.Columns.Count == 0 || dtAllBills.Columns.Contains("error")) getAllBills();
+			if (!dtAllBills.Columns.Contains("التاريخ")) return;
 			clearAll();
 			DataRow dataRow = dtAllBills.NewRow();
 			dataRow["التاريخ"] = view.InvoiceDate.Value;
@@ -1647,7 +1646,8 @@ ORDER BY p.id";
 		{
 			dgvPumps=new RecordLedger("dgvPumps",this) { EditMode=DataGridViewEditMode.EditOnKeystroke };
 			dataGridViewX1=new RecordLedger("dataGridViewX1",this) { EditMode=DataGridViewEditMode.EditProgrammatically };
-			view=new QuickSalesView(dataGridViewX1,dgvPumps);
+            view=new QuickSalesView(dataGridViewX1,dgvPumps);
+            view.ConfigureDailySalesLayout();
 			Name="frmDailySalse3";
 			Text=Page.Title;
 			FormBorderStyle=FormBorderStyle.None;

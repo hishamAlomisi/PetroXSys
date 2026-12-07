@@ -28,6 +28,8 @@ namespace Station_System
             invoiceNumber = byName["txtInvoiceNumber"];
             invoiceDate = byName["dtp"];
             feeAccount = byName["cmbAjoorAccount"];
+            memo.FillHeight = true;
+            ((PetroXPeriodField)period.Item.Control).SizeToWidestMode = true;
             feesField = (PetroXLabeledField)byName["txtAjoor"].Item.Control;
             currencyField = (PetroXLabeledField)byName["cmbCurrencies"].Item.Control;
         }
@@ -75,15 +77,16 @@ namespace Station_System
                     }
                 y += h + rowGap;
             }
-            int feeWidth = columnWidth;
+            int periodWidth = WidthOf(period) + period.Insets.Horizontal;
+            int feeWidth = Math.Max(width - 2 * (columnWidth + gap), periodWidth);
             int memoLeft = feeWidth + gap;
-            int feeHeight = RowHeight(feeAccount,feeWidth), periodWidth = Math.Min(feeWidth,WidthOf(period) + period.Insets.Horizontal);
+            int feeHeight = RowHeight(feeAccount,feeWidth);
             int periodHeight = RowHeight(period,periodWidth), notesHeight = feeHeight + rowGap + periodHeight;
             if (apply)
             {
                 feeAccount.SetBounds(0,y,feeWidth,feeHeight);
-                period.SetBounds(0,y+feeHeight+rowGap,periodWidth,periodHeight);
-                memo.SetBounds(memoLeft,y,width-memoLeft,notesHeight);
+                period.SetBounds(feeWidth-periodWidth,y+feeHeight+rowGap,periodWidth,periodHeight);
+                memo.SetBounds(memoLeft,y,Math.Max(1,width-memoLeft),notesHeight);
             }
             return ArrangeCommands(y + notesHeight + rowGap,width,apply);
         }

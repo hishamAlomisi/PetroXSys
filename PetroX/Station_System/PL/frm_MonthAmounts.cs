@@ -2,6 +2,7 @@ using System;
 using System.ComponentModel;
 using System.Data;
 using System.Drawing;
+using System.Globalization;
 using System.Windows.Forms;
 using DevComponents.DotNetBar;
 using DevComponents.DotNetBar.Controls;
@@ -91,9 +92,9 @@ namespace Station_System.PL
 		private void frm_MonthAmounts_Load(object sender, EventArgs e)
 		{
 			applayPermissions.getFormPermission(this);
-			dtp_selected.Format = DateTimePickerFormat.Custom;
-			dtp_selected.CustomFormat = "yyyy";
+			ConfigureYearPicker();
 			get_first();
+			ConfigureYearPicker();
 		}
 
 		public void get_levels()
@@ -119,11 +120,12 @@ namespace Station_System.PL
 		{
 			try
 			{
+				string selectedYear = dtp_selected.Value.Year.ToString(CultureInfo.InvariantCulture);
 				DataTable dataTable = new DataTable();
 				new DataTable();
-				dataTable = Requests.getData("\r\nselect case when sum([1])<>0 then CONVERT(varchar(64), (CAST(sum([1]) AS decimal(38,18)))) else '' end as 'يناير',\r\n case when sum([2])<>0 then CONVERT(varchar(64), (CAST(sum([2]) AS decimal(38,18)))) else '' end as 'فبراير',\r\ncase when sum([3])<>0 then CONVERT(varchar(64), (CAST(sum([3]) AS decimal(38,18)))) else '' end as 'مارس',\r\ncase when sum([4])<>0 then CONVERT(varchar(64), (CAST(sum([4]) AS decimal(38,18)))) else '' end as 'أبريل',\r\ncase when sum([5])<>0 then CONVERT(varchar(64), (CAST(sum([5]) AS decimal(38,18)))) else '' end as 'مايو',\r\ncase when sum([6])<>0 then CONVERT(varchar(64), (CAST(sum([6]) AS decimal(38,18)))) else '' end as 'يونيو',\r\ncase when sum([7])<>0 then CONVERT(varchar(64), (CAST(sum([7]) AS decimal(38,18)))) else '' end as 'يوليو',\r\ncase when sum([8])<>0 then CONVERT(varchar(64), (CAST(sum([8]) AS decimal(38,18)))) else '' end as 'اغسطس',\r\ncase when sum([9])<>0 then CONVERT(varchar(64), (CAST(sum([9]) AS decimal(38,18)))) else '' end as 'سبتمبر',\r\ncase when sum([10])<>0 then CONVERT(varchar(64), (CAST(sum([10]) AS decimal(38,18)))) else '' end as 'اكتوبر',\r\ncase when sum([11])<>0 then CONVERT(varchar(64), (CAST(sum([11]) AS decimal(38,18)))) else '' end as 'نوفمبر',\r\ncase when sum([12])<>0 then CONVERT(varchar(64), (CAST(sum([12]) AS decimal(38,18)))) else '' end as 'ديسمبر',\r\n'' as [رصيد سابق],\r\n \r\n [العملة],\r\n [رقم الحساب],\r\n[اسم الحساب]\r\n\r\nfrom vewMonthAmounts\r\n \r\nwhere theyear=" + dtp_selected.Text + " group by [العملة],\r\n [رقم الحساب],\r\n[اسم الحساب]\r\norder by  [رقم الحساب]\r\n\r\n\r\n\r\n");
+				dataTable = Requests.getData("\r\nselect case when sum([1])<>0 then CONVERT(varchar(64), (CAST(sum([1]) AS decimal(38,18)))) else '' end as 'يناير',\r\n case when sum([2])<>0 then CONVERT(varchar(64), (CAST(sum([2]) AS decimal(38,18)))) else '' end as 'فبراير',\r\ncase when sum([3])<>0 then CONVERT(varchar(64), (CAST(sum([3]) AS decimal(38,18)))) else '' end as 'مارس',\r\ncase when sum([4])<>0 then CONVERT(varchar(64), (CAST(sum([4]) AS decimal(38,18)))) else '' end as 'أبريل',\r\ncase when sum([5])<>0 then CONVERT(varchar(64), (CAST(sum([5]) AS decimal(38,18)))) else '' end as 'مايو',\r\ncase when sum([6])<>0 then CONVERT(varchar(64), (CAST(sum([6]) AS decimal(38,18)))) else '' end as 'يونيو',\r\ncase when sum([7])<>0 then CONVERT(varchar(64), (CAST(sum([7]) AS decimal(38,18)))) else '' end as 'يوليو',\r\ncase when sum([8])<>0 then CONVERT(varchar(64), (CAST(sum([8]) AS decimal(38,18)))) else '' end as 'اغسطس',\r\ncase when sum([9])<>0 then CONVERT(varchar(64), (CAST(sum([9]) AS decimal(38,18)))) else '' end as 'سبتمبر',\r\ncase when sum([10])<>0 then CONVERT(varchar(64), (CAST(sum([10]) AS decimal(38,18)))) else '' end as 'اكتوبر',\r\ncase when sum([11])<>0 then CONVERT(varchar(64), (CAST(sum([11]) AS decimal(38,18)))) else '' end as 'نوفمبر',\r\ncase when sum([12])<>0 then CONVERT(varchar(64), (CAST(sum([12]) AS decimal(38,18)))) else '' end as 'ديسمبر',\r\n'' as [رصيد سابق],\r\n \r\n [العملة],\r\n [رقم الحساب],\r\n[اسم الحساب]\r\n\r\nfrom vewMonthAmounts\r\n \r\nwhere theyear=" + selectedYear + " group by [العملة],\r\n [رقم الحساب],\r\n[اسم الحساب]\r\norder by  [رقم الحساب]\r\n\r\n\r\n\r\n");
 				DataTable dataTable2 = new DataTable();
-				dataTable2 = Requests.getData("select  CONVERT(varchar(64), (CAST(sum(amount) AS decimal(38,18)))) as [vdd],\r\ncurrencyName as [العملة],\r\naccountnumber as [رقم الحساب]\r\n\r\nfrom tblaccounts,tblEntries,tblentriesdetails,tblcurrencies\r\n where tblaccounts.id=tblentriesdetails.accountid and tblEntries.debited=1 and  tblEntries.id=tblentriesdetails.parentid and tblcurrencies.id=tblentriesdetails.currencyId\r\nand convert(float,tblEntries.theyear)<" + dtp_selected.Text + "\r\ngroup by accountnumber,currencyName\r\n\r\n");
+				dataTable2 = Requests.getData("select  CONVERT(varchar(64), (CAST(sum(amount) AS decimal(38,18)))) as [vdd],\r\ncurrencyName as [العملة],\r\naccountnumber as [رقم الحساب]\r\n\r\nfrom tblaccounts,tblEntries,tblentriesdetails,tblcurrencies\r\n where tblaccounts.id=tblentriesdetails.accountid and tblEntries.debited=1 and  tblEntries.id=tblentriesdetails.parentid and tblcurrencies.id=tblentriesdetails.currencyId\r\nand convert(float,tblEntries.theyear)<" + selectedYear + "\r\ngroup by accountnumber,currencyName\r\n\r\n");
 				for (int i = 0; i < dataTable.Rows.Count; i++)
 				{
 					for (int j = 0; j < dataTable2.Rows.Count; j++)
@@ -175,7 +177,14 @@ namespace Station_System.PL
 
 		private void frm_MonthAmounts_Shown(object sender, EventArgs e)
 		{
-			styles();
+			ConfigureYearPicker();
+		}
+
+		private void ConfigureYearPicker()
+		{
+			dtp_selected.Format = DateTimePickerFormat.Custom;
+			dtp_selected.CustomFormat = "yyyy";
+			dtp_selected.ShowUpDown = true;
 		}
 
 		private void frm_MonthAmounts_FormClosing(object sender, FormClosingEventArgs e)
@@ -337,7 +346,6 @@ namespace Station_System.PL
 			this.dtp_selected.RightToLeft = System.Windows.Forms.RightToLeft.No;
 			this.dtp_selected.Size = new System.Drawing.Size(202, 24);
 			this.dtp_selected.TabIndex = 99;
-			this.dtp_selected.ValueChanged += new System.EventHandler(dtp_selected_ValueChanged);
 			this.ballon.AutoCloseTimeOut = 15;
 			this.ballon.CaptionImage = Station_System.Properties.Resources.Info;
 			this.ballon.DefaultBalloonWidth = 60;

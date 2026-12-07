@@ -75,6 +75,87 @@ namespace Station_System.PL
 		{
 			InitializeComponent();
 			layoutSettings.checkTableLay(this);
+			ApplyPermissionsSplitLayout();
+		}
+
+		private void ApplyPermissionsSplitLayout()
+		{
+			tableLayoutPanel2.SuspendLayout();
+			tableLayoutPanel4.SuspendLayout();
+			tableLayoutPanel1.SuspendLayout();
+			// In this RTL screen column 0 is the right side, while column 2 is the left tree.
+			tableLayoutPanel2.ColumnStyles[0] = new ColumnStyle(SizeType.Percent, 40f);
+			tableLayoutPanel2.ColumnStyles[1] = new ColumnStyle(SizeType.Percent, 1f);
+			tableLayoutPanel2.ColumnStyles[2] = new ColumnStyle(SizeType.Percent, 59f);
+			treeView1.Margin = System.Windows.Forms.Padding.Empty;
+
+			int scale = Math.Max(1, (int)Math.Round(DeviceDpi / 96d));
+			panelEx3.Text = "إدارة الصلاحيات";
+			panelEx3.Dock = DockStyle.Fill;
+			panelEx1.Visible = panelEx2.Visible = false;
+
+			// Build the right column as a compact title and fields card above two side-by-side grids.
+			var rightLayout = new TableLayoutPanel { Name = "permissionsRightLayout", Dock = DockStyle.Fill, Margin = System.Windows.Forms.Padding.Empty, ColumnCount = 1, RowCount = 2, BackColor = BackColor };
+			rightLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+			rightLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 100 * scale));
+			rightLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+			var fieldsBox = new Panel { Name = "permissionsFieldsBox", Dock = DockStyle.Fill, Margin = new System.Windows.Forms.Padding(2), Padding = new System.Windows.Forms.Padding(5), BorderStyle = BorderStyle.FixedSingle, BackColor = Color.FromArgb(239, 245, 254) };
+			var fieldsLayout = new TableLayoutPanel { Name = "permissionsFieldsLayout", Dock = DockStyle.Fill, Margin = System.Windows.Forms.Padding.Empty, ColumnCount = 1, RowCount = 2, BackColor = fieldsBox.BackColor };
+			fieldsLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+			fieldsLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38 * scale));
+			fieldsLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+			tableLayoutPanel5.Dock = DockStyle.Fill;
+			tableLayoutPanel5.Margin = new System.Windows.Forms.Padding(1);
+			tableLayoutPanel3.Dock = DockStyle.Fill;
+			tableLayoutPanel3.Margin = new System.Windows.Forms.Padding(1);
+			fieldsLayout.Controls.Add(tableLayoutPanel5, 0, 0);
+			fieldsLayout.Controls.Add(tableLayoutPanel3, 0, 1);
+			fieldsBox.Controls.Add(fieldsLayout);
+			rightLayout.Controls.Add(fieldsBox, 0, 0);
+			rightLayout.Controls.Add(tableLayoutPanel1, 0, 1);
+			rightLayout.SetColumnSpan(fieldsBox, 1);
+			rightLayout.SetColumnSpan(tableLayoutPanel1, 1);
+
+			// The group grid is the narrow right-hand portion; its users grid fills the remaining width.
+			tableLayoutPanel1.Controls.Clear();
+			tableLayoutPanel1.ColumnCount = 3;
+			tableLayoutPanel1.ColumnStyles.Clear();
+			tableLayoutPanel1.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 29f));
+			tableLayoutPanel1.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 1f));
+			tableLayoutPanel1.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 70f));
+			tableLayoutPanel1.RowCount = 1;
+			tableLayoutPanel1.RowStyles.Clear();
+			tableLayoutPanel1.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+			tableLayoutPanel1.Dock = DockStyle.Fill;
+			tableLayoutPanel1.Margin = new System.Windows.Forms.Padding(2, 6, 2, 2);
+			tableLayoutPanel1.Controls.Add(dgv_groups, 0, 0);
+			tableLayoutPanel1.Controls.Add(dgv_users, 2, 0);
+			dgv_groups.Dock = dgv_users.Dock = DockStyle.Fill;
+			dgv_groups.Margin = dgv_users.Margin = System.Windows.Forms.Padding.Empty;
+			dgv_groups.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+			dgv_users.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+			if (dgv_groups.Columns.Count > 0) dgv_groups.Columns[0].FillWeight = 100f;
+			if (dgv_users.Columns.Count > 0) dgv_users.Columns[0].FillWeight = dgv_users.Columns.Count > 2 ? 65f : 100f;
+			if (dgv_users.Columns.Count > 2) dgv_users.Columns[2].FillWeight = 35f;
+
+			tableLayoutPanel4.Controls.Clear();
+			tableLayoutPanel4.RowCount = 2;
+			tableLayoutPanel4.RowStyles.Clear();
+			tableLayoutPanel4.RowStyles.Add(new RowStyle(SizeType.Absolute, 38 * scale));
+			tableLayoutPanel4.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
+			tableLayoutPanel4.Controls.Add(panelEx3, 0, 0);
+			tableLayoutPanel4.Controls.Add(rightLayout, 0, 1);
+			tableLayoutPanel4.Dock = DockStyle.Fill;
+			panelEx3.Style.Alignment = StringAlignment.Center;
+			panelEx3.Style.BackColor1.Color = Color.FromArgb(8, 31, 76);
+			panelEx3.Style.BackColor2.Color = Color.FromArgb(8, 31, 76);
+			panelEx3.Style.ForeColor.Color = Color.White;
+			panelEx3.Style.Border = eBorderType.SingleLine;
+			panelEx3.Style.BorderColor.Color = Color.FromArgb(73, 147, 221);
+			panelEx3.Font = new Font("Tahoma", 10f, FontStyle.Bold);
+			tableLayoutPanel4.ResumeLayout(true);
+			tableLayoutPanel1.ResumeLayout(true);
+			tableLayoutPanel2.ResumeLayout(true);
 		}
 
 		public void first()
@@ -120,6 +201,11 @@ namespace Station_System.PL
 							treeView1.Nodes[0].Nodes[j].Tag = dataTable2.Rows[0]["pp"].ToString();
 						}
 					}
+				}
+				if (treeView1.Nodes.Count == 0)
+				{
+					treeView1.Nodes.Clear();
+					return;
 				}
 				treeView1.Nodes[0].Expand();
 				getInit("");
@@ -219,6 +305,7 @@ namespace Station_System.PL
 				dgv_groups.DataSource = dataTable;
 				dgv_groups.DefaultCellStyle.Font = new Font("Tahoma", 8.5f, FontStyle.Bold);
 				dgv_groups.Columns[0].Width = 450;
+				dgv_groups.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
 				dgv_groups.Columns[1].Visible = false;
 			}
 			catch (Exception ex)
@@ -302,7 +389,7 @@ namespace Station_System.PL
 							statu = "0";
 						}
 						string query = "update tblRols set rolstatu=" + statu + " where permissionID=" + perid + " and groupid=" + groupid;
-						results = Program.dal.ExecuteCommandCustom(query);
+						results = Program.dal.ExecuteCommandCustom(query, dataAcess.ReferenceKind.Permissions);
 					}
 					for (int j = 0; j < treeView1.Nodes[0].Nodes[i].Nodes.Count; j++)
 					{
@@ -319,7 +406,7 @@ namespace Station_System.PL
 							statu = "0";
 						}
 						string query2 = "update tblRols set rolstatu=" + statu + " where permissionID=" + perid + " and groupid=" + groupid;
-						results = Program.dal.ExecuteCommandCustom(query2);
+						results = Program.dal.ExecuteCommandCustom(query2, dataAcess.ReferenceKind.Permissions);
 					}
 				}
 				if (Convert.ToInt32(results) > 0)
@@ -383,7 +470,13 @@ namespace Station_System.PL
 					dgv_users.DataSource = dataTable;
 					dgv_users.DefaultCellStyle.Font = new Font("Tahoma", 8.5f, FontStyle.Bold);
 					dgv_users.Columns[0].Width = 450;
+					dgv_users.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
 					dgv_users.Columns[1].Visible = false;
+					if (dgv_users.Columns.Count > 2)
+					{
+						dgv_users.Columns[0].FillWeight = 65f;
+						dgv_users.Columns[2].FillWeight = 35f;
+					}
 					get_info(dgv_groups.CurrentRow.Cells[1].Value.ToString());
 					groupid = dgv_groups.CurrentRow.Cells[1].Value.ToString();
 					btn_lock.Enabled = true;
@@ -399,6 +492,7 @@ namespace Station_System.PL
 			dataTable2 = Requests.getData("select us.username as [المستخدمين الموجودين في المجموعة],us.id from tblusers us,tbl_PermissionsGroup_users gu\r\n where gu.userID = us.ID and gu.groupID = 0");
 			dgv_users.DataSource = dataTable2;
 			dgv_users.Columns[0].Width = 450;
+			dgv_users.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
 			dgv_users.Columns[1].Visible = false;
 			get_info("null");
 			btn_lock.Enabled = false;

@@ -306,7 +306,7 @@ namespace Station_System.PL
 				{
 					SendKeys.Send("{Enter}");
 				}
-				lb_accounts.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(lb_accounts);
 				lb_accounts.SetSelected(0, value: true);
 				if (lb_accounts.SelectedIndex > -1)
 				{
@@ -321,7 +321,7 @@ namespace Station_System.PL
 
 		private void cmb_accounts_TextChanged_1(object sender, EventArgs e)
 		{
-			if (!cmb_accounts.Focused)
+			if (!dataAcess.Presentation.NativeInputState.Focused(cmb_accounts))
 			{
 				return;
 			}
@@ -649,7 +649,7 @@ namespace Station_System.PL
 					if (lb_accounts.SelectedIndex < 0)
 					{
 						cls_Messages.Error_M("يجب اختيار الحساب بشكل صحيح");
-						cmb_accounts.Focus();
+						dataAcess.Presentation.NativeInputState.Focus(cmb_accounts);
 						return;
 					}
 					accountID = " and accountID in(" + lb_accounts.SelectedValue.ToString() + ") ";
@@ -832,7 +832,7 @@ namespace Station_System.PL
 				}
 				MessageBox.Show("يجب اختيار حساب", "كشف حساب", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 				accountid = "0";
-				cmb_accounts.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmb_accounts);
 				dgv_currency.Rows.Clear();
 				dgv_currency.Refresh();
 			}
@@ -958,7 +958,7 @@ namespace Station_System.PL
 				ballon.SetBalloonCaption(textBox, "لايمكن تكرار الفاصلة العشرية");
 				ballon.SetBalloonText(textBox, "ارقام فقط");
 				ballon.ShowBalloon(textBox);
-				textBox.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(textBox);
 			}
 			else
 			{
@@ -966,7 +966,7 @@ namespace Station_System.PL
 				ballon.SetBalloonCaption(textBox, "ارقام فقط !!");
 				ballon.SetBalloonText(textBox, "لايمكن اضافة حروف في هذا الحقل");
 				ballon.ShowBalloon(textBox);
-				textBox.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(textBox);
 			}
 		}
 
@@ -975,7 +975,7 @@ namespace Station_System.PL
 			if (chk_onaccount.Checked)
 			{
 				chk_onaccount.ForeColor = Color.Black;
-				cmb_accounts.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmb_accounts);
 			}
 			else
 			{

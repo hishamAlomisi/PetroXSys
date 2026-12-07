@@ -59,13 +59,13 @@ namespace Station_System.PL
 			if (!txt_frm_ChangePassword.Text.Equals(txt_com_password.Text))
 			{
 				MessageBox.Show("كلمة المرور غير متطابقة", "تعيين كلمة مرور", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-				txt_com_password.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(txt_com_password);
 				return;
 			}
 			if (!oldPass.Equals(enc.getPWD(txt_oldPass.Text)))
 			{
 				MessageBox.Show("كلمة المرور القديمة غير صحيحة", "تعيين كلمة مرور", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				txt_oldPass.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(txt_oldPass);
 				return;
 			}
 			res = bl.updatePassword(enc.getPWD(txt_frm_ChangePassword.Text), dataTypes.getInt(clsSettings.userID));

@@ -167,11 +167,11 @@ namespace Station_System.PL
 			cmbAccounts.DataSource = Requests.getData("select  distinct accountID as id,accountName from tblAmanatStore,tblAccounts where \r\ntblAmanatStore.accountID = tblAccounts.id");
 			cmbAccounts.DisplayMember = "accountName";
 			cmbAccounts.ValueMember = "id";
-			dtMaterials = Requests.getData("select m.* from tblMaterials as m");
+			dtMaterials = ReferenceData.Read(ReferenceKind.Materials, "select * from tblMaterials");
 			cmbMaterial.DataSource = dtMaterials;
 			cmbMaterial.DisplayMember = "materialName";
 			cmbMaterial.ValueMember = "id";
-			cmbWorker.DataSource = Requests.getData("select * from tblWorkers");
+			cmbWorker.DataSource = ReferenceData.Read(ReferenceKind.Workers, "select * from tblWorkers");
 			cmbWorker.DisplayMember = "workerName";
 			cmbWorker.ValueMember = "id";
 			dtPumps = Requests.getData("select p.id as id,p.pumpName,workerName,materialName from tblMaterials as m,tblWorkersMaterials as wm,tblWorkers as w,tblPumps as p\r\nwhere wm.pumpID=p.id and wm.workerID=w.id and p.materialID=m.id");
@@ -179,7 +179,7 @@ namespace Station_System.PL
 			cmbPump.DisplayMember = "pumpName";
 			cmbPump.ValueMember = "id";
 			dataClass.ComboboxShowType(ref cmbShow, ref dtp_show);
-			referesh();
+			pumpsClear();
 		}
 
 		private void buttonX4_Click(object sender, EventArgs e)
@@ -245,7 +245,7 @@ namespace Station_System.PL
 			bool flag = (btnPumpEdit.Enabled = false);
 			bool enabled = (buttonX2.Enabled = flag);
 			buttonX.Enabled = enabled;
-			cmbAccounts.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(cmbAccounts);
 		}
 
 		private void btnClose_Click(object sender, EventArgs e)
@@ -377,7 +377,7 @@ namespace Station_System.PL
 
 		private void cmbMaterial_SelectedValueChanged(object sender, EventArgs e)
 		{
-			txtQuantity.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(txtQuantity);
 		}
 
 		private string getDgvRowValue(DataGridViewCell row)

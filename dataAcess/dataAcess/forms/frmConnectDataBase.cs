@@ -166,13 +166,13 @@ namespace dataAcess.forms
 				if (cmb_server.Text.Trim() == "")
 				{
 					msg.errorMsg("يجب تحديد السرفر اولا\u064b");
-					cmb_server.Focus();
+					dataAcess.Presentation.NativeInputState.Focus(cmb_server);
 					return false;
 				}
 				if (cmbDatabase.Text.Trim() == "")
 				{
 					msg.errorMsg("يجب تحديد قاعدة البيانات اولا\u064b");
-					cmbDatabase.Focus();
+					dataAcess.Presentation.NativeInputState.Focus(cmbDatabase);
 					return false;
 				}
 				test = "true;";
@@ -181,13 +181,13 @@ namespace dataAcess.forms
 					if (txt_user.Text.Trim() == "")
 					{
 						msg.errorMsg("يجب ادخال اسم المستخدم اولا\u064b");
-						txt_user.Focus();
+						dataAcess.Presentation.NativeInputState.Focus(txt_user);
 						return false;
 					}
 					if (txt_password.Text.Trim() == "")
 					{
 						msg.errorMsg("يجب ادخال كلمة المرور اولا\u064b");
-						txt_password.Focus();
+						dataAcess.Presentation.NativeInputState.Focus(txt_password);
 						return false;
 					}
 					test = "false;User ID=" + txt_user.Text + ";password=" + txt_password.Text + ";";

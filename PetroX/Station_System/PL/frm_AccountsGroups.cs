@@ -114,7 +114,7 @@ namespace Station_System.PL
 					DateTime.Now.ToString(),
 					"')"
 				});
-				result = Program.dal.ExecuteCommandCustom(query);
+				result = Program.dal.ExecuteCommandCustom(query, dataAcess.ReferenceKind.Permissions);
 				if (Convert.ToInt16(result) <= 0)
 				{
 					MessageBox.Show("خطأ في الاضافة");
@@ -168,7 +168,7 @@ namespace Station_System.PL
 					MessageBox.Show("لايمكنك حذف مجموعة مرتبطة بفرع", " حذف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 					return;
 				}
-				result = Program.dal.ExecuteCommandCustom("delete from tblAccountsGroups where id=" + proc_id + " and thetype<>'نظام'");
+				result = Program.dal.ExecuteCommandCustom("delete from tblAccountsGroups where id=" + proc_id + " and thetype<>'نظام'", dataAcess.ReferenceKind.Permissions);
 				if (result != "1")
 				{
 					MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b", " حذف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
@@ -318,7 +318,7 @@ namespace Station_System.PL
 					if (AccountsDetails.Rows.Count > 0)
 					{
 						MessageBox.Show("لايمكنك اضافة مجموعة باسم موجود مسبقأ", "تعديل ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-						txt_Group.Focus();
+						dataAcess.Presentation.NativeInputState.Focus(txt_Group);
 						return;
 					}
 					result = Program.dal.ExecuteCommandCustom(string.Concat(new object[9]
@@ -332,7 +332,7 @@ namespace Station_System.PL
 						"' where id=",
 						proc_id,
 						" and thetype<>'نظام'"
-					}));
+					}), dataAcess.ReferenceKind.Permissions);
 					if (Convert.ToInt32(result) <= 0)
 					{
 						MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b", "تعديل", MessageBoxButtons.OK, MessageBoxIcon.Hand);

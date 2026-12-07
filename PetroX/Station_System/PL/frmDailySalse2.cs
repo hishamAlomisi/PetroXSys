@@ -2,9 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
+using System.Data.SqlClient;
 using System.Drawing;
 using System.Globalization;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using DevComponents.DotNetBar;
 using DevComponents.DotNetBar.Controls;
@@ -75,10 +77,13 @@ namespace Station_System.PL
 		private double payAmount;
 
 		private DataTable dtAllBills = new DataTable();
+		private bool historyFiltersReady;
 
 		private string BillEntryID = "0";
 
-		private int billRowIndex = -1;
+		private bool invoiceHistoryCurrent;
+		private bool invoiceDetailsCurrent;
+		internal InvoiceHistoryView InvoiceHistory { get; private set; }
 
 		private bool clickedForEdit;
 
@@ -204,7 +209,7 @@ namespace Station_System.PL
 
 		private ButtonX buttonX9;
 
-		private DataGridViewX dataGridViewX1;
+		private RecordLedger dataGridViewX1;
 
 		private ButtonX buttonX2;
 
@@ -225,11 +230,11 @@ namespace Station_System.PL
 			events.addFocus(txtAccount, autoComplate: false);
 			events.addFocus(txtNote, autoComplate: false);
 			initalData();
-			cmbPump.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(cmbPump);
 			cmbShow.SelectedIndex = 0;
+			dtp_show.Enabled = true;
 			buttonX1.Enabled = true;
-			getAllBills();
-			getBillRows();
+			historyFiltersReady = true;
 		}
 
 		private void getPumps()
@@ -244,19 +249,17 @@ namespace Station_System.PL
 
 		private void initalData()
 		{
-			dtAllAccounts = Requests.getData("select * from tblAccounts where accountType='فرعي'");
-			cmbPaidAccount.DataSource = myData.cloneDataTable(dtAllAccounts);
-			cmbPaidAccount.DisplayMember = "accountName";
-			cmbPaidAccount.ValueMember = "id";
+			dtAllAccounts = ReferenceData.Accounts("accountType='فرعي'");
+			dataClass.BindAccountList(cmbPaidAccount, myData.cloneDataTable(dtAllAccounts));
 			cmbPaidAccount.Text = "";
-			cmbTime.DataSource = Requests.getData("select * from tblWorkTimes");
+			cmbTime.DataSource = ReferenceData.Read(ReferenceKind.Shifts, "select * from tblWorkTimes");
 			cmbTime.DisplayMember = "workTime";
 			cmbTime.ValueMember = "id";
-			dtCurrencies = Requests.getData("select * from tblCurrencies");
+			dtCurrencies = ReferenceData.Read(ReferenceKind.Currencies, "select * from tblCurrencies");
 			cmbCurrencies.DataSource = dtCurrencies;
 			cmbCurrencies.DisplayMember = "currencyName";
 			cmbCurrencies.ValueMember = "id";
-			dtMaterials = Requests.getData("select * from tblMaterials");
+			dtMaterials = ReferenceData.Read(ReferenceKind.Materials, "select * from tblMaterials");
 			cmbMaterial.DataSource = dtMaterials;
 			cmbMaterial.DisplayMember = "materialName";
 			cmbMaterial.ValueMember = "id";
@@ -270,16 +273,14 @@ namespace Station_System.PL
 			txtPushType.DataSource = dataTable;
 			txtPushType.DisplayMember = "theText";
 			txtPushType.ValueMember = "thevalue";
-			getPumps();
-			dtWorkers = Requests.getData("select dbo.tblWorkers.id as id,dbo.tblWorkers.workerName,dbo.tblWorkTimes.workTime,tblWorkers.accountID from dbo.tblWorkers, tblWorkTimes where dbo.tblWorkers.workTime = dbo.tblWorkTimes.id");
+			dtWorkers = ReferenceData.Read(ReferenceKind.Workers, "select dbo.tblWorkers.id as id,dbo.tblWorkers.workerName,dbo.tblWorkTimes.workTime,tblWorkers.accountID from dbo.tblWorkers, tblWorkTimes where dbo.tblWorkers.workTime = dbo.tblWorkTimes.id");
 			cmbWorker.DataSource = dtWorkers;
 			cmbWorker.DisplayMember = "workerName";
 			cmbWorker.ValueMember = "id";
 			cmbWorker.SelectedIndex = -1;
 			cmbWorker.Text = "";
-			txtAccount.DataSource = myData.cloneDataTable(dtAllAccounts, "accountNumber like '1211%'");
-			txtAccount.DisplayMember = "accountName";
-			txtAccount.ValueMember = "id";
+			if (txtAccount.DataSource == null)
+				dataClass.BindAccountList(txtAccount, myData.cloneDataTable(dtAllAccounts, "accountNumber like '1211%'"));
 			referesh();
 		}
 
@@ -336,7 +337,7 @@ namespace Station_System.PL
 			ButtonX buttonX = btnPumpDelete;
 			bool enabled = (btnPumpEdit.Enabled = false);
 			buttonX.Enabled = enabled;
-			cmbPump.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(cmbPump);
 		}
 
 		private void frmDailySalse2_Shown(object sender, EventArgs e)
@@ -397,7 +398,7 @@ namespace Station_System.PL
 			ButtonX buttonX = btnPumpDelete;
 			bool enabled = (btnPumpEdit.Enabled = false);
 			buttonX.Enabled = enabled;
-			cmbPump.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(cmbPump);
 			getPumps();
 			txtPerRead.Text = "0";
 			txtPerRead.Clear();
@@ -657,7 +658,7 @@ namespace Station_System.PL
 			if ((txtPayAmount.Text.Trim() == "0" || txtPayAmount.Text.Trim() == "") && txtAllAmount.Text.Trim() != "" && txtAllAmount.Text.Trim() != "0" && txtPushType.SelectedIndex == 0)
 			{
 				msg.warningMsg("لم يتم قبض اي مبلغ للعملية\nلذا يجب ان تكون العملية آجل");
-				txtPushType.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(txtPushType);
 				return false;
 			}
 			if (txtPaidAmount.Text.Trim() != txtAllAmount.Text.Trim() && txtPaidAmount.Text.Trim() != "" && txtPaidAmount.Text.Trim() != "0")
@@ -948,9 +949,7 @@ namespace Station_System.PL
 		private void btnPumpRef_Click(object sender, EventArgs e)
 		{
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
-			getAllBills();
-			getBillRows();
-			clearAll();
+			ResetInvoice();
 		}
 
 		private void getTotalAmount()
@@ -967,7 +966,7 @@ namespace Station_System.PL
 
 		private void btnAddPump_Click(object sender, EventArgs e)
 		{
-			if (cmbPump.Focused)
+			if (dataAcess.Presentation.NativeInputState.Focused(cmbPump))
 			{
 				pumpChanged();
 			}
@@ -1009,7 +1008,7 @@ namespace Station_System.PL
 			bool enabled = (btnPumpEdit.Enabled = false);
 			buttonX.Enabled = enabled;
 			buttonX6.Enabled = dgvPumps.Rows.Count > 1;
-			cmbPump.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(cmbPump);
 			getTotalAmount();
 			calcAmount();
 		}
@@ -1108,22 +1107,18 @@ namespace Station_System.PL
 			if (txtPushType.SelectedIndex == 1)
 			{
 				lblAccount.Text = "الحساب";
-				txtAccount.DataSource = myData.cloneDataTable(dtAllAccounts);
-				txtAccount.DisplayMember = "accountName";
-				txtAccount.ValueMember = "id";
+				dataClass.BindAccountList(txtAccount, myData.cloneDataTable(dtAllAccounts));
 			}
 			else if (txtPushType.SelectedIndex == 0)
 			{
 				lblAccount.Text = "حساب الصندوق";
-				txtAccount.DataSource = myData.cloneDataTable(dtAllAccounts, "accountNumber like '1211%'");
-				txtAccount.DisplayMember = "accountName";
-				txtAccount.ValueMember = "id";
+				dataClass.BindAccountList(txtAccount, myData.cloneDataTable(dtAllAccounts, "accountNumber like '1211%'"));
 			}
-			if (clickedForEdit && ((ComboBoxEx)sender).Focused)
+			if (clickedForEdit && dataAcess.Presentation.NativeInputState.Focused(((ComboBoxEx)sender)))
 			{
 				reallyEdit = true;
 			}
-			if (beginInsert && ((ComboBoxEx)sender).Focused)
+			if (beginInsert && dataAcess.Presentation.NativeInputState.Focused(((ComboBoxEx)sender)))
 			{
 				reallyAdd = true;
 			}
@@ -1145,11 +1140,11 @@ namespace Station_System.PL
 			if (txtPerRead.Text.Trim() == "0" || txtPerRead.Text.Trim() == "")
 			{
 				txtPerRead.Enabled = true;
-				txtPerRead.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(txtPerRead);
 			}
 			else
 			{
-				txtCurrentRead.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(txtCurrentRead);
 			}
 		}
 
@@ -1206,23 +1201,84 @@ namespace Station_System.PL
 			cmbPaidAccount.Text = cmbWorker.Text;
 		}
 
-		private void getAllBills()
+		private (string Sql, SqlParameter[] Parameters) InvoiceHistoryQuery()
 		{
-			dtAllBills = Requests.getData("SELECT dbo.tblStation_Entries.id as [رقم الفاتورة], dbo.tblStation_Entries.billTotal as [قيمة الفاتورة], dbo.tblStation_Entries.payAmount as[المدفوع], dbo.tblStation_Entries.PaidAmount as[المتبقي], dbo.tblCurrencies.CurrencyName as [العملة], dbo.tblStation_Entries.pushType as[طريقة الدفع], \r\n                                  dbo.tblAccounts.AccountName as[الحساب], dbo.tblStation_Entries.note as[ملاحظات], dbo.tblEntries.TheDate as [التاريخ], dbo.tblUsers.UserName as[المستخدم], dbo.tblEntries.EnterTime as[وقت الادخال],dbo.tblEntries.ID as EntryID,tblAccounts2.accountName as deffAccount\r\n            FROM         dbo.tblStation_Entries INNER JOIN\r\n                                  dbo.tblEntries ON dbo.tblStation_Entries.entryID = dbo.tblEntries.ID INNER JOIN\r\n                                  dbo.tblAccounts ON dbo.tblStation_Entries.pushAccountID = dbo.tblAccounts.ID INNER JOIN\r\n                                  dbo.tblCurrencies ON dbo.tblStation_Entries.currencyID = dbo.tblCurrencies.ID INNER JOIN\r\n                                  dbo.tblUsers ON dbo.tblEntries.UserID = dbo.tblUsers.ID INNER JOIN tblAccounts as tblAccounts2 on tblStation_Entries.deffAccountID=tblAccounts2.id " + (dtp_show.Enabled ? (" where dbo.tblEntries.thedate=" + dataTypes.dataBaseDateFormat(dtp_show.Value)) : ""));
-			dataGridViewX1.DataSource = dtAllBills;
-			dataGridViewX1.Columns["deffAccount"].Visible = false;
-			dataGridViewX1.Columns["EntryID"].Visible = false;
-			if (dataGridViewX1.Columns.Contains("التاريخ"))
-			{
-				dataGridViewX1.Columns["التاريخ"].DefaultCellStyle.Format = "dd/MM/yyyy";
-			}
+			const string sql = @"SELECT sale.id AS [رقم الفاتورة], sale.billTotal AS [قيمة الفاتورة],
+	sale.payAmount AS [المدفوع], sale.PaidAmount AS [المتبقي], currency.CurrencyName AS [العملة],
+	sale.pushType AS [طريقة الدفع], account.AccountName AS [الحساب], sale.note AS [ملاحظات],
+	entry.TheDate AS [التاريخ], actor.UserName AS [المستخدم], entry.EnterTime AS [وقت الادخال],
+	entry.ID AS EntryID, difference.accountName AS deffAccount, sale.theTimeID AS shiftID
+FROM dbo.tblStation_Entries AS sale
+JOIN dbo.tblEntries AS entry ON sale.entryID=entry.ID
+JOIN dbo.tblAccounts AS account ON sale.pushAccountID=account.ID
+JOIN dbo.tblCurrencies AS currency ON sale.currencyID=currency.ID
+JOIN dbo.tblUsers AS actor ON entry.UserID=actor.ID
+JOIN dbo.tblAccounts AS difference ON sale.deffAccountID=difference.id";
+			const string order = " ORDER BY sale.id DESC";
+			return cmbShow.SelectedIndex == 0
+				? (sql + " WHERE entry.TheDate>=@day AND entry.TheDate<DATEADD(day,1,@day)" + order,
+					new[] { new SqlParameter("@day", SqlDbType.Date) { Value = dtp_show.Value.Date } })
+				: (sql + order, Array.Empty<SqlParameter>());
 		}
 
-		private void getBillRows()
+		private bool getAllBills()
 		{
-			dtBillRows = Requests.getData("SELECT dbo.tblStation_DailySalse.id AS رقم, dbo.tblPumps.pumpName AS المضخة, dbo.tblMaterials.materialName AS المادة, ABS(dbo.tblStation_DailySalse.perRead)  AS [القراءة السابقة], ABS(dbo.tblStation_DailySalse.currentRead) AS [القراءة الحالية], \r\n                                  CONVERT(varchar(64), CAST(ABS(dbo.tblStation_DailySalse.deff) AS decimal(38,18))) AS [فارق القراءة], CONVERT(varchar(64), CAST(ABS(dbo.tblStation_DailySalse.price) \r\n                                  AS decimal(38,18))) AS [سعر اللتر], CONVERT(varchar(64), CAST(ABS(dbo.tblStation_DailySalse.totalAmount) AS decimal(38,18))) AS القيمة, dbo.tblWorkers.workerName AS [اسم العامل], tblStation_DailySalse.st_EntryID,tblPumps.id as pumpID,tblMaterials.id as materialID,tblWorkers.id as workerID,tblMaterials.storageID as storageID,\r\n                                  (select case when count(price)>0 then max(price) else 0 end from tblStation_EntriesDetails,tblStation_Entries where tblStation_Entries.entryID=tblStation_EntriesDetails.entryID and tblStation_EntriesDetails.materialID=tblMaterials.id and tblStation_Entries.id=tblStation_DailySalse.st_EntryID) as lastPrice,ISNULL(tblStation_DailySalse.amanat,0) as amanat,CONVERT(float,0) as pendingAmanat,CONVERT(bit,1) as savedAmanat\r\n\r\n            FROM         dbo.tblStation_DailySalse,tblPumps,tblWorkers,tblMaterials where\r\n                                   dbo.tblStation_DailySalse.pumpID = dbo.tblPumps.id and\r\n                                   dbo.tblStation_DailySalse.workerID = dbo.tblWorkers.id and\r\n                                  dbo.tblStation_DailySalse.materialID = dbo.tblMaterials.id ");
-			dgvPumps.DataSource = myData.cloneDataTable(dtBillRows, "st_EntryID=0");
-			hideColumns();
+			InvoiceHistory.CancelRead();
+			var (sql, parameters) = InvoiceHistoryQuery();
+			return ApplyInvoiceHistory(Requests.GetDataWithParameters(sql, parameters));
+		}
+
+		private Task LoadInvoiceHistoryAsync()
+		{
+			var (sql, parameters) = InvoiceHistoryQuery();
+			return InvoiceHistory.ReadAsync(sql, parameters, invoices => ApplyInvoiceHistory(invoices));
+		}
+
+		private bool ApplyInvoiceHistory(DataTable invoices)
+		{
+			if (!invoices.Columns.Contains("EntryID"))
+			{
+				ReportReadError(invoices, "تعذر تحميل قائمة الفواتير.");
+				return false;
+			}
+			BindInvoiceHistory(invoices);
+			invoiceDetailsCurrent = false;
+			return true;
+		}
+
+		private void BindInvoiceHistory(DataTable invoices)
+		{
+			var previous = dtAllBills;
+			dtAllBills = invoices;
+			dataGridViewX1.DataSource = invoices;
+			dataGridViewX1.ClearSelection();
+			invoiceHistoryCurrent = true;
+			if (previous != invoices) previous?.Dispose();
+		}
+
+		private static void ReportReadError(DataTable rows, string message)
+		{
+			if (rows.Columns.Contains("error") && rows.Rows.Count > 0)
+				message += Environment.NewLine + rows.Rows[0]["error"];
+			rows.Dispose();
+			msg.errorMsg(message);
+		}
+
+		// The entry editor uses historical readings to validate duplicates and later readings.
+		private const string InvoiceReadingsSql = "SELECT dbo.tblStation_DailySalse.id AS رقم, dbo.tblPumps.pumpName AS المضخة, dbo.tblMaterials.materialName AS المادة, ABS(dbo.tblStation_DailySalse.perRead)  AS [القراءة السابقة], ABS(dbo.tblStation_DailySalse.currentRead) AS [القراءة الحالية], \r\n                                  CONVERT(varchar(64), CAST(ABS(dbo.tblStation_DailySalse.deff) AS decimal(38,18))) AS [فارق القراءة], CONVERT(varchar(64), CAST(ABS(dbo.tblStation_DailySalse.price) \r\n                                  AS decimal(38,18))) AS [سعر اللتر], CONVERT(varchar(64), CAST(ABS(dbo.tblStation_DailySalse.totalAmount) AS decimal(38,18))) AS القيمة, dbo.tblWorkers.workerName AS [اسم العامل], tblStation_DailySalse.st_EntryID,tblPumps.id as pumpID,tblMaterials.id as materialID,tblWorkers.id as workerID,tblMaterials.storageID as storageID,\r\n                                  (select case when count(price)>0 then max(price) else 0 end from tblStation_EntriesDetails,tblStation_Entries where tblStation_Entries.entryID=tblStation_EntriesDetails.entryID and tblStation_EntriesDetails.materialID=tblMaterials.id and tblStation_Entries.id=tblStation_DailySalse.st_EntryID) as lastPrice,ISNULL(tblStation_DailySalse.amanat,0) as amanat,CONVERT(float,0) as pendingAmanat,CONVERT(bit,1) as savedAmanat\r\n\r\n            FROM         dbo.tblStation_DailySalse,tblPumps,tblWorkers,tblMaterials where\r\n                                   dbo.tblStation_DailySalse.pumpID = dbo.tblPumps.id and\r\n                                   dbo.tblStation_DailySalse.workerID = dbo.tblWorkers.id and\r\n                                  dbo.tblStation_DailySalse.materialID = dbo.tblMaterials.id ";
+
+		private bool getBillRows() => ApplyBillRows(Requests.getData(InvoiceReadingsSql));
+
+		private bool ApplyBillRows(DataTable rows)
+		{
+			if (!rows.Columns.Contains("st_EntryID"))
+			{
+				ReportReadError(rows, "تعذر تحميل تفاصيل الفواتير.");
+				return false;
+			}
+			dtBillRows = rows;
+			invoiceDetailsCurrent = true;
+			return true;
 		}
 
 		private void hideColumns()
@@ -1247,53 +1303,30 @@ namespace Station_System.PL
 
 		private void buttonX1_Click(object sender, EventArgs e)
 		{
+			if (!CanLeaveInvoice()) return;
+			if (!invoiceHistoryCurrent && !getAllBills()) return;
+			if ((!invoiceDetailsCurrent || beginInsert || reallyEdit) && !getBillRows()) return;
+			long number = dtAllBills.AsEnumerable().Select(row => Convert.ToInt64(row["رقم الفاتورة"], CultureInfo.InvariantCulture))
+				.DefaultIfEmpty(0).Max() + 1;
 			clearAll();
-			DataRow dataRow = dtAllBills.NewRow();
-			dataRow["التاريخ"] = dtp.Value;
-			dataRow["العملة"] = cmbCurrencies.Text;
-			dataRow[0] = ((dtAllBills.Rows.Count > 0) ? (dataTypes.getDouble(dtAllBills.Rows[dtAllBills.Rows.Count - 1][0].ToString()) + 1.0).ToString() : (dtAllBills.Rows.Count + 1).ToString());
-			dtAllBills.Rows.Add(dataRow);
-			billRowIndex = dtAllBills.Rows.Count - 1;
-			tableLayoutPanel1.Enabled = true;
-			buttonX8.Enabled = true;
-			txtBillNumber.Text = dtAllBills.Rows[billRowIndex][0].ToString();
-			dataGridViewX1.CurrentCell = dataAcess.Presentation.GridNavigation.VisibleCell(dataGridViewX1.Rows[billRowIndex].Cells[0]);
-			ButtonX buttonX = buttonX6;
-			ButtonX buttonX2 = buttonX7;
-			ButtonX buttonX3 = buttonX9;
-			bool flag = (buttonX1.Enabled = false);
-			bool flag3 = (buttonX3.Enabled = flag);
-			bool enabled = (buttonX2.Enabled = flag3);
-			buttonX.Enabled = enabled;
-			cmbPump.Focus();
+			txtBillNumber.Text = number.ToString(CultureInfo.InvariantCulture);
+			tableLayoutPanel1.Enabled = buttonX8.Enabled = true;
+			buttonX1.Enabled = buttonX6.Enabled = buttonX7.Enabled = buttonX9.Enabled = false;
+			dataAcess.Presentation.NativeInputState.Focus(cmbPump);
 			beginInsert = true;
-			if (dataGridViewX1.Columns.Contains("التاريخ"))
-			{
-				dataGridViewX1.Columns["التاريخ"].DefaultCellStyle.Format = "dd/MM/yyyy";
-			}
 		}
 
 		private void buttonX6_Click_1(object sender, EventArgs e)
 		{
-			if (checkPumpsModel())
-			{
-				buttonX1.Enabled = true;
-				TableLayoutPanel tableLayoutPanel = tableLayoutPanel1;
-				bool enabled = (buttonX8.Enabled = false);
-				tableLayoutPanel.Enabled = enabled;
-				if (Station_System.Properties.Settings.Default.AutoPrint)
-				{
-					printSelected();
-				}
-				getAllBills();
-				getBillRows();
-				clearAll();
-			}
+			if (!checkPumpsModel()) return;
+			if (Station_System.Properties.Settings.Default.AutoPrint) printSelected();
+			ResetInvoice();
 		}
 
 		private void buttonX8_Click(object sender, EventArgs e)
 		{
-			if (billRowIndex <= -1 || billRowIndex >= dataGridViewX1.Rows.Count - 1 || !msg.questionMsg("هل ترغب في الغاء الفاتورة؟"))
+			bool saved = BillEntryID != "" && BillEntryID != "0";
+			if ((!beginInsert && !saved) || !msg.questionMsg("هل ترغب في الغاء الفاتورة؟"))
 			{
 				return;
 			}
@@ -1310,39 +1343,17 @@ namespace Station_System.PL
 					return;
 				}
 			}
-			dtAllBills.Rows.RemoveAt(billRowIndex);
-			for (int i = 0; i < dtBillRows.Rows.Count; i++)
-			{
-				if (dtBillRows.Rows[i]["st_EntryID"].ToString() == txtBillNumber.Text)
-				{
-					dtBillRows.Rows.RemoveAt(i);
-					i--;
-				}
-			}
-			txtBillNumber.Text = "";
-			billRowIndex = -1;
-			buttonX1.Enabled = true;
-			ButtonX buttonX = buttonX6;
-			ButtonX buttonX2 = buttonX8;
-			ButtonX buttonX3 = buttonX9;
-			ButtonX buttonX4 = buttonX7;
-			bool flag = (tableLayoutPanel1.Enabled = false);
-			bool flag3 = (buttonX4.Enabled = flag);
-			bool flag5 = (buttonX3.Enabled = flag3);
-			bool enabled = (buttonX2.Enabled = flag5);
-			buttonX.Enabled = enabled;
-			BillEntryID = "0";
-			clearAll();
+			ResetInvoice();
 			msg.infMsg();
 		}
 
 		private void cmbCurrencies_SelectedIndexChanged(object sender, EventArgs e)
 		{
-			if (clickedForEdit && ((ComboBoxEx)sender).Focused)
+			if (clickedForEdit && dataAcess.Presentation.NativeInputState.Focused(((ComboBoxEx)sender)))
 			{
 				reallyEdit = true;
 			}
-			if (beginInsert && ((ComboBoxEx)sender).Focused)
+			if (beginInsert && dataAcess.Presentation.NativeInputState.Focused(((ComboBoxEx)sender)))
 			{
 				reallyAdd = true;
 			}
@@ -1350,11 +1361,11 @@ namespace Station_System.PL
 
 		private void txtAccount_SelectedIndexChanged(object sender, EventArgs e)
 		{
-			if (clickedForEdit && ((ComboBoxEx)sender).Focused)
+			if (clickedForEdit && dataAcess.Presentation.NativeInputState.Focused(((ComboBoxEx)sender)))
 			{
 				reallyEdit = true;
 			}
-			if (beginInsert && ((ComboBoxEx)sender).Focused)
+			if (beginInsert && dataAcess.Presentation.NativeInputState.Focused(((ComboBoxEx)sender)))
 			{
 				reallyAdd = true;
 			}
@@ -1362,11 +1373,11 @@ namespace Station_System.PL
 
 		private void cmbPaidAccount_SelectedIndexChanged(object sender, EventArgs e)
 		{
-			if (clickedForEdit && ((ComboBoxEx)sender).Focused)
+			if (clickedForEdit && dataAcess.Presentation.NativeInputState.Focused(((ComboBoxEx)sender)))
 			{
 				reallyEdit = true;
 			}
-			if (beginInsert && ((ComboBoxEx)sender).Focused)
+			if (beginInsert && dataAcess.Presentation.NativeInputState.Focused(((ComboBoxEx)sender)))
 			{
 				reallyAdd = true;
 			}
@@ -1392,100 +1403,131 @@ namespace Station_System.PL
 		private void buttonX9_Click(object sender, EventArgs e)
 		{
 			if (!clickedForEdit || !reallyEdit)
-			{
 				msg.warningMsg("لم تقم باجراء اي تعديلات لحفظها");
-			}
 			else if (checkPumpsModel(isEdit: true))
-			{
-				buttonX1.Enabled = true;
-				TableLayoutPanel tableLayoutPanel = tableLayoutPanel1;
-				bool enabled = (buttonX8.Enabled = false);
-				tableLayoutPanel.Enabled = enabled;
-				getAllBills();
-				getBillRows();
-				clearAll();
-			}
+				ResetInvoice();
+		}
+
+		private void ResetInvoice()
+		{
+			InvoiceHistory.CancelRead();
+			invoiceHistoryCurrent = invoiceDetailsCurrent = false;
+			dataGridViewX1.DataSource = null;
+			dtBillRows = dtBillRows.Clone();
+			clearAll();
+			hideColumns();
+			tableLayoutPanel1.Enabled = buttonX6.Enabled = buttonX7.Enabled = buttonX8.Enabled = buttonX9.Enabled = false;
+			buttonX1.Enabled = true;
 		}
 
 		private void txtNote_TextChanged(object sender, EventArgs e)
 		{
-			if (txtNote.Focused && clickedForEdit)
+			if (dataAcess.Presentation.NativeInputState.Focused(txtNote) && clickedForEdit)
 			{
 				reallyEdit = true;
 			}
-			if (txtNote.Focused && beginInsert)
+			if (dataAcess.Presentation.NativeInputState.Focused(txtNote) && beginInsert)
 			{
 				reallyAdd = true;
 			}
 		}
 
-		private void dgvClick()
+		private bool CanLeaveInvoice()
 		{
 			if (beginInsert && reallyAdd)
-			{
-				clickedForEdit = false;
-				if (!msg.questionMsg("لم تقم بحفظ الفاتورة الحالية\nستفقد جميع بياناتها عن المغادة قبل حفظها\nهل ترغب بمغادرة الفاتورة على اية حال؟"))
-				{
-					return;
-				}
-			}
+				return msg.questionMsg("لم تقم بحفظ الفاتورة الحالية. هل ترغب بمغادرتها قبل الحفظ؟");
 			if (clickedForEdit && reallyEdit)
-			{
-				beginInsert = false;
-				if (!msg.questionMsg("لقد اجريت بعض التعديلات على هذه الفاتورة\nهل ترغب بمغادرة الفاتورة قبل حفظها؟"))
-				{
-					return;
-				}
-			}
-			if (dataGridViewX1.CurrentCell.RowIndex >= 0 && dataGridViewX1.CurrentCell.RowIndex < dataGridViewX1.Rows.Count - 1)
-			{
-				billRowIndex = dataGridViewX1.CurrentCell.RowIndex;
-				BillEntryID = dataGridViewX1.Rows[dataGridViewX1.CurrentCell.RowIndex].Cells["EntryID"].Value.ToString();
-				txtBillNumber.Text = dataGridViewX1.Rows[dataGridViewX1.CurrentCell.RowIndex].Cells[0].Value.ToString();
-				dgvPumps.DataSource = myData.cloneDataTable(dtBillRows, "st_EntryID=" + txtBillNumber.Text);
-				ButtonX buttonX = buttonX7;
-				bool enabled = (buttonX9.Enabled = BillEntryID != "" && BillEntryID != "0");
-				buttonX.Enabled = enabled;
-				clickedForEdit = true;
-				reallyEdit = false;
-				reallyAdd = false;
-				beginInsert = false;
-				hideColumns();
-				cmbPaidAccount.Text = dataGridViewX1.Rows[dataGridViewX1.CurrentCell.RowIndex].Cells["deffAccount"].Value.ToString();
-				ButtonX buttonX2 = buttonX8;
-				enabled = (tableLayoutPanel1.Enabled = true);
-				buttonX2.Enabled = enabled;
-				txtAllAmount.Text = dataTypes.getDouble(dataGridViewX1.Rows[dataGridViewX1.CurrentCell.RowIndex].Cells["قيمة الفاتورة"].Value.ToString()).ToString();
-				txtPayAmount.Text = dataTypes.getDouble(dataGridViewX1.Rows[dataGridViewX1.CurrentCell.RowIndex].Cells["المدفوع"].Value.ToString()).ToString();
-				txtPushType.Text = dataGridViewX1.Rows[dataGridViewX1.CurrentCell.RowIndex].Cells["طريقة الدفع"].Value.ToString();
-				cmbCurrencies.Text = dataGridViewX1.Rows[dataGridViewX1.CurrentCell.RowIndex].Cells["العملة"].Value.ToString();
-				txtAccount.Text = dataGridViewX1.Rows[dataGridViewX1.CurrentCell.RowIndex].Cells["الحساب"].Value.ToString();
-				txtNote.Text = dataGridViewX1.Rows[dataGridViewX1.CurrentCell.RowIndex].Cells["ملاحظات"].Value.ToString();
-				dtp.Value = getDateVaule(dataGridViewX1.Rows[dataGridViewX1.CurrentCell.RowIndex].Cells["التاريخ"].Value);
-			}
-			else
-			{
-				clearAll();
-				BillEntryID = "0";
-				billRowIndex = -1;
-				dgvPumps.DataSource = myData.cloneDataTable(dtBillRows, "st_EntryID=0");
-				ButtonX buttonX3 = buttonX9;
-				bool enabled = (buttonX7.Enabled = BillEntryID != "" && BillEntryID != "0");
-				buttonX3.Enabled = enabled;
-				hideColumns();
-				ButtonX buttonX4 = buttonX8;
-				enabled = (tableLayoutPanel1.Enabled = false);
-				buttonX4.Enabled = enabled;
-				cmbPaidAccount.Text = "";
-				clickedForEdit = false;
-				reallyAdd = false;
-				beginInsert = false;
-			}
+				return msg.questionMsg("لقد أجريت تعديلات على الفاتورة. هل ترغب بمغادرتها قبل الحفظ؟");
+			return true;
 		}
 
-		private void dataGridViewX1_CellClick(object sender, DataGridViewCellEventArgs e)
+		private async void OpenSavedInvoice(DataRow invoice)
 		{
-			dgvClick();
+			if (!long.TryParse(Convert.ToString(invoice["EntryID"], CultureInfo.InvariantCulture), out long entryId) || entryId <= 0)
+				return;
+
+			string entry = entryId.ToString(CultureInfo.InvariantCulture);
+			if (clickedForEdit && BillEntryID == entry)
+			{
+				InvoiceHistory.Tabs.SelectedIndex = 0;
+				return;
+			}
+			if (!CanLeaveInvoice()) return;
+			if (invoiceDetailsCurrent && !beginInsert && !reallyEdit)
+			{
+				ShowSavedInvoice(invoice, entry);
+				return;
+			}
+			await InvoiceHistory.ReadDetailsAsync(InvoiceReadingsSql, Array.Empty<SqlParameter>(), rows =>
+			{
+				if (ApplyBillRows(rows)) ShowSavedInvoice(invoice, entry);
+			});
+		}
+
+		private void ShowSavedInvoice(DataRow invoice, string entry)
+		{
+			ApplySavedInvoice(invoice, entry);
+			InvoiceHistory.Tabs.SelectedIndex = 0;
+		}
+
+		private void ApplySavedInvoice(DataRow invoice, string entry)
+		{
+			pumpIsCleck = false;
+			clickedForEdit = beginInsert = reallyAdd = reallyEdit = false;
+			currentPumpAmanat = 0;
+			processID = st_EntryID = lastPumpID = lastMaterialID = "0";
+			rowIndex = -1;
+			cmbPump.SelectedIndex = cmbMaterial.SelectedIndex = -1;
+			cmbPump.Text = cmbMaterial.Text = "";
+			cmbWorker.SelectedIndex = -1;
+			cmbWorker.Text = "";
+			txtPerRead.Clear();
+			txtCurrentRead.Clear();
+			txtDeff.Clear();
+			txtPrice.Clear();
+			txtTotalAmount.Clear();
+			BillEntryID = entry;
+			txtBillNumber.Text = Convert.ToString(invoice["رقم الفاتورة"], CultureInfo.InvariantCulture);
+			dgvPumps.DataSource = myData.cloneDataTable(dtBillRows, "st_EntryID=" + txtBillNumber.Text);
+			hideColumns();
+			txtAllAmount.Text = dataTypes.getDouble(invoice["قيمة الفاتورة"].ToString()).ToString();
+			txtPayAmount.Text = dataTypes.getDouble(invoice["المدفوع"].ToString()).ToString();
+			txtPushType.Text = invoice["طريقة الدفع"].ToString();
+			cmbCurrencies.Text = invoice["العملة"].ToString();
+			txtAccount.Text = invoice["الحساب"].ToString();
+			cmbPaidAccount.Text = invoice["deffAccount"].ToString();
+			txtNote.Text = invoice["ملاحظات"].ToString();
+			dtp.Value = getDateVaule(invoice["التاريخ"]);
+			if (cmbTime.DataSource != null && !invoice.IsNull("shiftID")) cmbTime.SelectedValue = invoice["shiftID"];
+			calcAmount();
+			btnPumpEdit.Enabled = btnPumpDelete.Enabled = buttonX6.Enabled = false;
+			tableLayoutPanel1.Enabled = buttonX1.Enabled = buttonX7.Enabled = buttonX8.Enabled = buttonX9.Enabled = true;
+			clickedForEdit = true;
+		}
+
+		private void InitializeInvoiceHistory()
+		{
+			var refresh = new ButtonX { Name = "btnRefreshInvoices", Text = "تحديث", AccessibleRole = AccessibleRole.PushButton };
+			InvoiceHistory = new InvoiceHistoryView("singlePumpInvoice", dataGridViewX1, cmbShow, dtp_show, refresh);
+			InvoiceHistory.AddColumn("رقم الفاتورة", "رقم الفاتورة", 90);
+			InvoiceHistory.AddColumn("التاريخ", "التاريخ", 105, "dd/MM/yyyy");
+			InvoiceHistory.AddColumn("قيمة الفاتورة", "قيمة الفاتورة", 105);
+			InvoiceHistory.AddColumn("المدفوع", "المدفوع", 90);
+			InvoiceHistory.AddColumn("المتبقي", "المتبقي", 90);
+			InvoiceHistory.AddColumn("العملة", "العملة", 75);
+			InvoiceHistory.AddColumn("طريقة الدفع", "طريقة الدفع", 105);
+			InvoiceHistory.AddColumn("الحساب", "الحساب", 155);
+			InvoiceHistory.AddColumn("ملاحظات", "ملاحظات", 170);
+			InvoiceHistory.AddColumn("المستخدم", "المستخدم", 110);
+			InvoiceHistory.AddColumn("وقت الادخال", "وقت الإدخال", 140);
+			Controls.AddRange(new Control[] { InvoiceHistory, InvoiceHistory.TabHost });
+			refresh.Click += async (sender, args) => await LoadInvoiceHistoryAsync();
+			InvoiceHistory.InvoiceSelected += OpenSavedInvoice;
+			InvoiceHistory.Tabs.SelectionChanged += async (sender, args) =>
+			{
+				if (args.Source == InvoiceHistory.Tabs && historyFiltersReady &&
+					InvoiceHistory.Tabs.SelectedIndex == 1 && !invoiceHistoryCurrent) await LoadInvoiceHistoryAsync();
+			};
 		}
 
 		private void cmbPump_KeyDown(object sender, KeyEventArgs e)
@@ -1496,16 +1538,14 @@ namespace Station_System.PL
 			}
 		}
 
-		private void dtp_show_ValueChanged(object sender, EventArgs e)
-		{
-			getAllBills();
-			getBillRows();
-		}
+		private void dtp_show_ValueChanged(object sender, EventArgs e) => UpdateInvoiceHistoryFilter();
 
-		private void cmbShow_SelectedIndexChanged(object sender, EventArgs e)
+		private async void UpdateInvoiceHistoryFilter()
 		{
-			getAllBills();
-			getBillRows();
+			invoiceHistoryCurrent = false;
+			if (!historyFiltersReady) return;
+			dataGridViewX1.DataSource = null;
+			if (InvoiceHistory.Tabs.SelectedIndex == 1) await LoadInvoiceHistoryAsync();
 		}
 
 		private void buttonX7_Click_1(object sender, EventArgs e)
@@ -1605,16 +1645,17 @@ namespace Station_System.PL
 		private void cmbShow_SelectedValueChanged(object sender, EventArgs e)
 		{
 			dtp_show.Enabled = cmbShow.SelectedIndex == 0;
+			UpdateInvoiceHistoryFilter();
 		}
 
 		private void txtPayAmount_TextChanged(object sender, EventArgs e)
 		{
 			calcAmount();
-			if (clickedForEdit && ((TextBox)sender).Focused)
+			if (clickedForEdit && dataAcess.Presentation.NativeInputState.Focused(((TextBox)sender)))
 			{
 				reallyEdit = true;
 			}
-			if (beginInsert && ((TextBox)sender).Focused)
+			if (beginInsert && dataAcess.Presentation.NativeInputState.Focused(((TextBox)sender)))
 			{
 				reallyAdd = true;
 			}
@@ -1672,12 +1713,10 @@ namespace Station_System.PL
 			System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(Station_System.PL.frmDailySalse2));
 			System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle = new System.Windows.Forms.DataGridViewCellStyle();
 			System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle2 = new System.Windows.Forms.DataGridViewCellStyle();
-			System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle3 = new System.Windows.Forms.DataGridViewCellStyle();
-			System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle4 = new System.Windows.Forms.DataGridViewCellStyle();
 			this.imageList1 = new System.Windows.Forms.ImageList(this.components);
 			this.openFileDialog1 = new System.Windows.Forms.OpenFileDialog();
 			this.dgvPumps = new DevComponents.DotNetBar.Controls.DataGridViewX();
-			this.dataGridViewX1 = new DevComponents.DotNetBar.Controls.DataGridViewX();
+			this.dataGridViewX1 = new RecordLedger("dataGridViewX1", this);
 			this.buttonX9 = new DevComponents.DotNetBar.ButtonX();
 			this.buttonX6 = new DevComponents.DotNetBar.ButtonX();
 			this.buttonX1 = new DevComponents.DotNetBar.ButtonX();
@@ -1779,39 +1818,6 @@ namespace Station_System.PL
 			this.dgvPumps.CellContentClick += new System.Windows.Forms.DataGridViewCellEventHandler(dgvPumps_CellContentClick);
 			this.dgvPumps.SelectionChanged += new System.EventHandler(dgvPumps_SelectionChanged);
 			this.dgvPumps.MouseUp += new System.Windows.Forms.MouseEventHandler(dgvPumps_MouseUp);
-			this.dataGridViewX1.AutoSizeRowsMode = System.Windows.Forms.DataGridViewAutoSizeRowsMode.DisplayedCells;
-			this.dataGridViewX1.BackgroundColor = System.Drawing.Color.White;
-			this.dataGridViewX1.CellBorderStyle = System.Windows.Forms.DataGridViewCellBorderStyle.Raised;
-			dataGridViewCellStyle3.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter;
-			dataGridViewCellStyle3.BackColor = System.Drawing.SystemColors.Control;
-			dataGridViewCellStyle3.Font = new System.Drawing.Font("Segoe UI Semibold", 9f, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, 0);
-			dataGridViewCellStyle3.ForeColor = System.Drawing.SystemColors.WindowText;
-			dataGridViewCellStyle3.Padding = new System.Windows.Forms.Padding(0, 1, 0, 1);
-			dataGridViewCellStyle3.SelectionBackColor = System.Drawing.SystemColors.Highlight;
-			dataGridViewCellStyle3.SelectionForeColor = System.Drawing.SystemColors.HighlightText;
-			dataGridViewCellStyle3.WrapMode = System.Windows.Forms.DataGridViewTriState.True;
-			this.dataGridViewX1.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle3;
-			this.dataGridViewX1.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-			dataGridViewCellStyle4.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter;
-			dataGridViewCellStyle4.BackColor = System.Drawing.SystemColors.Window;
-			dataGridViewCellStyle4.Font = new System.Drawing.Font("Segoe UI", 9f, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);
-			dataGridViewCellStyle4.ForeColor = System.Drawing.SystemColors.ControlText;
-			dataGridViewCellStyle4.Padding = new System.Windows.Forms.Padding(0, 1, 0, 1);
-			dataGridViewCellStyle4.SelectionBackColor = System.Drawing.SystemColors.Highlight;
-			dataGridViewCellStyle4.SelectionForeColor = System.Drawing.SystemColors.ControlText;
-			dataGridViewCellStyle4.WrapMode = System.Windows.Forms.DataGridViewTriState.True;
-			this.dataGridViewX1.DefaultCellStyle = dataGridViewCellStyle4;
-			this.dataGridViewX1.Dock = System.Windows.Forms.DockStyle.Fill;
-			this.dataGridViewX1.EditMode = System.Windows.Forms.DataGridViewEditMode.EditProgrammatically;
-			this.dataGridViewX1.GridColor = System.Drawing.Color.FromArgb(208, 215, 229);
-			this.dataGridViewX1.Location = new System.Drawing.Point(3, 31);
-			this.dataGridViewX1.Margin = new System.Windows.Forms.Padding(3, 0, 3, 3);
-			this.dataGridViewX1.Name = "dataGridViewX1";
-			this.dataGridViewX1.Size = new System.Drawing.Size(462, 321);
-			this.dataGridViewX1.TabIndex = 15;
-			this.dataGridViewX1.CellClick += new System.Windows.Forms.DataGridViewCellEventHandler(dataGridViewX1_CellClick);
-			this.dataGridViewX1.CellMouseDown += new System.Windows.Forms.DataGridViewCellMouseEventHandler(dataGridViewX1_CellMouseDown);
-			this.dataGridViewX1.MouseClick += new System.Windows.Forms.MouseEventHandler(dataGridViewX1_MouseClick);
 			this.buttonX9.AccessibleRole = System.Windows.Forms.AccessibleRole.PushButton;
 			this.buttonX9.ColorTable = DevComponents.DotNetBar.eButtonColor.OrangeWithBackground;
 			this.buttonX9.Dock = System.Windows.Forms.DockStyle.Fill;
@@ -2364,13 +2370,12 @@ namespace Station_System.PL
 			this.cmbShow.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
 			this.cmbShow.TabIndex = 1;
 			this.cmbShow.TabStop = false;
-			this.cmbShow.ValueMember = "عرض حساب تاريخ";
-			this.cmbShow.SelectedIndexChanged += new System.EventHandler(cmbShow_SelectedIndexChanged);
+			this.cmbShow.ValueMember = "Value";
 			this.cmbShow.SelectedValueChanged += new System.EventHandler(cmbShow_SelectedValueChanged);
-			this.comboItem3.Text = "عرض حساب تاريخ";
+			this.comboItem3.Text = "عرض حسب تاريخ";
 			this.comboItem3.TextAlignment = System.Drawing.StringAlignment.Far;
 			this.comboItem3.TextLineAlignment = System.Drawing.StringAlignment.Far;
-			this.comboItem3.Value = "عرض حساب تاريخ";
+			this.comboItem3.Value = "عرض حسب تاريخ";
 			this.comboItem4.Text = "عرض كافة السجلات";
 			this.comboItem4.TextAlignment = System.Drawing.StringAlignment.Far;
 			this.comboItem4.TextLineAlignment = System.Drawing.StringAlignment.Far;
@@ -2378,9 +2383,7 @@ namespace Station_System.PL
 			this.panelEx2.CanvasColor = System.Drawing.SystemColors.Control;
 			this.panelEx2.ColorSchemeStyle = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
 			this.tableLayoutPanel2.SetColumnSpan(this.panelEx2, 2);
-			this.panelEx2.Controls.Add(this.cmbShow);
 			this.panelEx2.Controls.Add(this.buttonX1);
-			this.panelEx2.Controls.Add(this.dtp_show);
 			this.panelEx2.Controls.Add(this.buttonX2);
 			this.panelEx2.DisabledBackColor = System.Drawing.Color.Empty;
 			this.panelEx2.Dock = System.Windows.Forms.DockStyle.Fill;
@@ -2398,7 +2401,7 @@ namespace Station_System.PL
 			this.panelEx2.Style.ForeColor.ColorSchemePart = DevComponents.DotNetBar.eColorSchemePart.PanelText;
 			this.panelEx2.Style.GradientAngle = 90;
 			this.panelEx2.TabIndex = 1031;
-			this.panelEx2.Text = "شاشة عمليات البيع اليومية";
+			this.panelEx2.Text = "فاتورة بيع لمضخة واحدة";
 			this.panelEx2.MouseDown += new System.Windows.Forms.MouseEventHandler(panelEx1_MouseDown);
 			this.panelEx2.MouseMove += new System.Windows.Forms.MouseEventHandler(panelEx1_MouseMove);
 			this.panelEx2.MouseUp += new System.Windows.Forms.MouseEventHandler(panelEx1_MouseUp);
@@ -2534,7 +2537,6 @@ namespace Station_System.PL
 			this.tableLayoutPanel2.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100f));
 			this.tableLayoutPanel2.Controls.Add(this.tableLayoutPanel1, 0, 1);
 			this.tableLayoutPanel2.Controls.Add(this.dgvPumps, 0, 2);
-			this.tableLayoutPanel2.Controls.Add(this.dataGridViewX1, 1, 1);
 			this.tableLayoutPanel2.Controls.Add(this.panelEx2, 0, 0);
 			this.tableLayoutPanel2.Dock = System.Windows.Forms.DockStyle.Fill;
 			this.tableLayoutPanel2.Location = new System.Drawing.Point(0, 0);
@@ -2558,7 +2560,7 @@ namespace Station_System.PL
 			this.RightToLeftLayout = true;
 			base.SizeGripStyle = System.Windows.Forms.SizeGripStyle.Hide;
 			base.StartPosition = System.Windows.Forms.FormStartPosition.Manual;
-			this.Text = "شاشة العملات";
+			this.Text = "فاتورة بيع لمضخة واحدة";
 			base.Load += new System.EventHandler(frmDailySalse2_Load_1);
 			base.Shown += new System.EventHandler(frmDailySalse2_Shown);
 			((System.ComponentModel.ISupportInitialize)this.dgvPumps).EndInit();
@@ -2567,6 +2569,7 @@ namespace Station_System.PL
 			this.tableLayoutPanel1.ResumeLayout(false);
 			this.tableLayoutPanel1.PerformLayout();
 			this.tableLayoutPanel2.ResumeLayout(false);
+			InitializeInvoiceHistory();
 			base.ResumeLayout(false);
 		}
 	}

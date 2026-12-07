@@ -134,9 +134,6 @@ namespace Station_System.PL
 			appliedDate=view.Filter.Date.Value;
 			ready=true;
 			view.New.IsEnabled = true;
-			getAllBills();
-			getBillRows();
-			refColumns();
 		}
 
 		private void refColumns()
@@ -160,10 +157,10 @@ namespace Station_System.PL
 
 		private void initalData()
 		{
-			dtAllAccounts = Requests.getData("select * from tblAccounts where accountType='فرعي'");
+			dtAllAccounts = ReferenceData.Accounts("accountType='فرعي'");
 			BindAccounts(view.DifferenceAccount, myData.cloneDataTable(dtAllAccounts));
 			view.DifferenceAccount.Choose(null);
-			dtCurrencies = Requests.getData("select * from tblCurrencies");
+			dtCurrencies = ReferenceData.Read(ReferenceKind.Currencies, "select * from tblCurrencies");
 			BindChoice(view.Currency, dtCurrencies, "currencyName", "id");
 			DataTable dataTable = new DataTable();
 			dataTable.Columns.Add("thevalue");
@@ -774,6 +771,8 @@ namespace Station_System.PL
 				msg.warningMsg("لايوجد لديك عمليات بيع حتى تتمكن من عمل فاتورة مرتجع مبيعات");
 				return;
 			}
+			if (dtAllBills.Columns.Count == 0 || dtAllBills.Columns.Contains("error")) getAllBills();
+			if (!dtAllBills.Columns.Contains("التاريخ")) return;
 			clearAll();
 			DataRow dataRow = dtAllBills.NewRow();
 			dataRow["التاريخ"] = view.InvoiceDate.Value;
@@ -1277,7 +1276,7 @@ namespace Station_System.PL
 		{
 			dgvPumps=new RecordLedger("dgvPumps",this) { EditMode=DataGridViewEditMode.EditOnKeystroke, AllowUserToAddRows=false };
 			dataGridViewX1=new RecordLedger("dataGridViewX1",this) { EditMode=DataGridViewEditMode.EditProgrammatically, AllowUserToAddRows=false };
-			view=new QuickSalesView(dataGridViewX1,dgvPumps);
+            view=new QuickSalesView(dataGridViewX1,dgvPumps);
 			view.ConfigureReturn();
 			Name="frmReturnsMaterials";
 			Text=Page.Title;

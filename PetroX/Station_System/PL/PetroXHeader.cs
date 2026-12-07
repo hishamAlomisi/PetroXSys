@@ -48,7 +48,7 @@ namespace Station_System.PL
 		public Control SearchControl => searchPanel;
 
 		[Browsable(false)]
-		public bool SearchContainsFocus => searchInput.ContainsFocus;
+		public bool SearchContainsFocus => dataAcess.Presentation.NativeInputState.ContainsFocus(searchInput);
 
 		[Browsable(false)]
 		[DefaultValue(null)]
@@ -171,7 +171,7 @@ namespace Station_System.PL
 			searchInput.GotFocus += delegate { searchHint.Visible = false; };
 			searchInput.TextChanged += delegate
 			{
-				searchHint.Visible = searchInput.Text.Length == 0 && !searchInput.Focused;
+				searchHint.Visible = searchInput.Text.Length == 0 && !dataAcess.Presentation.NativeInputState.Focused(searchInput);
 				if (this.SearchChanged != null)
 				{
 					this.SearchChanged(this, EventArgs.Empty);
@@ -237,7 +237,7 @@ namespace Station_System.PL
 
 		public void FocusSearch()
 		{
-			searchInput.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(searchInput);
 		}
 
 		public void ClearSearch()

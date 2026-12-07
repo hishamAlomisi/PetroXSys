@@ -56,6 +56,7 @@ namespace dataAcess.forms
 		private double payAmount;
 
 		private DataTable dtAllBills = new DataTable();
+		private bool historyFiltersReady;
 
 		private string BuyEntryID = "0";
 
@@ -191,20 +192,19 @@ namespace dataAcess.forms
 			initalData();
 			cmbShow.SelectedIndex = 0;
 			buttonX1.Enabled = true;
-			getAllBills();
+			historyFiltersReady = true;
 			clearAll();
 			currentBill = 0;
-			getCurrentBill(currentBill + 1);
 			changeCurrency();
 		}
 
 		private void initalData()
 		{
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
-			string groupAccount = initialClass.getGroupAccount("tblAccounts.", withAnd: true, madenType: true, daenType: true);
-			dtAllAccounts = Requests.getData("select * from tblAccounts where accountType='فرعي' " + groupAccount);
+			string groupAccount = initialClass.getGroupAccount("", withAnd: true, madenType: true, daenType: true);
+			dtAllAccounts = ReferenceData.Accounts("accountType='فرعي' " + groupAccount);
 			dataClass.ComboboxShowType(ref cmbShow, ref dtp_show);
-			dtCurrencies = Requests.getData("select * from tblCurrencies");
+			dtCurrencies = ReferenceData.Read(ReferenceKind.Currencies, "select * from tblCurrencies");
 			cmbCurrencies.DataSource = dtCurrencies;
 			cmbCurrencies.DisplayMember = "currencyName";
 			cmbCurrencies.ValueMember = "id";
@@ -315,7 +315,7 @@ namespace dataAcess.forms
 			txtAccount.Text = "";
 			processID = "0";
 			txtAccount.SelectedIndex = -1;
-			txtAmount.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(txtAmount);
 		}
 
 		private void referesh()
@@ -521,7 +521,7 @@ namespace dataAcess.forms
 			dgvPumps.DataSource = dtBillRows.Clone();
 			enabled(true);
 			changeSend();
-			txtAmount.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(txtAmount);
 			base.AcceptButton = btnAdd;
 		}
 
@@ -545,8 +545,8 @@ namespace dataAcess.forms
 
 		private void cmbShow_SelectedIndexChanged(object sender, EventArgs e)
 		{
+			if (!historyFiltersReady) return;
 			getAllBills();
-			getBillRows();
 			currentBill = 0;
 			getCurrentBill(currentBill + 1);
 		}
@@ -556,25 +556,34 @@ namespace dataAcess.forms
 			enabled(txtBillNumber.Text.Trim() != "");
 		}
 
+		private void EnsureHistory()
+		{
+			if (dtAllBills.Columns.Count > 0 && !dtAllBills.Columns.Contains("error")) return;
+			getAllBills();
+		}
+
 		private void buttonX4_Click_2(object sender, EventArgs e)
 		{
+			EnsureHistory();
 			getCurrentBill(currentBill - 1);
 		}
 
 		private void buttonX10_Click(object sender, EventArgs e)
 		{
+			EnsureHistory();
 			getCurrentBill(currentBill + 1);
 		}
 
 		private void buttonX12_Click(object sender, EventArgs e)
 		{
+			EnsureHistory();
 			getCurrentBill(dtAllBills.Rows.Count);
 		}
 
 		private void txtExchangePrice_TextChanged(object sender, EventArgs e)
 		{
 			TextBox edited = sender as TextBox;
-			if (edited == null || !edited.Focused || !edited.Modified) return;
+			if (edited == null || !dataAcess.Presentation.NativeInputState.Focused(edited) || !edited.Modified) return;
 			edited.Modified = false;
 			clac();
 		}
@@ -699,12 +708,12 @@ namespace dataAcess.forms
 			textBox.Text = text;
 			txtAccount.Text = "";
 			txtAccount.SelectedIndex = -1;
-			txtAmount.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(txtAmount);
 		}
 
 		private void txtValue_TextChanged(object sender, EventArgs e)
 		{
-			if (!txtValue.Focused || !txtValue.Modified ||
+			if (!dataAcess.Presentation.NativeInputState.Focused(txtValue) || !txtValue.Modified ||
 				!dataAcess.Presentation.MoneyText.TryParse(txtValue.Text, out decimal value)) return;
 			txtValue.Modified = false;
 			try
@@ -1001,6 +1010,7 @@ namespace dataAcess.forms
 
 		private void buttonX11_Click(object sender, EventArgs e)
 		{
+			EnsureHistory();
 			getCurrentBill(1);
 		}
 

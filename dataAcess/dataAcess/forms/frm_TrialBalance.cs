@@ -860,7 +860,7 @@ namespace dataAcess.forms
 			SetBusy(busy: true, "جار\u064d تحميل الحسابات...");
 			try
 			{
-				DataTable accounts = await TrialBalanceDataLoader.LoadAsync(stringClass.getAccountsQuery(branchID), loadCancellation.Token);
+				DataTable accounts = await Task.Run(() => ReferenceData.TreeAccounts(branchID), loadCancellation.Token);
 				if (base.IsDisposed || base.Disposing)
 				{
 					return;
@@ -1002,15 +1002,12 @@ namespace dataAcess.forms
 			SetBusy(busy: true, "جار\u064d تحميل الحسابات...");
 			try
 			{
-				DataTable branches = await TrialBalanceDataLoader.LoadAsync("select convert(varchar,id) as id,branchName from tblbranches2", loadCancellation.Token);
-				DataTable accounts = await TrialBalanceDataLoader.LoadAsync(stringClass.getAccountsQuery(), loadCancellation.Token);
+				DataTable allBranches = dataClass.dtBranches.Copy();
+				DataTable accounts = await Task.Run(() => ReferenceData.TreeAccounts(), loadCancellation.Token);
 				if (base.IsDisposed || base.Disposing)
 				{
 					return;
 				}
-				DataTable allBranches = branches.Clone();
-				allBranches.Rows.Add("0", "<كافة الفروع>");
-				allBranches.Merge(branches);
 				bindingBranches = true;
 				try
 				{

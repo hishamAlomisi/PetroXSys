@@ -271,7 +271,7 @@ namespace Station_System.PL
 				if (cmb_g_accounts.SelectedIndex <= -1)
 				{
 					MessageBox.Show("خطأ في اختيار حساب الاب", "اضافة حساب", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					cmb_g_accounts.Focus();
+					dataAcess.Presentation.NativeInputState.Focus(cmb_g_accounts);
 					return;
 				}
 				if (!(txt_acco_name.Text != "") || cmb_acco_refrences.SelectedIndex <= -1 || cmb_acco_type.SelectedIndex <= -1 || cmb_g_accounts.SelectedIndex <= -1 || !(cmb_g_accounts.Text != ""))
@@ -323,7 +323,7 @@ namespace Station_System.PL
 				accountsCount = 1;
 				get_infotest();
 				clear();
-				cmb_g_accounts.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmb_g_accounts);
 				x = 1;
 				y = 1;
 				GetSelect(result);
@@ -346,7 +346,7 @@ namespace Station_System.PL
 				if (cmb_g_accounts.SelectedIndex <= -1)
 				{
 					MessageBox.Show("خطأ في اختيار حساب الاب", "اضافة حساب", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					cmb_g_accounts.Focus();
+					dataAcess.Presentation.NativeInputState.Focus(cmb_g_accounts);
 					return;
 				}
 				if (!(txt_acco_name.Text != "") || cmb_acco_refrences.SelectedIndex <= -1 || cmb_acco_type.SelectedIndex <= -1 || cmb_g_accounts.SelectedIndex <= -1 || !(cmb_g_accounts.Text != ""))
@@ -366,7 +366,7 @@ namespace Station_System.PL
 				if (dtCh.Rows.Count != 0)
 				{
 					MessageBox.Show("رقم الحساب موجود مسبقا\u064b", "اضافة حساب", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					txt_acco_id.Focus();
+					dataAcess.Presentation.NativeInputState.Focus(txt_acco_id);
 					txt_acco_id.Enabled = true;
 					return;
 				}
@@ -393,7 +393,7 @@ namespace Station_System.PL
 				MessageBox.Show("  تمت العملية بنجاح", "اضافة حساب", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 				get_infotest();
 				clear();
-				cmb_g_accounts.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmb_g_accounts);
 				x = 1;
 				y = 1;
 				GetSelect(result);
@@ -482,7 +482,7 @@ namespace Station_System.PL
 				if (!checkAccounts())
 				{
 					MessageBox.Show("لايمكنك حذف هذا الحساب بهذه الطريقة", "حذف حساب", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					cmb_g_accounts.Focus();
+					dataAcess.Presentation.NativeInputState.Focus(cmb_g_accounts);
 					return;
 				}
 				result = "0";
@@ -532,7 +532,7 @@ namespace Station_System.PL
 						MessageBox.Show("تمت العملية بنجاح", "حذف حساب", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 						get_infotest();
 						clear();
-						txt_acco_name.Focus();
+						dataAcess.Presentation.NativeInputState.Focus(txt_acco_name);
 						x = 1;
 						y = 1;
 						GetSelect(accountCurrentId);
@@ -550,10 +550,6 @@ namespace Station_System.PL
 			catch
 			{
 			}
-			finally
-			{
-				initialClass.initalData();
-			}
 		}
 
 		private void btn_update_Click(object sender, EventArgs e)
@@ -570,17 +566,17 @@ namespace Station_System.PL
 			else if (!checkAccounts())
 			{
 				MessageBox.Show("خطأ في اختيار حساب الاب", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				cmb_g_accounts.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmb_g_accounts);
 			}
 			else if (MessageBox.Show("سيتم تعديل البيانات  \n هل انت متأكد؟", "تعديل  ", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) == DialogResult.Yes)
 			{
 				FirstCheck("Update");
-				initialClass.initalData();
 			}
 		}
 
 		private void button1_Click(object sender, EventArgs e)
 		{
+			initialClass.RefreshAccounts();
 			get_infotest();
 			treeView1.Nodes[0].Expand();
 			clear();
@@ -769,7 +765,7 @@ namespace Station_System.PL
 					return;
 				}
 				MessageBox.Show("لايمكن ان يكون الحساب الختامي حساب الأرباح والخسائر لغير المصروفات والأيرادات", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				cmb_acco_refrences.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmb_acco_refrences);
 			}
 			else if (txt_acco_id.Text.Substring(0, 1) != "3" && txt_acco_id.Text.Substring(0, 1) != "4")
 			{
@@ -778,7 +774,7 @@ namespace Station_System.PL
 			else
 			{
 				MessageBox.Show("يجب ان يكون الحساب الختامي حساب الأرباح والخسائر للمصروفات والأيرادات", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				cmb_acco_refrences.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmb_acco_refrences);
 			}
 		}
 
@@ -827,11 +823,9 @@ namespace Station_System.PL
 		{
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			txt_acco_id.Enabled = false;
-			DataTable dataTable = new DataTable();
-			dataTable = bl.get_accounts("sp_getaccount");
-			dtRows = bl.get_accounts("sp_getaccount");
-			dgv_accounts.DataSource = bl.get_accounts("GetAllAccounts");
-			initialClass.initalData();
+			DataTable dataTable = ReferenceData.ReadProcedure(ReferenceKind.Accounts, "sp_getaccount");
+			dtRows = dataTable.Copy();
+			dgv_accounts.DataSource = ReferenceData.ReadProcedure(ReferenceKind.Accounts, "GetAllAccounts");
 			dgv_accounts.Columns[8].Visible = false;
 			dgv_accounts.Columns[0].HeaderText = "تسلسل";
 			dgv_accounts.Columns[1].Width = 160;
@@ -840,7 +834,7 @@ namespace Station_System.PL
 			dt_generalaccounts.Clear();
 			if (cmb_branch.SelectedIndex == 0 || cmb_branch.Enabled)
 			{
-				dt_generalaccounts = Requests.getData("select * from tblaccounts where accounttype='رئيسي' and accountnumber<>0");
+				dt_generalaccounts = ReferenceData.Accounts("accounttype='رئيسي' and accountnumber<>0");
 				cmb_g_accounts.DataSource = dt_generalaccounts;
 				cmb_g_accounts.DisplayMember = "accountname";
 				cmb_g_accounts.ValueMember = "accountnumber";
@@ -1148,7 +1142,7 @@ namespace Station_System.PL
 				return;
 			}
 			MessageBox.Show("خطأ في اختيار الحساب الأب", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			cmb_g_accounts.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(cmb_g_accounts);
 		}
 
 		private void panel2_Paint(object sender, PaintEventArgs e)
@@ -1248,7 +1242,7 @@ namespace Station_System.PL
 				if (dtISExesit.Rows.Count != 0)
 				{
 					MessageBox.Show("يوجد حساب بهذا الاسم مسبقا\u064b", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					txt_acco_name.Focus();
+					dataAcess.Presentation.NativeInputState.Focus(txt_acco_name);
 				}
 				else if (!array1.Contains(Convert.ToInt16(cmb_g_accounts.SelectedValue.ToString())))
 				{
@@ -1264,7 +1258,7 @@ namespace Station_System.PL
 				else if (!cmb_acco_type.Text.Contains("رئيسي"))
 				{
 					MessageBox.Show("لايمكن اضافة حساب فرعي ضمن مجموعة حسابات رئيسية", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					cmb_acco_type.Focus();
+					dataAcess.Presentation.NativeInputState.Focus(cmb_acco_type);
 				}
 				else if (Process == "New")
 				{
@@ -1401,13 +1395,13 @@ namespace Station_System.PL
 				if (!dt35.Rows[0][0].ToString().Contains("0"))
 				{
 					MessageBox.Show("لايمكنك حذف او تعديل حساب خاص بالنظام", "اضافة حساب", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					txt_acco_name.Focus();
+					dataAcess.Presentation.NativeInputState.Focus(txt_acco_name);
 					return;
 				}
 				if (cmb_g_accounts.SelectedIndex <= -1)
 				{
 					MessageBox.Show("خطأ في اختيار حساب الاب", "اضافة حساب", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					cmb_g_accounts.Focus();
+					dataAcess.Presentation.NativeInputState.Focus(cmb_g_accounts);
 					return;
 				}
 				if (!(txt_acco_name.Text != "") || cmb_acco_refrences.SelectedIndex <= -1 || cmb_acco_type.SelectedIndex <= -1 || cmb_g_accounts.SelectedIndex <= -1 || !(cmb_g_accounts.Text != "") || acco_id == null)
@@ -1532,7 +1526,7 @@ namespace Station_System.PL
 				Program.dal.insertAll_intoHistory(docid, "تعديل", "دليل الحسابات", columnsName, description, descriptionNew, thedate, userid, now.ToString());
 				MessageBox.Show(" تمت العملية بنجاح", "تعديل حساب", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 				get_infotest();
-				cmb_g_accounts.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmb_g_accounts);
 				x = 1;
 				y = 1;
 				GetSelect(acco_id);

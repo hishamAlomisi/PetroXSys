@@ -14,13 +14,15 @@ using dataAcess.queries;
 
 namespace dataAcess.forms
 {
-	public class frmSpending : BaseForm
+	public partial class frmSpending : BaseForm, dataAcess.Presentation.IRecordPageHost, IHostedFormPermissionOwner
 	{
 		public override bool OpenStatementDocument(dataAcess.Presentation.StatementDocument document)
 		{
 			if (document.Date.HasValue) dtpShow.Value = document.Date.Value;
-			referesh();
+			if (document.EntryId <= 0) return false;
+			referesh(entryId: document.EntryId);
 			if (!dataAcess.Presentation.StatementDocuments.SelectRow(dgv, "EntryID", document.EntryId)) return false;
+			voucherBindings.ShowCurrentRecord();
 			select();
 			return EntryID == document.EntryId.ToString(System.Globalization.CultureInfo.InvariantCulture);
 		}
@@ -129,25 +131,27 @@ namespace dataAcess.forms
 
 		public frmSpending()
 		{
-			InitializeComponent();
-			layoutSettings.checkTableLay(this);
+			using (Presentation.FormOpeningTiming.Measure("Spending InitializeComponent")) InitializeComponent();
 			events.addFocus(txtNumber);
 			events.addFocus(txtNote);
 			events.addFocus(txtMnawlat);
 			events.addFocus(txtAmount);
-			dataClass.ComboboxShowType(ref cmbShowType, ref dtpShow);
-			initial();
 		}
 
 		private void initial()
 		{
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			string groupAccount = initialClass.getGroupAccount("", withAnd: false, madenType: true);
-			dataClass.ComboboxBranches(ref cmbBranch);
-			dataClass.ComboboxAccounts(ref cmbAccount, groupAccount);
-			dataClass.ComboboxCurrencies(ref cmbCurrencies);
-			dataClass.ComboboxFunds(ref cmbFund);
-			referesh();
+			using (Presentation.FormOpeningTiming.Measure("Spending catalog binding"))
+			{
+				voucherBindings.BindChoices(() =>
+				{
+					dataClass.ComboboxBranches(ref cmbBranch, autoCompale: false);
+					dataClass.ComboboxAccounts(ref cmbAccount, groupAccount, autoCompale: false);
+					dataClass.ComboboxCurrencies(ref cmbCurrencies, autoCompale: false);
+					dataClass.ComboboxFunds(ref cmbFund, autoCompale: false);
+				});
+			}
 		}
 
 		private void buttonX4_Click(object sender, EventArgs e)
@@ -258,8 +262,9 @@ namespace dataAcess.forms
 				+AccountCeilingPosting.CurrencyLine(cmbFund.SelectedValue.ToString(),txtAmount.Text,rate,1);
 		}
 
-		private void referesh(bool isInsert = false)
+		private void referesh(bool isInsert = false, long entryId = 0)
 		{
+			voucherBindings.OpeningRecords.Cancel();
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			if (isInsert && dtViews.Columns.Count > 1)
 			{
@@ -267,8 +272,16 @@ namespace dataAcess.forms
 				clear();
 				return;
 			}
-			dtViews = Requests.getData("SELECT dbo.tblSpending.id AS الرقم, dbo.tblSpending.ThePay AS الصرف,CONVERT(varchar(64), (CAST(abs(tblSpending.PayAmount) AS decimal(38,18))))  AS [مبلغ الصرف], dbo.tblCurrencies.CurrencyName AS [عملة الصرف], CONVERT(varchar(64), (CAST(abs(tblSpending.AccountAmount) AS decimal(38,18)))) AS [مبلغ الحساب], tblCurrencies_1.CurrencyName AS [عملة الحساب], dbo.tblAccounts.AccountName AS [اسم الحساب],tblEntries. TheDate AS التاريخ, dbo.tblSpending.Notes AS ملاحظات, dbo.tblSpending.Monawalat AS مناولة, tblAccounts_1.AccountName AS الصندوق, dbo.tblUsers.UserName AS المستخدم, dbo.tblSpending.Prints AS الطبعات, dbo.tblSpending.EnterTime AS [وقت الإدخال],tblSpending.EntryID FROM tblentries,dbo.tblSpending INNER JOIN dbo.tblCurrencies ON dbo.tblSpending.PayCurrencyID = dbo.tblCurrencies.ID INNER JOIN dbo.tblCurrencies tblCurrencies_1 ON dbo.tblSpending.AccountCurrencyID = tblCurrencies_1.ID INNER JOIN dbo.tblAccounts ON dbo.tblSpending.fromAccountID = dbo.tblAccounts.ID INNER JOIN dbo.tblAccounts tblAccounts_1 ON dbo.tblSpending.ToAccountID = tblAccounts_1.ID INNER JOIN dbo.tblUsers ON dbo.tblSpending.UserID = dbo.tblUsers.ID where  tblSpending.EntryID=tblentries.id and tblSpending.id<>0 " + (chkUser.Checked ? ("and tblSpending.UserID=" + clsSettings.userID + " ") : "") + (dtpShow.Enabled ? (" and tblentries.TheDate=" + dataTypes.dataBaseDateFormat(dtpShow.Value) + " ") : "") + " order by tblSpending.id desc");
-			dgv.DataSource = dtViews;
+			BindRecords(Requests.getData(RecordsQuery(entryId)));
+			clear();
+		}
+
+		private string RecordsQuery(long entryId = 0) => "SELECT dbo.tblSpending.id AS الرقم, dbo.tblSpending.ThePay AS الصرف,CONVERT(varchar(64), (CAST(abs(tblSpending.PayAmount) AS decimal(38,18))))  AS [مبلغ الصرف], dbo.tblCurrencies.CurrencyName AS [عملة الصرف], CONVERT(varchar(64), (CAST(abs(tblSpending.AccountAmount) AS decimal(38,18)))) AS [مبلغ الحساب], tblCurrencies_1.CurrencyName AS [عملة الحساب], dbo.tblAccounts.AccountName AS [اسم الحساب],tblEntries. TheDate AS التاريخ, dbo.tblSpending.Notes AS ملاحظات, dbo.tblSpending.Monawalat AS مناولة, tblAccounts_1.AccountName AS الصندوق, dbo.tblUsers.UserName AS المستخدم, dbo.tblSpending.Prints AS الطبعات, dbo.tblSpending.EnterTime AS [وقت الإدخال],tblSpending.EntryID FROM tblentries,dbo.tblSpending INNER JOIN dbo.tblCurrencies ON dbo.tblSpending.PayCurrencyID = dbo.tblCurrencies.ID INNER JOIN dbo.tblCurrencies tblCurrencies_1 ON dbo.tblSpending.AccountCurrencyID = tblCurrencies_1.ID INNER JOIN dbo.tblAccounts ON dbo.tblSpending.fromAccountID = dbo.tblAccounts.ID INNER JOIN dbo.tblAccounts tblAccounts_1 ON dbo.tblSpending.ToAccountID = tblAccounts_1.ID INNER JOIN dbo.tblUsers ON dbo.tblSpending.UserID = dbo.tblUsers.ID where  tblSpending.EntryID=tblentries.id and tblSpending.id<>0 " + (chkUser.Checked ? ("and tblSpending.UserID=" + clsSettings.userID + " ") : "") + (dtpShow.Enabled ? (" and tblentries.TheDate=" + dataTypes.dataBaseDateFormat(dtpShow.Value) + " ") : "") + (entryId > 0 ? " and tblSpending.EntryID=" + entryId.ToString(System.Globalization.CultureInfo.InvariantCulture) : "") + " order by tblSpending.id desc";
+
+		private void BindRecords(DataTable records)
+		{
+			dtViews = records;
+			using (Presentation.FormOpeningTiming.Measure("Spending bind ledger")) dgv.DataSource = dtViews;
 			if (dgv.Columns.Contains("وقت الإدخال"))
 			{
 				dgv.Columns["وقت الإدخال"].Width = 150;
@@ -279,7 +292,6 @@ namespace dataAcess.forms
 			{
 				dgv.Columns["التاريخ"].DefaultCellStyle.Format = "dd/MM/yyyy";
 			}
-			clear();
 		}
 
 		private void clear()
@@ -302,15 +314,23 @@ namespace dataAcess.forms
 			{
 				cmbFund.Text = clsSettings.FoundName;
 			}
-			txtAmount.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(txtAmount);
 			rowIndex = -1;
+			voucherBindings.ClearSelection();
+			if (view.IsVisible) view.Amount.Focus();
 		}
 
-		private void btnRefersh_Click(object sender, EventArgs e)
+		private async void btnRefersh_Click(object sender, EventArgs e)
 		{
-			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			initial();
-			referesh();
+			clear();
+			string query = RecordsQuery();
+			await voucherBindings.OpeningRecords.LoadAsync(token => Requests.ReadOpeningRecordsAsync(query, token), records =>
+			{
+				using var pinnedFields = Presentation.EntryFieldPins.Preserve(this);
+				BindRecords(records);
+				voucherBindings.ClearSelection();
+			});
 		}
 
 		private void btnClose_Click(object sender, EventArgs e)
@@ -526,12 +546,16 @@ namespace dataAcess.forms
 
 		private void frmSpending_Shown(object sender, EventArgs e)
 		{
-			initialClass.chkUserPerm(chkUser);
-			txtAmount.Focus();
+			view.Amount.Focus();
 		}
 
 		private void frmSpending_Load(object sender, EventArgs e)
 		{
+			dataClass.ComboboxShowType(ref cmbShowType, ref dtpShow);
+			initial();
+			initialClass.chkUserPerm(chkUser);
+			applayPermissions.getFormPermission(this);
+			clear();
 		}
 
 		private void btnAdd_Click(object sender, EventArgs e)
@@ -1131,6 +1155,7 @@ namespace dataAcess.forms
 			((System.ComponentModel.ISupportInitialize)this.dgv).EndInit();
 			this.panelEx1.ResumeLayout(false);
 			base.ResumeLayout(false);
+			InitializeVoucherScreen();
 		}
 	}
 }

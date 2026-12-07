@@ -10,9 +10,10 @@ namespace dataAcess
 	{
 		public static SqlConnection con;
 
-		public static SqlConnection CreateConnection()
+		public static SqlConnection CreateConnection() => CreateConnection(con);
+
+		internal static SqlConnection CreateConnection(SqlConnection template)
 		{
-			SqlConnection template = con;
 			if (template == null || string.IsNullOrWhiteSpace(template.ConnectionString))
 			{
 				throw new InvalidOperationException("لم يتم الاتصال بقاعدة البيانات.");

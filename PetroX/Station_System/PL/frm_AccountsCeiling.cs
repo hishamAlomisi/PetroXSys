@@ -156,7 +156,7 @@ namespace Station_System.PL
 		{
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			DataTable dataTable = new DataTable();
-			dataTable = Requests.getData("select * from tblAccounts where accountnumber>4");
+			dataTable = ReferenceData.Accounts("accountnumber>4");
 			cmb_Accounts.DataSource = dataTable;
 			cmb_Accounts.DisplayMember = "accountname";
 			cmb_Accounts.ValueMember = "id";
@@ -255,7 +255,7 @@ namespace Station_System.PL
 				else
 				{
 					MessageBox.Show("خطأ في اختيار الحساب او المجموعة", "تعديل ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					cmb_Accounts.Focus();
+					dataAcess.Presentation.NativeInputState.Focus(cmb_Accounts);
 				}
 			}
 			catch
@@ -431,7 +431,7 @@ namespace Station_System.PL
 				ballon.SetBalloonCaption(textBox, "ارقام فقط !!");
 				ballon.SetBalloonText(textBox, "لايمكن اضافة حروف في هذا الحقل");
 				ballon.ShowBalloon(textBox);
-				textBox.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(textBox);
 			}
 		}
 
@@ -443,7 +443,6 @@ namespace Station_System.PL
 		private void frm_SimpleTies_Shown(object sender, EventArgs e)
 		{
 			get_accounts();
-			refresh();
 		}
 
 		private void button2_Click(object sender, EventArgs e)
@@ -512,7 +511,7 @@ namespace Station_System.PL
 				else
 				{
 					MessageBox.Show("خطأ في اختيار اسم الحساب او اسم المجموعة", "اضافة", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					cmb_Accounts.Focus();
+					dataAcess.Presentation.NativeInputState.Focus(cmb_Accounts);
 				}
 			}
 			catch (Exception ex)

@@ -244,7 +244,7 @@ namespace Station_System.PL
                 set { int parsed; if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out parsed)) owner.Value = parsed; }
             }
             public override string DefaultAction { get { return "تغيير موضع التمرير"; } }
-            public override void DoDefaultAction() { owner.Focus(); }
+            public override void DoDefaultAction() { dataAcess.Presentation.NativeInputState.Focus(owner); }
         }
     }
 }

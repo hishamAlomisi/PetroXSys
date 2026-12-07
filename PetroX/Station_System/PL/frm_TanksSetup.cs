@@ -72,64 +72,20 @@ namespace Station_System.PL
 			RightToLeftLayout = true;
 			base.StartPosition = FormStartPosition.CenterParent;
 			DoubleBuffered = true;
-			TableLayoutPanel tableLayoutPanel = new TableLayoutPanel
-			{
-				Dock = DockStyle.Fill,
-				Padding = new Padding(16),
-				ColumnCount = 1,
-				RowCount = 5,
-				BackColor = BackColor
-			};
-			tableLayoutPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-			tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 52f));
-			tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 166f));
-			tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 56f));
-			tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 38f));
-			tableLayoutPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
-			base.Controls.Add(tableLayoutPanel);
-			Label control = new Label
-			{
-				Name = "lblHeading",
-				Text = Text,
-				Dock = DockStyle.Fill,
-				Font = PetroXTypography.Create(21f, FontStyle.Bold),
-				TextAlign = ContentAlignment.MiddleLeft,
-				ForeColor = PetroXBrand.Navy,
-				Margin = new Padding(5, 0, 5, 10)
-			};
-			tableLayoutPanel.Controls.Add(control, 0, 0);
-			TableLayoutPanel tableLayoutPanel2 = new TableLayoutPanel
-			{
-				Dock = DockStyle.Fill,
-				ColumnCount = 2,
-				RowCount = 4,
-				BackColor = Color.White,
-				Padding = new Padding(4)
-			};
-			tableLayoutPanel2.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
-			tableLayoutPanel2.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
-			tableLayoutPanel2.RowStyles.Add(new RowStyle(SizeType.Absolute, 26f));
-			tableLayoutPanel2.RowStyles.Add(new RowStyle(SizeType.Absolute, 47f));
-			tableLayoutPanel2.RowStyles.Add(new RowStyle(SizeType.Absolute, 26f));
-			tableLayoutPanel2.RowStyles.Add(new RowStyle(SizeType.Absolute, 47f));
-			tableLayoutPanel.Controls.Add(tableLayoutPanel2, 0, 1);
+			SuspendLayout();
 			txtTankName = new TextBox
 			{
 				Name = "txtTankName",
 				MaxLength = 150,
-				Dock = DockStyle.Fill,
 				Font = PetroXTypography.Create(12f),
-				Margin = new Padding(8, 3, 8, 12),
 				TabIndex = 0,
 				AccessibleName = "اسم الخزان"
 			};
 			cmbMaterial = new ComboBox
 			{
 				Name = "cmbMaterial",
-				Dock = DockStyle.Fill,
 				DropDownStyle = ComboBoxStyle.DropDownList,
 				Font = PetroXTypography.Create(12f),
-				Margin = new Padding(8, 3, 8, 12),
 				TabIndex = 1,
 				AccessibleName = "نوع المادة",
 				IntegralHeight = false,
@@ -138,35 +94,16 @@ namespace Station_System.PL
 			};
 			numCapacity = CreateQuantity("numCapacity", "سعة الخزان باللتر", 2, 0m);
 			numAvailable = CreateQuantity("numAvailable", "الكمية المتوفرة باللتر", 3, 0m);
-			tableLayoutPanel2.Controls.Add(FieldLabel("اسم الخزان"), 0, 0);
-			tableLayoutPanel2.Controls.Add(FieldLabel("نوع المادة"), 1, 0);
-			tableLayoutPanel2.Controls.Add(txtTankName, 0, 1);
-			tableLayoutPanel2.Controls.Add(cmbMaterial, 1, 1);
-			tableLayoutPanel2.Controls.Add(FieldLabel("سعة الخزان (لتر)"), 0, 2);
-			tableLayoutPanel2.Controls.Add(FieldLabel("الكمية المتوفرة (لتر)"), 1, 2);
-			tableLayoutPanel2.Controls.Add(numCapacity, 0, 3);
-			TableLayoutPanel tableLayoutPanel3 = new TableLayoutPanel
-			{
-				Name = "availableField",
-				Dock = DockStyle.Fill,
-				ColumnCount = 2,
-				RowCount = 1,
-				Margin = new Padding(8, 0, 8, 0)
-			};
-			tableLayoutPanel3.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-			tableLayoutPanel3.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 42f));
-			numAvailable.Margin = new Padding(0, 0, 5, 0);
 			btnFetchStock = new Button
 			{
 				Name = "btnFetchStock",
 				Text = "↻",
 				AccessibleName = "جلب مخزون المادة باللتر",
-				Dock = DockStyle.Fill,
-				Margin = new Padding(0),
-				MinimumSize = new Size(34, 34),
+				Width = 42,
+				UseMnemonic = false,
 				Enabled = false,
 				TabIndex = 4,
-				Font = new Font("Segoe UI Symbol", 18f, FontStyle.Regular),
+				Font = new Font("Segoe UI Symbol", 12f, FontStyle.Regular),
 				FlatStyle = FlatStyle.Flat,
 				BackColor = Color.White,
 				ForeColor = PetroXBrand.Navy,
@@ -178,21 +115,11 @@ namespace Station_System.PL
 			{
 				FetchStockAsync();
 			};
-			tableLayoutPanel3.Controls.Add(numAvailable, 0, 0);
-			tableLayoutPanel3.Controls.Add(btnFetchStock, 1, 0);
-			tableLayoutPanel2.Controls.Add(tableLayoutPanel3, 1, 3);
 			tips = new ToolTip();
 			tips.SetToolTip(btnFetchStock, "جلب كمية مخزون المادة المحددة باللتر حتى اليوم");
 			cmbMaterial.SelectedIndexChanged += delegate
 			{
 				UpdateFetchStock();
-			};
-			FlowLayoutPanel flowLayoutPanel = new FlowLayoutPanel
-			{
-				Dock = DockStyle.Fill,
-				FlowDirection = FlowDirection.LeftToRight,
-				WrapContents = false,
-				Padding = new Padding(4, 1, 4, 1)
 			};
 			btnSave = new PetroXButton
 			{
@@ -253,26 +180,22 @@ namespace Station_System.PL
 			};
 			btnEdit.Click += Save_Click;
 			btnDelete.Click += DeleteSelected;
-			flowLayoutPanel.Controls.AddRange(new Control[] { btnSave,btnEdit,btnDelete,btnRefresh,btnClose });
-			btnNew.Visible=false;
-			tableLayoutPanel.Controls.Add(flowLayoutPanel, 0, 2);
+			btnNew.Visible = false;
 			base.AcceptButton = btnSave;
 			base.CancelButton = btnClose;
 			lblStatus = new Label
 			{
 				Name = "lblStatus",
+				AutoSize = false,
+				RightToLeft = RightToLeft.Yes,
 				Text = "جاري تحميل الخزانات…",
-				Dock = DockStyle.Fill,
 				TextAlign = ContentAlignment.MiddleLeft,
 				Font = PetroXTypography.Create(10.5f),
-				Margin = new Padding(8, 0, 8, 3),
 				ForeColor = Color.FromArgb(68, 104, 142)
 			};
-			tableLayoutPanel.Controls.Add(lblStatus, 0, 3);
 			gridTanks = new DataGridView
 			{
 				Name = "gridTanks",
-				Dock = DockStyle.Fill,
 				BackgroundColor = Color.White,
 				BorderStyle = BorderStyle.FixedSingle,
 				ReadOnly = true,
@@ -288,7 +211,6 @@ namespace Station_System.PL
 				RightToLeft = RightToLeft.Yes,
 				ColumnHeadersHeight = 42,
 				ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing,
-				Margin = new Padding(6, 2, 6, 4),
 				TabIndex = 7
 			};
 			gridTanks.DefaultCellStyle.Font = PetroXTypography.Create(10.5f);
@@ -311,14 +233,19 @@ namespace Station_System.PL
 			AddColumn("capacityLiters", "السعة (لتر)", 150f, hidden: false, quantity: true);
 			AddColumn("availableLiters", "المتوفر (لتر)", 150f, hidden: false, quantity: true);
 			gridTanks.SelectionChanged += Grid_SelectionChanged;
-			tableLayoutPanel.Controls.Add(gridTanks, 0, 4);
+			numAvailable.Width = 250;
+			RecordFormLayout.AddEntryField(this, txtTankName, FieldLabel("اسم الخزان"));
+			RecordFormLayout.AddEntryField(this, cmbMaterial, FieldLabel("نوع المادة"));
+			RecordFormLayout.AddEntryField(this, numCapacity, FieldLabel("سعة الخزان (لتر)"));
+			RecordFormLayout.AddEntryField(this, numAvailable, FieldLabel("الكمية المتوفرة (لتر)"), btnFetchStock);
+			Controls.AddRange(new Control[] { btnSave, btnEdit, btnDelete, btnRefresh, btnClose, btnNew, lblStatus, gridTanks });
+			ResumeLayout(false);
 			errors = new ErrorProvider
 			{
 				ContainerControl = this,
 				BlinkStyle = ErrorBlinkStyle.NeverBlink,
 				RightToLeft = true
 			};
-			PetroXMenuLayout.Install(this, tableLayoutPanel, gridTanks, 780);
 		}
 
 		private static Label FieldLabel(string text)
@@ -326,10 +253,8 @@ namespace Station_System.PL
 			return new Label
 			{
 				Text = text,
-				Dock = DockStyle.Fill,
 				TextAlign = ContentAlignment.MiddleLeft,
 				Font = PetroXTypography.Create(11f, FontStyle.Bold),
-				Margin = new Padding(8, 0, 8, 0)
 			};
 		}
 
@@ -339,7 +264,6 @@ namespace Station_System.PL
 			{
 				Name = name,
 				AccessibleName = accessibleName,
-				Dock = DockStyle.Fill,
 				DecimalPlaces = 3,
 				Increment = 1m,
 				Minimum = minimum,
@@ -349,7 +273,6 @@ namespace Station_System.PL
 				TextAlign = HorizontalAlignment.Right,
 				RightToLeft = RightToLeft.No,
 				Font = PetroXTypography.Create(12f),
-				Margin = new Padding(8, 3, 8, 12),
 				TabIndex = tabIndex
 			};
 		}
@@ -601,7 +524,7 @@ namespace Station_System.PL
 			}
 			if (ready && !busy)
 			{
-				txtTankName.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(txtTankName);
 			}
 		}
 
@@ -641,28 +564,28 @@ namespace Station_System.PL
 			if (name.Length == 0)
 			{
 				errors.SetError(txtTankName, "اكتب اسم الخزان.");
-				txtTankName.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(txtTankName);
 				ShowStatus("اكتب اسم الخزان قبل الحفظ.", error: true);
 				return false;
 			}
 			if (cmbMaterial.SelectedIndex < 0 || cmbMaterial.SelectedValue == null || !long.TryParse(Convert.ToString(cmbMaterial.SelectedValue, CultureInfo.InvariantCulture), out materialId) || materialId <= 0)
 			{
 				errors.SetError(cmbMaterial, "اختر نوع المادة.");
-				cmbMaterial.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmbMaterial);
 				ShowStatus("اختر نوع المادة قبل الحفظ.", error: true);
 				return false;
 			}
 			if (capacity <= 0m)
 			{
 				errors.SetError(numCapacity, "يجب أن تكون سعة الخزان أكبر من صفر.");
-				numCapacity.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(numCapacity);
 				ShowStatus("يجب أن تكون سعة الخزان أكبر من صفر.", error: true);
 				return false;
 			}
 			if (available < 0m || available > capacity)
 			{
 				errors.SetError(numAvailable, "يجب ألا تتجاوز الكمية المتوفرة سعة الخزان.");
-				numAvailable.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(numAvailable);
 				ShowStatus("الكمية المتوفرة لا يمكن أن تتجاوز سعة الخزان.", error: true);
 				return false;
 			}

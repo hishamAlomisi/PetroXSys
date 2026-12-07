@@ -12,6 +12,8 @@ namespace Station_System
         private Panel commandViewport, commandRow;
         private List<Slot> commands;
         private Slot handler, memo, period, userFilter;
+        private Slot documentNumber, voucherAmount;
+        private bool alignVoucherFooter;
         internal bool IsVoucher => commandViewport != null;
 
         internal static bool HasVoucherCommands(List<Item> items)
@@ -104,10 +106,13 @@ namespace Station_System
             handler = slots.FirstOrDefault(s => IsHandler(s.Item.Control));
             memo = slots.LastOrDefault(s => IsMemo(s.Item.Control));
             period = slots.First(s => s.Item.Control is PetroXPeriodField);
+            documentNumber = slots.FirstOrDefault(s => s.Item.Control is PetroXLabeledField && Caption(s.Item.Control) == "رقم السند");
+            voucherAmount = slots.FirstOrDefault(s => s.Item.Control is PetroXLabeledField && Caption(s.Item.Control) == "المبلغ");
             if (slots.Any(s => s.Item.Control.Name == "field_txtPreviousNetPrice"))
                 InitializePurchaseRows(slots);
+            alignVoucherFooter = purchaseRows == null && memo != null && (documentNumber == null || voucherAmount == null);
             userFilter = slots.FirstOrDefault(s => s.Item.Control is CheckBox && Caption(s.Item.Control).Contains("المستخدم"));
-            if (page.UsesReceiptVoucherLayout && userFilter?.Item.Control is CheckBox checkBox)
+            if (page.UsesStandardVoucherLayout && userFilter?.Item.Control is CheckBox checkBox)
             {
                 checkBox.AutoSize = false;
                 checkBox.RightToLeft = RightToLeft.Yes;
@@ -119,8 +124,9 @@ namespace Station_System
             }
             var filter = (PetroXPeriodField)period.Item.Control;
             filter.StackInputs = false;
+            if (alignVoucherFooter) filter.SizeToWidestMode = true;
             filter.RefreshPeriod();
-            if (page.UsesReceiptVoucherLayout)
+            if (page.UsesStandardVoucherLayout)
                 filter.SizeChanged += (s,e) => page.RequestMeasure();
             if (handler?.Item.Control is PetroXLabeledField hand && hand.InputControl is TextBoxBase handText)
             {
@@ -128,13 +134,21 @@ namespace Station_System
                 handText.Height = handText.PreferredHeight;
             }
             if (memo?.Item.Control is PetroXLabeledField note && note.InputControl is TextBoxBase noteText)
+            {
                 noteText.Multiline = true;
+                memo.FillHeight = true;
+            }
             foreach (var field in slots.Select(s => s.Item.Control).OfType<PetroXLabeledField>())
-                field.UseVoucherAppearance(page.UsesReceiptVoucherLayout);
+                field.UseVoucherAppearance(page.UsesStandardVoucherLayout || purchaseRows != null && field == filter);
             commands = slots.Where(s => RecordFormLayout.IsAction(s.Item.Control) || s.Item.Control.Name=="lblPage").ToList();
             // Directional page commands must keep their original order around the page counter.
             if (!commands.Any(s => s.Item.Control.Name=="lblPage"))
                 commands = commands.OrderBy(CommandOrder).ToList();
+            InstallCommandRow();
+        }
+
+        private void InstallCommandRow()
+        {
             commandViewport = new Panel {Name="voucherActions",AutoScroll=true,TabStop=false,RightToLeft=RightToLeft.No,BackColor=RecordFormLayout.Paper};
             commandRow = new Panel {TabStop=false,BackColor=RecordFormLayout.Paper};
             commandViewport.Controls.Add(commandRow);
@@ -145,7 +159,7 @@ namespace Station_System
                 if(commandViewport.Top>2)
                     using(var pen=new Pen(Color.FromArgb(194,211,233)))
                     {
-                        int divider = commandViewport.Top - (page.UsesReceiptVoucherLayout ? RecordFormLayout.VoucherPixels(7) : S(5));
+                        int divider = commandViewport.Top - (page.UsesStandardVoucherLayout ? RecordFormLayout.VoucherPixels(7) : S(5));
                         e.Graphics.DrawLine(pen,0,divider,ClientSize.Width,divider);
                     }
             };
@@ -163,14 +177,16 @@ namespace Station_System
         private int VoucherWidth()
         {
             var active=commands.Where(s=>s.Included).ToList();
-            int fieldsWidth = page.UsesReceiptVoucherLayout ? RecordFormLayout.VoucherPixels(580) :
+            int fieldsWidth = page.UsesStandardVoucherLayout ? RecordFormLayout.VoucherPixels(580) :
                 purchaseRows == null ? S(840) : PurchaseFieldsWidth();
-            int gap = page.UsesReceiptVoucherLayout ? RecordFormLayout.VoucherPixels(4) : S(4);
+            int gap = page.UsesStandardVoucherLayout ? RecordFormLayout.VoucherPixels(4) : S(4);
             return Math.Max(fieldsWidth,active.Sum(CommandWidth)+Math.Max(0,active.Count-1)*gap);
         }
 
         internal int MinimumReceiptCardWidth(DisplayPreferences prefs)
         {
+            if (stationEntryRight != null)
+                return IdealWidth + 2 * RecordFormLayout.VoucherPixels(RecordPage.CardContentMargin.Left + 1);
             bool hasUser = userFilter != null && userFilter.Included;
             double checks = hasUser ? RecordDisplay.FilterCheckboxWidth(prefs.Label, userFilter.Item.Control.Text, 16) : 0;
             double filterMinimum = period != null && period.Included ? RecordDisplay.InlineFilterContentWidth(prefs, checks) + 2 : 0;
@@ -179,7 +195,9 @@ namespace Station_System
             int filterGap = filterWidth > 0 && checkboxWidth > 0 ? RecordFormLayout.VoucherPixels(8) : 0;
             int details = Math.Max(RecordFormLayout.VoucherPixels(Math.Max(VoucherLayout.PreferredDetailsWidth,filterMinimum)),
                 filterWidth + checkboxWidth + filterGap);
-            int measured = details + ReceiptEntriesWidth(prefs) + RecordFormLayout.VoucherPixels(VoucherLayout.ColumnGap);
+            int measured = alignVoucherFooter
+                ? 2 * details + RecordFormLayout.VoucherPixels(VoucherLayout.AmountRowGap)
+                : details + ReceiptEntriesWidth(prefs) + RecordFormLayout.VoucherPixels(VoucherLayout.ColumnGap);
             return Math.Max(measured,IdealWidth) + 2 * RecordFormLayout.VoucherPixels(RecordPage.CardContentMargin.Left + 1);
         }
 
@@ -200,7 +218,7 @@ namespace Station_System
         {
             var active=commands.Where(s=>s.Included).ToList();
             if(active.Count==0) return y;
-            if (page.UsesReceiptVoucherLayout) return ArrangeReceiptCommands(active,y,width,apply);
+            if (page.UsesStandardVoucherLayout) return ArrangeReceiptCommands(active,y,width,apply);
             int gap=S(4), h=active.Max(s=>HeightOf(s,CommandWidth(s))+s.Insets.Vertical);
             var widths=active.Select(CommandWidth).ToArray();
             int total=widths.Sum()+gap*(widths.Length-1), canvas=Math.Max(width,total);
@@ -258,7 +276,7 @@ namespace Station_System
 
         private int RowHeight(Slot slot,int width)
         {
-            if (!page.UsesReceiptVoucherLayout || !(slot.Item.Control is PetroXLabeledField field))
+            if (!page.UsesStandardVoucherLayout || !(slot.Item.Control is PetroXLabeledField field))
                 return HeightOf(slot,width)+slot.Insets.Vertical;
             var prefs = PetroXDisplay.Current;
             var editor = field.InputControl is DateTimePicker ? prefs.DateTime : field.InputControl is ComboBox ? prefs.ComboBox : prefs.TextBox;
@@ -272,19 +290,21 @@ namespace Station_System
         private int ArrangeVoucher(int width,bool apply)
         {
             if (purchaseRows != null) return ArrangePurchase(width,apply);
-            bool matchReceipt = page.UsesReceiptVoucherLayout;
+            bool matchReceipt = page.UsesStandardVoucherLayout;
             int gap = matchReceipt ? RecordFormLayout.VoucherPixels(VoucherLayout.AmountRowGap) : S(5);
             int rowGap = matchReceipt ? RecordFormLayout.VoucherPixels(2.5) : RowGap(5);
-            int middleGap = matchReceipt ? RecordFormLayout.VoucherPixels(VoucherLayout.ColumnGap) : S(12);
+            int middleGap = alignVoucherFooter ? gap : matchReceipt ? RecordFormLayout.VoucherPixels(VoucherLayout.ColumnGap) : S(12);
             int fieldWidth = Math.Max(2, width - middleGap);
-            int leftWidth = matchReceipt ? Math.Max(1, fieldWidth - ReceiptEntriesWidth(PetroXDisplay.Current)) : fieldWidth / 2;
+            int leftWidth = alignVoucherFooter ? (fieldWidth + 1) / 2 :
+                matchReceipt ? Math.Max(1, fieldWidth - ReceiptEntriesWidth(PetroXDisplay.Current)) : fieldWidth / 2;
             int rightStart = leftWidth + middleGap;
             int rightWidth=Math.Max(1,width-rightStart), y=0;
+            int previousRowHeight = RecordFormLayout.VoucherPixels(27);
             var columns=lines.SelectMany(line=>line).Where(s=>s.Included && !commands.Contains(s) &&
                 s!=handler && s!=memo && s!=period && s!=userFilter).ToList();
             // In the receipt family the document number, date and branch form the left column.
-            var number=columns.FirstOrDefault(s=>s.Item.Control is PetroXLabeledField && Caption(s.Item.Control)=="رقم السند");
-            var amount=columns.FirstOrDefault(s=>s.Item.Control is PetroXLabeledField && Caption(s.Item.Control)=="المبلغ");
+            var number = documentNumber != null && columns.Contains(documentNumber) ? documentNumber : null;
+            var amount = voucherAmount != null && columns.Contains(voucherAmount) ? voucherAmount : null;
             if(number!=null && amount!=null)
             {
                 var left=columns.Where(s=>s==number || s.Item.Control is PetroXLabeledField f &&
@@ -331,6 +351,7 @@ namespace Station_System
                     if(row.Count==0)continue;
                     int colGap=gap,space=Math.Max(row.Count,width-(row.Count-1)*colGap);
                     int h=row.Max(s=>RowHeight(s,Math.Max(1,space/row.Count)));
+                    previousRowHeight = h;
                     int x=width;
                     for(int i=0;i<row.Count;i++)
                     {
@@ -349,10 +370,9 @@ namespace Station_System
                 if(apply)handler.SetBounds(0,y,leftWidth,h);
                 y+=h+rowGap;
             }
-            else if (matchReceipt && memo != null && memo.Included)
+            else if ((matchReceipt || alignVoucherFooter) && memo != null && memo.Included)
             {
-                // The simple journal has no handling field. The space still belongs to its two-row notes frame.
-                int h = columns.Where(s => s.Item.Control is PetroXLabeledField)
+                int h = alignVoucherFooter ? previousRowHeight : columns.Where(s => s.Item.Control is PetroXLabeledField)
                     .Select(s => RowHeight(s, leftWidth)).DefaultIfEmpty(RecordFormLayout.VoucherPixels(27)).Max();
                 y += h + rowGap;
             }
@@ -385,7 +405,7 @@ namespace Station_System
         {
             var fields=slots.Where(s=>s!=null && s.Included).Select(s=>s.Item.Control).OfType<PetroXLabeledField>()
                 .Where(f=>Caption(f)!="العملة").ToArray();
-            int size = fields.Select(f => page.UsesReceiptVoucherLayout ?
+            int size = fields.Select(f => page.UsesStandardVoucherLayout ?
                 RecordFormLayout.VoucherPixels(RecordDisplay.CaptionWidth(PetroXDisplay.Current.Label, f.Caption)) : f.PreferredLabelWidth).DefaultIfEmpty().Max();
             foreach(var field in fields)field.LabelWidth=size;
         }

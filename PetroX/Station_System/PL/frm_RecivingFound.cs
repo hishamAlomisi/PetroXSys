@@ -292,12 +292,12 @@ namespace Station_System.PL
 			else if (cmb_monawlat.Text.Length > 2000)
 			{
 				MessageBox.Show("لايمكن ان يحتوي حقل المناولة على اكثر من 2000 حرفا\u064b", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				cmb_monawlat.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmb_monawlat);
 			}
 			else if (cmb_to_account.SelectedIndex <= -1)
 			{
 				MessageBox.Show("اسم الحساب هذا غير صحيح", "سند قبض عملاء ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				cmb_to_account.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmb_to_account);
 			}
 			else
 			{
@@ -308,7 +308,7 @@ namespace Station_System.PL
 				if (cmb_from_account.SelectedIndex <= -1)
 				{
 					MessageBox.Show("اسم الحساب هذا غير صحيح", "سند قبض عملاء ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					cmb_from_account.Focus();
+					dataAcess.Presentation.NativeInputState.Focus(cmb_from_account);
 				}
 				else
 				{
@@ -319,7 +319,7 @@ namespace Station_System.PL
 					if (cmb_currency.SelectedIndex <= -1)
 					{
 						MessageBox.Show("خطأ في اختيار عملة", "سند قبض عملاء ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-						cmb_currency.Focus();
+						dataAcess.Presentation.NativeInputState.Focus(cmb_currency);
 						return;
 					}
 					dtsd2 = new DataTable();
@@ -393,12 +393,12 @@ namespace Station_System.PL
 			else if (cmb_monawlat.Text.Length > 2000)
 			{
 				MessageBox.Show("لايمكن ان يحتوي حقل المناولة على اكثر من 2000 حرفا\u064b", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				cmb_monawlat.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmb_monawlat);
 			}
 			else if (cmb_to_account.SelectedIndex <= -1)
 			{
 				MessageBox.Show("اسم الحساب هذا غير صحيح", "سند قبض ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				cmb_to_account.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmb_to_account);
 			}
 			else
 			{
@@ -409,7 +409,7 @@ namespace Station_System.PL
 				if (cmb_from_account.SelectedIndex <= -1)
 				{
 					MessageBox.Show("اسم الحساب هذا غير صحيح", "سند قبض ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					cmb_from_account.Focus();
+					dataAcess.Presentation.NativeInputState.Focus(cmb_from_account);
 				}
 				else
 				{
@@ -420,7 +420,7 @@ namespace Station_System.PL
 					if (cmb_currency.SelectedIndex <= -1)
 					{
 						MessageBox.Show("خطأ في اختيار عملة", "سند قبض ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-						cmb_currency.Focus();
+						dataAcess.Presentation.NativeInputState.Focus(cmb_currency);
 						return;
 					}
 					dtsd = new DataTable();
@@ -779,7 +779,7 @@ namespace Station_System.PL
 
 		private void frm_RecivingFound_Shown(object sender, EventArgs e)
 		{
-			txt_amount.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(txt_amount);
 			cmbPayMethod.Text = cmbPayMethod.Items[0].ToString();
 			dgv_currency.ClearSelection();
 			if (senderNumber != "" && senderNumber != "0")
@@ -1185,7 +1185,7 @@ namespace Station_System.PL
 			cmb_from_account.Text = clsSettings.FoundName;
 			cmb_monawlat.Text = "";
 			cmb_to_account.Text = "";
-			txt_amount.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(txt_amount);
 			s = cmb_show.SelectedValue.ToString();
 			cmb_to_account.SelectedIndex = -1;
 			cmb_to_account.Text = "";
@@ -1306,7 +1306,7 @@ namespace Station_System.PL
 				ballon.SetBalloonCaption(textBox, "لايمكن تكرار الفاصلة العشرية");
 				ballon.SetBalloonText(textBox, "ارقام فقط");
 				ballon.ShowBalloon(textBox);
-				textBox.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(textBox);
 			}
 			else
 			{
@@ -1314,13 +1314,13 @@ namespace Station_System.PL
 				ballon.SetBalloonCaption(textBox, "ارقام فقط !!");
 				ballon.SetBalloonText(textBox, "لايمكن اضافة حروف في هذا الحقل");
 				ballon.ShowBalloon(textBox);
-				textBox.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(textBox);
 			}
 		}
 
 		private void txt_amount_TextChanged(object sender, EventArgs e)
 		{
-			if (!(txt_amount.Text != "") || !txt_amount.Focused)
+			if (!(txt_amount.Text != "") || !dataAcess.Presentation.NativeInputState.Focused(txt_amount))
 			{
 				ballon.RemoveAll();
 				ballon.CloseBalloon();

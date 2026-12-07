@@ -42,18 +42,13 @@ BEGIN
 END;
 COMMIT TRANSACTION;";
 
-        internal static string DatabaseKey
-        {
-            get
-            {
-                var template = dataAcess.dataAccessLayer.con;
-                return template == null ? null : template.DataSource + "\n" + template.Database;
-            }
-        }
+        internal static string DatabaseKey => KeyFor(dataAcess.dataAccessLayer.con);
 
-        private static SqlConnection Open()
+        internal static string KeyFor(SqlConnection template) =>
+            template == null ? null : template.DataSource + "\n" + template.Database;
+
+        private static SqlConnection Open(SqlConnection template)
         {
-            var template = dataAcess.dataAccessLayer.con;
             if (template == null) throw new InvalidOperationException("لم يُضبط اتصال قاعدة البيانات.");
             // Cloning preserves a SQL password after the shared DAL connection has been opened.
             var connection = (SqlConnection)((ICloneable)template).Clone();
@@ -81,9 +76,9 @@ COMMIT TRANSACTION;";
             return preferences;
         }
 
-        internal static SharedDisplaySettings LoadOrMigrate(DisplayPreferences local)
+        internal static SharedDisplaySettings LoadOrMigrate(SqlConnection template, DisplayPreferences local, string userId)
         {
-            using (var connection = Open())
+            using (var connection = Open(template))
             {
                 EnsureSchema(connection);
                 using (var transaction = connection.BeginTransaction(IsolationLevel.Serializable))
@@ -96,7 +91,7 @@ COMMIT TRANSACTION;";
                     {
                         using (var command = new SqlCommand("INSERT dbo.tblDisplaySettings(ID,SettingsJson,Revision,UpdatedUtc,UpdatedByUserID) VALUES(1,@json,1,GETUTCDATE(),@actor);", connection, transaction))
                         {
-                            AddSettings(command, local);
+                            AddSettings(command, local, userId);
                             command.ExecuteNonQuery();
                         }
                         using (var command = new SqlCommand("SELECT SettingsJson,Revision,UpdatedUtc FROM dbo.tblDisplaySettings WHERE ID=1;", connection, transaction))
@@ -108,16 +103,16 @@ COMMIT TRANSACTION;";
             }
         }
 
-        internal static SharedDisplaySettings ReadShared()
+        internal static SharedDisplaySettings ReadShared(SqlConnection template)
         {
-            using (var connection = Open())
+            using (var connection = Open(template))
             using (var command = new SqlCommand("SELECT SettingsJson,Revision,UpdatedUtc FROM dbo.tblDisplaySettings WHERE ID=1;", connection))
             using (var reader = command.ExecuteReader()) return reader.Read() ? Read(reader) : null;
         }
 
-        internal static SharedDisplaySettings Save(DisplayPreferences preferences, long expectedRevision)
+        internal static SharedDisplaySettings Save(SqlConnection template, DisplayPreferences preferences, long expectedRevision, string userId)
         {
-            using (var connection = Open())
+            using (var connection = Open(template))
             {
                 EnsureSchema(connection);
                 using (var transaction = connection.BeginTransaction(IsolationLevel.Serializable))
@@ -131,7 +126,7 @@ COMMIT TRANSACTION;";
                         ? "INSERT dbo.tblDisplaySettings(ID,SettingsJson,Revision,UpdatedUtc,UpdatedByUserID) VALUES(1,@json,1,GETUTCDATE(),@actor);"
                         : "UPDATE dbo.tblDisplaySettings SET SettingsJson=@json,Revision=Revision+1,UpdatedUtc=GETUTCDATE(),UpdatedByUserID=@actor WHERE ID=1;", connection, transaction))
                     {
-                        AddSettings(command, preferences); command.ExecuteNonQuery();
+                        AddSettings(command, preferences, userId); command.ExecuteNonQuery();
                     }
                     SharedDisplaySettings result;
                     using (var command = new SqlCommand("SELECT SettingsJson,Revision,UpdatedUtc FROM dbo.tblDisplaySettings WHERE ID=1;", connection, transaction))
@@ -142,11 +137,11 @@ COMMIT TRANSACTION;";
             }
         }
 
-        private static void AddSettings(SqlCommand command, DisplayPreferences preferences)
+        private static void AddSettings(SqlCommand command, DisplayPreferences preferences, string userId)
         {
             command.Parameters.Add("@json", SqlDbType.NVarChar, -1).Value = Serialize(preferences);
             long actor;
-            command.Parameters.Add("@actor", SqlDbType.BigInt).Value = long.TryParse(dataAcess.clsSettings.userID, out actor) ? (object)actor : DBNull.Value;
+            command.Parameters.Add("@actor", SqlDbType.BigInt).Value = long.TryParse(userId, out actor) ? (object)actor : DBNull.Value;
         }
 
         private static SharedDisplaySettings Read(SqlDataReader reader)

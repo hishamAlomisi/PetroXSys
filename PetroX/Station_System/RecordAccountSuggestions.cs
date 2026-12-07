@@ -64,7 +64,7 @@ namespace Station_System
             popup.Items.Add(listHost);
             options.MouseUp+=(s,e)=>{if(e.Button==MouseButtons.Left && options.IndexFromPoint(e.Location)>=0)Choose();};
             editor.KeyPress+=(s,e)=>{
-                if(editor.DropDownStyle!=ComboBoxStyle.DropDownList || char.IsControl(e.KeyChar))return;
+                if(NativeInputState.HasEditor(editor) || editor.DropDownStyle!=ComboBoxStyle.DropDownList || char.IsControl(e.KeyChar))return;
                 e.Handled=true;query+=e.KeyChar;Show(query);
             };
             editor.TextUpdate += (s,e) => QueueMatches();

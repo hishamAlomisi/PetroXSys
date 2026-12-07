@@ -54,7 +54,7 @@ namespace Station_System.PL
 
 		private void frm_ConfNotesMessagebox_Load(object sender, EventArgs e)
 		{
-			txt_notes.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(txt_notes);
 		}
 
 		protected override void Dispose(bool disposing)

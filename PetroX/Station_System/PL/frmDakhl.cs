@@ -205,31 +205,31 @@ namespace Station_System.PL
 			if (txt_width.Text.Trim() == "" || txt_hieght.Text.Trim() == "")
 			{
 				cls_Messages.Error_M("لايمكنك جعل الارتفاع او العرض فارغا\u064b");
-				txt_width.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(txt_width);
 				return;
 			}
 			if (Convert.ToDouble(txt_width.Text) > 29.0 || Convert.ToDouble(txt_hieght.Text) > 29.0)
 			{
 				cls_Messages.Error_M("لايمكنك اضافة الارتفاع او العرض اكبر من 29");
-				txt_width.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(txt_width);
 				return;
 			}
 			if (ChildButtons_Fontsize.Text.Trim() == "" || ChildButtons_Fontsize.Text.Trim() == "0")
 			{
 				cls_Messages.Error_M("لايمكن قبول حجم الخط هذا");
-				ChildButtons_Fontsize.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(ChildButtons_Fontsize);
 				return;
 			}
 			if (ParentButtons_Fontsize.Text.Trim() == "" || ParentButtons_Fontsize.Text.Trim() == "0")
 			{
 				cls_Messages.Error_M("لايمكن قبول حجم الخط هذا");
-				ParentButtons_Fontsize.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(ParentButtons_Fontsize);
 				return;
 			}
 			if (double.Parse(ParentButtons_Fontsize.Text.Trim()) <= double.Parse(ChildButtons_Fontsize.Text.Trim()))
 			{
 				cls_Messages.Error_M("لايمكن ان يكون حجم خط الازرار الفرعية اكبر من خط الازرار الرئيسية");
-				ParentButtons_Fontsize.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(ParentButtons_Fontsize);
 				return;
 			}
 			Station_System.Properties.Settings.Default.ParentButtons_Fontsize = (float)Convert.ToDouble(ParentButtons_Fontsize.Text);

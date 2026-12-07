@@ -5,6 +5,7 @@ using System.Data.SqlClient;
 using System.Linq;
 using System.Windows.Forms;
 using dataAcess;
+using dataAcess.classes;
 
 namespace Station_System.BL
 {
@@ -114,6 +115,7 @@ namespace Station_System.BL
 				array[6] = new SqlParameter("@user_id", SqlDbType.VarChar, 20);
 				array[6].Value = paramin[6];
 				result = Requests.setDataWithStoredProcedure("AddNewAcco", array);
+				if (result == "ok") initialClass.RefreshAccounts();
 			}
 			if (!(result.ToLower() == "ok"))
 			{
@@ -150,6 +152,7 @@ namespace Station_System.BL
 				array[10] = new SqlParameter("@date_time", SqlDbType.VarChar, 20);
 				array[10].Value = paramin[10];
 				result = Requests.setDataWithStoredProcedure(pro_name, array);
+				if (result == "ok") initialClass.RefreshCurrencies();
 			}
 			if (!(result.ToLower() == "ok"))
 			{
@@ -545,6 +548,8 @@ namespace Station_System.BL
 				array[1] = new SqlParameter("@process_type", SqlDbType.VarChar, 50);
 				array[1].Value = pro_type;
 				result = Requests.setDataWithStoredProcedure("sp_delete", array);
+				if (result == "ok" && pro_type == "account") initialClass.RefreshAccounts();
+				if (result == "ok" && pro_type == "currency") initialClass.RefreshCurrencies();
 			}
 			if (!(result.ToLower() == "ok"))
 			{
@@ -575,6 +580,7 @@ namespace Station_System.BL
 				array[7] = new SqlParameter("@acco_id", SqlDbType.BigInt);
 				array[7].Value = paramin[7];
 				result = Requests.setDataWithStoredProcedure("EditAccount", array);
+				if (result == "ok") initialClass.RefreshAccounts();
 			}
 			if (!(result.ToLower() == "ok"))
 			{
@@ -676,15 +682,15 @@ namespace Station_System.BL
 		public DataTable getAccounts()
 		{
 			new DataTable();
-			return Requests.getData("select * from tblAccounts where accounttype<>'رئيسي' and id not in(" + accounts + ") ");
+			return ReferenceData.Accounts("accounttype<>'رئيسي' and id not in(" + accounts + ")");
 		}
 
 		public void getAccountsList()
 		{
 			DataTable dataTable = new DataTable();
-			dataTable = Requests.getData("select accountslist from tblAccountsGroups where id=5");
+			dataTable = ReferenceData.Read(ReferenceKind.Permissions, "select accountslist from tblAccountsGroups where id=5");
 			DataTable dataTable2 = new DataTable();
-			dataTable2 = Requests.getData("select accountslist from tblAccountsGroups");
+			dataTable2 = ReferenceData.Read(ReferenceKind.Permissions, "select accountslist from tblAccountsGroups");
 			allAccountslist = "0";
 			if (dataTable.Rows.Count <= 0)
 			{
@@ -706,7 +712,7 @@ namespace Station_System.BL
 			{
 				for (int i = 0; i < dataTable2.Rows.Count; i++)
 				{
-					if (!dataTable2.Rows[i][0].ToString().Equals("0") && dataTable2.Rows[i][0].ToString() != "" && dataTable2.Rows[i][0].ToString() != " ")
+					if (!dataTable2.Columns.Contains("error") && !dataTable2.Rows[i][0].ToString().Equals("0") && dataTable2.Rows[i][0].ToString() != "" && dataTable2.Rows[i][0].ToString() != " ")
 					{
 						allAccountslist = allAccountslist + "," + dataTable2.Rows[i][0].ToString();
 					}
@@ -718,7 +724,7 @@ namespace Station_System.BL
 				return;
 			}
 			dtContent = new DataTable();
-			dtContent = Requests.getData("select value from fn_split('" + allAccountslist + "',',')");
+			dtContent = ReferenceData.Read(ReferenceKind.Permissions, "select value from fn_split('" + allAccountslist + "',',')");
 			if (dtContent.Rows.Count <= 0)
 			{
 				return;
@@ -800,7 +806,7 @@ namespace Station_System.BL
 				}
 			}
 			new DataTable();
-			return Requests.getData("select * from tblAccounts where accounttype<>'رئيسي' " + where + " " + list_accounts + " ");
+			return ReferenceData.Accounts("accounttype<>'رئيسي' " + where + " " + list_accounts);
 		}
 
 		public DataTable GetMyBranchAccounts(string where, string BranchID)
@@ -816,7 +822,7 @@ namespace Station_System.BL
 				}
 			}
 			new DataTable();
-			return Requests.getData("select * from tblAccounts where accounttype<>'رئيسي' " + where + " " + list_accounts + " ");
+			return ReferenceData.Accounts("accounttype<>'رئيسي' " + where + " " + list_accounts);
 		}
 
 		public DataTable getselect_Accounts(string where, string lst)
@@ -830,7 +836,7 @@ namespace Station_System.BL
 				list_accounts = " and id in(" + lst + ") ";
 			}
 			new DataTable();
-			return Requests.getData("select * from tblAccounts where accounttype<>'رئيسي' " + where + " " + list_accounts + " ");
+			return ReferenceData.Accounts("accounttype<>'رئيسي' " + where + " " + list_accounts);
 		}
 
 		public DataTable getselect_Accounts2(string where, string lst)

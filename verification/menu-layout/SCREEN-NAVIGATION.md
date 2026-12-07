@@ -12,11 +12,17 @@ captions. Internal controls in account/date editors remain a single field.
 Missing controls are skipped and newly introduced fields are appended.
 Disabled/hidden controls are skipped during traversal. Actions remain after
 fields and editable grids retain their normal cell navigation. Without a
-saved order, the existing default navigation runs unchanged.
+saved order, navigation uses the fixed adopted order captured on 2026-12-06
+for currency purchases, receipts, journal entries and spending. Other screens
+retain their original navigation. Restore followed by Save removes the custom
+order and immediately applies that screen's adopted order.
 
 Database Update in the connection/settings screen discovers the embedded
 System/008-screen-navigation-order.sql migration automatically. It creates
 dbo.tblScreenNavigationOrder idempotently through SchemaMigrationRunner.
+System/010-adopted-presentation-defaults.sql seeds missing adopted orders and
+display preferences. Database Update also repeats its missing-only seed after
+migrations, so existing custom settings are preserved even on later updates.
 The same update package retains Accounting/004-multiple-receipts.sql, including
 its new tables and permission data. No accounting rows are changed by the
 navigation migration. Existing databases without the navigation table continue

@@ -601,11 +601,6 @@ namespace Station_System.PL
 		{
 		}
 
-		private async void frm_MoniesCenterMenu_Shown(object sender, EventArgs e)
-		{
-			await LoadReportAsync(null);
-		}
-
 		private void frm_MoniesCenterMenu_FormClosing(object sender, FormClosingEventArgs e)
 		{
 			reportClosing = true;
@@ -1233,7 +1228,6 @@ namespace Station_System.PL
 			base.WindowState = System.Windows.Forms.FormWindowState.Maximized;
 			base.FormClosing += new System.Windows.Forms.FormClosingEventHandler(frm_MoniesCenterMenu_FormClosing);
 			base.Load += new System.EventHandler(frm_MoniesCenterMenu_Load);
-			base.Shown += new System.EventHandler(frm_MoniesCenterMenu_Shown);
 			((System.ComponentModel.ISupportInitialize)this.dgv_currency).EndInit();
 			this.groupBox4.ResumeLayout(false);
 			this.groupBox3.ResumeLayout(false);

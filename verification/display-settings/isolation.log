@@ -1,3 +1,7 @@
-System.Exception: Login control is independent from display changes: txt_password
-   عند DisplayIsolationRegression.Check(Boolean condition, String name)
-   عند DisplayIsolationRegression.Main(String[] args)
+Glyph 7 coverage=132.392 referenceCoverage=67.220 strictPixels=52 referenceStrictPixels=51 height=23 font=[Font: Name=Segoe UI, Size=7.921052, Units=3, GdiCharSet=1, GdiVerticalFont=False]
+ActualRows=2:4,3:4,4:5,5:5,6:5,7:4,8:26,9:20,10:24,11:32,12:29,13:21,14:23,15:6,16:9,17:8,18:4,19:4; RefRows=46:10,47:2,48:6,49:14,50:11,51:15,52:19,54:3,55:2
+Glyph 9 coverage=187.208 referenceCoverage=100.125 strictPixels=47 referenceStrictPixels=58 height=26 font=[Font: Name=Segoe UI, Size=10.18421, Units=3, GdiCharSet=1, GdiVerticalFont=False]
+ActualRows=2:5,3:5,4:5,5:5,6:5,7:5,8:9,9:20,10:27,11:27,12:36,13:38,14:37,15:23,16:24,17:28,18:5,19:7,20:6,21:8,22:3; RefRows=45:4,46:10,47:6,48:6,49:15,50:17,51:18,52:18,53:19,54:23,56:2,57:1,58:3
+Glyph 18 coverage=562.129 referenceCoverage=372.125 strictPixels=319 referenceStrictPixels=262 height=44 font=[Font: Name=Segoe UI, Size=20.36842, Units=3, GdiCharSet=1, GdiVerticalFont=False]
+ActualRows=7:6,8:8,9:8,10:8,11:8,12:8,13:14,14:14,15:14,16:23,17:23,18:37,19:39,20:36,21:39,22:47,23:58,24:62,25:55,26:33,27:35,28:36,29:39,30:40,31:37,32:54,33:48,34:8,35:8,36:5,37:3,38:3,39:3,40:5; RefRows=41:6,42:6,43:6,44:15,45:15,46:9,47:9,48:6,49:9,50:17,51:28,52:32,53:28,54:25,55:27,56:28,57:31,58:32,59:29,60:46,61:40,65:3,66:3,67:3,68:5
+Passed=34 Failed=0

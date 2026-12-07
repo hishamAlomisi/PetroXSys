@@ -1,0 +1,142 @@
+Removed lifecycle callbacks frmRecivingFound keys=7 handlers=2
+Removed lifecycle callbacks frmSpending keys=7 handlers=2
+Removed lifecycle callbacks frmSimpleTies keys=7 handlers=2
+Checking voucher forms at 1448x815/9 (113% display scale)
+Receipt geometry: {X=251,Y=17,Width=946,Height=301} title {X=252,Y=18,Width=944,Height=48} grid {X=20,Y=342,Width=1408,Height=451}, minimum fields 836 DIP, action minima 433 DIP
+frmSpending heading: host {Width=952, Height=48}, child 952,48 DIP, stripe 952,48 DIP, source scale 1
+frmSimpleTies heading: host {Width=920, Height=48}, child 920,48 DIP, stripe 920,48 DIP, source scale 1
+frmSimpleTies 1448x815/9 the default card fits the compact first row: 814.7907 DIP
+1448x815/9 cmbShowType bounds {X=551,Y=217,Width=118,Height=23} / {X=567,Y=217,Width=118,Height=23}
+1448x815/9 dtpShow bounds {X=432,Y=216,Width=108,Height=26} / {X=448,Y=216,Width=108,Height=26}
+1448x815/9 chkUser bounds {X=291,Y=213,Width=128,Height=32} / {X=307,Y=213,Width=128,Height=32}
+Receipt geometry: {X=416,Y=11,Width=615,Height=196} title {X=417,Y=12,Width=613,Height=31} grid {X=13,Y=222,Width=1422,Height=579}, minimum fields 836 DIP, action minima 433 DIP
+Checking voucher forms at 1448x815/14 (113% display scale)
+Receipt geometry: {X=154,Y=17,Width=1140,Height=312} title {X=155,Y=18,Width=1138,Height=48} grid {X=20,Y=353,Width=1408,Height=440}, minimum fields 1008 DIP, action minima 621 DIP
+frmSpending heading: host {Width=1146, Height=48}, child 1146,48 DIP, stripe 1146,48 DIP, source scale 1
+frmSpending 1448x815/14 card content height matches the receipt 325 vs 312
+frmSimpleTies heading: host {Width=1096, Height=48}, child 1096,48 DIP, stripe 1096,48 DIP, source scale 1
+frmSimpleTies 1448x815/14 card content height matches the receipt 327 vs 312
+1448x815/14 voucher and journal place filter cmbShowType consistently
+1448x815/14 cmbShowType bounds {X=530,Y=234,Width=167,Height=32} / {X=555,Y=236,Width=167,Height=32}
+1448x815/14 voucher and journal place filter dtpShow consistently
+1448x815/14 voucher and journal place filter chkUser consistently
+1448x815/14 dtpShow bounds {X=370,Y=232,Width=149,Height=36} / {X=395,Y=234,Width=149,Height=36}
+1448x815/14 chkUser bounds {X=175,Y=231,Width=182,Height=37} / {X=200,Y=233,Width=182,Height=37}
+Receipt geometry: {X=353,Y=11,Width=741,Height=203} title {X=354,Y=12,Width=740,Height=31} grid {X=13,Y=229,Width=1422,Height=572}, minimum fields 1008 DIP, action minima 621 DIP
+Checking voucher forms at 1448x815/7 (113% display scale)
+Receipt geometry: {X=265,Y=17,Width=917,Height=301} title {X=266,Y=18,Width=915,Height=48} grid {X=20,Y=342,Width=1408,Height=451}, minimum fields 811 DIP, action minima 355 DIP
+frmSpending heading: host {Width=924, Height=48}, child 924,48 DIP, stripe 924,48 DIP, source scale 1
+frmSimpleTies heading: host {Width=898, Height=48}, child 898,48 DIP, stripe 898,48 DIP, source scale 1
+1448x815/7 cmbShowType bounds {X=585,Y=215,Width=98,Height=19} / {X=598,Y=215,Width=98,Height=19}
+1448x815/7 dtpShow bounds {X=483,Y=214,Width=91,Height=22} / {X=496,Y=214,Width=91,Height=22}
+1448x815/7 chkUser bounds {X=366,Y=213,Width=104,Height=32} / {X=379,Y=213,Width=104,Height=32}
+Receipt geometry: {X=426,Y=11,Width=596,Height=196} title {X=427,Y=12,Width=594,Height=31} grid {X=13,Y=222,Width=1422,Height=579}, minimum fields 811 DIP, action minima 355 DIP
+Checking voucher forms at 1448x815/9 (113% display scale)
+Receipt geometry: {X=251,Y=17,Width=946,Height=301} title {X=252,Y=18,Width=944,Height=48} grid {X=20,Y=342,Width=1408,Height=451}, minimum fields 836 DIP, action minima 433 DIP
+frmSpending heading: host {Width=952, Height=48}, child 952,48 DIP, stripe 952,48 DIP, source scale 1
+frmSimpleTies heading: host {Width=920, Height=48}, child 920,48 DIP, stripe 920,48 DIP, source scale 1
+frmSimpleTies 1448x815/9 the default card fits the compact first row: 814.7907 DIP
+1448x815/9 cmbShowType bounds {X=551,Y=217,Width=118,Height=23} / {X=567,Y=217,Width=118,Height=23}
+1448x815/9 dtpShow bounds {X=432,Y=216,Width=108,Height=26} / {X=448,Y=216,Width=108,Height=26}
+1448x815/9 chkUser bounds {X=291,Y=213,Width=128,Height=32} / {X=307,Y=213,Width=128,Height=32}
+Receipt geometry: {X=416,Y=11,Width=615,Height=196} title {X=417,Y=12,Width=613,Height=31} grid {X=13,Y=222,Width=1422,Height=579}, minimum fields 836 DIP, action minima 433 DIP
+Checking voucher forms at 1177x724/9 (113% display scale)
+Receipt geometry: {X=115,Y=17,Width=947,Height=301} title {X=117,Y=18,Width=943,Height=48} grid {X=20,Y=342,Width=1137,Height=361}, minimum fields 836 DIP, action minima 433 DIP
+frmSpending heading: host {Width=952, Height=48}, child 952,48 DIP, stripe 952,48 DIP, source scale 1
+frmSimpleTies heading: host {Width=920, Height=48}, child 920,48 DIP, stripe 920,48 DIP, source scale 1
+frmSimpleTies 1177x724/9 the default card fits the compact first row: 814.7907 DIP
+1177x724/9 cmbShowType bounds {X=415,Y=217,Width=118,Height=23} / {X=431,Y=217,Width=118,Height=23}
+1177x724/9 dtpShow bounds {X=296,Y=216,Width=108,Height=26} / {X=312,Y=216,Width=108,Height=26}
+1177x724/9 chkUser bounds {X=155,Y=213,Width=128,Height=32} / {X=171,Y=213,Width=128,Height=32}
+Receipt geometry: {X=281,Y=11,Width=615,Height=196} title {X=282,Y=12,Width=613,Height=31} grid {X=13,Y=222,Width=1151,Height=488}, minimum fields 836 DIP, action minima 433 DIP
+Checking voucher forms at 1177x724/14 (113% display scale)
+Receipt geometry: {X=18,Y=17,Width=1141,Height=312} title {X=19,Y=18,Width=1139,Height=48} grid {X=20,Y=353,Width=1137,Height=350}, minimum fields 1008 DIP, action minima 621 DIP
+frmSpending heading: host {Width=1146, Height=48}, child 1146,48 DIP, stripe 1146,48 DIP, source scale 1
+frmSpending 1177x724/14 card content height matches the receipt 325 vs 312
+frmSimpleTies heading: host {Width=1096, Height=48}, child 1096,48 DIP, stripe 1096,48 DIP, source scale 1
+frmSimpleTies 1177x724/14 card content height matches the receipt 327 vs 312
+1177x724/14 voucher and journal place filter cmbShowType consistently
+1177x724/14 cmbShowType bounds {X=394,Y=234,Width=167,Height=32} / {X=419,Y=236,Width=167,Height=32}
+1177x724/14 dtpShow bounds {X=234,Y=232,Width=149,Height=36} / {X=259,Y=234,Width=149,Height=36}
+1177x724/14 chkUser bounds {X=39,Y=231,Width=182,Height=37} / {X=64,Y=233,Width=182,Height=37}
+1177x724/14 voucher and journal place filter dtpShow consistently
+1177x724/14 voucher and journal place filter chkUser consistently
+Receipt geometry: {X=218,Y=11,Width=741,Height=203} title {X=218,Y=12,Width=741,Height=31} grid {X=13,Y=230,Width=1151,Height=480}, minimum fields 1008 DIP, action minima 621 DIP
+Checking voucher forms at 1177x724/7 (113% display scale)
+Receipt geometry: {X=129,Y=17,Width=918,Height=301} title {X=130,Y=18,Width=916,Height=48} grid {X=20,Y=342,Width=1137,Height=361}, minimum fields 811 DIP, action minima 355 DIP
+frmSpending heading: host {Width=924, Height=48}, child 924,48 DIP, stripe 924,48 DIP, source scale 1
+frmSimpleTies heading: host {Width=898, Height=48}, child 898,48 DIP, stripe 898,48 DIP, source scale 1
+1177x724/7 cmbShowType bounds {X=449,Y=215,Width=98,Height=19} / {X=462,Y=215,Width=98,Height=19}
+1177x724/7 dtpShow bounds {X=347,Y=214,Width=91,Height=22} / {X=360,Y=214,Width=91,Height=22}
+1177x724/7 chkUser bounds {X=230,Y=213,Width=104,Height=32} / {X=243,Y=213,Width=104,Height=32}
+Receipt geometry: {X=290,Y=11,Width=596,Height=196} title {X=291,Y=12,Width=595,Height=31} grid {X=13,Y=222,Width=1151,Height=488}, minimum fields 811 DIP, action minima 355 DIP
+Checking voucher forms at 1177x724/9 (113% display scale)
+Receipt geometry: {X=115,Y=17,Width=947,Height=301} title {X=117,Y=18,Width=943,Height=48} grid {X=20,Y=342,Width=1137,Height=361}, minimum fields 836 DIP, action minima 433 DIP
+frmSpending heading: host {Width=952, Height=48}, child 952,48 DIP, stripe 952,48 DIP, source scale 1
+frmSimpleTies heading: host {Width=920, Height=48}, child 920,48 DIP, stripe 920,48 DIP, source scale 1
+frmSimpleTies 1177x724/9 the default card fits the compact first row: 814.7907 DIP
+1177x724/9 cmbShowType bounds {X=415,Y=217,Width=118,Height=23} / {X=431,Y=217,Width=118,Height=23}
+1177x724/9 dtpShow bounds {X=296,Y=216,Width=108,Height=26} / {X=312,Y=216,Width=108,Height=26}
+1177x724/9 chkUser bounds {X=155,Y=213,Width=128,Height=32} / {X=171,Y=213,Width=128,Height=32}
+Receipt geometry: {X=281,Y=11,Width=615,Height=196} title {X=282,Y=12,Width=613,Height=31} grid {X=13,Y=222,Width=1151,Height=488}, minimum fields 836 DIP, action minima 433 DIP
+Checking voucher forms at 1738x1018/9 (113% display scale)
+Receipt geometry: {X=396,Y=17,Width=946,Height=301} title {X=397,Y=18,Width=944,Height=48} grid {X=20,Y=342,Width=1698,Height=655}, minimum fields 836 DIP, action minima 433 DIP
+frmSpending heading: host {Width=952, Height=48}, child 952,48 DIP, stripe 952,48 DIP, source scale 1
+frmSimpleTies heading: host {Width=920, Height=48}, child 920,48 DIP, stripe 920,48 DIP, source scale 1
+frmSimpleTies 1738x1018/9 the default card fits the compact first row: 814.7907 DIP
+1738x1018/9 cmbShowType bounds {X=696,Y=217,Width=118,Height=23} / {X=712,Y=217,Width=118,Height=23}
+1738x1018/9 dtpShow bounds {X=577,Y=216,Width=108,Height=26} / {X=593,Y=216,Width=108,Height=26}
+1738x1018/9 chkUser bounds {X=436,Y=213,Width=128,Height=32} / {X=452,Y=213,Width=128,Height=32}
+Receipt geometry: {X=561,Y=11,Width=615,Height=196} title {X=562,Y=12,Width=613,Height=31} grid {X=13,Y=222,Width=1712,Height=782}, minimum fields 836 DIP, action minima 433 DIP
+Checking voucher forms at 1738x1018/14 (113% display scale)
+Receipt geometry: {X=299,Y=17,Width=1140,Height=312} title {X=300,Y=18,Width=1138,Height=48} grid {X=20,Y=353,Width=1698,Height=644}, minimum fields 1008 DIP, action minima 621 DIP
+frmSpending heading: host {Width=1146, Height=48}, child 1146,48 DIP, stripe 1146,48 DIP, source scale 1
+frmSpending 1738x1018/14 card content height matches the receipt 325 vs 312
+frmSimpleTies heading: host {Width=1096, Height=48}, child 1096,48 DIP, stripe 1096,48 DIP, source scale 1
+frmSimpleTies 1738x1018/14 card content height matches the receipt 327 vs 312
+1738x1018/14 cmbShowType bounds {X=675,Y=234,Width=167,Height=32} / {X=700,Y=236,Width=167,Height=32}
+1738x1018/14 voucher and journal place filter cmbShowType consistently
+1738x1018/14 voucher and journal place filter dtpShow consistently
+1738x1018/14 voucher and journal place filter chkUser consistently
+1738x1018/14 dtpShow bounds {X=515,Y=232,Width=149,Height=36} / {X=540,Y=234,Width=149,Height=36}
+1738x1018/14 chkUser bounds {X=320,Y=231,Width=182,Height=37} / {X=345,Y=233,Width=182,Height=37}
+Receipt geometry: {X=498,Y=11,Width=741,Height=203} title {X=499,Y=12,Width=740,Height=31} grid {X=13,Y=229,Width=1712,Height=775}, minimum fields 1008 DIP, action minima 621 DIP
+Checking voucher forms at 1738x1018/7 (113% display scale)
+Receipt geometry: {X=410,Y=17,Width=917,Height=301} title {X=411,Y=18,Width=915,Height=48} grid {X=20,Y=342,Width=1698,Height=655}, minimum fields 811 DIP, action minima 355 DIP
+frmSpending heading: host {Width=924, Height=48}, child 924,48 DIP, stripe 924,48 DIP, source scale 1
+frmSimpleTies heading: host {Width=898, Height=48}, child 898,48 DIP, stripe 898,48 DIP, source scale 1
+1738x1018/7 cmbShowType bounds {X=730,Y=215,Width=98,Height=19} / {X=743,Y=215,Width=98,Height=19}
+1738x1018/7 dtpShow bounds {X=628,Y=214,Width=91,Height=22} / {X=641,Y=214,Width=91,Height=22}
+1738x1018/7 chkUser bounds {X=511,Y=213,Width=104,Height=32} / {X=524,Y=213,Width=104,Height=32}
+Receipt geometry: {X=571,Y=11,Width=596,Height=196} title {X=571,Y=12,Width=596,Height=31} grid {X=13,Y=222,Width=1712,Height=782}, minimum fields 811 DIP, action minima 355 DIP
+Checking voucher forms at 1738x1018/9 (113% display scale)
+Receipt geometry: {X=396,Y=17,Width=946,Height=301} title {X=397,Y=18,Width=944,Height=48} grid {X=20,Y=342,Width=1698,Height=655}, minimum fields 836 DIP, action minima 433 DIP
+frmSpending heading: host {Width=952, Height=48}, child 952,48 DIP, stripe 952,48 DIP, source scale 1
+frmSimpleTies heading: host {Width=920, Height=48}, child 920,48 DIP, stripe 920,48 DIP, source scale 1
+frmSimpleTies 1738x1018/9 the default card fits the compact first row: 814.7907 DIP
+1738x1018/9 cmbShowType bounds {X=696,Y=217,Width=118,Height=23} / {X=712,Y=217,Width=118,Height=23}
+1738x1018/9 dtpShow bounds {X=577,Y=216,Width=108,Height=26} / {X=593,Y=216,Width=108,Height=26}
+1738x1018/9 chkUser bounds {X=436,Y=213,Width=128,Height=32} / {X=452,Y=213,Width=128,Height=32}
+Receipt geometry: {X=561,Y=11,Width=615,Height=196} title {X=562,Y=12,Width=613,Height=31} grid {X=13,Y=222,Width=1712,Height=782}, minimum fields 836 DIP, action minima 433 DIP
+Checking voucher forms at 815x724/14 (113% display scale)
+Receipt geometry: {X=14,Y=17,Width=1141,Height=312} title {X=15,Y=18,Width=1138,Height=48} grid {X=20,Y=372,Width=775,Height=331}, minimum fields 1008 DIP, action minima 621 DIP
+frmSpending heading: host {Width=813, Height=48}, child 813,48 DIP, stripe 813,48 DIP, source scale 1
+frmSpending 815x724/14 card content height matches the receipt 325 vs 312
+Native upper viewport {X=-29982,Y=-29892,Width=795,Height=255}, scrollbar max 333, display rect {X=-333,Y=0,Width=1128,Height=255}, client {X=0,Y=0,Width=795,Height=255}
+frmSpending 815x724/14 native upper scrolling exposes every original field and action; unreachable dtpDate
+At offset 0: btnClose={X=-29980,Y=-29685,Width=145,Height=48} clip={X=-29980,Y=-29685,Width=145,Height=48}, btnSearch={X=-29826,Y=-29685,Width=145,Height=48} clip={X=-29826,Y=-29685,Width=145,Height=48}, buttonX1={X=-29672,Y=-29685,Width=198,Height=48} clip={X=-29672,Y=-29685,Width=198,Height=48}, btnRefersh={X=-29465,Y=-29685,Width=145,Height=48} clip={X=-29465,Y=-29685,Width=145,Height=48}, btnEdit={X=-29311,Y=-29685,Width=145,Height=48} clip={X=-29311,Y=-29685,Width=124,Height=48}, btnDelete={X=-29157,Y=-29685,Width=146,Height=48} clip={X=0,Y=0,Width=0,Height=0}, btnAdd={X=-29002,Y=-29685,Width=146,Height=48} clip={X=0,Y=0,Width=0,Height=0}, txtNumber={X=-29978,Y=-29890,Width=440,Height=32} clip={X=-29978,Y=-29890,Width=440,Height=32}, dtpDate={X=-29953,Y=-29852,Width=415,Height=36} clip={X=-29953,Y=-29852,Width=415,Height=35}, cmbBranch={X=-29978,Y=-29813,Width=440,Height=35} clip={X=-29978,Y=-29813,Width=440,Height=35}, txtAmount={X=-29178,Y=-29890,Width=170,Height=32} clip={X=0,Y=0,Width=0,Height=0}, cmbCurrencies={X=-29423,Y=-29891,Width=170,Height=35} clip={X=-29423,Y=-29891,Width=170,Height=35}, cmbFund={X=-29364,Y=-29852,Width=356,Height=35} clip={X=-29364,Y=-29852,Width=177,Height=35}, cmbAccount={X=-29364,Y=-29813,Width=356,Height=35} clip={X=-29364,Y=-29813,Width=177,Height=35}, txtNote={X=-29423,Y=-29774,Width=415,Height=72} clip={X=-29423,Y=-29774,Width=236,Height=72}, txtMnawlat={X=-29978,Y=-29774,Width=440,Height=32} clip={X=-29978,Y=-29774,Width=440,Height=32}, cmbShowType={X=-29612,Y=-29735,Width=167,Height=32} clip={X=-29612,Y=-29735,Width=167,Height=32}, dtpShow={X=-29772,Y=-29737,Width=149,Height=36} clip={X=-29772,Y=-29737,Width=149,Height=36}, chkUser={X=-29967,Y=-29738,Width=182,Height=37} clip={X=-29967,Y=-29738,Width=182,Height=37}
+At offset 333: btnClose={X=-30313,Y=-29685,Width=145,Height=48} clip={X=0,Y=0,Width=0,Height=0}, btnSearch={X=-30159,Y=-29685,Width=145,Height=48} clip={X=0,Y=0,Width=0,Height=0}, buttonX1={X=-30005,Y=-29685,Width=198,Height=48} clip={X=-29982,Y=-29685,Width=175,Height=48}, btnRefersh={X=-29798,Y=-29685,Width=145,Height=48} clip={X=-29798,Y=-29685,Width=145,Height=48}, btnEdit={X=-29644,Y=-29685,Width=145,Height=48} clip={X=-29644,Y=-29685,Width=145,Height=48}, btnDelete={X=-29490,Y=-29685,Width=146,Height=48} clip={X=-29490,Y=-29685,Width=146,Height=48}, btnAdd={X=-29335,Y=-29685,Width=146,Height=48} clip={X=-29335,Y=-29685,Width=146,Height=48}, txtNumber={X=-30311,Y=-29890,Width=440,Height=32} clip={X=-29982,Y=-29890,Width=111,Height=32}, dtpDate={X=-30286,Y=-29852,Width=415,Height=36} clip={X=-29982,Y=-29852,Width=111,Height=35}, cmbBranch={X=-30311,Y=-29813,Width=440,Height=35} clip={X=-29982,Y=-29813,Width=111,Height=35}, txtAmount={X=-29511,Y=-29890,Width=170,Height=32} clip={X=-29511,Y=-29890,Width=170,Height=32}, cmbCurrencies={X=-29756,Y=-29891,Width=170,Height=35} clip={X=-29756,Y=-29891,Width=170,Height=35}, cmbFund={X=-29697,Y=-29852,Width=356,Height=35} clip={X=-29697,Y=-29852,Width=356,Height=35}, cmbAccount={X=-29697,Y=-29813,Width=356,Height=35} clip={X=-29697,Y=-29813,Width=356,Height=35}, txtNote={X=-29756,Y=-29774,Width=415,Height=72} clip={X=-29756,Y=-29774,Width=415,Height=72}, txtMnawlat={X=-30311,Y=-29774,Width=440,Height=32} clip={X=-29982,Y=-29774,Width=111,Height=32}, cmbShowType={X=-29945,Y=-29735,Width=167,Height=32} clip={X=-29945,Y=-29735,Width=167,Height=32}, dtpShow={X=-30105,Y=-29737,Width=149,Height=36} clip={X=-29982,Y=-29737,Width=26,Height=36}, chkUser={X=-30300,Y=-29738,Width=182,Height=37} clip={X=0,Y=0,Width=0,Height=0}
+frmSimpleTies heading: host {Width=813, Height=48}, child 813,48 DIP, stripe 813,48 DIP, source scale 1
+frmSimpleTies 815x724/14 card content height matches the receipt 327 vs 312
+frmSimpleTies 815x724/14 native upper scrolling exposes every original field and action; unreachable dtpDate
+Native upper viewport {X=-29982,Y=-29892,Width=795,Height=257}, scrollbar max 283, display rect {X=-283,Y=0,Width=1078,Height=257}, client {X=0,Y=0,Width=795,Height=257}
+At offset 0: btnClose={X=-29980,Y=-29683,Width=139,Height=48} clip={X=-29980,Y=-29683,Width=139,Height=48}, btnSearch={X=-29832,Y=-29683,Width=139,Height=48} clip={X=-29832,Y=-29683,Width=139,Height=48}, buttonX1={X=-29684,Y=-29683,Width=188,Height=48} clip={X=-29684,Y=-29683,Width=188,Height=48}, btnRefersh={X=-29487,Y=-29683,Width=139,Height=48} clip={X=-29487,Y=-29683,Width=139,Height=48}, btnEdit={X=-29339,Y=-29683,Width=139,Height=48} clip={X=-29339,Y=-29683,Width=139,Height=48}, btnDelete={X=-29191,Y=-29683,Width=138,Height=48} clip={X=-29191,Y=-29683,Width=4,Height=48}, btnAdd={X=-29044,Y=-29683,Width=138,Height=48} clip={X=0,Y=0,Width=0,Height=0}, txtNumber={X=-29978,Y=-29890,Width=440,Height=32} clip={X=-29978,Y=-29890,Width=440,Height=32}, dtpDate={X=-29953,Y=-29852,Width=415,Height=36} clip={X=-29953,Y=-29852,Width=415,Height=35}, cmbBranch={X=-29978,Y=-29813,Width=440,Height=35} clip={X=-29978,Y=-29813,Width=440,Height=35}, txtAmount={X=-29178,Y=-29890,Width=170,Height=32} clip={X=0,Y=0,Width=0,Height=0}, cmbCurrencies={X=-29423,Y=-29891,Width=170,Height=35} clip={X=-29423,Y=-29891,Width=170,Height=35}, cmbFromAccount={X=-29364,Y=-29852,Width=356,Height=35} clip={X=-29364,Y=-29852,Width=177,Height=35}, cmbToAccount={X=-29364,Y=-29813,Width=356,Height=35} clip={X=-29364,Y=-29813,Width=177,Height=35}, txtNote={X=-29423,Y=-29774,Width=415,Height=74} clip={X=-29423,Y=-29774,Width=236,Height=74}, cmbShowType={X=-29612,Y=-29733,Width=167,Height=32} clip={X=-29612,Y=-29733,Width=167,Height=32}, dtpShow={X=-29772,Y=-29735,Width=149,Height=36} clip={X=-29772,Y=-29735,Width=149,Height=36}, chkUser={X=-29967,Y=-29736,Width=182,Height=37} clip={X=-29967,Y=-29736,Width=182,Height=37}
+At offset 283: btnClose={X=-30263,Y=-29683,Width=139,Height=48} clip={X=0,Y=0,Width=0,Height=0}, btnSearch={X=-30115,Y=-29683,Width=139,Height=48} clip={X=-29982,Y=-29683,Width=6,Height=48}, buttonX1={X=-29967,Y=-29683,Width=188,Height=48} clip={X=-29967,Y=-29683,Width=188,Height=48}, btnRefersh={X=-29770,Y=-29683,Width=139,Height=48} clip={X=-29770,Y=-29683,Width=139,Height=48}, btnEdit={X=-29622,Y=-29683,Width=139,Height=48} clip={X=-29622,Y=-29683,Width=139,Height=48}, btnDelete={X=-29474,Y=-29683,Width=138,Height=48} clip={X=-29474,Y=-29683,Width=138,Height=48}, btnAdd={X=-29327,Y=-29683,Width=138,Height=48} clip={X=-29327,Y=-29683,Width=138,Height=48}, txtNumber={X=-30261,Y=-29890,Width=440,Height=32} clip={X=-29982,Y=-29890,Width=161,Height=32}, dtpDate={X=-30236,Y=-29852,Width=415,Height=36} clip={X=-29982,Y=-29852,Width=161,Height=35}, cmbBranch={X=-30261,Y=-29813,Width=440,Height=35} clip={X=-29982,Y=-29813,Width=161,Height=35}, txtAmount={X=-29461,Y=-29890,Width=170,Height=32} clip={X=-29461,Y=-29890,Width=170,Height=32}, cmbCurrencies={X=-29706,Y=-29891,Width=170,Height=35} clip={X=-29706,Y=-29891,Width=170,Height=35}, cmbFromAccount={X=-29647,Y=-29852,Width=356,Height=35} clip={X=-29647,Y=-29852,Width=356,Height=35}, cmbToAccount={X=-29647,Y=-29813,Width=356,Height=35} clip={X=-29647,Y=-29813,Width=356,Height=35}, txtNote={X=-29706,Y=-29774,Width=415,Height=74} clip={X=-29706,Y=-29774,Width=415,Height=74}, cmbShowType={X=-29895,Y=-29733,Width=167,Height=32} clip={X=-29895,Y=-29733,Width=167,Height=32}, dtpShow={X=-30055,Y=-29735,Width=149,Height=36} clip={X=-29982,Y=-29735,Width=76,Height=36}, chkUser={X=-30250,Y=-29736,Width=182,Height=37} clip={X=0,Y=0,Width=0,Height=0}
+815x724/14 cmbShowType bounds {X=380,Y=234,Width=167,Height=32} / {X=380,Y=236,Width=167,Height=32}
+815x724/14 voucher and journal place filter cmbShowType consistently
+815x724/14 dtpShow bounds {X=220,Y=232,Width=149,Height=36} / {X=220,Y=234,Width=149,Height=36}
+815x724/14 chkUser bounds {X=25,Y=231,Width=182,Height=37} / {X=25,Y=233,Width=182,Height=37}
+815x724/14 voucher and journal place filter dtpShow consistently
+815x724/14 voucher and journal place filter chkUser consistently
+Receipt geometry: {X=37,Y=11,Width=741,Height=203} title {X=38,Y=12,Width=739,Height=31} grid {X=13,Y=230,Width=789,Height=480}, minimum fields 1008 DIP, action minima 621 DIP
+Passed=1587 Failed=28

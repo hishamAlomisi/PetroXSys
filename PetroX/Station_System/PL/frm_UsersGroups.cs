@@ -98,7 +98,7 @@ namespace Station_System.PL
 			{
 				for (int i = 0; i < dataTable.Rows.Count; i++)
 				{
-					results = Program.dal.ExecuteCommandCustom("insert into tblRols values(" + dataTable.Rows[i][0].ToString() + "," + gr_id + ",1)");
+					results = Program.dal.ExecuteCommandCustom("insert into tblRols values(" + dataTable.Rows[i][0].ToString() + "," + gr_id + ",1)", dataAcess.ReferenceKind.Permissions);
 				}
 			}
 			if (results.Length <= 4)
@@ -138,7 +138,7 @@ namespace Station_System.PL
 					DateTime.Now.ToString(),
 					"')"
 				});
-				result = Program.dal.ExecuteCommandCustom(query);
+				result = Program.dal.ExecuteCommandCustom(query, dataAcess.ReferenceKind.Permissions);
 				if (result.Length > 2)
 				{
 					MessageBox.Show("خطأ في القيود المفروضة", "اضافة", MessageBoxButtons.OK, MessageBoxIcon.Hand);
@@ -200,10 +200,10 @@ namespace Station_System.PL
 					MessageBox.Show("خطأ في القيود المفروضة ...\n لايمكن حذف مجموعة تحتوي على مستخدمين", " حذف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 					return;
 				}
-				result = Program.dal.ExecuteCommandCustom(string.Concat(new string[3] { "delete from tbl_PermissionsGroup where id=", proc_id, " and id<>1 ; " }));
+				result = Program.dal.ExecuteCommandCustom(string.Concat(new string[3] { "delete from tbl_PermissionsGroup where id=", proc_id, " and id<>1 ; " }), dataAcess.ReferenceKind.Permissions);
 				if (result.Length <= 2)
 				{
-					result = Program.dal.ExecuteCommandCustom(string.Concat(new string[3] { "delete from tblRols where GroupID=", proc_id, " " }));
+					result = Program.dal.ExecuteCommandCustom(string.Concat(new string[3] { "delete from tblRols where GroupID=", proc_id, " " }), dataAcess.ReferenceKind.Permissions);
 					MessageBox.Show(" تمت العملية بنجاح", "حذف", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 					refresh();
 				}
@@ -361,7 +361,7 @@ namespace Station_System.PL
 							" where id=",
 							proc_id,
 							" and id<>1"
-						}));
+						}), dataAcess.ReferenceKind.Permissions);
 						if (result.Length > 2)
 						{
 							MessageBox.Show("خطأ في القيود المفروضة", "تعديل", MessageBoxButtons.OK, MessageBoxIcon.Hand);

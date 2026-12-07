@@ -64,7 +64,7 @@ namespace Station_System.PL
 			if (!txt_newPassword.Text.Equals(txt_com_password.Text))
 			{
 				MessageBox.Show("كلمة المرور غير متطابقة", "تعيين كلمة مرور", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-				txt_com_password.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(txt_com_password);
 				return;
 			}
 			res = bl.updatePassword(enc.getPWD(txt_newPassword.Text), userID);
@@ -93,7 +93,7 @@ namespace Station_System.PL
 
 		private void newPassword_Load(object sender, EventArgs e)
 		{
-			txt_newPassword.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(txt_newPassword);
 		}
 
 		private void txt_newPassword_Enter(object sender, EventArgs e)

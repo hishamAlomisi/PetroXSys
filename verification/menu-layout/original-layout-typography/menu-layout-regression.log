@@ -1,0 +1,134 @@
+Checking original menu layout and action wiring dataAcess.forms.frm_TrialBalance
+Removed lifecycle callbacks frm_TrialBalance keys=7 handlers=2
+Checking original menu layout and action wiring Station_System.PL.frm_AccountNotifications
+Removed lifecycle callbacks frm_AccountNotifications keys=7 handlers=0
+Checking original menu layout and action wiring Station_System.PL.frm_accounts
+Removed lifecycle callbacks frm_accounts keys=7 handlers=3
+Checking original menu layout and action wiring Station_System.PL.frm_AccountsCeiling
+Removed lifecycle callbacks frm_AccountsCeiling keys=7 handlers=3
+Checking original menu layout and action wiring Station_System.PL.frm_AccountsGroups
+Removed lifecycle callbacks frm_AccountsGroups keys=7 handlers=3
+Checking original menu layout and action wiring Station_System.PL.frm_AccountsMatching
+Removed lifecycle callbacks frm_AccountsMatching keys=7 handlers=3
+Checking original menu layout and action wiring Station_System.PL.frm_arbahLock
+Removed lifecycle callbacks frm_arbahLock keys=7 handlers=3
+Checking original menu layout and action wiring Station_System.PL.frm_BasicSystemSettings
+Removed lifecycle callbacks frm_BasicSystemSettings keys=7 handlers=1
+Checking original menu layout and action wiring Station_System.PL.frm_BranchesAccountingReport
+Removed lifecycle callbacks frm_BranchesAccountingReport keys=7 handlers=4
+Checking original menu layout and action wiring Station_System.PL.frm_BranchesGroups
+Removed lifecycle callbacks frm_BranchesGroups keys=7 handlers=3
+Checking original menu layout and action wiring Station_System.PL.frm_BranshesAccounts
+Removed lifecycle callbacks frm_BranshesAccounts keys=7 handlers=3
+Checking original menu layout and action wiring Station_System.PL.frm_ConstLocks
+Removed lifecycle callbacks frm_ConstLocks keys=7 handlers=4
+Checking original menu layout and action wiring Station_System.PL.frm_currencies
+Removed lifecycle callbacks frm_currencies keys=7 handlers=3
+Checking original menu layout and action wiring Station_System.PL.frm_CurrenciesExchDeffReport
+Removed lifecycle callbacks frm_CurrenciesExchDeffReport keys=7 handlers=2
+Checking original menu layout and action wiring Station_System.PL.frm_Daily
+Removed lifecycle callbacks frm_Daily keys=7 handlers=3
+Checking original menu layout and action wiring Station_System.PL.frm_DashboardItems
+Removed lifecycle callbacks frm_DashboardItems keys=7 handlers=1
+Checking original menu layout and action wiring Station_System.PL.frm_DashboardPermissions
+Removed lifecycle callbacks frm_DashboardPermissions keys=7 handlers=2
+Checking original menu layout and action wiring Station_System.PL.frm_Document_inventory
+Removed lifecycle callbacks frm_Document_inventory keys=7 handlers=3
+Checking original menu layout and action wiring Station_System.PL.frm_DocumentFound
+Removed lifecycle callbacks frm_DocumentFound keys=7 handlers=3
+Checking original menu layout and action wiring dataAcess.forms.frm_Emploies
+Removed lifecycle callbacks frm_Emploies keys=7 handlers=3
+Checking original menu layout and action wiring Station_System.PL.frm_ExchangeDefrent
+Removed lifecycle callbacks frm_ExchangeDefrent keys=7 handlers=4
+Checking original menu layout and action wiring Station_System.PL.frm_FoundAmounts
+Removed lifecycle callbacks frm_FoundAmounts keys=7 handlers=3
+Checking original menu layout and action wiring Station_System.PL.frm_getContent
+Removed lifecycle callbacks frm_getContent keys=7 handlers=3
+Checking original menu layout and action wiring Station_System.PL.frm_History
+Removed lifecycle callbacks frm_History keys=7 handlers=3
+Checking original menu layout and action wiring Station_System.PL.frm_MoniesCenterMenu
+Removed lifecycle callbacks frm_MoniesCenterMenu keys=7 handlers=3
+Checking original menu layout and action wiring Station_System.PL.frm_MonthAmounts
+Removed lifecycle callbacks frm_MonthAmounts keys=7 handlers=3
+Checking original menu layout and action wiring Station_System.PL.frm_permissions
+Removed lifecycle callbacks frm_permissions keys=7 handlers=3
+Checking original menu layout and action wiring Station_System.PL.frm_PersonalInfo
+Removed lifecycle callbacks frm_PersonalInfo keys=7 handlers=3
+Checking original menu layout and action wiring Station_System.PL.frm_ProfessorNoteBook
+Removed lifecycle callbacks frm_ProfessorNoteBook keys=7 handlers=4
+Checking original menu layout and action wiring Station_System.PL.frm_ProtectedAccountException
+Removed lifecycle callbacks frm_ProtectedAccountException keys=7 handlers=3
+Checking original menu layout and action wiring Station_System.PL.frm_SellsAndBuyReports
+Removed lifecycle callbacks frm_SellsAndBuyReports keys=7 handlers=2
+Checking original menu layout and action wiring Station_System.PL.frm_TankConsumptionStart
+Removed lifecycle callbacks frm_TankConsumptionStart keys=7 handlers=0
+Checking original menu layout and action wiring Station_System.PL.frm_TankQuantityReport
+Removed lifecycle callbacks frm_TankQuantityReport keys=7 handlers=0
+Checking original menu layout and action wiring Station_System.PL.frm_TanksSetup
+Removed lifecycle callbacks frm_TanksSetup keys=7 handlers=0
+Checking original menu layout and action wiring Station_System.PL.frm_TankTransfer
+Removed lifecycle callbacks frm_TankTransfer keys=7 handlers=0
+Checking original menu layout and action wiring Station_System.PL.frm_Users
+Removed lifecycle callbacks frm_Users keys=7 handlers=3
+Checking original menu layout and action wiring Station_System.PL.frm_UsersGroups
+Removed lifecycle callbacks frm_UsersGroups keys=7 handlers=3
+Checking original menu layout and action wiring dataAcess.forms.frmAccounts
+Removed lifecycle callbacks frmAccounts keys=7 handlers=1
+Checking original menu layout and action wiring dataAcess.forms.frmAccountsReports
+Removed lifecycle callbacks frmAccountsReports keys=7 handlers=2
+Checking original menu layout and action wiring Station_System.PL.frmAjoorReprt
+Removed lifecycle callbacks frmAjoorReprt keys=7 handlers=1
+Checking original menu layout and action wiring Station_System.PL.frmAmanatReport
+Removed lifecycle callbacks frmAmanatReport keys=7 handlers=1
+Checking original menu layout and action wiring Station_System.PL.frmBuies
+Removed lifecycle callbacks frmBuies keys=7 handlers=2
+Checking original menu layout and action wiring dataAcess.forms.frmBuyCurrencies
+Removed lifecycle callbacks frmBuyCurrencies keys=7 handlers=2
+Checking original menu layout and action wiring Station_System.PL.frmBuyReports
+Removed lifecycle callbacks frmBuyReports keys=7 handlers=1
+Checking original menu layout and action wiring Station_System.PL.frmChangePrices
+Removed lifecycle callbacks frmChangePrices keys=7 handlers=0
+Checking original menu layout and action wiring Station_System.PL.frmDailySalse2
+Removed lifecycle callbacks frmDailySalse2 keys=7 handlers=2
+Checking original menu layout and action wiring Station_System.PL.frmDailySalse3
+Removed lifecycle callbacks frmDailySalse3 keys=7 handlers=1
+Checking original menu layout and action wiring Station_System.PL.frmFirstAmountMaterials
+Removed lifecycle callbacks frmFirstAmountMaterials keys=7 handlers=1
+Checking original menu layout and action wiring dataAcess.forms.frmFirstAmounts
+Removed lifecycle callbacks frmFirstAmounts keys=7 handlers=1
+Checking original menu layout and action wiring Station_System.PL.frmGeneralReport
+Removed lifecycle callbacks frmGeneralReport keys=7 handlers=1
+Checking original menu layout and action wiring Station_System.PL.frmImportMaterials
+Removed lifecycle callbacks frmImportMaterials keys=7 handlers=2
+Checking original menu layout and action wiring Station_System.PL.frmIncomMaterials
+Removed lifecycle callbacks frmIncomMaterials keys=7 handlers=0
+Checking original menu layout and action wiring dataAcess.forms.frmMixTies
+Removed lifecycle callbacks frmMixTies keys=7 handlers=1
+Checking original menu layout and action wiring dataAcess.forms.frmMultiReceipt
+Removed lifecycle callbacks frmMultiReceipt keys=7 handlers=2
+Checking original menu layout and action wiring Station_System.PL.frmPumps
+Removed lifecycle callbacks frmPumps keys=7 handlers=2
+Checking original menu layout and action wiring dataAcess.forms.frmRecivingFound
+Removed lifecycle callbacks frmRecivingFound keys=7 handlers=2
+Checking original menu layout and action wiring Station_System.PL.frmReports
+Removed lifecycle callbacks frmReports keys=7 handlers=1
+Removed lifecycle callbacks frmReports keys=7 handlers=0
+Checking original menu layout and action wiring Station_System.PL.frmReturnsMaterials
+Removed lifecycle callbacks frmReturnsMaterials keys=7 handlers=1
+Checking original menu layout and action wiring dataAcess.forms.frmSellCurrencies
+Removed lifecycle callbacks frmSellCurrencies keys=7 handlers=2
+Checking original menu layout and action wiring Station_System.PL.frmSettlement
+Removed lifecycle callbacks frmSettlement keys=7 handlers=1
+Checking original menu layout and action wiring dataAcess.forms.frmSimpleTies
+Removed lifecycle callbacks frmSimpleTies keys=7 handlers=2
+Removed lifecycle callbacks frmSimpleTies keys=7 handlers=0
+Checking original menu layout and action wiring Station_System.PL.frmSpecialBuies
+Removed lifecycle callbacks frmSpecialBuies keys=7 handlers=1
+Checking original menu layout and action wiring dataAcess.forms.frmSpending
+Removed lifecycle callbacks frmSpending keys=7 handlers=2
+Removed lifecycle callbacks frmSpending keys=7 handlers=0
+Checking original menu layout and action wiring Station_System.PL.frmSpendMaterial
+Removed lifecycle callbacks frmSpendMaterial keys=7 handlers=1
+Checking original menu layout and action wiring Station_System.PL.frmStoreReport
+Removed lifecycle callbacks frmStoreReport keys=7 handlers=1
+Passed=50583 Failed=0

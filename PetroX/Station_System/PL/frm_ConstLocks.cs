@@ -668,7 +668,7 @@ namespace Station_System.PL
 			if (cmbAccounts.SelectedIndex < 0)
 			{
 				msg.errorMsg("يجب تحديد حساب الاقفال بشكل صحيح");
-				cmbAccounts.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmbAccounts);
 				return false;
 			}
 			var plan = new StringBuilder();
@@ -881,7 +881,7 @@ namespace Station_System.PL
 			if (cmbAccounts.SelectedIndex <= -1 || !(cmbAccounts.Text.Trim() != ""))
 			{
 				MessageBox.Show("يجب تحديد الحساب بشكل صحيح", "ترحيل الارباح والخسائر", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				cmbAccounts.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmbAccounts);
 			}
 			else if (bl.checkAccountProteced(cmbAccounts) && MessageBox.Show(" هل ترغب في اقفال حسابات " + cmb_branch.Text + " الى حساب " + cmbAccounts.Text, "الاقفالات", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
 			{

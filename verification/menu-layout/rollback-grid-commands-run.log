@@ -1,0 +1,7 @@
+Checking native grid commands
+Native grid fixture ready
+Checking grid dialog Y, Control
+Checking grid dialog T, Control
+PASS WinForms clicked column, data-only counts/totals, resize, rebind, persistence, protected columns and temporary restore
+PASS WPF themed header resizer, numeric-only totals, explicit save and temporary restore
+PASS automatic column widths, dynamic content, headings, editable exclusions, wrapping and persisted defaults

@@ -78,7 +78,7 @@ namespace Station_System.PL
 			string kind = RecognizedButtonKind(control.Name, control.Text);
 			if (kind == null) return;
 			var template = PetroXActionTemplate.For(control);
-			int size = template == null ? Math.Max(16, (int)Math.Ceiling(16f * PetroXDpi.ScaleFactor)) : PetroXActionTemplate.IconSize(control);
+            int size = template == null ? Math.Max(12, (int)Math.Ceiling(16f * PetroXDisplay.DesignScaleFactor(control))) : PetroXActionTemplate.IconSize(control);
 			Color color = control.ForeColor;
 			string key = kind + ":" + size + ":" + color.ToArgb();
 			Image glyph;

@@ -299,6 +299,60 @@ internal static class RecordAppearanceRegression
         }
     }
 
+    private static void PurchaseFooter()
+    {
+        var type = product.GetType("Station_System.PL.frmSpecialBuies", true);
+        using (var form = (Form)typeof(DisplayRegression).GetMethod("RegisteredForm", Members).Invoke(null, new object[] { type }))
+        {
+            SuppressLoad(form);
+            form.ShowInTaskbar = false;
+            form.Opacity = 0;
+            Apply(form);
+            form.Show();
+            var mode = (ComboBox)Find(form, "cmbShow");
+            var date = (DateTimePicker)Find(form, "dtp_show");
+            var memo = (TextBox)Find(form, "txtNote");
+            var feeAccount = Find(form, "cmbAjoorAccount").Parent;
+            var invoiceAccount = Find(form, "cmbInvoiceAccount").Parent;
+            mode.DataSource = null;
+            mode.Items.Clear();
+            mode.DisplayMember = "";
+            mode.ValueMember = "";
+            mode.Items.AddRange(new object[] { "عرض حسب تاريخ", "عرض كافة السجلات" });
+            mode.SelectedIndex = 0;
+            date.Value = new DateTime(2026, 12, 5);
+            Func<Control, Rectangle> rect = c => c.RectangleToScreen(c.ClientRectangle);
+            foreach (float points in new[] { 9f, 18f, 9f })
+            foreach (int width in new[] { 900, 1450 })
+            {
+                Defaults(points);
+                form.ClientSize = new Size(width, 800);
+                Apply(form);
+                Application.DoEvents();
+                string context = width + "/" + points;
+                var notes = rect(memo.Parent);
+                var fees = rect(feeAccount);
+                var filter = rect(mode.Parent);
+                var modeBounds = rect(mode);
+                var dateBounds = rect(date);
+                Check(Math.Abs(notes.Top - fees.Top) <= 1 && Math.Abs(notes.Bottom - filter.Bottom) <= 1 &&
+                    Math.Abs(notes.Right - rect(invoiceAccount).Right) <= 1 && notes.Left > fees.Right &&
+                    memo.Multiline && rect(memo).Height > fees.Height,
+                    "purchase notes fill both rows alongside the fee account and filter " + context);
+                Check(Math.Abs(filter.Right - fees.Right) <= 1 && filter.Top >= fees.Bottom &&
+                    dateBounds.Right < modeBounds.Left && Math.Abs(dateBounds.Top + dateBounds.Bottom - modeBounds.Top - modeBounds.Bottom) <= 2,
+                    "purchase date and mode align beneath the fee account " + context + " " + fees + " " + filter + " " + dateBounds + " " + modeBounds);
+                mode.SelectedIndex = 1;
+                Check(rect(mode.Parent) == filter && rect(date) == dateBounds && date.Value.Date == new DateTime(2026, 12, 5),
+                    "purchase filter geometry and date are stable between display modes " + context);
+                mode.SelectedIndex = 0;
+                if (width == 1450 && points == 9)
+                    Capture(Find(form, "recordFormSurface"), "purchase-footer");
+            }
+        }
+        Console.WriteLine("PASS purchase footer at two viewport widths and two font sizes");
+    }
+
     private static void NoteCaption(string formName,string noteName,string precedingName)
     {
         using(var form=(Form)typeof(DisplayRegression).GetMethod("DesignerForm",Members).Invoke(null,new object[]{formName}))
@@ -766,8 +820,11 @@ internal static class RecordAppearanceRegression
             using (GridCommandsRegression.IsolateSettings(product))
             {
             Defaults(9);
+            if(args.Contains("--grid-commands")){GridCommandsRegression.Run(product);return 0;}
             if (args.Contains("--shell-menu")) { ShellMenu(); return 0; }
+            if (args.Contains("--purchase")) { PurchaseFooter(); return 0; }
             SingleStatement();ShellMenu();MenuAndSettings();TrialBalanceHeaders();GridCommandsRegression.Run(product);EntryFieldPinRegression.Run(Apply);PurchaseEntry();
+            PurchaseFooter();
             NoteCaption("frm_RecivingFound","txt_notes","comboBoxEx2");
             NoteCaption("frm_SpeandingFound","txt_notes","comboBoxEx2");
             NoteCaption("frmBuies","txtMoredNote","txtTrakNumber");

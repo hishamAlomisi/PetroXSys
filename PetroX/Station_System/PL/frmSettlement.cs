@@ -137,8 +137,7 @@ namespace Station_System.PL
 				cmbPaidAccount.Text = array.CopyToDataTable().Rows[0]["accountName"].ToString();
 			}
 			dataClass.ComboboxShowType(ref cmbShow, ref dtp_show);
-			getMaterials();
-			referesh();
+			pumpsClear();
 		}
 
 		private void buttonX4_Click(object sender, EventArgs e)
@@ -191,7 +190,7 @@ namespace Station_System.PL
 			ButtonX buttonX = btnPumpDelete;
 			bool enabled = (btnPumpEdit.Enabled = false);
 			buttonX.Enabled = enabled;
-			cmbMaterial.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(cmbMaterial);
 		}
 
 		private void btnClose_Click(object sender, EventArgs e)

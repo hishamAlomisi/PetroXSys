@@ -188,6 +188,7 @@ namespace dataAcess.forms
 				{
 					await connection.OpenAsync();
 					int count = await SchemaMigrationRunner.ApplyAsync(connection, scripts.Keys, key => scripts[key](), progress, CancellationToken.None);
+                    await Presentation.PresentationDefaults.SeedMissingAsync(connection);
 					result = count == 0 ? "قاعدة البيانات محدّثة بالفعل." : "اكتمل تحديث قاعدة البيانات. عدد التحديثات المطبقة: " + count;
 				}
 			}

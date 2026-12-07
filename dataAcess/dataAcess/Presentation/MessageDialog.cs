@@ -116,8 +116,40 @@ namespace dataAcess.Presentation
                 result == DialogResult.Retry ? Color.FromArgb(201, 239, 227) : Color.FromArgb(213, 230, 255);
             Color accent = negative || errorOk ? Color.FromArgb(134, 23, 42) : warningOk ? Color.FromArgb(111, 65, 5) : Navy;
             var button = new Button { Text = LabelFor(result), AutoSize = false, Font = font,
-                UseVisualStyleBackColor = false, FlatStyle = FlatStyle.Flat, BackColor = background, ForeColor = accent };
+                UseVisualStyleBackColor = false, FlatStyle = FlatStyle.Flat, BackColor = background, ForeColor = accent,
+                UseCompatibleTextRendering = false, AutoEllipsis = false, Padding = new Padding(5,0,5,0), TextAlign = ContentAlignment.MiddleCenter };
             button.FlatAppearance.BorderColor = Color.FromArgb(145, 179, 227);
+            Font fitted = null;
+            bool fitting = false;
+            Action fit = () =>
+            {
+                if(fitting || button.IsDisposed || button.ClientSize.Width < 12 || button.ClientSize.Height < 12) return;
+                fitting = true;
+                try
+                {
+                    using(var graphics=button.CreateGraphics())
+                    {
+                        Size available=new Size(Math.Max(1,button.ClientSize.Width-button.Padding.Horizontal-8),Math.Max(1,button.ClientSize.Height-button.Padding.Vertical-6));
+                        float points=font.SizeInPoints;
+                        Font candidate=null;
+                        while(points>=6)
+                        {
+                            candidate=new Font(font.FontFamily,points,font.Style,GraphicsUnit.Point);
+                            Size measured=TextRenderer.MeasureText(graphics,button.Text,candidate,new Size(int.MaxValue,int.MaxValue),TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding);
+                            if(measured.Width<=available.Width && measured.Height<=available.Height) break;
+                            candidate.Dispose();candidate=null;points-=0.25f;
+                        }
+                        if(candidate!=null)
+                        { Font previous=fitted;fitted=candidate;button.Font=fitted;previous?.Dispose(); }
+                    }
+                }
+                finally { fitting=false; }
+            };
+            button.SizeChanged+=(sender,args)=>fit();
+            button.FontChanged+=(sender,args)=>fit();
+            button.PaddingChanged+=(sender,args)=>fit();
+            button.HandleCreated+=(sender,args)=>fit();
+            button.Disposed+=(sender,args)=>fitted?.Dispose();
             return button;
         }
 

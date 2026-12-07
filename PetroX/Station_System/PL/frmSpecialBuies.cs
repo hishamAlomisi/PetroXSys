@@ -5,7 +5,10 @@ using System.Data;
 using System.Drawing;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
+using System.Windows.Threading;
 using DevComponents.DotNetBar;
 using DevComponents.DotNetBar.Controls;
 using DevComponents.Editors;
@@ -23,7 +26,8 @@ namespace Station_System.PL
 		public override bool OpenStatementDocument(dataAcess.Presentation.StatementDocument document)
 		{
 			if (document.Date.HasValue) dtp_show.Value = document.Date.Value;
-			referesh();
+			openingCancellation?.Cancel();
+			if (!referesh(rebindAccounts: !entryListsReady)) return false;
 			if (!dataAcess.Presentation.StatementDocuments.SelectRow(dgvPumps, "EntryID", document.EntryId)) return false;
 			getSelect();
 			return EntryID == document.EntryId.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -64,6 +68,13 @@ namespace Station_System.PL
 		private string allQuery = "";
 
 		private const string IncomingDocumentType = "فاتورة مشتريات مشتقات";
+		private const string FeeAccountsSql = "select accountName,cast('' as nvarchar(64)) as amount,cast('' as nvarchar(max)) as notes,id as accountID from tblAccounts where fatherNumber=32 and id not in(173,179) and accounttype='فرعي'";
+		private const string MaterialsSql = "select id,materialName,storageID,(select case when count(price)>0 then sum(quitity) else 0 end from tblStation_EntriesDetails where tblStation_EntriesDetails.materialID=tblMaterials.id ) as quitity,materialPrice as salePrice from tblMaterials";
+		private readonly Func<string, CancellationToken, Task<DataTable>> readOpeningTable;
+		private Task<bool> openingLists;
+		private CancellationTokenSource openingCancellation;
+		private bool entryListsReady;
+		private bool refreshing;
 		private bool bindingMaterials;
 		private bool loadingSavedInvoice;
 		private long historyMaterialId;
@@ -203,8 +214,11 @@ namespace Station_System.PL
 
 		private TextBox txtInvoiceNumber;
 
-		public frmSpecialBuies()
+		public frmSpecialBuies() : this((query, token) => Requests.ReadOpeningRecordsAsync(query, token)) { }
+
+		internal frmSpecialBuies(Func<string, CancellationToken, Task<DataTable>> readOpeningTable)
 		{
+			this.readOpeningTable = readOpeningTable;
 			InitializeComponent();
 			layoutSettings.checkTableLay(this);
 			dgvPumps.DataBindingComplete += delegate
@@ -224,11 +238,13 @@ namespace Station_System.PL
 			events.addFocus(cmbMored, autoComplate: false);
 			events.addFocus(cmbMaterial);
 			events.addFocus(cmbInvoiceAccount, autoComplate: false);
+			events.addFocus(cmbAjoorAccount, autoComplate: false);
+			events.addFocus(cmbCurrencies);
 			events.addFocus(txtNote, autoComplate: false);
 			dataClass.ComboboxShowType(ref cmbShow, ref dtp_show, autoCompale: false);
-			initial();
-			addAjoorAccounts();
-			referesh();
+			InitializeFeeTypes();
+			clear(focusSupplier: false);
+			SetEntryListsReady(false);
 		}
 
 		private void clearHint()
@@ -247,11 +263,10 @@ namespace Station_System.PL
 				box.ForeColor = Color.Gray;
 		}
 
-		private void addAjoorAccounts()
+		private static void SetFeeAccounts(DataTable fees)
 		{
 			ajoorAmount = "0";
-			dtAjoorAccounts = new DataTable();
-			dtAjoorAccounts = Requests.getData("select accountName,cast('' as nvarchar(64)) as amount,cast('' as nvarchar(max)) as notes,id as accountID from tblAccounts where fatherNumber=32 and id not in(173,179) and accounttype='فرعي'");
+			dtAjoorAccounts = fees;
 		}
 
 		private void getAjoor(string EntryID)
@@ -266,26 +281,39 @@ namespace Station_System.PL
 			}
 		}
 
-		private void refereshMaterials()
+		private void BindMaterials(DataTable materials)
 		{
 			bindingMaterials = true;
 			try
 			{
-				dtMaterials = Requests.getData("select id,materialName,storageID,(select case when count(price)>0 then sum(quitity) else 0 end from tblStation_EntriesDetails where tblStation_EntriesDetails.materialID=tblMaterials.id ) as quitity,materialPrice as salePrice from tblMaterials");
-				cmbMaterial.DataSource = dtMaterials;
+				dtMaterials = materials;
 				cmbMaterial.DisplayMember = "materialName";
 				cmbMaterial.ValueMember = "id";
+				cmbMaterial.DataSource = dtMaterials;
+				cmbMaterial.SelectedIndex = -1;
 			}
 			finally { bindingMaterials = false; }
 		}
 
-		private void initial()
+		private static (DataTable Payment, DataTable FeesPayment, DataTable Suppliers, DataTable Currencies) ReadAccountLists(
+			DataTable accounts, DataTable currencies)
 		{
-			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
-			dataClass.ComboboxAccounts(ref cmbAjoorAccount, "accountNumber like '1211%' or accountNumber like '1238%'");
-			dataClass.ComboboxAccounts(ref cmbInvoiceAccount, "accountNumber like '1211%' or accountNumber like '1238%'");
-			dataClass.ComboboxAccounts(ref cmbMored, "accountNumber like '1238%'");
-			dataClass.ComboboxCurrencies(ref cmbCurrencies);
+			var payment = myData.cloneDataTable(accounts, "accountNumber like '1211%' or accountNumber like '1238%'");
+			return (payment, payment.Copy(), myData.cloneDataTable(accounts, "accountNumber like '1238%'"), myData.cloneDataTable(currencies));
+		}
+
+		private void BindAccountLists((DataTable Payment, DataTable FeesPayment, DataTable Suppliers, DataTable Currencies) lists)
+		{
+			dataClass.BindAccountList(cmbAjoorAccount, lists.FeesPayment);
+			dataClass.BindAccountList(cmbInvoiceAccount, lists.Payment);
+			dataClass.BindAccountList(cmbMored, lists.Suppliers);
+			cmbCurrencies.DisplayMember = "currencyName";
+			cmbCurrencies.ValueMember = "id";
+			cmbCurrencies.DataSource = lists.Currencies;
+		}
+
+		private void InitializeFeeTypes()
+		{
 			DataTable dataTable = new DataTable();
 			dataTable.Columns.Add("thevalue");
 			dataTable.Columns.Add("theText");
@@ -297,10 +325,9 @@ namespace Station_System.PL
 			cmbAjoorType.SelectedIndex = 0;
 			cmbAjoorType.SelectedValue = "1";
 			cmbAjoorType.Enabled = false;
-			clear();
 		}
 
-		private void clear()
+		private void clear(bool focusSupplier = true)
 		{
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			ButtonX buttonX = btnPumpEdit;
@@ -312,6 +339,7 @@ namespace Station_System.PL
 			historyMaterialId = 0;
 			savedStockPrice = null;
 			txtPreviousNetPrice.SetAmount(null);
+			txtPerviousBuyPrice.SetAmount(null);
 			cmbMaterial.SelectedIndex = -1;
 			cmbMaterial.Text = "";
 			txtQuantity.Clear();
@@ -322,19 +350,23 @@ namespace Station_System.PL
 			txtPayAmount.Clear();
 			txtPaidAmount.Clear();
 			txtNote.Clear();
-			cmbMored.Focus();
+			if (focusSupplier) dataAcess.Presentation.NativeInputState.Focus(cmbMored);
 			clearHint();
 			UpdatePaymentControls();
-			addAjoorAccounts();
 			EntryID = "0";
 		}
 
-		private void referesh()
+		private bool referesh(bool reloadEntryLists = true, bool rebindAccounts = false)
 		{
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
-			refereshMaterials();
-			addAjoorAccounts();
-			dgvPumps.DataSource = Requests.getData(@"SELECT b.id AS [رقم الفاتورة], supplier.AccountName AS [المورد],
+			DataTable materials = null, fees = null;
+			if (reloadEntryLists)
+			{
+				materials = Requests.getData(MaterialsSql);
+				fees = Requests.getData(FeeAccountsSql);
+				if (!ValidateEntryLists(materials, fees, showError: true)) return false;
+			}
+			var invoices = Requests.getData(@"SELECT b.id AS [رقم الفاتورة], supplier.AccountName AS [المورد],
     c.CurrencyName AS [عملة الفاتورة], m.materialName AS [المادة], ABS(b.quantity) AS [الكمية],
     ABS(b.buyPrice) AS [سعر الشراء], ABS(b.materialAmount) AS [قيمة الفاتورة], ABS(b.ajoorTotal) AS [قيمة الاجور],
     ABS(b.invoiceTotalAmount) AS [اجمالي الفاتورة], ABS(b.payAmount) AS [المدفوع], b.paidAmount AS [المتبقي],
@@ -348,7 +380,25 @@ FROM tblBuyMaterials b JOIN tblEntries e ON e.id=b.entryID JOIN tblMaterials m O
 JOIN tblCurrencies c ON c.id=b.currencyID JOIN tblAccounts supplier ON supplier.id=b.moredAccountID
 LEFT JOIN tblAccounts payment ON payment.id=b.invoicePushAccountID LEFT JOIN tblAccounts fees ON fees.id=b.ajoorPushAccountID"
 				+ (dtp_show.Enabled ? " WHERE e.TheDate=" + dataTypes.dataBaseDateFormat(dtp_show.Value) : ""));
+			if (!invoices.Columns.Contains("EntryID"))
+			{
+				msg.errorMsg(ReadError(invoices, "تعذر تحميل فواتير المشتريات."));
+				invoices.Dispose();
+				materials?.Dispose();
+				fees?.Dispose();
+				return false;
+			}
+			isSelect = false;
+			if (reloadEntryLists)
+			{
+				if (rebindAccounts) BindAccountLists(ReadAccountLists(dataClass.dtAllAccounts, dataClass.dtCurrencies));
+				BindMaterials(materials);
+				SetFeeAccounts(fees);
+				SetEntryListsReady(true);
+			}
+			dgvPumps.DataSource = invoices;
 			clear();
+			return true;
 		}
 
 		private void panelEx1_MouseDown(object sender, MouseEventArgs e)
@@ -385,7 +435,7 @@ LEFT JOIN tblAccounts payment ON payment.id=b.invoicePushAccountID LEFT JOIN tbl
 		private void InvoiceInputEdited(object sender, EventArgs e)
 		{
 			var input = (PurchaseNumberBox)sender;
-			if (loadingSavedInvoice || !input.Focused) return;
+			if (loadingSavedInvoice || !dataAcess.Presentation.NativeInputState.Focused(input)) return;
 			try
 			{
 				if (input == txtQuantity || input == txtBuyPrice || input == txtMaterialAmount)
@@ -532,6 +582,7 @@ LEFT JOIN tblAccounts payment ON payment.id=b.invoicePushAccountID LEFT JOIN tbl
 				long saved = IncomingInvoiceUi.Save(this, allQuery, materials, dtp.Value, txtNote.Text,
 					IncomingDocumentType, isEdit ? long.Parse(EntryID, CultureInfo.InvariantCulture) : 0L, proposedDebits);
 				if (saved == 0) return false;
+				ReferenceData.Invalidate(ReferenceKind.Materials);
 				EntryID = saved.ToString(CultureInfo.InvariantCulture);
 				msg.infMsg();
 				return true;
@@ -562,7 +613,7 @@ LEFT JOIN tblAccounts payment ON payment.id=b.invoicePushAccountID LEFT JOIN tbl
 
 		private void cmbMored_SelectedValueChanged(object sender, EventArgs e)
 		{
-			if (cmbMored.Focused)
+			if (dataAcess.Presentation.NativeInputState.Focused(cmbMored))
 			{
 				cmbAjoorAccount.SelectedValue = cmbMored.SelectedValue;
 			}
@@ -572,7 +623,7 @@ LEFT JOIN tblAccounts payment ON payment.id=b.invoicePushAccountID LEFT JOIN tbl
 		{
 			if (box.Value > 0) return true;
 			msg.errorMsg("يجب إدخال " + caption + " بشكل صحيح");
-			box.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(box);
 			return false;
 		}
 
@@ -841,9 +892,75 @@ LEFT JOIN tblAccounts payment ON payment.id=b.invoicePushAccountID LEFT JOIN tbl
 			frmShowReport.ShowDialog();
 		}
 
-		private void frmSpecialBuies_Shown(object sender, EventArgs e)
+		private async void frmSpecialBuies_Shown(object sender, EventArgs e)
 		{
+			await EnsureOpeningListsAsync(showError: false);
 		}
+
+		private Task<bool> EnsureOpeningListsAsync(bool showError) => entryListsReady ? Task.FromResult(true) :
+			openingLists ?? (openingLists = LoadOpeningListsAsync(showError));
+
+		private async Task<bool> LoadOpeningListsAsync(bool showError)
+		{
+			using var request = new CancellationTokenSource();
+			openingCancellation = request;
+			var session = dataAccessLayer.con;
+			try
+			{
+				await Dispatcher.Yield(DispatcherPriority.Background);
+				if (request.IsCancellationRequested || IsDisposed || Disposing || !ReferenceEquals(session, dataAccessLayer.con)) return false;
+				var accounts = dataClass.dtAllAccounts;
+				var currencies = dataClass.dtCurrencies;
+				var listsTask = Task.Run(() => ReadAccountLists(accounts, currencies), request.Token);
+				var materialsTask = readOpeningTable(MaterialsSql, request.Token);
+				var feesTask = readOpeningTable(FeeAccountsSql, request.Token);
+				await Task.WhenAll(listsTask, materialsTask, feesTask);
+
+				var lists = listsTask.Result;
+				var materials = materialsTask.Result;
+				var fees = feesTask.Result;
+				bool current = !request.IsCancellationRequested && !IsDisposed && !Disposing && ReferenceEquals(session, dataAccessLayer.con);
+				if (!current || !ValidateEntryLists(materials, fees, showError))
+				{
+					lists.Payment.Dispose();
+					lists.FeesPayment.Dispose();
+					lists.Suppliers.Dispose();
+					lists.Currencies.Dispose();
+					if (!current) { materials.Dispose(); fees.Dispose(); }
+					return false;
+				}
+				BindAccountLists(lists);
+				BindMaterials(materials);
+				SetFeeAccounts(fees);
+				SetEntryListsReady(true);
+				return true;
+			}
+			catch (OperationCanceledException) when (request.IsCancellationRequested) { return false; }
+			finally { openingLists = null; openingCancellation = null; }
+		}
+
+		private void SetEntryListsReady(bool ready)
+		{
+			entryListsReady = ready;
+			cmbMored.Enabled = cmbMaterial.Enabled = cmbCurrencies.Enabled = buttonX1.Enabled = btnAddPump.Enabled = ready;
+			btnPumpRef.AccessibleDescription = ready ? null : "تحميل قوائم المواد وحسابات الأجور";
+			UpdatePaymentControls();
+		}
+
+		private bool ValidateEntryLists(DataTable materials, DataTable fees, bool showError)
+		{
+			if (materials.Columns.Contains("materialName") && fees.Columns.Contains("accountID")) return true;
+			string message = materials.Columns.Contains("materialName") ? ReadError(fees, "تعذر تحميل حسابات الأجور.") :
+				ReadError(materials, "تعذر تحميل قائمة المواد.");
+			materials.Dispose();
+			fees.Dispose();
+			btnPumpRef.AccessibleDescription = message;
+			if (showError) msg.errorMsg(message);
+			return false;
+		}
+
+		private static string ReadError(DataTable table, string message) => table.Columns.Contains("error") && table.Rows.Count > 0 ?
+			message + Environment.NewLine + Convert.ToString(table.Rows[0]["error"]) : message;
 
 		private void txtQuantity_KeyPress(object sender, KeyPressEventArgs e)
 		{
@@ -852,7 +969,7 @@ LEFT JOIN tblAccounts payment ON payment.id=b.invoicePushAccountID LEFT JOIN tbl
 
 		private void cmbAjoorType_SelectedIndexChanged(object sender, EventArgs e)
 		{
-			if (cmbAjoorType.Focused && !loadingSavedInvoice) savedStockPrice = null;
+			if (dataAcess.Presentation.NativeInputState.Focused(cmbAjoorType) && !loadingSavedInvoice) savedStockPrice = null;
 		}
 
 		private void buttonX1_Click(object sender, EventArgs e)
@@ -860,7 +977,7 @@ LEFT JOIN tblAccounts payment ON payment.id=b.invoicePushAccountID LEFT JOIN tbl
 			if (dtAjoorAccounts.Rows.Count <= 0)
 			{
 				msg.warningMsg("يجب تحديد حسابات الاجور قبل تنفيذ هذه العملية");
-				addAjoorAccounts();
+				SetFeeAccounts(Requests.getData(FeeAccountsSql));
 				return;
 			}
 			using (var dialog = new frmAddAjoor(ref dtAjoorAccounts))
@@ -940,15 +1057,22 @@ LEFT JOIN tblAccounts payment ON payment.id=b.invoicePushAccountID LEFT JOIN tbl
 			}
 		}
 
-		private void btnPumpRef_Click(object sender, EventArgs e)
+		private async void btnPumpRef_Click(object sender, EventArgs e)
 		{
-			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
-			initial();
-			referesh();
+			if (refreshing) return;
+			refreshing = true;
+			try
+			{
+				bool alreadyReady = entryListsReady;
+				if (!alreadyReady && (!await EnsureOpeningListsAsync(showError: true) || IsDisposed || Disposing)) return;
+				if (referesh(reloadEntryLists: alreadyReady, rebindAccounts: alreadyReady)) cmbAjoorType.SelectedIndex = 0;
+			}
+			finally { refreshing = false; }
 		}
 
 		protected override void Dispose(bool disposing)
 		{
+			if (disposing) openingCancellation?.Cancel();
 			if (disposing && components != null)
 			{
 				components.Dispose();

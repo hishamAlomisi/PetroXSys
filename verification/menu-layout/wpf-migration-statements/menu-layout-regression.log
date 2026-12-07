@@ -1,0 +1,31 @@
+Run frm_AccountingReport {Width=1280, Height=720}
+Constructed frm_AccountingReport
+Removed lifecycle callbacks frm_AccountingReport keys=7 handlers=4
+Shown frm_AccountingReport
+Apply frm_AccountingReport {Width=1280, Height=720}/9
+Apply frm_AccountingReport {Width=1280, Height=720}/14
+Apply frm_AccountingReport {Width=1280, Height=720}/7
+Apply frm_AccountingReport {Width=1280, Height=720}/9
+Run dataAcess.forms.frmAccountsReports {Width=1280, Height=720}
+Constructed dataAcess.forms.frmAccountsReports
+Removed lifecycle callbacks frmAccountsReports keys=7 handlers=0
+Shown dataAcess.forms.frmAccountsReports
+WPF statement 1280x720/14/100: range starts on the right beside the mode, and ends on the left
+WPF statement 1280x720/14/80: range starts on the right beside the mode, and ends on the left
+WPF statement 1280x720/14/70: range starts on the right beside the mode, and ends on the left
+Run frm_AccountingReport {Width=1600, Height=900}
+Constructed frm_AccountingReport
+Removed lifecycle callbacks frm_AccountingReport keys=7 handlers=4
+Shown frm_AccountingReport
+Apply frm_AccountingReport {Width=1600, Height=900}/9
+Apply frm_AccountingReport {Width=1600, Height=900}/14
+Apply frm_AccountingReport {Width=1600, Height=900}/7
+Apply frm_AccountingReport {Width=1600, Height=900}/9
+Run dataAcess.forms.frmAccountsReports {Width=1600, Height=900}
+Constructed dataAcess.forms.frmAccountsReports
+Removed lifecycle callbacks frmAccountsReports keys=7 handlers=0
+Shown dataAcess.forms.frmAccountsReports
+WPF statement 1600x900/14/100: range starts on the right beside the mode, and ends on the left
+WPF statement 1600x900/14/80: range starts on the right beside the mode, and ends on the left
+WPF statement 1600x900/14/70: range starts on the right beside the mode, and ends on the left
+Passed=2494 Failed=6

@@ -29,6 +29,8 @@ internal static class SpacingSettingsRegression
         {
             Application.EnableVisualStyles(); Call(Type("PetroXDpi"), "InitializeApplication");
             object preferences = Call(Type("DisplayPreferences"), "CreateDefaults");
+            Check((int)Get(preferences, "ScreenDesignPercent") == 80, "Default screen design percentage starts at 80% for application screens");
+            Set(preferences, "ScreenDesignPercent", 70);
             Check(Convert.ToInt32(Get(preferences, "FieldLabelAlignment")) == 0, "Default label alignment points toward its input");
             for (int category = 0; category < Categories.Length; category++)
             {
@@ -38,17 +40,34 @@ internal static class SpacingSettingsRegression
             }
             Set(preferences, "FieldLabelAlignment", Enum.ToObject(Type("FieldLabelAlignment"), 3));
             object clone = Call(preferences, "Clone"); Set(Get(clone, "Label"), "PaddingLeft", 60);
+            Check((int)Get(clone, "ScreenDesignPercent") == 70, "Screen design percentage survives draft cloning");
             Check((int)Get(Get(preferences, "Label"), "PaddingLeft") == 6, "Editing cloned spacing leaves saved draft unchanged");
             string file = Path.Combine(output, "spacing-roundtrip.xml"); Call(Type("PetroXDisplay"), "SaveToPath", preferences, file);
             object loaded = Call(Type("PetroXDisplay"), "LoadFromPath", file);
+            Check((int)Get(loaded, "ScreenDesignPercent") == 70, "Screen design percentage survives XML round trip");
+            string shared = (string)Call(Type("DisplaySettingsRepository"), "Serialize", preferences);
+            Check((int)Get(Call(Type("DisplaySettingsRepository"), "Deserialize", shared), "ScreenDesignPercent") == 70,
+                "Screen design percentage survives shared JSON round trip without database access");
+            Check((int)Get(Call(Type("DisplaySettingsRepository"), "Deserialize", shared.Replace("\"ScreenDesignPercent\":70,", "")), "ScreenDesignPercent") == 80,
+                "Older shared settings acquire the current 80% screen default");
             Check(Convert.ToInt32(Get(loaded, "FieldLabelAlignment")) == 3, "Label alignment survives XML round trip");
             foreach (string category in Categories)
                 Check(Spacing.All(field => (int)Get(Get(loaded, category), field) == (int)Get(Get(preferences, category), field)), category + " directional spacing survives XML round trip");
             XDocument legacy = XDocument.Load(file);
             legacy.Root.Attributes().Where(a => a.Name.LocalName == "fieldLabelAlignment").Remove();
+            legacy.Root.Attributes().Where(a => a.Name.LocalName == "screenDesignPercent").Remove();
             foreach (XElement node in legacy.Root.Elements()) node.Attributes().Where(a => a.Name.LocalName.StartsWith("margin", StringComparison.OrdinalIgnoreCase) || a.Name.LocalName.StartsWith("padding", StringComparison.OrdinalIgnoreCase)).Remove();
             string legacyPath = Path.Combine(output, "spacing-legacy.xml"); legacy.Save(legacyPath);
             object migrated = Call(Type("PetroXDisplay"), "LoadFromPath", legacyPath);
+            Check((int)Get(migrated, "ScreenDesignPercent") == 80, "Older XML settings acquire the current 80% screen default");
+            foreach (int percentage in new[] { 0, 101 })
+            {
+                object invalidScale = Call(preferences, "Clone");
+                Set(invalidScale, "ScreenDesignPercent", percentage);
+                bool invalidScaleRejected = false;
+                try { Call(invalidScale, "ValidateStored"); } catch (TargetInvocationException) { invalidScaleRejected = true; }
+                Check(invalidScaleRejected, "Screen design percentage rejects out-of-range " + percentage);
+            }
             object migrationDefaults = Call(Type("DisplayPreferences"), "CreateDefaults");
             Check(Categories.All(category => Spacing.All(field => (int)Get(Get(migrated, category), field) == (int)Get(Get(migrationDefaults, category), field))), "Older settings acquire default row gaps without changing saved styles");
             Check(Convert.ToInt32(Get(migrated, "FieldLabelAlignment")) == 0, "Older settings use input-facing label alignment");
@@ -86,6 +105,14 @@ internal static class SpacingSettingsRegression
             using (Form settings = (Form)Activator.CreateInstance(Type("PL.frm_DisplaySettings")))
             {
                 settings.Opacity = 0; settings.ShowInTaskbar = false; settings.Show(); Application.DoEvents();
+                var designPercent = (NumericUpDown)Find(settings, "screenDesignPercent");
+                Check(designPercent.Minimum == 1 && designPercent.Maximum == 100 && designPercent.Value == 80,
+                    "Display settings expose the saved percentage as a single-line numeric editor");
+                designPercent.Value = 70;
+                Check((int)Get(Get(settings, "draft"), "ScreenDesignPercent") == 70 && (int)Get(migrated, "ScreenDesignPercent") == 80,
+                    "Editing screen design percentage changes only the unsaved settings draft");
+                Call(settings, "LoadDraft", migrated);
+                Check(designPercent.Value == 80, "Reloading settings restores the saved screen design percentage");
                 var alignment = (ComboBox)Find(settings, "fieldLabelAlignment");
                 Check(alignment.Items.Count == 4 && alignment.SelectedIndex == 0, "Only field-label row exposes the alignment choices with input-facing default");
                 Check(Categories.All(category => Find(settings, "spacing" + category) is Button), "Every style row has its spacing icon");
@@ -101,11 +128,22 @@ internal static class SpacingSettingsRegression
                 }
                 using (var bitmap = new Bitmap(settings.Width, settings.Height)) { settings.DrawToBitmap(bitmap, new Rectangle(Point.Empty, bitmap.Size)); bitmap.Save(Path.Combine(output, "display-preview-large-spacing.png")); }
                 int[] largeHeights = settings.Controls.Find("previewField", true).Select(field => field.Height).ToArray();
-                Call(settings, "LoadDraft", migrated); Application.DoEvents();
+                ((Button)Find(settings, "resetDisplay")).PerformClick(); Application.DoEvents();
+                Check((bool)Get(settings, "dirty") && designPercent.Value == 80,
+                    "Restore defaults updates the draft immediately and leaves it pending save");
                 int[] resetHeights = settings.Controls.Find("previewField", true).Select(field => field.Height).ToArray();
                 Check(resetHeights.Zip(largeHeights, (small, large) => small < large).All(value => value), "Preview fields shrink naturally when returning from 18pt to defaults");
-                for (int refresh = 0; refresh < 10; refresh++) { Call(settings, "RefreshPreview"); Application.DoEvents(); }
-                Check(resetHeights.SequenceEqual(settings.Controls.Find("previewField", true).Select(field => field.Height)), "Repeated preview refreshes do not grow field heights");
+                var refreshHeights = new System.Collections.Generic.List<string>();
+                for (int refresh = 0; refresh < 10; refresh++)
+                {
+                    Call(settings, "RefreshPreview"); Application.DoEvents();
+                    refreshHeights.Add(string.Join(",", settings.Controls.Find("previewField", true).Select(field => field.Height)));
+                }
+                int[] refreshedHeights = settings.Controls.Find("previewField", true).Select(field => field.Height).ToArray();
+                string fieldMetrics = string.Join(";", settings.Controls.Find("previewField", true).Select(field =>
+                    field.Name + ":" + field.Height + "[" + string.Join(",", field.Controls.Cast<Control>().Select(child =>
+                        child.Name + "=" + child.Height + "/" + child.MinimumSize.Height + "/" + child.Font.Height)) + "]"));
+                Check(resetHeights.SequenceEqual(refreshedHeights), "Repeated preview refreshes do not grow field heights: " + string.Join(",", resetHeights) + " vs " + string.Join(",", refreshedHeights) + " [" + string.Join(";", refreshHeights) + "] " + fieldMetrics);
                 using (var bitmap = new Bitmap(settings.Width, settings.Height)) { settings.DrawToBitmap(bitmap, new Rectangle(Point.Empty, bitmap.Size)); bitmap.Save(Path.Combine(output, "display-preview-default-spacing.png")); }
                 Set(settings, "dirty", false);
                 settings.Close();

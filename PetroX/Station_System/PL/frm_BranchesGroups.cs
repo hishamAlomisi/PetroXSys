@@ -131,7 +131,7 @@ namespace Station_System.PL
 					DateTime.Now.ToString(),
 					"')"
 				});
-				result = Program.dal.ExecuteCommandCustom(query);
+				result = Program.dal.ExecuteCommandCustom(query, dataAcess.ReferenceKind.Branches);
 				if (result.Length > 2)
 				{
 					MessageBox.Show("خطأ في القيود المفروضة", "اضافة", MessageBoxButtons.OK, MessageBoxIcon.Hand);
@@ -187,7 +187,7 @@ namespace Station_System.PL
 					MessageBox.Show("خطأ في القيود المفروضة ...\n لايمكن حذف فرع يحتوي على مستخدمين", " حذف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 					return;
 				}
-				result = Program.dal.ExecuteCommandCustom(string.Concat(new string[3] { "delete from tbluserGroup where id=", proc_id, " and id<>1 ; " }));
+				result = Program.dal.ExecuteCommandCustom(string.Concat(new string[3] { "delete from tbluserGroup where id=", proc_id, " and id<>1 ; " }), dataAcess.ReferenceKind.Branches);
 				if (result.Length > 2)
 				{
 					MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b", " حذف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
@@ -354,7 +354,7 @@ namespace Station_System.PL
 							" where id=",
 							proc_id,
 							" and id<>1"
-						}));
+						}), dataAcess.ReferenceKind.Branches);
 						if (result.Length > 2)
 						{
 							MessageBox.Show("خطأ في القيود المفروضة", "تعديل", MessageBoxButtons.OK, MessageBoxIcon.Hand);

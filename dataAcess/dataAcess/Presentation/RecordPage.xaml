@@ -7,7 +7,7 @@
         Foreground="#11284F" Language="ar-EG" FlowDirection="LeftToRight" Background="Transparent">
     <UserControl.Resources>
         <ResourceDictionary>
-            <ResourceDictionary.MergedDictionaries><ResourceDictionary Source="RecordStyles.xaml"/></ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary.MergedDictionaries><local:RecordStyleResources/></ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </UserControl.Resources>
     <Grid x:Name="Screen" FlowDirection="LeftToRight">
@@ -21,7 +21,7 @@
                       HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
         <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition x:Name="SideColumn" Width="0"/><ColumnDefinition Width="Auto"/><ColumnDefinition x:Name="BalanceColumn" Width="0"/></Grid.ColumnDefinitions>
-            <Canvas ClipToBounds="True"><ContentPresenter x:Name="SideContent" Canvas.Left="10" Canvas.Top="15" Height="{Binding ActualHeight,ElementName=InputCard}"/></Canvas>
+            <ContentPresenter x:Name="SideContent" Margin="10,15,0,12" HorizontalAlignment="Left" VerticalAlignment="Top" Visibility="Collapsed"/>
         <Grid Grid.Column="1" VerticalAlignment="Top" x:Name="InputCard" Width="794" HorizontalAlignment="Stretch" Margin="{x:Static local:RecordPage.CardMargin}">
             <Border Background="#EDF3FD" BorderBrush="#9DB8DB" BorderThickness="1" CornerRadius="9">
                 <Border.Effect><DropShadowEffect Color="#5279A6" ShadowDepth="4" Direction="270" BlurRadius="8" Opacity=".36"/></Border.Effect>

@@ -15,6 +15,9 @@ namespace Station_System
     {
         internal double Width;
         internal bool Hidden;
+        internal string Alignment;
+        internal bool? Wrap;
+        internal bool? AutoSize;
     }
 
     internal static class GridLayoutStore
@@ -32,21 +35,35 @@ namespace Station_System
 
         internal static Dictionary<string,GridColumnChoice> Load(string grid)
         {
-            var result = new Dictionary<string,GridColumnChoice>(StringComparer.Ordinal);
+            var result = LoadDefaults(grid);
             var path = FileName(grid);
             try
             {
                 if (!File.Exists(path)) return result;
-                foreach (var c in XElement.Load(path).Elements("column"))
-                {
-                    string key = (string)c.Attribute("key");
-                    if (!string.IsNullOrEmpty(key) && double.TryParse((string)c.Attribute("width"), NumberStyles.Float,
-                        CultureInfo.InvariantCulture, out var width) && width > 0 && width <= 65536)
-                        result[key] = new GridColumnChoice { Width = width, Hidden = (string)c.Attribute("hidden") == "1" };
-                }
+                ReadColumns(XElement.Load(path), result);
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is XmlException) { }
             return result;
+        }
+
+        internal static Dictionary<string,GridColumnChoice> LoadDefaults(string grid)
+        {
+            var result = new Dictionary<string,GridColumnChoice>(StringComparer.Ordinal);
+            ReadColumns(PresentationDefaults.GridColumns(grid), result);
+            return result;
+        }
+
+        private static void ReadColumns(XElement columns, Dictionary<string,GridColumnChoice> result)
+        {
+            foreach (var column in columns.Elements("column"))
+            {
+                string key = (string)column.Attribute("key");
+                if (!string.IsNullOrEmpty(key) && double.TryParse((string)column.Attribute("width"), NumberStyles.Float,
+                    CultureInfo.InvariantCulture, out var width) && width > 0 && width <= 65536)
+                    result[key] = new GridColumnChoice { Width = width, Hidden = (string)column.Attribute("hidden") == "1",
+                        Alignment = (string)column.Attribute("alignment"), Wrap = (string)column.Attribute("wrap") == "1" ? true : (string)column.Attribute("wrap") == "0" ? false : (bool?)null,
+                        AutoSize = (string)column.Attribute("autoSize") == "1" ? true : (string)column.Attribute("autoSize") == "0" ? false : (bool?)null };
+            }
         }
 
         internal static void Save(string grid, IDictionary<string,GridColumnChoice> choices)
@@ -56,7 +73,10 @@ namespace Station_System
             try
             {
                 new XElement("columns", choices.Select(pair => new XElement("column", new XAttribute("key",pair.Key),
-                    new XAttribute("width",pair.Value.Width),new XAttribute("hidden",pair.Value.Hidden ? "1":"0")))).Save(temp);
+                    new XAttribute("width",pair.Value.Width),new XAttribute("hidden",pair.Value.Hidden ? "1":"0"),
+                    pair.Value.Alignment == null ? null : new XAttribute("alignment",pair.Value.Alignment),
+                    pair.Value.Wrap.HasValue ? new XAttribute("wrap",pair.Value.Wrap.Value ? "1":"0") : null,
+                    pair.Value.AutoSize.HasValue ? new XAttribute("autoSize",pair.Value.AutoSize.Value ? "1":"0") : null))).Save(temp);
                 if (File.Exists(path)) File.Replace(temp,path,null);
                 else
                 {
@@ -89,13 +109,21 @@ namespace Station_System
         protected abstract double Width(T col);
         protected abstract void SetWidth(T col, double width);
         protected abstract Action CaptureDefault(T col);
+        protected virtual void ReadPresentation(T col, GridColumnChoice choice) { }
+        protected virtual void ApplyPresentation(T col, GridColumnChoice choice) { }
+        protected virtual Action CapturePresentationDefault(T col) => () => { };
         protected virtual void AfterRestore() { }
 
         protected void Forget(T column) { defaults.Remove(column); userHidden.Remove(column); resizedColumns.Remove(column); }
         protected void CaptureDefaults(bool refreshUnchanged = false)
         {
             foreach (var col in Columns.Where(Visible))
-                if (!defaults.ContainsKey(col) || refreshUnchanged && !resizedColumns.Contains(col) && !choices.ContainsKey(Key(col))) defaults[col] = CaptureDefault(col);
+                if (!defaults.ContainsKey(col) || refreshUnchanged && !resizedColumns.Contains(col) && !choices.ContainsKey(Key(col)))
+                {
+                    var resetWidth = CaptureDefault(col);
+                    var resetPresentation = CapturePresentationDefault(col);
+                    defaults[col] = () => { resetWidth(); resetPresentation(); };
+                }
         }
         internal void Synchronize()
         {
@@ -110,8 +138,10 @@ namespace Station_System
                     if (choices.TryGetValue(Key(col), out var choice))
                     {
                         SetWidth(col,choice.Width);
+                        ApplyPresentation(col,choice);
                         if (choice.Hidden) { userHidden.Add(col); Show(col,false); }
                     }
+                    else if (!resizedColumns.Contains(col)) ApplyPresentation(col,new GridColumnChoice());
             }
             finally { Changing = false; }
         }
@@ -120,7 +150,8 @@ namespace Station_System
             if (column == null || !Visible(column)) return;
             CaptureDefaults();
             if (choices == null) choices = GridLayoutStore.Load(identity);
-            choices[Key(column)] = new GridColumnChoice { Width = Width(column), Hidden = true };
+            choices[Key(column)] = Snapshot(column);
+            choices[Key(column)].Hidden = true;
             userHidden.Add(column);
             Show(column,false);
         }
@@ -139,7 +170,7 @@ namespace Station_System
             foreach (var col in Columns.Where(Visible))
             {
                 if (!dragWidths.TryGetValue(col,out var before) || Math.Abs(before-Width(col))<0.01) continue;
-                choices[Key(col)] = new GridColumnChoice { Width=Width(col) };
+                choices[Key(col)] = Snapshot(col);
             }
             dragWidths = null;
         }
@@ -147,7 +178,28 @@ namespace Station_System
         {
             if (choices == null) choices = GridLayoutStore.Load(identity);
             foreach (var col in Columns.Where(Visible))
-                choices[Key(col)] = new GridColumnChoice { Width = Width(col) };
+                choices[Key(col)] = Snapshot(col);
+        }
+        private GridColumnChoice Snapshot(T column)
+        {
+            var choice = new GridColumnChoice { Width = Width(column), Hidden = !Visible(column) };
+            ReadPresentation(column,choice);
+            return choice;
+        }
+        internal void SetPresentation(T column, string alignment, bool? wrap, bool? autoSize = null)
+        {
+            if (column == null || !Visible(column)) return;
+            if (choices == null) choices = GridLayoutStore.Load(identity);
+            CaptureDefaults();
+            resizedColumns.Add(column);
+            var choice = Snapshot(column);
+            if (alignment != null) choice.Alignment = alignment;
+            if (wrap.HasValue) choice.Wrap = wrap;
+            if (wrap == true) choice.AutoSize = false;
+            if (autoSize.HasValue) choice.AutoSize = autoSize;
+            if (autoSize == true) choice.Wrap = false;
+            ApplyPresentation(column,choice);
+            choices[Key(column)] = Snapshot(column);
         }
         internal void Save()
         {
@@ -159,7 +211,7 @@ namespace Station_System
             Changing = true;
             try
             {
-                choices = new Dictionary<string,GridColumnChoice>();
+                choices = GridLayoutStore.LoadDefaults(identity);
                 foreach (var col in Columns.Where(c => userHidden.Contains(c) && MayShow(c)).ToArray()) Show(col,true);
                 userHidden.Clear();
                 foreach (var col in Columns.Where(Visible).ToArray())
@@ -167,6 +219,13 @@ namespace Station_System
                 defaults.Clear();
                 resizedColumns.Clear();
                 AfterRestore();
+                foreach (var column in Columns.Where(Visible).ToArray())
+                    if (choices.TryGetValue(Key(column), out var choice))
+                    {
+                        SetWidth(column,choice.Width);
+                        ApplyPresentation(column,choice);
+                        if (choice.Hidden) { userHidden.Add(column); Show(column,false); }
+                    }
             }
             finally { Changing = false; }
         }

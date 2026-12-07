@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Text;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace Station_System.PL
@@ -56,6 +57,9 @@ namespace Station_System.PL
         private readonly Button screenColor;
         private readonly Button gridColor;
         private readonly Button fieldBorderColor;
+        private readonly Button save;
+        private readonly Button reset;
+        private readonly NumericUpDown screenDesignPercent;
         private readonly Panel preview;
         private readonly Label previewTitle;
         private readonly Label previewLabel;
@@ -66,10 +70,12 @@ namespace Station_System.PL
         private readonly Button previewButton;
         private readonly TableLayoutPanel previewSamples;
         private readonly PetroXHeader previewHeader;
+        private readonly string draftDatabaseKey;
         private DisplayPreferences draft;
         private long draftRevision;
         private bool loading;
         private bool dirty;
+        private bool saving;
 
         public frm_DisplaySettings()
         {
@@ -88,6 +94,7 @@ namespace Station_System.PL
 
             var shell = new TableLayoutPanel { Name = "displayShell", Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4,
                 Padding = Padding.Empty, Margin = Padding.Empty };
+            shell.SuspendLayout();
             shell.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             shell.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             shell.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -117,7 +124,8 @@ namespace Station_System.PL
             headerTab.Controls.Add(headerPreviewShell);
 
             var rows = styleRows = new TableLayoutPanel { Name = "displayStyleEditors", Dock = DockStyle.Top, AutoSize = true,
-                ColumnCount = 8, RowCount = 14, Padding = Padding.Empty, Margin = Padding.Empty };
+                ColumnCount = 8, RowCount = 15, Padding = Padding.Empty, Margin = Padding.Empty };
+            rows.SuspendLayout();
             rows.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 23));
             rows.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 28));
             rows.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 72));
@@ -151,12 +159,22 @@ namespace Station_System.PL
             var borderHint = Caption("الإطار المشترك للتسمية وحقل الإدخال");
             rows.Controls.Add(borderHint, 3, 2); rows.SetColumnSpan(borderHint, 5);
             rows.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
+            rows.Controls.Add(Caption("ضغط تصميم الشاشات بنسبة"), 0, 3);
+            screenDesignPercent = new NumericUpDown { Name = "screenDesignPercent", Minimum = 1, Maximum = 100,
+                DecimalPlaces = 0, Increment = 1, Dock = DockStyle.Fill, Margin = Padding.Empty,
+                TextAlign = HorizontalAlignment.Center, RightToLeft = RightToLeft.No,
+                AccessibleName = "ضغط تصميم الشاشات بنسبة بالمئة" };
+            screenDesignPercent.ValueChanged += delegate { Edited(); };
+            rows.Controls.Add(screenDesignPercent, 1, 3); rows.SetColumnSpan(screenDesignPercent, 2);
+            var designHint = Caption("100% التصميم الأصلي؛ 80% يصغّر أحجام الشاشات وعناصرها. لا يشمل الشاشة الرئيسية وقوائمها.");
+            rows.Controls.Add(designHint, 3, 3); rows.SetColumnSpan(designHint, 5);
+            rows.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
             string[] headers = { "العنصر", "نوع الخط", "الحجم", "نمط الخط", "لون النص", "لون الخلفية", "المحاذاة الأفقية", "هوامش" };
             for (int col = 0; col < headers.Length; col++)
             {
                 var label = Caption(headers[col]);
                 label.Font = new Font(Font, FontStyle.Bold);
-                rows.Controls.Add(label, col, 3);
+                rows.Controls.Add(label, col, 4);
             }
             string[] families;
             using (var fonts = new InstalledFontCollection()) families = fonts.Families.Select(f => f.Name).OrderBy(n => n).ToArray();
@@ -166,7 +184,7 @@ namespace Station_System.PL
             string[] captions = { "العناوين", "تسميات الحقول", "مربعات النص", "القوائم المنسدلة", "عناوين أعمدة الجداول", "خلايا سجلات الجداول", "حقول التواريخ", "شريط القوائم العلوي", "الأزرار" };
             for (int index = 0; index < kinds.Length; index++)
             {
-                int row = index + 4;
+                int row = index + 5;
                 rows.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
                 var editor = new StyleEditor { Element = kinds[index], Caption = captions[index] };
                 rows.Controls.Add(Caption(captions[index]), 0, row);
@@ -218,13 +236,14 @@ namespace Station_System.PL
             }
             rows.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
             var hint = Caption("الإحصائية لها تنسيق مستقل. زر الفأرة الأيمن على خلفية العنوان أو التسمية يتيح اختيار خلفية شفافة.");
-            rows.Controls.Add(hint, 0, kinds.Length + 4);
+            rows.Controls.Add(hint, 0, kinds.Length + 5);
             rows.SetColumnSpan(hint, 8);
 
             preview = new Panel { Name = "displayPreview", Tag = "PetroX.DisplayPreview", Dock = DockStyle.Fill, Padding = Padding.Empty };
             previewTab.Controls.Add(preview);
             var samples = previewSamples = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 6,
                 Margin = Padding.Empty, Padding = Padding.Empty };
+            samples.SuspendLayout();
             samples.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             samples.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
             samples.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -251,6 +270,8 @@ namespace Station_System.PL
             samples.Controls.Add(previewButton, 0, 3); samples.SetColumnSpan(previewButton, 2);
             previewGrid = new DataGridView { Dock = DockStyle.Fill, AllowUserToAddRows = false, AllowUserToDeleteRows = false,
                 RowHeadersVisible = false, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, EnableHeadersVisualStyles = false,
+                AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells,
+                ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize,
                 BackgroundColor = SystemColors.Window, Margin = Padding.Empty };
             previewGrid.Columns.Add("material", "المادة"); previewGrid.Columns.Add("amount", "المبلغ");
             previewGrid.Rows.Add("بنزين", "1,250.00"); previewGrid.Rows.Add("ديزل", "2,500.00");
@@ -282,22 +303,27 @@ namespace Station_System.PL
             var actions = new FlowLayoutPanel { Name = "displayActions", Dock = DockStyle.Fill, AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink, FlowDirection = FlowDirection.RightToLeft,
                 WrapContents = true, Padding = Padding.Empty, Margin = Padding.Empty };
-            var save = ActionButton("حفظ وتطبيق", "saveDisplay");
-            var reset = ActionButton("استعادة الافتراضي", "resetDisplay");
+            save = ActionButton("حفظ وتطبيق", "saveDisplay");
+            reset = ActionButton("استعادة الافتراضي", "resetDisplay");
             var close = ActionButton("إغلاق", "closeDisplay");
             actions.Controls.AddRange(new Control[] { save, reset, close });
             shell.Controls.Add(actions, 0, 3);
-            save.Click += delegate { Save(); };
+            save.Click += async delegate { await SaveAsync(); };
             reset.Click += delegate { LoadDraft(DisplayPreferences.CreateDefaults()); dirty = true; status.Text = "تمت استعادة القيم الافتراضية في المعاينة. اضغط حفظ وتطبيق لاعتمادها."; };
             close.Click += delegate { Close(); };
             AcceptButton = save; CancelButton = close;
-            PetroXDisplay.ReloadSharedSettings();
+            draftDatabaseKey = DisplaySettingsRepository.DatabaseKey;
             draftRevision = PetroXDisplay.SharedRevision;
-            LoadDraft(PetroXDisplay.Current.Clone());
+            LoadDraft(PetroXDisplay.Current);
+            samples.ResumeLayout(true);
+            rows.ResumeLayout(true);
+            shell.ResumeLayout(true);
             if (!string.IsNullOrEmpty(PetroXDisplay.SharedSettingsError)) status.Text = PetroXDisplay.SharedSettingsError;
             FormClosing += delegate(object sender, FormClosingEventArgs args)
             {
-                if (!dirty || args.CloseReason != CloseReason.UserClosing) return;
+                if (args.CloseReason != CloseReason.UserClosing) return;
+                if (saving) { args.Cancel = true; return; }
+                if (!dirty) return;
                 args.Cancel = MessageBox.Show(this, "توجد تغييرات لم تُحفظ. هل تريد إغلاق الشاشة وتجاهلها؟", Text,
                     MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes;
             };
@@ -392,9 +418,11 @@ namespace Station_System.PL
         private void LoadDraft(DisplayPreferences value)
         {
             loading = true;
+            styleRows.SuspendLayout();
             try
             {
                 draft = value.Clone();
+                screenDesignPercent.Value = draft.ScreenDesignPercent;
                 SetColor(screenColor, draft.ScreenBackArgb);
                 SetColor(gridColor, draft.GridBackArgb);
                 SetColor(fieldBorderColor, draft.FieldBorderArgb);
@@ -411,7 +439,7 @@ namespace Station_System.PL
                 dirty = false;
                 status.Text = "نطاق الخط 7–18 نقطة. راجع المعاينة ثم اضغط حفظ وتطبيق.";
             }
-            finally { loading = false; }
+            finally { styleRows.ResumeLayout(false); loading = false; }
             RefreshPreview();
         }
 
@@ -421,6 +449,7 @@ namespace Station_System.PL
             draft.ScreenBackArgb = (int)screenColor.Tag;
             draft.GridBackArgb = (int)gridColor.Tag;
             draft.FieldBorderArgb = (int)fieldBorderColor.Tag;
+            draft.ScreenDesignPercent = (int)screenDesignPercent.Value;
             foreach (var editor in editors)
             {
                 var style = draft.GetStyle(editor.Element);
@@ -479,15 +508,17 @@ namespace Station_System.PL
                 foreach (Control control in styleRows.Controls)
                 {
                     int row=styleRows.GetRow(control);
-                    if (row < 4 || row >= editors.Count+4) continue;
-                    control.Margin=new Padding(control.Margin.Left,top,control.Margin.Right,bottom);
+                    if (row < 5 || row >= editors.Count+5) continue;
+                    var margin = new Padding(control.Margin.Left,top,control.Margin.Right,bottom);
+                    if (control.Margin != margin) control.Margin = margin;
                 }
                 for (int i=0;i<editors.Count;i++)
                 {
                     var editor=editors[i];
                     int natural=editor.Family.PreferredHeight;
                     int previousExtra=Math.Max(0,editor.Background.Font.Height+2-natural);
-                    styleRows.RowStyles[i+4].Height=natural+(previousExtra+1)/2+top+bottom;
+                    int height = natural+(previousExtra+1)/2+top+bottom;
+                    if (styleRows.RowStyles[i+5].Height != height) styleRows.RowStyles[i+5].Height = height;
                 }
             }
             finally { styleRows.ResumeLayout(true); }
@@ -496,6 +527,18 @@ namespace Station_System.PL
         private void RefreshPreview()
         {
             if (draft == null) return;
+            styleRows.SuspendLayout();
+            previewSamples.SuspendLayout();
+            try { RefreshPreviewNow(); }
+            finally
+            {
+                previewSamples.ResumeLayout(true);
+                styleRows.ResumeLayout(true);
+            }
+        }
+
+        private void RefreshPreviewNow()
+        {
             for (int index = 0; index < editors.Count; index++)
             {
                 StyleEditor editor = editors[index];
@@ -513,21 +556,18 @@ namespace Station_System.PL
             ApplySampleSpacing(previewHeader, draft.MainMenu);
             preview.BackColor = Color.FromArgb(draft.ScreenBackArgb);
             previewSamples.BackColor = preview.BackColor;
-            ApplySample(previewTitle, draft.Title); ApplySample(previewLabel, draft.Label);
+            ApplySample(previewTitle, draft.Title);
             ApplySampleSpacing(previewTitle, draft.Title);
-            ApplySample(previewText, draft.TextBox); ApplySample(previewCombo, draft.ComboBox); ApplySample(previewDate, draft.DateTime);
             ApplySample(previewButton, draft.Button);
             ApplySampleSpacing(previewButton, draft.Button);
             previewButton.Height = Math.Max(previewButton.Font.Height, previewButton.Image.Height) + 2 + previewButton.Padding.Vertical;
             previewButton.Width = TextRenderer.MeasureText(previewButton.Text, previewButton.Font, Size.Empty, TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Width + previewButton.Image.Width + 2 + previewButton.Padding.Horizontal;
             previewButton.FlatAppearance.BorderColor = Color.FromArgb(draft.FieldBorderArgb);
             previewGrid.BackgroundColor = Color.FromArgb(draft.GridBackArgb);
-            foreach (PetroXLabeledField field in previewSamples.Controls.OfType<PetroXLabeledField>())
-            {
-                field.ApplyPreferences(draft);
-            }
-            int previewLabelWidth = previewSamples.Controls.OfType<PetroXLabeledField>().Max(field => field.PreferredLabelWidth);
-            foreach (PetroXLabeledField field in previewSamples.Controls.OfType<PetroXLabeledField>()) field.LabelWidth = previewLabelWidth;
+            var previewFields = previewSamples.Controls.OfType<PetroXLabeledField>().ToArray();
+            foreach (var field in previewFields) field.ApplyPreferences(draft);
+            int previewLabelWidth = previewFields.Max(field => field.PreferredLabelWidth);
+            foreach (var field in previewFields) field.LabelWidth = previewLabelWidth;
             previewDate.CalendarForeColor = Color.FromArgb(draft.DateTime.ForeArgb);
             previewDate.CalendarMonthBackground = Color.FromArgb(draft.DateTime.BackArgb);
             PetroXDisplay.ApplyDatePreview(previewDate, draft.DateTime);
@@ -545,10 +585,9 @@ namespace Station_System.PL
             previewGrid.DefaultCellStyle.Padding = PetroXDisplay.CellInsets(draft.GridCell);
             if (oldHeader != null && oldHeader != gridHeaderFont) oldHeader.Dispose();
             if (oldCell != null && oldCell != oldHeader && oldCell != gridCellFont) oldCell.Dispose();
-            previewGrid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells;
-            previewGrid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            if (previewText.Focused) previewText.BackColor = Color.LightSkyBlue;
-            if (previewCombo.Focused) previewCombo.BackColor = Color.LightSkyBlue;
+            previewGrid.Invalidate();
+            if (dataAcess.Presentation.NativeInputState.Focused(previewText)) previewText.BackColor = Color.LightSkyBlue;
+            if (dataAcess.Presentation.NativeInputState.Focused(previewCombo)) previewCombo.BackColor = Color.LightSkyBlue;
         }
 
         private static void ApplySampleSpacing(Control control, DisplayStyle style)
@@ -563,19 +602,32 @@ namespace Station_System.PL
             return color.A == 0 ? "شفاف" : "#" + color.R.ToString("X2") + color.G.ToString("X2") + color.B.ToString("X2");
         }
 
-        private void Save()
+        private async Task SaveAsync()
         {
+            if (saving) return;
+            saving = true;
+            styleRows.Enabled = save.Enabled = reset.Enabled = false;
+            status.Text = "جارٍ حفظ إعدادات العرض وتطبيقها…";
             try
             {
-                PetroXDisplay.SaveAtRevision(draft, draftRevision);
+                if (draftDatabaseKey != null && draftDatabaseKey != DisplaySettingsRepository.DatabaseKey)
+                    throw new InvalidOperationException("تغيرت قاعدة البيانات؛ أغلق شاشة إعدادات العرض وأعد فتحها.");
+                await PetroXDisplay.SaveAtRevisionAsync(draft, draftRevision);
+                if (IsDisposed || Disposing) return;
                 draftRevision = PetroXDisplay.SharedRevision;
                 dirty = false;
                 status.Text = PetroXDisplay.SharedSettingsError ?? "حُفظت إعدادات العرض في قاعدة البيانات وطُبّقت على الشاشات؛ تظهر على الأجهزة الأخرى والويب والـAPI.";
             }
             catch (Exception error)
             {
+                if (IsDisposed || Disposing) return;
                 status.Text = "لم تُحفظ الإعدادات: " + error.Message;
                 MessageBox.Show(this, status.Text, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                saving = false;
+                if (!IsDisposed && !Disposing) styleRows.Enabled = save.Enabled = reset.Enabled = true;
             }
         }
 
@@ -596,6 +648,21 @@ namespace Station_System.PL
         {
             PetroXDpi.Apply(this);
             base.OnLoad(e);
+            RefreshPreview();
+            _ = LoadSharedDraftAsync();
+        }
+
+        private async Task LoadSharedDraftAsync()
+        {
+            if (draftDatabaseKey == null) return;
+            bool loaded = await PetroXDisplay.ReloadSharedSettingsAsync();
+            if (IsDisposed || Disposing || dirty || saving || draftDatabaseKey != DisplaySettingsRepository.DatabaseKey) return;
+            if (loaded && draftRevision != PetroXDisplay.SharedRevision)
+            {
+                draftRevision = PetroXDisplay.SharedRevision;
+                LoadDraft(PetroXDisplay.Current);
+            }
+            if (!string.IsNullOrEmpty(PetroXDisplay.SharedSettingsError)) status.Text = PetroXDisplay.SharedSettingsError;
         }
     }
 }

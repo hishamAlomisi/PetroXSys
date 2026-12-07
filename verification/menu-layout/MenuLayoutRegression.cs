@@ -25,8 +25,11 @@ internal static partial class MenuLayoutRegression
     { if (value) passed++; else { failures.Add(message); Console.Error.WriteLine(message); } }
     private static Form Construct(string name)
     {
-        Type type = name.StartsWith("dataAcess.")
+        Type type = name.StartsWith("Station_System.") ? product.GetType(name,true) : name.StartsWith("dataAcess.")
             ? Assembly.LoadFrom(Path.Combine(Path.GetDirectoryName(product.Location), "dataAcess.dll")).GetType(name, true) : TypeOf("PL." + name);
+        if (name == "dataAcess.forms.frmAccountsReports" && type.GetInterface("IRecordPageHost") != null)
+            return (Form)Activator.CreateInstance(type, BindingFlags.Instance | BindingFlags.NonPublic,
+                null, new object[] { false }, null);
         MethodInfo initialize = type.GetMethod("InitializeComponent", flags);
         if (initialize == null) return (Form)Activator.CreateInstance(type);
         var form = (Form)FormatterServices.GetUninitializedObject(type);
@@ -71,9 +74,10 @@ internal static partial class MenuLayoutRegression
             }
         }
     }
-    private static void Apply(Form form, float points)
+    private static void Apply(Form form, float points, int designPercent = 100)
     {
         object prefs = Call("DisplayPreferences", "CreateDefaults");
+        prefs.GetType().GetProperty("ScreenDesignPercent").SetValue(prefs, designPercent, null);
         foreach (string category in new[] { "Label", "TextBox", "ComboBox", "DateTime", "Title", "Button" })
         {
             object style = prefs.GetType().GetProperty(category).GetValue(prefs, null);
@@ -203,6 +207,7 @@ internal static partial class MenuLayoutRegression
             // initial child-window creation. Match the shell's explicit reset.
             form.WindowState = FormWindowState.Normal; form.Bounds = new Rectangle(Point.Empty, viewport);
             host.ClientSize = viewport; host.PerformLayout(); Application.DoEvents();
+            if (RunWpfAccountStatement(form, viewport, points, output)) return;
             foreach (float size in points)
             {
                 Console.WriteLine("Apply " + name + " " + viewport + "/" + size);
@@ -267,14 +272,59 @@ internal static partial class MenuLayoutRegression
         { string path = Path.Combine(runtime, new AssemblyName(e.Name).Name + ".dll"); return File.Exists(path) ? Assembly.LoadFrom(path) : null; };
         try
         {
-            bool vouchers = args.Length > 2 && args[2] == "--vouchers";
+            bool receiptZoom = args.Length > 2 && args[2] == "--receipt-zoom";
+            bool vouchers = receiptZoom || (args.Length > 2 && args[2] == "--vouchers");
             product = Assembly.LoadFrom(Path.Combine(runtime, "PetroX.exe"));
             if (vouchers) Call("PetroXDpi", "InitializeApplication");
+            if (receiptZoom) Call("PetroXDisplay", "InitializeApplication");
             Application.EnableVisualStyles();
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
             Assembly data = Assembly.LoadFrom(Path.Combine(runtime, "dataAcess.dll"));
+            if (args.Length > 4 && args[2] == "--statement-layout-read")
+                return ReadStatementPreference(data, args[3], bool.Parse(args[4]));
             data.GetType("dataAcess.BaseForm", true).GetField("BeforeDisplayLoad", flags).SetValue(null,
                 new Action<Form>(form => { throw new InvalidOperationException("Geometry harness unexpectedly dispatched OnLoad: " + form.Name); }));
+            if (args.Length > 2 && args[2] == "--currency-vouchers")
+            {
+                CurrencyVoucherCases(output);
+                CheckTabPresentation();
+                return WriteResults(output);
+            }
+            if (args.Length > 2 && args[2] == "--quick-sales")
+            {
+                QuickSalesLayoutCases(output);
+                return WriteResults(output);
+            }
+            if (args.Length > 2 && args[2] == "--account-information")
+            {
+                PersonalInformationCases(output);
+                return WriteResults(output);
+            }
+            if (args.Length > 2 && args[2] == "--station-entries")
+            {
+                StationEntryCases(output);
+                return WriteResults(output);
+            }
+            if (args.Length > 2 && args[2] == "--purchase-history")
+            {
+                PurchaseHistoryLayoutCases(output);
+                return WriteResults(output);
+            }
+            if (args.Length > 2 && args[2] == "--single-pump-history")
+            {
+                SinglePumpHistoryLayoutCases(output);
+                return WriteResults(output);
+            }
+            if (args.Length > 2 && args[2] == "--notes-filters")
+            {
+                NotesFilterLayoutCases(output);
+                return WriteResults(output);
+            }
+            if (args.Length > 2 && args[2] == "--date-filters")
+            {
+                DateFilterCases();
+                return WriteResults(output);
+            }
             if (args.Length > 2 && args[2] == "--statement-documents")
             {
                 StatementDocumentCases(data, output);
@@ -298,11 +348,27 @@ internal static partial class MenuLayoutRegression
             };
             if (vouchers)
             {
-                VoucherLayouts(data, output);
+                VoucherLayouts(data, output, receiptZoom);
                 return WriteResults(output);
             }
             TypeOf("PetroXDpi").GetField("<SystemDpi>k__BackingField", flags).SetValue(null, 96);
-            string[] modern = { "frm_TanksSetup", "frm_TankQuantityReport", "frm_TankTransfer", "frm_TankConsumptionStart", "frm_TankConsumptionHistory",
+            if(args.Length>2 && args[2]=="--native-screens")
+            {NativeScreenRollbackCases(output);return WriteResults(output);}
+            if (args.Length > 2 && args[2] == "--account-statement")
+            {
+                VerifyStatementPersistence(data, output);
+                foreach (Size viewport in new[] { new Size(1280, 720), new Size(900, 680), new Size(1600, 900) })
+                    Run("dataAcess.forms.frmAccountsReports", viewport, new[] { 9f, 14f, 7f }, output, false);
+                return WriteResults(output);
+            }
+            if (args.Length < 3 || args[2] != "--statements")
+            {
+                StationEntryCases(output);
+                PurchaseHistoryLayoutCases(output);
+                SinglePumpHistoryLayoutCases(output);
+                NotesFilterLayoutCases(output);
+            }
+            string[] modern = { "frm_TankQuantityReport", "frm_TankTransfer", "frm_TankConsumptionStart", "frm_TankConsumptionHistory",
                 "frm_BasicSystemSettings", "frm_AccountNotifications", "frm_DashboardItems", "frm_DashboardPermissions" };
             foreach (Size viewport in new[] { new Size(1280, 720), new Size(1600, 900) })
             {
@@ -310,7 +376,7 @@ internal static partial class MenuLayoutRegression
                 Run("dataAcess.forms.frmAccountsReports", viewport, new[] { 9f, 14f, 7f, 9f }, output, false);
                 if (args.Length > 2 && args[2] == "--statements") continue;
                 foreach (string name in modern) Run(name, viewport, new[] { 9f, 14f, 7f, 9f }, output, true);
-                foreach (string name in new[] { "frm_accounts", "frm_Users", "frm_RecivingFound", "frm_SpeandingFound", "frmBuies", "frmReturnsMaterials", "frmDailySalse3", "frmDailySalse2", "frmFirstAmountMaterials", "frmPumps", "dataAcess.forms.frmFirstAmounts", "dataAcess.forms.frmSpending", "dataAcess.forms.frmRecivingFound", "frm_BranshesAccounts", "frm_AccountsGroups", "frm_BranchesGroups", "frm_ProtectedAccountException", "frm_PersonalInfo", "frm_getContent", "frm_ProfessorNoteBook", "frm_History" })
+                foreach (string name in new[] { "frm_accounts", "frm_Users", "frm_RecivingFound", "frm_SpeandingFound", "frmBuies", "frmReturnsMaterials", "frmDailySalse3", "frmDailySalse2", "frmPumps", "dataAcess.forms.frmFirstAmounts", "dataAcess.forms.frmSpending", "dataAcess.forms.frmRecivingFound", "frm_BranshesAccounts", "frm_AccountsGroups", "frm_BranchesGroups", "frm_ProtectedAccountException", "frm_PersonalInfo", "frm_getContent", "frm_ProfessorNoteBook", "frm_History" })
                     Run(name, viewport, name == "frm_getContent" || name == "frm_accounts" ? new[] { 9f, 14f, 7f, 9f } : new[] { 9f }, output, name == "frm_getContent");
             }
             return WriteResults(output);

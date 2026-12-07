@@ -1,5 +1,4 @@
-System.InvalidOperationException: users 96/9: single-line field_cmb_UserGroup is natural-sized (56 <= 32; label7:54/min0/font9, cmb_UserGroup:22/min0/font9)
+System.InvalidOperationException: users 96/9: note spans the two original bands without enlarging ordinary fields; notes={X=0,Y=0,Width=282,Height=56}, branch={X=0,Y=17,Width=282,Height=21}, status={X=0,Y=0,Width=568,Height=21}
    عند NaturalFieldHeightRegression.Check(Boolean value, String message)
-   عند NaturalFieldHeightRegression.NaturalFields(Form form, Int32 dpi, String context)
    عند NaturalFieldHeightRegression.UsersChecks(Form form, Int32 dpi, Single points)
    عند NaturalFieldHeightRegression.Main(String[] args)

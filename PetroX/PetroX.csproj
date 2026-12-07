@@ -109,6 +109,10 @@
     <None Remove="Station_System.Branding.Logo.png" />
     <None Remove="Station_System.Branding.HeaderLogo.png" />
     <None Remove="Station_System.Branding.Login.png" />
+    <None Remove="Station_System.Branding.LoginModern.png" />
+    <None Remove="Station_System.Branding.LoginBackgroundCard.png" />
+    <None Remove="Station_System.Branding.LoginBackground.png" />
+    <None Remove="Station_System.Branding.LoginCard.png" />
     <None Remove="Station_System.Branding.Splash.png" />
     <None Remove="Station_System.Reports.TankQuantityDetails.rdlc" />
     <None Remove="Station_System.Reports.TankQuantitySummary.rdlc" />
@@ -200,6 +204,12 @@
     <EmbeddedResource Include="Station_System.Branding.Container.jpg" LogicalName="Station_System.Branding.Container.jpg" />
     <EmbeddedResource Include="Station_System.Branding.HeaderLogo.png" LogicalName="Station_System.Branding.HeaderLogo.png" />
     <EmbeddedResource Include="Station_System.Branding.Login.png" LogicalName="Station_System.Branding.Login.png" />
+    <Resource Include="Station_System.Branding.LoginModern.png" />
+    <Resource Include="Station_System.Branding.LoginBackgroundCard.png" />
+    <Resource Include="Station_System.Branding.LoginBackground.png" />
+    <Resource Include="Station_System.Branding.LoginCard.png" />
+    <Resource Include="Station_System.Branding.Tajawal-Regular.ttf" />
+    <Resource Include="Station_System.Branding.Tajawal-Bold.ttf" />
     <EmbeddedResource Include="Station_System.Branding.Splash.png" LogicalName="Station_System.Branding.Splash.png" />
     <EmbeddedResource Include="Station_System.Reports.TankQuantityDetails.rdlc" LogicalName="Station_System.Reports.TankQuantityDetails.rdlc" />
     <EmbeddedResource Include="Station_System.Reports.AmanatIncome.rdlc" LogicalName="Station_System.Reports.AmanatIncome.rdlc" />

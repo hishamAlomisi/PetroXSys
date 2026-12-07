@@ -34,6 +34,7 @@ namespace Station_System
             private readonly PetroXPeriodField reportPeriod;
             internal bool HiddenWithFilters;
             internal bool FiltersHidden;
+            internal bool FillHeight;
 
             internal Slot(Item item, bool reportLayout = false, bool stationReport = false)
             {
@@ -77,11 +78,11 @@ namespace Station_System
                 if (Item.Control is Label || Item.Control is LabelX || Item.Control is PanelEx || RecordFormLayout.IsAction(Item.Control)) Sync();
             }
 
-            internal Padding Insets => RecordFormLayout.IsAction(Item.Control) ? PetroXDisplay.Current.Button.GetMargin(PetroXDpi.ScaleFactor) :
+            internal Padding Insets => RecordFormLayout.IsAction(Item.Control) ? PetroXDisplay.Current.Button.GetMargin(PetroXDisplay.DesignScaleFactor(Item.Control)) :
                 Item.Control is PetroXLabeledField ? Item.Control.Margin :
-                Item.Control is ComboBox ? PetroXDisplay.Current.ComboBox.GetMargin(PetroXDpi.ScaleFactor) :
-                Item.Control is DateTimePicker ? PetroXDisplay.Current.DateTime.GetMargin(PetroXDpi.ScaleFactor) :
-                Item.Control is TextBoxBase || Item.Control is NumericUpDown ? PetroXDisplay.Current.TextBox.GetMargin(PetroXDpi.ScaleFactor) : Padding.Empty;
+                Item.Control is ComboBox ? PetroXDisplay.Current.ComboBox.GetMargin(PetroXDisplay.DesignScaleFactor(Item.Control)) :
+                Item.Control is DateTimePicker ? PetroXDisplay.Current.DateTime.GetMargin(PetroXDisplay.DesignScaleFactor(Item.Control)) :
+                Item.Control is TextBoxBase || Item.Control is NumericUpDown ? PetroXDisplay.Current.TextBox.GetMargin(PetroXDisplay.DesignScaleFactor(Item.Control)) : Padding.Empty;
             internal bool Included => !FiltersHidden && RecordFormLayout.LocalVisible(Item.Control) && gates.All(RecordFormLayout.LocalVisible);
             internal void Sync()
             {
@@ -112,11 +113,13 @@ namespace Station_System
                 if (Parent is RecordFieldBoard board && board.statementList != null &&
                     (this == board.statementList || c.Name == "txtAccountName"))
                 {
-                    var documentMargin = PetroXDisplay.Current.ComboBox.GetMargin(PetroXDpi.ScaleFactor);
+                    var documentMargin = PetroXDisplay.Current.ComboBox.GetMargin(PetroXDisplay.DesignScaleFactor(Item.Control));
                     margin.Left = documentMargin.Left;
                     margin.Right = documentMargin.Right;
                 }
                 int h = Math.Max(1,ClientSize.Height-margin.Vertical);
+                if(!FillHeight && c is PetroXLabeledField labeled)
+                    h=Math.Min(h,labeled.GetPreferredSize(new Size(Math.Max(1,ClientSize.Width-margin.Horizontal),0)).Height);
                 if (c is ComboBox combo) h = Math.Min(h,Math.Max(combo.Height,combo.PreferredHeight));
                 if (c is DateTimePicker picker) h = Math.Min(h,picker.PreferredHeight);
                 if (c is TextBoxBase text && !text.Multiline) h = Math.Min(h,text.PreferredHeight);
@@ -148,6 +151,7 @@ namespace Station_System
         private readonly bool compactStatement;
         private readonly bool stationReport;
         private readonly bool journal;
+        private readonly bool singlePumpInvoice;
         internal bool HasReportFilters => lines.SelectMany(line => line).Any(slot => slot.HiddenWithFilters);
         internal RecordFieldBoard(RecordFormLayout page, IEnumerable<Item> items, bool voucher = false, bool statement = false, bool dialogFooter = false, bool singleRow = false)
         {
@@ -157,6 +161,7 @@ namespace Station_System
             compactStatement = statement;
             stationReport = page.IsStationReport;
             journal = page.UsesJournalLayout;
+            singlePumpInvoice = page.Owner is PL.frmDailySalse2;
             var groups = items.ToList();
             PairNotes(groups);
             groups = groups.OrderBy(i=>i.Design.Top).ThenByDescending(i=>i.Design.Right).ToList();
@@ -175,6 +180,11 @@ namespace Station_System
                 foreach (var row in rows) row.RemoveAll(actions.Contains);
                 rows.RemoveAll(row => row.Count == 0);
                 if (actions.Count > 0) rows.Add(actions);
+            }
+            if (page.Owner is PL.frmBuies || singlePumpInvoice)
+            {
+                MoveInvoiceAction(rows, "buttonX1", "buttonX6", first: true);
+                MoveInvoiceAction(rows, "buttonX2", singlePumpInvoice ? "buttonX5" : "btnTankDistribution", first: false);
             }
             if (journal) SetJournalRows(groups, rows);
             SuspendLayout();
@@ -198,6 +208,8 @@ namespace Station_System
                     if(radio.Checked) foreach(var peer in radios) if(peer!=radio && peer.Checked) peer.Checked=false;
                 };
             }
+            if (page.Owner is PL.frm_PersonalInfo) InitializePersonalInformation();
+            if (page.UsesStationEntryLayout) InitializeStationEntry();
             if (voucher) InitializeVoucher();
             if (compactStatement)
             {
@@ -213,6 +225,18 @@ namespace Station_System
             ResumeLayout(false);
         }
 
+        private static void MoveInvoiceAction(List<List<Item>> rows, string actionName, string peerName, bool first)
+        {
+            var source = rows.First(row => row.Any(item => item.Control.Name == actionName));
+            var target = rows.First(row => row.Any(item => item.Control.Name == peerName));
+            var action = source.First(item => item.Control.Name == actionName);
+            source.Remove(action);
+            action.Design.X = first ? target.Max(item => item.Design.Right) + 1 :
+                target.Min(item => item.Design.Right) - action.Design.Width - 1;
+            target.Add(action);
+            if (source.Count == 0) rows.Remove(source);
+        }
+
         internal void UpdateFilterVisibility()
         {
             var filterSlots = lines.SelectMany(row => row).Where(slot => slot.HiddenWithFilters).ToArray();
@@ -223,6 +247,16 @@ namespace Station_System
 
         internal void MeasureCaptions()
         {
+            if (stationEntryRight != null)
+            {
+                MeasureStationEntryCaptions();
+                return;
+            }
+            if (informationRows != null)
+            {
+                MeasurePersonalInformationCaptions();
+                return;
+            }
             // The statement list has no native margin change to trigger layout on a theme update.
             if (statementList != null)
                 foreach (var slot in Controls.OfType<Slot>()) slot.PerformLayout();
@@ -238,9 +272,9 @@ namespace Station_System
             }
         }
 
-        private int RowGap(int previous) => Math.Max(1,(int)Math.Round(previous*PetroXDpi.ScaleFactor/2d, MidpointRounding.AwayFromZero));
-        private int S(int value) => Math.Max(1,(int)Math.Ceiling(value*PetroXDpi.ScaleFactor));
-        internal int IdealWidth => IsVoucher ? VoucherWidth() : lines.Select(row=>row.Where(s=>s.Included)
+        private int RowGap(int previous) => Math.Max(1,(int)Math.Round(previous*page.DesignScaleFactor/2d, MidpointRounding.AwayFromZero));
+        private int S(int value) => Math.Max(1,(int)Math.Ceiling(value*page.DesignScaleFactor));
+        internal int IdealWidth => stationEntryRight != null ? StationEntryWidth() : informationRows != null ? PersonalInformationWidth() : IsVoucher ? VoucherWidth() : lines.Select(row=>row.Where(s=>s.Included)
             .Sum(s=>WidthOf(s)+S(5)+(page.UsesReportLayout?s.Insets.Horizontal:0))).DefaultIfEmpty(0).Max();
         internal int DialogWidth => lines.Select(row => row.Where(s => s.Included)
             .Select(s => WidthOf(s) + s.Insets.Horizontal + S(5)).Sum() - S(5)).DefaultIfEmpty(0).Max();
@@ -389,16 +423,22 @@ namespace Station_System
             if (c is PL.frm_BasicSystemSettings.AccountFieldColumns) return c.GetPreferredSize(Size.Empty).Height;
             if (page.UsesReportLayout && c is PetroXPeriodField period)
                 return Math.Max(S(27), period.MeasurePeriod(StackReportPeriod(period, width - slot.Insets.Horizontal)).Height);
-            if(c is PetroXLabeledField field) return Math.Max(S(27),field.MinimumFieldHeight);
+            if(c is PetroXLabeledField field)
+            {
+                int height = Math.Max(S(singlePumpInvoice ? 22 : 27), field.MinimumFieldHeight);
+                if (singlePumpInvoice && field.InputControl is ComboBox combo)
+                    height = Math.Max(height, Math.Max(combo.Height, combo.PreferredHeight) + combo.Padding.Vertical + 2);
+                return height;
+            }
             if (page.FitsDialog && c is ComboBox choice)
                 return Math.Max(S(25), Math.Max(choice.PreferredHeight, choice.Height));
             if(c is TabControl || c is SuperTabControl) return TabSize(c,width).Height;
             if(c is ListBox || c is ListView || c is DataGridView || c is TreeView || c is PictureBox || c is TextBoxBase text && text.Multiline)
                 return Math.Max(S(40),Math.Min(S(170),slot.Item.Design.Height));
-            if(RecordFormLayout.IsAction(c)) return Math.Max(S(42),c.Font.Height+c.Padding.Vertical+S(10));
+            if(RecordFormLayout.IsAction(c)) return Math.Max(S(singlePumpInvoice ? 34 : 42),c.Font.Height+c.Padding.Vertical+S(10));
             if(c is Label || c is LabelX || page.FitsDialog && c is PanelEx && !c.HasChildren)
                 return Math.Max(S(24),TextRenderer.MeasureText(c.Text,c.Font,new Size(Math.Max(S(20),width),0),TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height+S(4));
-            return Math.Max(S(25),c.PreferredSize.Height);
+            return Math.Max(S(singlePumpInvoice ? 22 : 25),c.PreferredSize.Height);
         }
 
         internal int HeightFor(int width) => Arrange(width,false,out _);
@@ -416,12 +456,14 @@ namespace Station_System
             arranging=true;
             try
             {
+                if (stationEntryRight != null) return ArrangeStationEntry(width, apply);
+                if (informationRows != null) return ArrangePersonalInformation(width, apply);
                 if (IsVoucher) return ArrangeVoucher(width,apply);
                 if (journal) return ArrangeJournal(width, apply);
                 if (compactStatement && statementList!=null && !page.ReportFiltersCollapsed) return ArrangeSingleStatement(width,apply);
                 int right = width, maxBottom = 0;
                 if (dialogColumnWidth > 0) width = Math.Min(width, dialogColumnWidth);
-                int y=0,gap=S(5), rowGap=RowGap(5);
+                int y=0,gap=S(5), rowGap=RowGap(singlePumpInvoice ? 2 : 5);
                 foreach(var line in lines)
                 {
                     var visible=line.Where(s=>s.Included).ToList();

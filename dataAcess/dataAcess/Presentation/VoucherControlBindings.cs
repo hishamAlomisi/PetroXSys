@@ -1,0 +1,299 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Data;
+using System.Linq;
+using System.Reflection;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using Station_System.PL;
+using Forms = System.Windows.Forms;
+
+namespace dataAcess.Presentation
+{
+    internal sealed partial class VoucherControlBindings
+    {
+        private readonly RecordPage page;
+        internal OpeningRecords OpeningRecords { get; }
+        private readonly Dictionary<string, Action<bool>> availability = new Dictionary<string, Action<bool>>(StringComparer.Ordinal);
+        private readonly HashSet<string> restricted = new HashSet<string>(StringComparer.Ordinal);
+        private readonly List<Func<bool>> commit = new List<Func<bool>>();
+        private readonly List<Action> pullChoices = new List<Action>();
+        private bool bindingChoices;
+        private static readonly BindingFlags eventFlags = BindingFlags.Instance | BindingFlags.NonPublic;
+
+        internal VoucherControlBindings(Forms.Form form, FrameworkElement view, RecordPage recordPage,
+            string hostName = "customerVoucherScreen")
+        {
+            using var timing = FormOpeningTiming.Measure("Voucher source reparenting and ElementHost");
+            OpeningRecords = new OpeningRecords(view.Dispatcher);
+            page = recordPage;
+            var sources = new Forms.Control { Name = "voucherDataSources", Visible = false, TabStop = false,
+                BindingContext = form.BindingContext };
+            foreach (Forms.Control control in form.Controls.Cast<Forms.Control>().ToArray()) sources.Controls.Add(control);
+            form.Controls.Add(sources);
+            form.AcceptButton = null;
+            form.CancelButton = null;
+            form.RightToLeft = Forms.RightToLeft.No;
+            form.RightToLeftLayout = false;
+            form.Controls.Add(RecordTemplates.Host(view, hostName));
+            form.Disposed += (sender, args) => OpeningRecords.Cancel();
+        }
+
+        internal void ApplyRestrictedControls(ICollection<string> names)
+        {
+            restricted.Clear();
+            restricted.UnionWith(names);
+            foreach (var binding in availability) binding.Value(!restricted.Contains(binding.Key));
+        }
+
+        private void State(Forms.Control source, UIElement target, bool readOnly = false)
+        {
+            Action<bool> update = permitted =>
+            {
+                if (target is RecordButton button) button.Permitted = permitted;
+                target.IsEnabled = permitted && (source.Enabled || readOnly);
+            };
+            availability.Add(source.Name, update);
+            source.EnabledChanged += (sender, args) => update(!restricted.Contains(source.Name));
+            update(!restricted.Contains(source.Name));
+        }
+
+        private static void Raise(Forms.Control source, string method, EventArgs args) =>
+            typeof(Forms.Control).GetMethod(method, eventFlags).Invoke(source, new object[] { args });
+
+        private static void EditorEvents(Forms.Control source, UIElement target)
+        {
+            NativeEditorEvents.Attach(source,(FrameworkElement)target);
+        }
+
+        internal void Text(Forms.TextBox source, TextBox editor, bool readOnly = false)
+        {
+            bool updating = false;
+            Action pull = () =>
+            {
+                if (updating) return;
+                updating = true;
+                try
+                {
+                    if (editor.Text != source.Text) editor.Text = source.Text;
+                    editor.IsReadOnly = readOnly || source.ReadOnly;
+                    editor.MaxLength = source.MaxLength;
+                }
+                finally { updating = false; }
+            };
+            source.TextChanged += (sender, args) => pull();
+            source.ReadOnlyChanged += (sender, args) => pull();
+            editor.TextChanged += (sender, args) =>
+            {
+                if (updating) return;
+                updating = true;
+                try { NativeEditorEvents.SetText(source,editor.Text); }
+                finally { updating = false; }
+            };
+            State(source, editor, readOnly);
+            EditorEvents(source, editor);
+            pull();
+        }
+
+        internal void Date(Forms.DateTimePicker source, DateSelector editor)
+        {
+            bool updating = false;
+            source.ValueChanged += (sender, args) =>
+            {
+                if (updating) return;
+                updating = true;
+                try { editor.Value = source.Value; editor.ResetText(); }
+                finally { updating = false; }
+            };
+            editor.ValueChanged += (sender, args) =>
+            {
+                if (updating) return;
+                updating = true;
+                try { source.Value = editor.Value; }
+                finally { updating = false; }
+            };
+            commit.Add(() => !editor.IsEnabled || editor.TryCommit());
+            State(source, editor);
+            EditorEvents(source,editor);
+            editor.Value = source.Value;
+        }
+
+        internal void Check(Forms.CheckBox source, CheckBox editor)
+        {
+            bool updating = false;
+            source.CheckedChanged += (sender, args) =>
+            {
+                if (!updating) editor.IsChecked = source.Checked;
+            };
+            RoutedEventHandler push = (sender, args) =>
+            {
+                updating = true;
+                try { source.Checked = editor.IsChecked == true; }
+                finally { updating = false; }
+            };
+            editor.Checked += push;
+            editor.Unchecked += push;
+            editor.Click+=(sender,args)=>NativeEditorEvents.RaiseBusiness(source,"Click",EventArgs.Empty);
+            editor.Content = source.Text;
+            editor.IsChecked = source.Checked;
+            State(source, editor);
+            EditorEvents(source,editor);
+        }
+
+        private static IEnumerable ChoiceItems(Forms.ComboBox source)
+        {
+            if (source.DataSource is IListSource list) return list.GetList();
+            return source.DataSource as IEnumerable ?? source.Items.Cast<object>().ToArray();
+        }
+
+        internal void BindChoices(Action bind)
+        {
+            bindingChoices = true;
+            try { bind(); }
+            finally
+            {
+                bindingChoices = false;
+                foreach (var pull in pullChoices) pull();
+            }
+        }
+
+        private void WatchChoice(Forms.ComboBox source, Action pull)
+        {
+            var handle = source.Handle;
+            pullChoices.Add(pull);
+            EventHandler changed = (sender, args) => { if (!bindingChoices) pull(); };
+            source.DataSourceChanged += changed;
+            source.DisplayMemberChanged += changed;
+            source.ValueMemberChanged += changed;
+            source.SelectedIndexChanged += changed;
+            source.SelectedValueChanged += changed;
+            source.TextChanged += changed;
+            pull();
+        }
+
+        internal void Choice(Forms.ComboBox source, ComboBox editor)
+        {
+            bool updating = false;
+            object catalog = null;
+            string display = null, value = null;
+            Action pull = () =>
+            {
+                if (updating) return;
+                updating = true;
+                try
+                {
+                    if (catalog != source.DataSource || display != source.DisplayMember || value != source.ValueMember || editor.ItemsSource == null)
+                    {
+                        catalog = source.DataSource;
+                        display = source.DisplayMember;
+                        value = source.ValueMember;
+                        editor.DisplayMemberPath = display;
+                        editor.SelectedValuePath = value;
+                        editor.ItemsSource = ChoiceItems(source);
+                    }
+                    editor.SelectedIndex = source.SelectedIndex;
+                    if (editor.IsEditable && editor.Text != source.Text) editor.Text = source.Text;
+                }
+                finally { updating = false; }
+            };
+            editor.SelectionChanged += (sender, args) =>
+            {
+                if (updating) return;
+                updating = true;
+                try { source.SelectedIndex = editor.SelectedIndex; }
+                finally { updating = false; }
+                if (!editor.IsEditable || editor.SelectedIndex >= 0) pull();
+                NativeEditorEvents.Raise(source,"OnSelectionChangeCommitted",EventArgs.Empty);
+            };
+            if (editor.IsEditable)
+                editor.AddHandler(TextBox.TextChangedEvent, new TextChangedEventHandler((sender, args) =>
+                {
+                    if (updating || !(args.OriginalSource is TextBox text)) return;
+                    updating = true;
+                    try { source.Text = text.Text; }
+                    finally { updating = false; }
+                }), true);
+            editor.DropDownOpened+=(sender,args)=>NativeEditorEvents.Raise(source,"OnDropDown",EventArgs.Empty);
+            editor.DropDownClosed+=(sender,args)=>NativeEditorEvents.Raise(source,"OnDropDownClosed",EventArgs.Empty);
+            State(source, editor);
+            EditorEvents(source,editor);
+            WatchChoice(source, pull);
+        }
+
+        internal void Account(Forms.ComboBox source, AccountEntry editor)
+        {
+            // Configure the binding before giving WinForms the account rows,
+            // so it creates the list with the final display and value members.
+            source.DisplayMember = "accountName";
+            source.ValueMember = "id";
+            bool updating = false;
+            object catalog = null;
+            string display = null, value = null;
+            Action pull = () =>
+            {
+                if (updating) return;
+                updating = true;
+                try
+                {
+                    if (catalog != source.DataSource || display != source.DisplayMember || value != source.ValueMember)
+                    {
+                        using var timing = FormOpeningTiming.Measure("WPF account list binding");
+                        catalog = source.DataSource;
+                        display = source.DisplayMember;
+                        value = source.ValueMember;
+                        var accounts = new List<DailySalesPaymentAccount>();
+                        foreach (var row in ChoiceItems(source).OfType<DataRowView>())
+                            if (!string.IsNullOrEmpty(value) && !string.IsNullOrEmpty(display))
+                                accounts.Add(new DailySalesPaymentAccount(Convert.ToInt64(row[value]),
+                                    row.Row.Table.Columns.Contains("accountNumber") ? Convert.ToString(row["accountNumber"]) : "",
+                                    Convert.ToString(row[display]), row.Row.Table.Columns.Contains("fatherNumber") ? Convert.ToString(row["fatherNumber"]) : ""));
+                        editor.SetAccounts(accounts);
+                    }
+                    if (source.SelectedIndex >= 0) editor.SelectId(source.SelectedValue);
+                    else editor.Choose(null);
+                    if (editor.Editor.Text != source.Text) editor.Editor.Text = source.Text;
+                }
+                finally { updating = false; }
+            };
+            Action push = () =>
+            {
+                if (updating) return;
+                updating = true;
+                try
+                {
+                    if (editor.SelectedAccount == null)
+                    {
+                        source.SelectedIndex = -1;
+                        source.Text = editor.Editor.Text;
+                    }
+                    else
+                    {
+                        string id = editor.SelectedAccount.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        int index = source.Items.Cast<object>().ToList().FindIndex(item => item is DataRowView row && Convert.ToString(row[source.ValueMember]) == id);
+                        source.SelectedIndex = index;
+                    }
+                }
+                finally { updating = false; }
+            };
+            editor.SelectionChanged += (sender, args) => {if(updating)return;push();NativeEditorEvents.Raise(source,"OnSelectionChangeCommitted",EventArgs.Empty);};
+            editor.Editor.TextChanged += (sender, args) => push();
+            State(source, editor);
+            EditorEvents(source, editor);
+            WatchChoice(source, pull);
+        }
+
+        internal void Action(Forms.Control source, Button button, bool validate = false)
+        {
+            State(source, button);
+            EditorEvents(source,button);
+            button.Click += (sender, args) =>
+            {
+                if (!button.IsEnabled || validate && commit.Any(flush => !flush()) || source.CausesValidation && !NativeEditorEvents.ValidateFocused(source.FindForm())) return;
+                Raise(source, "OnClick", EventArgs.Empty);
+            };
+        }
+    }
+}

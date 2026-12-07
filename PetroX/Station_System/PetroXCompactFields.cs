@@ -117,6 +117,12 @@ namespace Station_System
             state.Window.ApplyPadding();
             input.Invalidate(true);
         }
+        internal static void ArrangeStandardInput(Control input, Rectangle bounds)
+        {
+            input.Bounds = bounds;
+            if (input.IsHandleCreated && input.Height != bounds.Height && (input is ComboBox || input is DateTimePicker))
+                SetWindowPos(input.Handle,IntPtr.Zero,bounds.X,bounds.Y,bounds.Width,bounds.Height,0x0004 | 0x0010);
+        }
         internal static void ConfigureReceiptFilterInput(Control input)
         {
             fields.GetValue(input, control => new FieldState()).ReceiptFilter = true;
@@ -270,8 +276,9 @@ namespace Station_System
             var labels = parent.Controls.Cast<Control>().Where(IsPlainLabel).ToArray();
             var inputs = parent.Controls.Cast<Control>().Where(IsInput).ToArray();
             bool rtl = parent.RightToLeft == RightToLeft.Yes;
-            int gapLimit = (int)Math.Ceiling(36 * PetroXDpi.ScaleFactor);
-            int edgeTolerance = (int)Math.Ceiling(2 * PetroXDpi.ScaleFactor);
+            float designScale = PetroXDisplay.DesignScaleFactor(parent);
+            int gapLimit = (int)Math.Ceiling(36 * designScale);
+            int edgeTolerance = (int)Math.Ceiling(2 * designScale);
             float captionScale;
             using (Graphics desktop = Graphics.FromHwnd(IntPtr.Zero))
                 captionScale = Math.Max(1f, PetroXDpi.SystemDpi / desktop.DpiX);
@@ -294,7 +301,7 @@ namespace Station_System
                     bool left = caption.Right <= entry.Left + edgeTolerance && caption.Left + caption.Width / 2 < entry.Left + entry.Width / 2;
                     int gap = right ? Math.Max(0, caption.Left - entry.Right) : left ? Math.Max(0, entry.Left - caption.Right) : -1;
                     if (gap >= 0 && gap <= gapLimit && verticalOverlap * 2 >= Math.Min(caption.Height, entry.Height)
-                        && caption.Width <= Math.Max(220 * PetroXDpi.ScaleFactor, entry.Width * 1.25))
+                        && caption.Width <= Math.Max(220 * designScale, entry.Width * 1.25))
                     {
                         yield return new Candidate { Label = label, Input = input, LabelOnRight = right,
                             Score = (right == rtl ? 0 : gapLimit + 1) + gap };
@@ -303,7 +310,7 @@ namespace Station_System
                     int aboveGap = entry.Top - caption.Bottom;
                     // An above caption must fit inside one field's horizontal span.
                     // Headings crossing several fields cannot claim a stacked input.
-                    if (aboveGap < 0 || aboveGap > (int)Math.Ceiling(18 * PetroXDpi.ScaleFactor)
+                    if (aboveGap < 0 || aboveGap > (int)Math.Ceiling(18 * designScale)
                         || caption.Left < entry.Left - gapLimit || caption.Right > entry.Right + gapLimit
                         || caption.Width > entry.Width * 1.25) continue;
                     int horizontalOverlap = Math.Min(caption.Right, entry.Right) - Math.Max(caption.Left, entry.Left);
@@ -484,11 +491,12 @@ namespace Station_System
             table.ControlAdded += delegate { ApplyTable(table); };
             table.ControlRemoved += delegate { ApplyTable(table); };
         }
-        private static Font LabelFont(DisplayStyle style)
+        private static Font LabelFont(DisplayStyle style, Control control)
         {
-            string key = style.FontFamily + "|" + style.FontSize + "|" + (int)style.FontStyle;
+            float pointSize = style.FontSize * PetroXDpi.PointScale * PetroXDisplay.DesignPercentFactor(control);
+            string key = style.FontFamily + "|" + pointSize + "|" + (int)style.FontStyle;
             Font font;
-            if (!labelFonts.TryGetValue(key, out font)) { font = style.CreateFont(); labelFonts.Add(key, font); }
+            if (!labelFonts.TryGetValue(key, out font)) { font = style.CreateFont(FontStyle.Regular, pointSize); labelFonts.Add(key, font); }
             return font;
         }
         private static void ConfigurePair(Pair pair)
@@ -498,13 +506,14 @@ namespace Station_System
             labelState.Pair = pair;
             if (pair.Table == null && pair.Label is Label originalLabel && !labelState.OriginalAutoSize.HasValue)
                 labelState.OriginalAutoSize = originalLabel.AutoSize;
-            pair.Label.Padding = pair.Preferences.Label.GetPadding(PetroXDpi.ScaleFactor);
-            pair.Label.Margin = pair.Preferences.Label.GetMargin(PetroXDpi.ScaleFactor);
+            float labelScale = PetroXDisplay.DesignScaleFactor(pair.Label);
+            pair.Label.Padding = pair.Preferences.Label.GetPadding(labelScale);
+            pair.Label.Margin = pair.Preferences.Label.GetMargin(labelScale);
             if (pair.Table != null) pair.Label.Dock = DockStyle.Fill;
             Color background = Color.FromArgb(pair.Preferences.Label.BackArgb);
             pair.Label.BackColor = background.A == 0 ? ParentBackground(pair.Parent) : background;
             pair.Label.ForeColor = Color.FromArgb(pair.Preferences.Label.ForeArgb);
-            PetroXDisplay.SetControlFont(pair.Label, LabelFont(pair.Preferences.Label));
+            PetroXDisplay.SetControlFont(pair.Label, LabelFont(pair.Preferences.Label, pair.Label));
             ContentAlignment alignment = LabelAlignment(pair);
             if (pair.Label is Label label) { label.AutoSize = false; label.TextAlign = alignment; label.BorderStyle = BorderStyle.None; }
             if (pair.Label is LabelX labelX)
@@ -527,8 +536,9 @@ namespace Station_System
                 FieldState inputState = fields.GetValue(input, control => new FieldState());
                 inputState.Pair = pair;
                 DisplayStyle inputStyle = InputStyle(pair.Preferences, input);
-                input.Padding = inputStyle.GetPadding(PetroXDpi.ScaleFactor);
-                input.Margin = inputStyle.GetMargin(PetroXDpi.ScaleFactor);
+                float inputScale = PetroXDisplay.DesignScaleFactor(input);
+                input.Padding = inputStyle.GetPadding(inputScale);
+                input.Margin = inputStyle.GetMargin(inputScale);
                 RemoveBorder(input, inputState);
                 if (!inputState.Hooked)
                 {
@@ -820,7 +830,7 @@ namespace Station_System
             int x = mode ? arrow/2 : bounds.Right-arrow/2;
             int y = bounds.Top + bounds.Height/2;
             int radius = RecordFormLayout.VoucherPixels(3.5);
-            using (var stroke = new Pen(ink,1.4f * PetroXDpi.ScaleFactor))
+            using (var stroke = new Pen(ink,1.4f * PetroXDisplay.DesignScaleFactor(input)))
                 graphics.DrawLines(stroke,new[] {new Point(x-radius,y-1),new Point(x,y+radius/2),new Point(x+radius,y-1)});
             return true;
         }

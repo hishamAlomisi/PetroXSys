@@ -14,13 +14,15 @@ using dataAcess.queries;
 
 namespace dataAcess.forms
 {
-	public class frmSimpleTies : BaseForm
+	public partial class frmSimpleTies : BaseForm, dataAcess.Presentation.IRecordPageHost, IHostedFormPermissionOwner
 	{
 		public override bool OpenStatementDocument(dataAcess.Presentation.StatementDocument document)
 		{
 			if (document.Date.HasValue) dtpShow.Value = document.Date.Value;
-			referesh();
+			if (document.EntryId <= 0) return false;
+			referesh(entryId: document.EntryId);
 			if (!dataAcess.Presentation.StatementDocuments.SelectRow(dgv, "EntryID", document.EntryId)) return false;
+			voucherBindings.ShowCurrentRecord();
 			select();
 			return EntryID == document.EntryId.ToString(System.Globalization.CultureInfo.InvariantCulture);
 		}
@@ -125,13 +127,10 @@ namespace dataAcess.forms
 
 		public frmSimpleTies()
 		{
-			InitializeComponent();
-			layoutSettings.checkTableLay(this);
+			using (Presentation.FormOpeningTiming.Measure("Simple ties InitializeComponent")) InitializeComponent();
 			events.addFocus(txtNumber);
 			events.addFocus(txtNote);
 			events.addFocus(txtAmount);
-			dataClass.ComboboxShowType(ref cmbShowType, ref dtpShow);
-			initial();
 		}
 
 		private void initial()
@@ -139,11 +138,16 @@ namespace dataAcess.forms
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			string groupAccount = initialClass.getGroupAccount("", withAnd: false, madenType: true);
 			string groupAccount2 = initialClass.getGroupAccount("", withAnd: false, madenType: false, daenType: true);
-			dataClass.ComboboxBranches(ref cmbBranch);
-			dataClass.ComboboxAccounts(ref cmbToAccount, groupAccount2);
-			dataClass.ComboboxCurrencies(ref cmbCurrencies);
-			dataClass.ComboboxAccounts(ref cmbFromAccount, groupAccount);
-			referesh();
+			using (Presentation.FormOpeningTiming.Measure("Simple ties catalog binding"))
+			{
+				voucherBindings.BindChoices(() =>
+				{
+					dataClass.ComboboxBranches(ref cmbBranch, autoCompale: false);
+					dataClass.ComboboxAccounts(ref cmbToAccount, groupAccount2, autoCompale: false);
+					dataClass.ComboboxCurrencies(ref cmbCurrencies, autoCompale: false);
+					dataClass.ComboboxAccounts(ref cmbFromAccount, groupAccount, autoCompale: false);
+				});
+			}
 		}
 
 		private void buttonX4_Click(object sender, EventArgs e)
@@ -254,8 +258,9 @@ namespace dataAcess.forms
 				+AccountCeilingPosting.CurrencyLine(cmbToAccount.SelectedValue.ToString(),txtAmount.Text,rate,1);
 		}
 
-		private void referesh(bool isInsert = false)
+		private void referesh(bool isInsert = false, long entryId = 0)
 		{
+			voucherBindings.OpeningRecords.Cancel();
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			if (isInsert && dtViews.Columns.Count > 1)
 			{
@@ -263,8 +268,16 @@ namespace dataAcess.forms
 				clear();
 				return;
 			}
-			dtViews = Requests.getData("SELECT dbo.tblSimpleTies.id AS الرقم,CONVERT(varchar(64), (CAST(abs(tblSimpleTies.amount) AS decimal(38,18)))) AS [المبلغ], dbo.tblCurrencies.CurrencyName AS [العملة], dbo.tblAccounts.AccountName AS [من حساب],tblAccounts_1.AccountName as [الى حساب],dbo.tblentries.TheDate AS التاريخ, dbo.tblSimpleTies.Notes AS ملاحظات, dbo.tblUsers.UserName AS المستخدم, dbo.tblSimpleTies.Prints AS الطبعات, dbo.tblSimpleTies.EnterTime AS [وقت الإدخال],tblSimpleTies.EntryID FROM tblentries, dbo.tblSimpleTies  INNER JOIN dbo.tblCurrencies ON dbo.tblSimpleTies.CurrencyID = tblCurrencies.ID INNER JOIN dbo.tblAccounts ON dbo.tblSimpleTies.fromAccountID = dbo.tblAccounts.ID INNER JOIN dbo.tblAccounts tblAccounts_1 ON dbo.tblSimpleTies.toAccountID = tblAccounts_1.ID INNER JOIN dbo.tblUsers ON dbo.tblSimpleTies.UserID = dbo.tblUsers.ID where tblSimpleTies.EntryID=tblentries.id and tblSimpleTies.id<>0 " + (chkUser.Checked ? ("and tblSimpleTies.UserID=" + clsSettings.userID + " ") : "") + (dtpShow.Enabled ? (" and dbo.tblentries.TheDate=" + dataTypes.dataBaseDateFormat(dtpShow.Value) + " ") : "") + " order by tblSimpleTies.id desc");
-			dgv.DataSource = dtViews;
+			BindRecords(Requests.getData(RecordsQuery(entryId)));
+			clear();
+		}
+
+		private string RecordsQuery(long entryId = 0) => "SELECT dbo.tblSimpleTies.id AS الرقم,CONVERT(varchar(64), (CAST(abs(tblSimpleTies.amount) AS decimal(38,18)))) AS [المبلغ], dbo.tblCurrencies.CurrencyName AS [العملة], dbo.tblAccounts.AccountName AS [من حساب],tblAccounts_1.AccountName as [الى حساب],dbo.tblentries.TheDate AS التاريخ, dbo.tblSimpleTies.Notes AS ملاحظات, dbo.tblUsers.UserName AS المستخدم, dbo.tblSimpleTies.Prints AS الطبعات, dbo.tblSimpleTies.EnterTime AS [وقت الإدخال],tblSimpleTies.EntryID FROM tblentries, dbo.tblSimpleTies  INNER JOIN dbo.tblCurrencies ON dbo.tblSimpleTies.CurrencyID = tblCurrencies.ID INNER JOIN dbo.tblAccounts ON dbo.tblSimpleTies.fromAccountID = dbo.tblAccounts.ID INNER JOIN dbo.tblAccounts tblAccounts_1 ON dbo.tblSimpleTies.toAccountID = tblAccounts_1.ID INNER JOIN dbo.tblUsers ON dbo.tblSimpleTies.UserID = dbo.tblUsers.ID where tblSimpleTies.EntryID=tblentries.id and tblSimpleTies.id<>0 " + (chkUser.Checked ? ("and tblSimpleTies.UserID=" + clsSettings.userID + " ") : "") + (dtpShow.Enabled ? (" and dbo.tblentries.TheDate=" + dataTypes.dataBaseDateFormat(dtpShow.Value) + " ") : "") + (entryId > 0 ? " and tblSimpleTies.EntryID=" + entryId.ToString(System.Globalization.CultureInfo.InvariantCulture) : "") + " order by tblSimpleTies.id desc";
+
+		private void BindRecords(DataTable records)
+		{
+			dtViews = records;
+			using (Presentation.FormOpeningTiming.Measure("Simple ties bind ledger")) dgv.DataSource = dtViews;
 			if (dgv.Columns.Contains("وقت الإدخال"))
 			{
 				dgv.Columns["وقت الإدخال"].Width = 150;
@@ -275,7 +288,6 @@ namespace dataAcess.forms
 			{
 				dgv.Columns["التاريخ"].DefaultCellStyle.Format = "dd/MM/yyyy";
 			}
-			clear();
 		}
 
 		private void clear()
@@ -294,16 +306,24 @@ namespace dataAcess.forms
 			cmbToAccount.Text = "";
 			cmbFromAccount.SelectedIndex = -1;
 			cmbFromAccount.Text = "";
-			txtAmount.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(txtAmount);
 			selectedDate = DateTime.Now.Date;
 			rowIndex = -1;
+			voucherBindings.ClearSelection();
+			if (view.IsVisible) view.Amount.Focus();
 		}
 
-		private void btnRefersh_Click(object sender, EventArgs e)
+		private async void btnRefersh_Click(object sender, EventArgs e)
 		{
-			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			initial();
-			referesh();
+			clear();
+			string query = RecordsQuery();
+			await voucherBindings.OpeningRecords.LoadAsync(token => Requests.ReadOpeningRecordsAsync(query, token), records =>
+			{
+				using var pinnedFields = Presentation.EntryFieldPins.Preserve(this);
+				BindRecords(records);
+				voucherBindings.ClearSelection();
+			});
 		}
 
 		private void btnClose_Click(object sender, EventArgs e)
@@ -512,13 +532,16 @@ namespace dataAcess.forms
 
 		private void frmSimpleTies_Shown(object sender, EventArgs e)
 		{
-			initialClass.chkUserPerm(chkUser);
-			txtAmount.Focus();
+			view.Amount.Focus();
 		}
 
 		private void frmSimpleTies_Load(object sender, EventArgs e)
 		{
+			dataClass.ComboboxShowType(ref cmbShowType, ref dtpShow);
+			initial();
+			initialClass.chkUserPerm(chkUser);
 			applayPermissions.getFormPermission(this);
+			clear();
 		}
 
 		private void btnAdd_Click(object sender, EventArgs e)
@@ -1096,6 +1119,7 @@ namespace dataAcess.forms
 			((System.ComponentModel.ISupportInitialize)this.dgv).EndInit();
 			this.panelEx1.ResumeLayout(false);
 			base.ResumeLayout(false);
+			InitializeVoucherScreen();
 		}
 	}
 }

@@ -37,7 +37,7 @@ namespace dataAcess.forms
 		{
 			try
 			{
-				getTreeNode(Requests.getData(stringClass.getAccountsQuery(branchID)));
+				getTreeNode(ReferenceData.TreeAccounts(branchID));
 			}
 			catch
 			{

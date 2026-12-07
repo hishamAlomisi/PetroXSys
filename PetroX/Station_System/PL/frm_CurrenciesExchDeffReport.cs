@@ -734,7 +734,7 @@ namespace Station_System.PL
 				ballon.SetBalloonCaption(textBox, "ارقام فقط !!");
 				ballon.SetBalloonText(textBox, "لايمكن اضافة حروف في هذا الحقل");
 				ballon.ShowBalloon(textBox);
-				textBox.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(textBox);
 			}
 		}
 

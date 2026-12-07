@@ -1,0 +1,30 @@
+WPF surface frmSpecialBuies
+Removed lifecycle callbacks frmSpecialBuies keys=7 handlers=1
+Geometry frmSpecialBuies form={Width=1280, Height=720} WPF=1024x576 model=recordEventSources:{X=0,Y=0,Width=1280,Height=720};recordFormSurface:{X=0,Y=0,Width=1280,Height=720}
+WPF surface frmSpendMaterial
+Removed lifecycle callbacks frmSpendMaterial keys=7 handlers=1
+Geometry frmSpendMaterial form={Width=1280, Height=720} WPF=1024x576 model=recordEventSources:{X=0,Y=0,Width=1280,Height=720};recordFormSurface:{X=0,Y=0,Width=1280,Height=720}
+WPF surface frmStoreReport
+Removed lifecycle callbacks frmStoreReport keys=7 handlers=1
+Geometry frmStoreReport form={Width=1280, Height=720} WPF=1024x576 model=recordEventSources:{X=0,Y=0,Width=1280,Height=720};recordFormSurface:{X=0,Y=0,Width=1280,Height=681}
+WPF surface newPassword
+Removed lifecycle callbacks newPassword keys=7 handlers=1
+Geometry newPassword form={Width=1280, Height=720} WPF=1024x576 model=recordEventSources:{X=0,Y=0,Width=1280,Height=720};recordFormSurface:{X=0,Y=0,Width=1280,Height=720}
+WPF surface tss
+Removed lifecycle callbacks tss keys=7 handlers=0
+Geometry tss form={Width=1280, Height=720} WPF=1024x576 model=recordEventSources:{X=0,Y=0,Width=1280,Height=720};recordFormSurface:{X=0,Y=0,Width=1280,Height=720}
+WPF surface Form1
+Removed lifecycle callbacks Form1 keys=7 handlers=0
+Geometry Form1 form={Width=1280, Height=720} WPF=1024x576 model=recordEventSources:{X=0,Y=0,Width=1280,Height=720};recordFormSurface:{X=0,Y=0,Width=1280,Height=720}
+WPF surface frm_ShowReport
+Removed lifecycle callbacks frm_ShowReport keys=7 handlers=1
+WPF surface frm_BackupData
+Removed lifecycle callbacks frm_BackupData keys=7 handlers=0
+Geometry frm_BackupData form={Width=1280, Height=720} WPF=1024x576 model=recordEventSources:{X=0,Y=0,Width=1280,Height=720};recordFormSurface:{X=0,Y=0,Width=1280,Height=720}
+WPF surface frm_dataBaseName
+Removed lifecycle callbacks frm_dataBaseName keys=7 handlers=1
+Geometry frm_dataBaseName form={Width=1280, Height=720} WPF=1024x576 model=recordEventSources:{X=0,Y=0,Width=1280,Height=720};recordFormSurface:{X=0,Y=0,Width=1280,Height=720}
+WPF surface frm_RestoreData
+Removed lifecycle callbacks frm_RestoreData keys=7 handlers=0
+Geometry frm_RestoreData form={Width=1280, Height=720} WPF=1024x576 model=recordEventSources:{X=0,Y=0,Width=1280,Height=720};recordFormSurface:{X=0,Y=0,Width=1280,Height=720}
+Passed=878 Failed=0

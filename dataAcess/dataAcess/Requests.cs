@@ -5,6 +5,8 @@ using System.Data.SqlClient;
 using System.Globalization;
 using System.Reflection;
 using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using DevComponents.DotNetBar;
 using DevComponents.DotNetBar.Controls;
@@ -28,6 +30,7 @@ namespace dataAcess
 
 		public static DataTable GetDataWithParameters(string query, params SqlParameter[] parameters)
 		{
+			using var timing = Presentation.FormOpeningTiming.Measure("SQL adapter and table fill");
 			DataTable dataTable = new DataTable();
 			try
 			{
@@ -39,11 +42,42 @@ namespace dataAcess
 			}
 			catch (Exception ex)
 			{
-				dataTable = new DataTable();
-				dataTable.Columns.Add("error");
-				dataTable.Rows.Add(ex.Message);
+				dataTable = ReadError(ex);
 			}
 			return dataTable;
+		}
+
+		public static async Task<DataTable> ReadOpeningRecordsAsync(string query, CancellationToken token, params SqlParameter[] parameters)
+		{
+			using var timing = Presentation.FormOpeningTiming.Measure("SQL adapter and table fill (async)");
+			try
+			{
+				using var connection = dataAccessLayer.CreateConnection();
+				using var adapter = new SqlDataAdapter(query, connection);
+				if (parameters.Length > 0) adapter.SelectCommand.Parameters.AddRange(parameters);
+				await connection.OpenAsync(token).ConfigureAwait(false);
+				var table = new DataTable();
+				await Task.Run(() =>
+				{
+					using var cancellation = token.Register(adapter.SelectCommand.Cancel);
+					token.ThrowIfCancellationRequested();
+					adapter.Fill(table);
+				}, token).ConfigureAwait(false);
+				return table;
+			}
+			catch (Exception ex)
+			{
+				token.ThrowIfCancellationRequested();
+				return ReadError(ex);
+			}
+		}
+
+		private static DataTable ReadError(Exception error)
+		{
+			var table = new DataTable();
+			table.Columns.Add("error");
+			table.Rows.Add(error.Message);
+			return table;
 		}
 
 		public static DataTable getDataWithStoredProcedure(string storage_procedure, SqlParameter[] param)

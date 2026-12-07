@@ -169,7 +169,7 @@ namespace Station_System
             Invalidate();
         }
 
-        internal static int ExtraWidth(Control editor) => buttons.TryGetValue(editor,out _) ? Math.Max(18,(int)Math.Round(22*PetroXDpi.ScaleFactor)) : 0;
+        internal static int ExtraWidth(Control editor) => buttons.TryGetValue(editor,out _) ? Math.Max(14,(int)Math.Round(22*PetroXDisplay.DesignScaleFactor(editor))) : 0;
         internal static bool IsPinned(Control editor) => buttons.TryGetValue(editor,out var pin) && pin.Checked;
 
         internal static Rectangle Reserve(Control editor,Rectangle bounds)
@@ -263,7 +263,7 @@ namespace Station_System
         protected override void OnPaint(PaintEventArgs e)
         {
             var g=e.Graphics;g.Clear(Checked?Color.FromArgb(208,227,250):ClientRectangle.Contains(PointToClient(MousePosition))?Color.FromArgb(229,239,251):Color.FromArgb(246,249,254));
-            float size=Math.Max(1,Math.Min(Math.Min(Width-5,Height-4),16*PetroXDpi.ScaleFactor));
+            float size=Math.Max(1,Math.Min(Math.Min(Width-5,Height-4),16*PetroXDisplay.DesignScaleFactor(editor)));
             g.SmoothingMode=SmoothingMode.AntiAlias;g.TranslateTransform((Width-size)/2,(Height-size)/2);g.ScaleTransform(size/16,size/16);
             var ink=!Enabled?Color.FromArgb(155,169,185):Checked?Color.FromArgb(24,89,148):Color.FromArgb(85,112,141);
             using(var pen=new Pen(ink,1.45f){LineJoin=LineJoin.Round,StartCap=LineCap.Round,EndCap=LineCap.Round})

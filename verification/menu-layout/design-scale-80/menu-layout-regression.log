@@ -1,0 +1,99 @@
+Receipt design starts at saved 80% before native handle creation, loading or first paint
+Receipt design starts at saved 70% before native handle creation, loading or first paint
+Receipt design starts at saved 100% before native handle creation, loading or first paint
+Receipt design starts at saved 80% before native handle creation, loading or first paint
+Removed lifecycle callbacks frmRecivingFound keys=7 handlers=2
+Removed lifecycle callbacks frmSpending keys=7 handlers=2
+Removed lifecycle callbacks frmSimpleTies keys=7 handlers=2
+Checking voucher forms at 1908x868/9 (113% display scale)
+Receipt geometry: {X=481,Y=17,Width=946,Height=301} title {X=482,Y=18,Width=944,Height=48} grid {X=20,Y=342,Width=1868,Height=504}, minimum fields 836 DIP, action minima 433 DIP
+1908x868/9 receipt uses uniform 80% layout zoom from display preferences
+Receipt geometry: {X=576,Y=14,Width=756,Height=240} title {X=577,Y=14,Width=754,Height=38} grid {X=16,Y=273,Width=1876,Height=578}, minimum fields 836 DIP, action minima 433 DIP
+1908x868/9 receipt uses uniform 70% layout zoom from display preferences
+Receipt geometry: {X=623,Y=12,Width=662,Height=211} title {X=623,Y=13,Width=661,Height=33} grid {X=14,Y=239,Width=1880,Height=614}, minimum fields 836 DIP, action minima 433 DIP
+Receipt geometry: {X=481,Y=17,Width=946,Height=301} title {X=482,Y=18,Width=944,Height=48} grid {X=20,Y=342,Width=1868,Height=504}, minimum fields 836 DIP, action minima 433 DIP
+Checking voucher forms at 1908x868/14 (113% display scale)
+Receipt geometry: {X=384,Y=17,Width=1140,Height=312} title {X=385,Y=18,Width=1138,Height=48} grid {X=20,Y=353,Width=1868,Height=493}, minimum fields 1008 DIP, action minima 621 DIP
+1908x868/14 receipt uses uniform 80% layout zoom from display preferences
+Receipt geometry: {X=498,Y=14,Width=912,Height=249} title {X=499,Y=14,Width=910,Height=38} grid {X=16,Y=282,Width=1876,Height=569}, minimum fields 1008 DIP, action minima 621 DIP
+1908x868/14 receipt uses uniform 70% layout zoom from display preferences
+Receipt geometry: {X=554,Y=12,Width=799,Height=218} title {X=555,Y=13,Width=797,Height=33} grid {X=14,Y=247,Width=1880,Height=606}, minimum fields 1008 DIP, action minima 621 DIP
+Receipt geometry: {X=384,Y=17,Width=1140,Height=312} title {X=385,Y=18,Width=1138,Height=48} grid {X=20,Y=353,Width=1868,Height=493}, minimum fields 1008 DIP, action minima 621 DIP
+Checking voucher forms at 1908x868/7 (113% display scale)
+Receipt geometry: {X=495,Y=17,Width=917,Height=301} title {X=496,Y=18,Width=915,Height=48} grid {X=20,Y=342,Width=1868,Height=504}, minimum fields 811 DIP, action minima 355 DIP
+1908x868/7 receipt uses uniform 80% layout zoom from display preferences
+Receipt geometry: {X=587,Y=14,Width=734,Height=240} title {X=587,Y=14,Width=733,Height=38} grid {X=16,Y=273,Width=1876,Height=578}, minimum fields 811 DIP, action minima 355 DIP
+1908x868/7 receipt uses uniform 70% layout zoom from display preferences
+Receipt geometry: {X=633,Y=12,Width=642,Height=211} title {X=634,Y=13,Width=640,Height=33} grid {X=14,Y=239,Width=1880,Height=614}, minimum fields 811 DIP, action minima 355 DIP
+Receipt geometry: {X=495,Y=17,Width=917,Height=301} title {X=496,Y=18,Width=915,Height=48} grid {X=20,Y=342,Width=1868,Height=504}, minimum fields 811 DIP, action minima 355 DIP
+Checking voucher forms at 1908x868/9 (113% display scale)
+Receipt geometry: {X=481,Y=17,Width=946,Height=301} title {X=482,Y=18,Width=944,Height=48} grid {X=20,Y=342,Width=1868,Height=504}, minimum fields 836 DIP, action minima 433 DIP
+1908x868/9 receipt uses uniform 80% layout zoom from display preferences
+Receipt geometry: {X=576,Y=14,Width=756,Height=240} title {X=577,Y=14,Width=754,Height=38} grid {X=16,Y=273,Width=1876,Height=578}, minimum fields 836 DIP, action minima 433 DIP
+1908x868/9 receipt uses uniform 70% layout zoom from display preferences
+Receipt geometry: {X=623,Y=12,Width=662,Height=211} title {X=623,Y=13,Width=661,Height=33} grid {X=14,Y=239,Width=1880,Height=614}, minimum fields 836 DIP, action minima 433 DIP
+Receipt geometry: {X=481,Y=17,Width=946,Height=301} title {X=482,Y=18,Width=944,Height=48} grid {X=20,Y=342,Width=1868,Height=504}, minimum fields 836 DIP, action minima 433 DIP
+Checking voucher forms at 1177x724/9 (113% display scale)
+Receipt geometry: {X=115,Y=17,Width=947,Height=301} title {X=117,Y=18,Width=943,Height=48} grid {X=20,Y=342,Width=1137,Height=361}, minimum fields 836 DIP, action minima 433 DIP
+1177x724/9 receipt uses uniform 80% layout zoom from display preferences
+Receipt geometry: {X=210,Y=14,Width=757,Height=240} title {X=211,Y=14,Width=755,Height=38} grid {X=16,Y=273,Width=1145,Height=434}, minimum fields 836 DIP, action minima 433 DIP
+1177x724/9 receipt uses uniform 70% layout zoom from display preferences
+Receipt geometry: {X=257,Y=12,Width=663,Height=211} title {X=258,Y=13,Width=661,Height=33} grid {X=14,Y=239,Width=1149,Height=470}, minimum fields 836 DIP, action minima 433 DIP
+Receipt geometry: {X=115,Y=17,Width=947,Height=301} title {X=117,Y=18,Width=943,Height=48} grid {X=20,Y=342,Width=1137,Height=361}, minimum fields 836 DIP, action minima 433 DIP
+Checking voucher forms at 1177x724/14 (113% display scale)
+Receipt geometry: {X=18,Y=17,Width=1141,Height=312} title {X=19,Y=18,Width=1139,Height=48} grid {X=20,Y=353,Width=1137,Height=350}, minimum fields 1008 DIP, action minima 621 DIP
+1177x724/14 receipt uses uniform 80% layout zoom from display preferences
+Receipt geometry: {X=132,Y=14,Width=913,Height=249} title {X=133,Y=14,Width=911,Height=38} grid {X=16,Y=282,Width=1145,Height=425}, minimum fields 1008 DIP, action minima 621 DIP
+1177x724/14 receipt uses uniform 70% layout zoom from display preferences
+Receipt geometry: {X=189,Y=12,Width=799,Height=219} title {X=190,Y=13,Width=797,Height=33} grid {X=14,Y=247,Width=1149,Height=462}, minimum fields 1008 DIP, action minima 621 DIP
+Receipt geometry: {X=18,Y=17,Width=1141,Height=312} title {X=19,Y=18,Width=1139,Height=48} grid {X=20,Y=353,Width=1137,Height=350}, minimum fields 1008 DIP, action minima 621 DIP
+Checking voucher forms at 1177x724/7 (113% display scale)
+Receipt geometry: {X=129,Y=17,Width=918,Height=301} title {X=130,Y=18,Width=916,Height=48} grid {X=20,Y=342,Width=1137,Height=361}, minimum fields 811 DIP, action minima 355 DIP
+1177x724/7 receipt uses uniform 80% layout zoom from display preferences
+Receipt geometry: {X=221,Y=14,Width=734,Height=240} title {X=222,Y=14,Width=732,Height=38} grid {X=16,Y=273,Width=1145,Height=434}, minimum fields 811 DIP, action minima 355 DIP
+1177x724/7 receipt uses uniform 70% layout zoom from display preferences
+Receipt geometry: {X=267,Y=12,Width=642,Height=211} title {X=268,Y=13,Width=640,Height=33} grid {X=14,Y=239,Width=1149,Height=470}, minimum fields 811 DIP, action minima 355 DIP
+Receipt geometry: {X=129,Y=17,Width=918,Height=301} title {X=130,Y=18,Width=916,Height=48} grid {X=20,Y=342,Width=1137,Height=361}, minimum fields 811 DIP, action minima 355 DIP
+Checking voucher forms at 1177x724/9 (113% display scale)
+Receipt geometry: {X=115,Y=17,Width=947,Height=301} title {X=117,Y=18,Width=943,Height=48} grid {X=20,Y=342,Width=1137,Height=361}, minimum fields 836 DIP, action minima 433 DIP
+1177x724/9 receipt uses uniform 80% layout zoom from display preferences
+Receipt geometry: {X=210,Y=14,Width=757,Height=240} title {X=211,Y=14,Width=755,Height=38} grid {X=16,Y=273,Width=1145,Height=434}, minimum fields 836 DIP, action minima 433 DIP
+1177x724/9 receipt uses uniform 70% layout zoom from display preferences
+Receipt geometry: {X=257,Y=12,Width=663,Height=211} title {X=258,Y=13,Width=661,Height=33} grid {X=14,Y=239,Width=1149,Height=470}, minimum fields 836 DIP, action minima 433 DIP
+Receipt geometry: {X=115,Y=17,Width=947,Height=301} title {X=117,Y=18,Width=943,Height=48} grid {X=20,Y=342,Width=1137,Height=361}, minimum fields 836 DIP, action minima 433 DIP
+Checking voucher forms at 1738x1018/9 (113% display scale)
+Receipt geometry: {X=396,Y=17,Width=946,Height=301} title {X=397,Y=18,Width=944,Height=48} grid {X=20,Y=342,Width=1698,Height=655}, minimum fields 836 DIP, action minima 433 DIP
+Receipt geometry: {X=491,Y=14,Width=756,Height=240} title {X=492,Y=14,Width=754,Height=38} grid {X=16,Y=273,Width=1706,Height=728}, minimum fields 836 DIP, action minima 433 DIP
+1738x1018/9 receipt uses uniform 80% layout zoom from display preferences
+1738x1018/9 receipt uses uniform 70% layout zoom from display preferences
+Receipt geometry: {X=538,Y=12,Width=662,Height=211} title {X=539,Y=13,Width=660,Height=33} grid {X=14,Y=239,Width=1710,Height=764}, minimum fields 836 DIP, action minima 433 DIP
+Receipt geometry: {X=396,Y=17,Width=946,Height=301} title {X=397,Y=18,Width=944,Height=48} grid {X=20,Y=342,Width=1698,Height=655}, minimum fields 836 DIP, action minima 433 DIP
+Checking voucher forms at 1738x1018/14 (113% display scale)
+Receipt geometry: {X=299,Y=17,Width=1140,Height=312} title {X=300,Y=18,Width=1138,Height=48} grid {X=20,Y=353,Width=1698,Height=644}, minimum fields 1008 DIP, action minima 621 DIP
+1738x1018/14 receipt uses uniform 80% layout zoom from display preferences
+Receipt geometry: {X=413,Y=14,Width=912,Height=249} title {X=414,Y=14,Width=910,Height=38} grid {X=16,Y=282,Width=1706,Height=719}, minimum fields 1008 DIP, action minima 621 DIP
+1738x1018/14 receipt uses uniform 70% layout zoom from display preferences
+Receipt geometry: {X=470,Y=12,Width=798,Height=219} title {X=471,Y=13,Width=796,Height=33} grid {X=14,Y=247,Width=1710,Height=756}, minimum fields 1008 DIP, action minima 621 DIP
+Receipt geometry: {X=299,Y=17,Width=1140,Height=312} title {X=300,Y=18,Width=1138,Height=48} grid {X=20,Y=353,Width=1698,Height=644}, minimum fields 1008 DIP, action minima 621 DIP
+Checking voucher forms at 1738x1018/7 (113% display scale)
+Receipt geometry: {X=410,Y=17,Width=917,Height=301} title {X=411,Y=18,Width=915,Height=48} grid {X=20,Y=342,Width=1698,Height=655}, minimum fields 811 DIP, action minima 355 DIP
+1738x1018/7 receipt uses uniform 80% layout zoom from display preferences
+Receipt geometry: {X=501,Y=14,Width=735,Height=240} title {X=502,Y=14,Width=733,Height=38} grid {X=16,Y=273,Width=1706,Height=728}, minimum fields 811 DIP, action minima 355 DIP
+1738x1018/7 receipt uses uniform 70% layout zoom from display preferences
+Receipt geometry: {X=547,Y=12,Width=643,Height=211} title {X=548,Y=13,Width=641,Height=33} grid {X=14,Y=239,Width=1710,Height=764}, minimum fields 811 DIP, action minima 355 DIP
+Receipt geometry: {X=410,Y=17,Width=917,Height=301} title {X=411,Y=18,Width=915,Height=48} grid {X=20,Y=342,Width=1698,Height=655}, minimum fields 811 DIP, action minima 355 DIP
+Checking voucher forms at 1738x1018/9 (113% display scale)
+Receipt geometry: {X=396,Y=17,Width=946,Height=301} title {X=397,Y=18,Width=944,Height=48} grid {X=20,Y=342,Width=1698,Height=655}, minimum fields 836 DIP, action minima 433 DIP
+1738x1018/9 receipt uses uniform 80% layout zoom from display preferences
+Receipt geometry: {X=491,Y=14,Width=756,Height=240} title {X=492,Y=14,Width=754,Height=38} grid {X=16,Y=273,Width=1706,Height=728}, minimum fields 836 DIP, action minima 433 DIP
+1738x1018/9 receipt uses uniform 70% layout zoom from display preferences
+Receipt geometry: {X=538,Y=12,Width=662,Height=211} title {X=539,Y=13,Width=660,Height=33} grid {X=14,Y=239,Width=1710,Height=764}, minimum fields 836 DIP, action minima 433 DIP
+Receipt geometry: {X=396,Y=17,Width=946,Height=301} title {X=397,Y=18,Width=944,Height=48} grid {X=20,Y=342,Width=1698,Height=655}, minimum fields 836 DIP, action minima 433 DIP
+Checking voucher forms at 815x724/14 (113% display scale)
+Receipt geometry: {X=14,Y=17,Width=1141,Height=312} title {X=15,Y=18,Width=1138,Height=48} grid {X=20,Y=372,Width=775,Height=331}, minimum fields 1008 DIP, action minima 621 DIP
+815x724/14 receipt uses uniform 80% layout zoom from display preferences
+Receipt geometry: {X=11,Y=14,Width=913,Height=249} title {X=12,Y=14,Width=911,Height=38} grid {X=16,Y=298,Width=783,Height=409}, minimum fields 1008 DIP, action minima 621 DIP
+815x724/14 receipt uses uniform 70% layout zoom from display preferences
+Receipt geometry: {X=10,Y=12,Width=798,Height=219} title {X=10,Y=13,Width=797,Height=33} grid {X=14,Y=261,Width=787,Height=448}, minimum fields 1008 DIP, action minima 621 DIP
+Receipt geometry: {X=14,Y=17,Width=1141,Height=312} title {X=15,Y=18,Width=1138,Height=48} grid {X=20,Y=372,Width=775,Height=331}, minimum fields 1008 DIP, action minima 621 DIP
+Passed=1095 Failed=30

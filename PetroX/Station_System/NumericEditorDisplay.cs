@@ -18,24 +18,33 @@ namespace Station_System
             "salar(y|ies)|commission|agent_comm|c_bay_sell|percent|ajoor|discount|(?:previous|current|last)read|راتب|الرواتب|عمولة|العمولات|نسبة|خصم|أجور|اجور",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         private readonly TextBox box;
+        private readonly DataGridView grid;
+        private readonly string caption;
         private string displayed, original, source;
         private bool presenting, editing;
 
         internal static void Attach(TextBox box, string caption = "")
         {
-            if (box is PL.PurchaseNumberBox || box.UseSystemPasswordChar || box.PasswordChar != '\0' ||
+            if (box is PL.PurchaseNumberBox || box is DataGridViewTextBoxEditingControl || box.UseSystemPasswordChar || box.PasswordChar != '\0' ||
                 (box.Multiline && (box.AcceptsReturn || Regex.IsMatch(box.Name + " " + caption,
-                    "note|description|ملاحظ|الوصف|البيان", RegexOptions.IgnoreCase))) ||
-                !(DisplayNumbers.IsQuantity(box.Name) || DisplayNumbers.IsQuantity(caption) || OtherNumber.IsMatch(box.Name + " " + caption))) return;
-            editors.GetValue(box, editor => new NumericEditorDisplay(editor));
+                    "note|description|ملاحظ|الوصف|البيان", RegexOptions.IgnoreCase)))) return;
+            editors.GetValue(box, editor => new NumericEditorDisplay(editor, null, caption));
         }
 
-        private NumericEditorDisplay(TextBox editor)
+        internal static void AttachGrid(TextBox box, DataGridView grid)
+        {
+            editors.GetValue(box, editor => new NumericEditorDisplay(editor, grid));
+        }
+
+        private NumericEditorDisplay(TextBox editor, DataGridView owner = null, string label = "")
         {
             box = editor;
+            grid = owner;
+            caption = box.Name + " " + label;
             box.TextChanged += (s,e) => { if (editing && !presenting) { source = original = displayed = null; } };
             box.Leave += (s,e) =>
             {
+                if (grid != null) return;
                 if (source == null && Handle != IntPtr.Zero)
                 {
                     string typed = NativeText();
@@ -79,7 +88,17 @@ namespace Station_System
         private bool Present(string text)
         {
             source = original = displayed = null;
+            if (grid != null)
+            {
+                var column = grid.CurrentCell?.OwningColumn;
+                if (column == null) return false;
+                displayed = DisplayNumbers.EditorText(text, column.HeaderText + " " + column.DataPropertyName + " " + column.Name);
+                if (displayed == null) return false;
+                source = original = text;
+                return PresentNative();
+            }
             bool projected = DisplayNumbers.IsProjectedDecimal(text);
+            if (!DisplayNumbers.IsQuantity(caption) && !OtherNumber.IsMatch(caption) && DisplayNumbers.EditorText(text, caption) == null) return false;
             var culture = projected ? CultureInfo.InvariantCulture : CultureInfo.CurrentCulture;
             if (!decimal.TryParse(text, NumberStyles.Number | NumberStyles.AllowExponent, culture, out var value)) return false;
             displayed = DisplayNumbers.Format(value, false);
@@ -88,6 +107,11 @@ namespace Station_System
             original = projected
                 ? text.TrimEnd('0').TrimEnd('.').Replace(".", CultureInfo.CurrentCulture.NumberFormat.NumberDecimalSeparator)
                 : value.ToString("0.############################", CultureInfo.CurrentCulture);
+            return PresentNative();
+        }
+
+        private bool PresentNative()
+        {
             IntPtr buffer = Marshal.StringToHGlobalUni(displayed);
             bool previous = presenting;
             presenting = true;

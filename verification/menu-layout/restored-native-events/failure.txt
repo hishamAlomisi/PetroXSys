@@ -1,0 +1,8 @@
+System.Reflection.TargetInvocationException: تم طرح استثناء بواسطة هدف استدعاء. ---> System.NullReferenceException: لم يتم تعيين مرجع كائن لمثيل كائن.
+   عند DisplayRegression.RegisteredForm(Type type)
+   --- نهاية تتبع بنية تخزين عناصر الاستثناء الداخلي ---
+   عند System.RuntimeMethodHandle.InvokeMethod(Object target, Object[] arguments, Signature sig, Boolean constructor)
+   عند System.Reflection.RuntimeMethodInfo.UnsafeInvokeInternal(Object obj, Object[] parameters, Object[] arguments)
+   عند System.Reflection.RuntimeMethodInfo.Invoke(Object obj, BindingFlags invokeAttr, Binder binder, Object[] parameters, CultureInfo culture)
+   عند CompositeEventRegression.Registry(String selectedName, Boolean originalEventsOnly)
+   عند CompositeEventRegression.Main(String[] args)

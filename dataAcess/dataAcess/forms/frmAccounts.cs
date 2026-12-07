@@ -139,7 +139,7 @@ namespace dataAcess.forms
 			cmbReferences.DataSource = dataTable2;
 			cmbReferences.DisplayMember = "theText";
 			cmbReferences.ValueMember = "theValue";
-			cmbBranch.DataSource = Requests.getData("select * from tblBranches");
+			cmbBranch.DataSource = ReferenceData.Read(ReferenceKind.Branches, "select * from tblBranches");
 			cmbBranch.DisplayMember = "branchName";
 			cmbBranch.ValueMember = "id";
 			parentAccount = "";
@@ -263,7 +263,7 @@ namespace dataAcess.forms
 		{
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			refereshParentsAccount();
-			dtGridData = initialClass.dtAccountsView;
+			dtGridData = initialClass.AccountDirectory();
 			dgv.DataSource = dtGridData;
 			if (dgv.Columns.Count > 1)
 			{
@@ -290,7 +290,7 @@ namespace dataAcess.forms
 			ButtonX buttonX = btnDelete;
 			bool enabled = (btnEdit.Enabled = false);
 			buttonX.Enabled = enabled;
-			txtAccountName.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(txtAccountName);
 		}
 
 		private void dgvSelection()
@@ -336,7 +336,7 @@ namespace dataAcess.forms
 				parentAccount = cmbParentAccount.Text;
 				if (Requests.insertDataModel(model, "accountName"))
 				{
-					initialClass.initalData();
+					initialClass.RefreshAccounts();
 					referesh();
 				}
 			}
@@ -349,7 +349,7 @@ namespace dataAcess.forms
 				parentAccount = cmbParentAccount.Text;
 				if (Requests.editAllDataModel(model, new string[1] { "id" }, new string[1] { accountID }, "accountName"))
 				{
-					initialClass.initalData();
+					initialClass.RefreshAccounts();
 					referesh();
 				}
 			}
@@ -371,7 +371,7 @@ namespace dataAcess.forms
 			}
 			else if (Requests.deleteWithParam(accountModel.tableName, new string[1] { "id" }, new string[1] { accountID }))
 			{
-				initialClass.initalData();
+				initialClass.RefreshAccounts();
 				referesh();
 			}
 		}
@@ -379,7 +379,7 @@ namespace dataAcess.forms
 		private void btnRefersh_Click(object sender, EventArgs e)
 		{
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
-			initialClass.initalData();
+			initialClass.RefreshAccounts();
 			parentAccount = "";
 			referesh();
 			for (int i = 0; i < dgv.Columns.Count; i++)
@@ -433,7 +433,7 @@ namespace dataAcess.forms
 
 		private void cmbParentAccount_SelectedIndexChanged(object sender, EventArgs e)
 		{
-			if (cmbParentAccount.Focused)
+			if (dataAcess.Presentation.NativeInputState.Focused(cmbParentAccount))
 			{
 				getAccountNumber();
 			}

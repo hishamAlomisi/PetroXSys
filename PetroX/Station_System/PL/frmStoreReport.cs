@@ -104,7 +104,7 @@ namespace Station_System.PL
 			cmbSaleRptType.DisplayMember = "theText";
 			cmbSaleRptType.ValueMember = "theValue";
 			DataTable dataTable = new DataTable();
-			dataTable = Requests.getData("select * from tblAccounts where fatherNumber='1237' and accounttype='فرعي'");
+			dataTable = ReferenceData.Accounts("fatherNumber='1237' and accounttype='فرعي'");
 			DataRow dataRow = dataTable.NewRow();
 			dataRow[0] = "0";
 			dataRow["accountName"] = "<كافة المخازن>";
@@ -113,7 +113,7 @@ namespace Station_System.PL
 			cmbStorageAccount.DisplayMember = "accountName";
 			cmbStorageAccount.ValueMember = "id";
 			DataTable dataTable2 = new DataTable();
-			dataTable2 = Requests.getData("select * from tblMaterials");
+			dataTable2 = ReferenceData.Read(ReferenceKind.Materials, "select * from tblMaterials");
 			DataRow dataRow2 = dataTable2.NewRow();
 			dataRow2[0] = "0";
 			dataRow2[1] = "<كافة المواد>";
@@ -221,7 +221,7 @@ namespace Station_System.PL
 			if (cmbSaleRptType.SelectedIndex < 0)
 			{
 				msg.warningMsg("يجب تحديد نوع التقرير");
-				cmbSaleRptType.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmbSaleRptType);
 				return;
 			}
 			where = getWhere();

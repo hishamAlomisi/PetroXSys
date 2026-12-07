@@ -36,11 +36,27 @@ namespace dataAcess.Presentation
         {
             if (row == null || row.IsNewRow || row.DataGridView == null ||
                 row.DataBoundItem is DataRowView bound && GridSummaryRows.Contains(bound.Row)) return null;
-            long.TryParse(Convert.ToString(Cell(row, "EntryID", "parentID"), CultureInfo.InvariantCulture), out long entry);
-            long.TryParse(Convert.ToString(Cell(row, "رقمها", "رقمه", "DocID"), CultureInfo.InvariantCulture), out long number);
-            string type = Convert.ToString(Cell(row, "العملية", "المستند", "DocType")).Trim();
+            return ReadDocument(names => Cell(row, names));
+        }
+
+        public static StatementDocument FromDataRow(DataRow row)
+        {
+            if (row == null || GridSummaryRows.Contains(row)) return null;
+            return ReadDocument(names =>
+            {
+                foreach (string name in names)
+                    if (row.Table.Columns.Contains(name)) return row[name];
+                return null;
+            });
+        }
+
+        private static StatementDocument ReadDocument(Func<string[], object> cell)
+        {
+            long.TryParse(Convert.ToString(cell(new[] { "EntryID", "parentID" }), CultureInfo.InvariantCulture), out long entry);
+            long.TryParse(Convert.ToString(cell(new[] { "رقمها", "رقمه", "DocID" }), CultureInfo.InvariantCulture), out long number);
+            string type = Convert.ToString(cell(new[] { "العملية", "المستند", "DocType" })).Trim();
             if (entry <= 0 && number <= 0 || string.IsNullOrWhiteSpace(type)) return null;
-            object rawDate = Cell(row, "التاريخ", "TheDate");
+            object rawDate = cell(new[] { "التاريخ", "TheDate" });
             DateTime? date = rawDate is DateTime value ? value : (DateTime?)null;
             if (!date.HasValue && DateTime.TryParseExact(Convert.ToString(rawDate),
                 new[] { "d/M/yyyy", "yyyy/M/d", "yyyy-MM-dd", "d/M/yyyy HH:mm:ss" },
@@ -73,7 +89,7 @@ namespace dataAcess.Presentation
                     if (cell == null) return false;
                     grid.CurrentCell = cell;
                     row.Selected = true;
-                    grid.FirstDisplayedScrollingRowIndex = row.Index;
+                    if (grid.Visible) grid.FirstDisplayedScrollingRowIndex = row.Index;
                     return true;
                 }
             return false;

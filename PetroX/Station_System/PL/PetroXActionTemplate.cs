@@ -59,7 +59,7 @@ namespace Station_System.PL
         }
 
         internal static int IconSize(Control button)
-        { return Math.Max(1, (int)Math.Round((button.Font.SizeInPoints + 10f) * PetroXDpi.ScaleFactor)); }
+        { return Math.Max(1, (int)Math.Round(button.Font.SizeInPoints * PetroXDpi.ScaleFactor + 10f * PetroXDisplay.DesignScaleFactor(button))); }
 
         internal Bitmap ImageAt(int size)
         {
@@ -123,7 +123,7 @@ namespace Station_System.PL
                 if (button.Enabled) g.DrawImageUnscaled(icon,x,y);
                 else ControlPaint.DrawImageDisabled(g,icon,x,y,face);
                 TextRenderer.DrawText(g, button.Text, button.Font, new Rectangle(x+size+gap,area.Top,textWidth,area.Height), button.Enabled ? ink : SystemColors.GrayText, flags);
-                if (button.Focused && bounds.Width > 8 && bounds.Height > 8)
+                if (dataAcess.Presentation.NativeInputState.Focused(button) && bounds.Width > 8 && bounds.Height > 8)
                     ControlPaint.DrawFocusRectangle(g,Rectangle.Inflate(bounds,-3,-3), ink,face);
             }
             finally { g.Restore(state); }

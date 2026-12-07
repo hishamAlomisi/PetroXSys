@@ -1,0 +1,9 @@
+System.NullReferenceException: لم يتم تعيين مرجع كائن لمثيل كائن.
+   عند Station_System.PL.frm_MoniesCenterMenu.DisposeReportResources()
+   عند Station_System.PL.frm_MoniesCenterMenu.Dispose(Boolean disposing)
+   عند System.ComponentModel.Component.Dispose()
+   عند System.Windows.Forms.Control.Dispose(Boolean disposing)
+   عند System.Windows.Forms.Form.Dispose(Boolean disposing)
+   عند System.ComponentModel.Component.Dispose()
+   عند MenuLayoutRegression.WpfMenuScreenLayouts(Assembly data, String output)
+   عند MenuLayoutRegression.Main(String[] args)

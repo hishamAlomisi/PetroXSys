@@ -15,18 +15,18 @@ namespace Station_System
 {
     internal static class RecordNativeStyle
     {
-        private static readonly Color ink=Color.FromArgb(17,40,79), edit=Color.FromArgb(248,250,254),caption=Color.FromArgb(205,225,250);
+        private static readonly Color ink=Color.FromArgb(17,40,79), labelInk=Color.FromArgb(19,61,112), edit=Color.FromArgb(248,250,254),caption=Color.FromArgb(205,225,250);
         private static readonly ConditionalWeakTable<DisplayPreferences,DisplayPreferences> palettes=new ConditionalWeakTable<DisplayPreferences,DisplayPreferences>();
         private static readonly ConditionalWeakTable<DataGridView,GridPresentation> grids=new ConditionalWeakTable<DataGridView,GridPresentation>();
         private static readonly ConditionalWeakTable<Control,object> focusColors=new ConditionalWeakTable<Control,object>();
         private static readonly ConditionalWeakTable<TextBoxBase,object> numbers=new ConditionalWeakTable<TextBoxBase,object>();
         internal static DisplayPreferences Palette(DisplayPreferences p) => palettes.GetValue(p,source=>{
-            var t=source.Clone();t.Label.BackArgb=caption.ToArgb();t.Label.ForeArgb=ink.ToArgb();t.FieldBorderArgb=Color.FromArgb(158,184,225).ToArgb();
+            var t=source.Clone();t.Label.BackArgb=caption.ToArgb();t.Label.ForeArgb=labelInk.ToArgb();t.FieldBorderArgb=Color.FromArgb(158,184,225).ToArgb();
             foreach(var s in new[]{t.TextBox,t.ComboBox,t.DateTime}) {s.BackArgb=edit.ToArgb();s.ForeArgb=ink.ToArgb();s.PaddingLeft=s.PaddingRight=3;s.PaddingTop=s.PaddingBottom=0;}
             return t;
         });
 
-        internal static void Apply(Control c,DisplayPreferences p,Form owner,bool settings)
+        internal static void Apply(Control c,DisplayPreferences p,Form owner,bool settings,bool standardVoucher)
         {
             if(c.IsDisposed || c is System.Windows.Forms.Integration.ElementHost || Equals(c.Tag,"PetroX.DisplayPreview") ||
                 c.Name=="displayPreview" || c.Name=="recordLayoutSources")return;
@@ -34,7 +34,7 @@ namespace Station_System
             RecordTabStyle.Apply(c);
             if(c is PetroXLabeledField f)
             {
-                f.ApplyPreferences(Palette(p));f.LabelOnRight=true;
+                f.ApplyPreferences(Palette(p));f.UseStandardAppearance();f.LabelOnRight=true;
                 foreach(var editor in f.Inputs) AlignEditor(editor,f.Caption,p);
                 if (f.LabelControl is ButtonX action) PetroXCompactButtonWindow.Apply(action);
                 return;
@@ -43,12 +43,12 @@ namespace Station_System
             if(RecordFormLayout.IsAction(c))
             {
                 if(settings && (c.Tag is int || c is Button b && b.Image!=null || c.Width<40 || string.IsNullOrWhiteSpace(c.Text)))return;
-                PetroXDisplay.SetControlFont(c,PetroXDisplay.StyleFont(p.Button));
-                c.Padding=p.Button.GetPadding(PetroXDpi.ScaleFactor);
+                PetroXDisplay.SetControlFont(c,PetroXDisplay.StyleFont(p.Button,FontStyle.Regular,c));
+                c.Padding=p.Button.GetPadding(PetroXDisplay.DesignScaleFactor(owner));
                 if(settings && c.Parent?.Name == "displayActions")
                 {
                     int dpi = c.DeviceDpi;
-                    c.Margin = Padding.Add(p.Button.GetMargin(PetroXDpi.ScaleFactor),new Padding(Math.Max(2, 3 * dpi / 96)));
+                    c.Margin = Padding.Add(p.Button.GetMargin(PetroXDisplay.DesignScaleFactor(owner)),new Padding(Math.Max(2, 3 * dpi / 96)));
                     c.Size = new Size(TextRenderer.MeasureText(c.Text, c.Font).Width + c.Padding.Horizontal + 40 * dpi / 96,
                         Math.Max(42 * dpi / 96, c.Font.Height + c.Padding.Vertical + 10 * dpi / 96));
                 }
@@ -59,27 +59,27 @@ namespace Station_System
             if(c is TextBoxBase || c is ComboBox || c is UpDownBase || c is DateTimePicker)
             {
                 var s=c is ComboBox?p.ComboBox:c is DateTimePicker?p.DateTime:p.TextBox;
-                PetroXDisplay.SetControlFont(c,PetroXDisplay.StyleFont(s));
+                PetroXDisplay.SetControlFont(c,PetroXDisplay.StyleFont(s,FontStyle.Regular,c));
                 c.BackColor=edit;c.ForeColor=ink;
                 AlignEditor(c,"",p);return;
             }
             if(c is TreeView tree)
             {
                 tree.BorderStyle=BorderStyle.FixedSingle;tree.BackColor=edit;tree.ForeColor=ink;
-                PetroXDisplay.SetControlFont(tree,PetroXDisplay.StyleFont(p.TextBox));return;
+                PetroXDisplay.SetControlFont(tree,PetroXDisplay.StyleFont(p.TextBox,FontStyle.Regular,tree));return;
             }
             if(c is Label || c is LabelX || c is CheckBox || c is RadioButton)
             {
                 var style = p.Label;
-                if (c is CheckBox && c.Name == "chkUser" && RecordFormLayout.IsReceiptVoucher(owner))
+                if (c is CheckBox && c.Name == "chkUser" && standardVoucher)
                 {
                     style = style.Clone();
                     style.FontStyle = FontStyle.Regular;
                 }
-                PetroXDisplay.SetControlFont(c,PetroXDisplay.StyleFont(style));c.ForeColor=ink;
+                PetroXDisplay.SetControlFont(c,PetroXDisplay.StyleFont(style,FontStyle.Regular,c));c.ForeColor=ink;
             }
             if(c is SplitContainer || c is Panel || c is GroupBox || c is TabPage)c.BackColor=RecordFormLayout.Paper;
-            foreach(Control child in c.Controls.Cast<Control>().ToArray())Apply(child,p,owner,settings);
+            foreach(Control child in c.Controls.Cast<Control>().ToArray())Apply(child,p,owner,settings,standardVoucher);
         }
 
         private static void AlignEditor(Control c,string label,DisplayPreferences preferences)
@@ -115,7 +115,7 @@ namespace Station_System
                     box.TextChanged+=(s,e)=>{
                         if(fixing)return;
                         string typed=NumberBox.Normalize(box.Text);
-                        if(!box.Focused || NumberBox.CanEdit(typed.StartsWith("-") || typed.StartsWith("+") ? typed.Substring(1) : typed)){previous=box.Text;return;}
+                        if(!NativeInputState.Focused(box) || NumberBox.CanEdit(typed.StartsWith("-") || typed.StartsWith("+") ? typed.Substring(1) : typed)){previous=box.Text;return;}
                         int pos=box.SelectionStart;
                         fixing=true;try{box.Text=previous;box.SelectionStart=Math.Min(box.TextLength,pos);}finally{fixing=false;}
                     };return new object();
@@ -132,16 +132,17 @@ namespace Station_System
         private sealed class GridPresentation
         {
             private readonly DataGridView grid;
-            private readonly bool report,statement,receiptVoucher;
+            private readonly Form owner;
+            private readonly bool report,statement;
             private readonly int originalRowHeight;
+            private int appliedRowHeight;
             private readonly Dictionary<DataGridViewColumn,int> minimumWidths = new Dictionary<DataGridViewColumn,int>();
             private readonly PL.PurchaseRecordColumnWidths purchaseWidths;
             private readonly NativeGridCommands commands;
             private bool pending,styling;
             internal GridPresentation(DataGridView g,Form owner)
             {
-                grid=g;report=RecordFormLayout.IsReport(owner) || g.ReadOnly || g.EditMode==DataGridViewEditMode.EditProgrammatically;statement=owner is dataAcess.forms.frmAccountsReports || owner is PL.frm_AccountingReport;
-                receiptVoucher = RecordFormLayout.IsReceiptVoucher(owner);
+                grid=g;this.owner=owner;report=RecordFormLayout.IsReport(owner) || g.ReadOnly || g.EditMode==DataGridViewEditMode.EditProgrammatically;statement=owner is dataAcess.forms.frmAccountsReports || owner is PL.frm_AccountingReport;
                 originalRowHeight=grid.RowTemplate.Height;
                 if (!(owner is PL.stationSystem.frmAddAjoor && grid.Name == "dataGridView1"))
                     commands=NativeGridCommands.Attach(g,owner);
@@ -166,6 +167,16 @@ namespace Station_System
                     grid.ColumnWidthChanged += (s,e) => { if (!styling) purchaseWidths.Remember(e.Column); };
                 }
                 grid.CellPainting+=Paint;
+                grid.CellFormatting+=(sender,args)=>
+                {
+                    if(args.RowIndex<0 || args.ColumnIndex<0)return;
+                    PetroXDisplay.SetGridFont(args.CellStyle, grid.DefaultCellStyle.Font);
+                    args.CellStyle.Padding = grid.DefaultCellStyle.Padding;
+                    var column=grid.Columns[args.ColumnIndex];
+                    if(!(grid.ReadOnly || column.ReadOnly) || !(column.CellTemplate is DataGridViewTextBoxCell))return;
+                    string display=DisplayNumbers.CellText(args.Value,column.HeaderText);
+                    if(display!=null){args.Value=display;args.FormattingApplied=true;}
+                };
                 grid.Paint+=(s,e)=>RecordLedger.PaintEmptyRows(grid,e.Graphics,e.ClipRectangle,grid.ClientRectangle);
             }
             private void Queue()
@@ -186,17 +197,21 @@ namespace Station_System
                     grid.ColumnHeadersBorderStyle=DataGridViewHeaderBorderStyle.Single;
                     grid.RowHeadersBorderStyle=DataGridViewHeaderBorderStyle.Single;
                     var header=grid.ColumnHeadersDefaultCellStyle;header.BackColor=dataAcess.Presentation.RecordGridHeader.Fill;header.ForeColor=dataAcess.Presentation.RecordGridHeader.Ink;
-                    header.Font=PetroXDisplay.StyleFont(p.GridHeader,FontStyle.Bold);header.Padding=p.GridHeader.GetPadding(PetroXDpi.ScaleFactor);
+                    header.Font=PetroXDisplay.StyleFont(p.GridHeader,FontStyle.Bold,grid);header.Padding=p.GridHeader.GetPadding(PetroXDisplay.DesignScaleFactor(owner));
                     var cell=grid.DefaultCellStyle;cell.ForeColor=Color.FromArgb(31,56,89);cell.BackColor=edit;cell.SelectionBackColor=Color.FromArgb(205,222,247);cell.SelectionForeColor=Color.FromArgb(8,47,93);
-                    cell.Font=PetroXDisplay.StyleFont(p.GridCell);cell.Padding=p.GridCell.GetPadding(PetroXDpi.ScaleFactor);
+                    PetroXDisplay.SetGridFont(cell,PetroXDisplay.StyleFont(p.GridCell,FontStyle.Regular,grid));cell.Padding=p.GridCell.GetPadding(PetroXDisplay.DesignScaleFactor(owner));
                     grid.RowsDefaultCellStyle.BackColor=edit;
                     grid.AlternatingRowsDefaultCellStyle.BackColor=Color.FromArgb(237,242,253);
-                    int rowHeight=receiptVoucher ? RecordFormLayout.VoucherPixels(RecordDisplay.RowHeight(p.GridCell)) :
-                        Math.Max(27*grid.DeviceDpi/96,cell.Font.Height+cell.Padding.Vertical+4);
-                    grid.RowTemplate.MinimumHeight=rowHeight;grid.RowTemplate.Height=Math.Max(originalRowHeight,rowHeight);
+                    float scale=PetroXDisplay.DesignScaleFactor(owner);
+                    int rowHeight=(int)Math.Ceiling(RecordDisplay.RowHeight(p.GridCell)*scale);
+                    int previousRowHeight=appliedRowHeight>0?appliedRowHeight:originalRowHeight;
+                    grid.RowTemplate.MinimumHeight=rowHeight;grid.RowTemplate.Height=rowHeight;
+                    if(previousRowHeight!=rowHeight && grid.AutoSizeRowsMode==DataGridViewAutoSizeRowsMode.None)
+                        foreach(DataGridViewRow row in grid.Rows)
+                            if(!row.IsNewRow && (row.Height==originalRowHeight || row.Height==previousRowHeight))row.Height=rowHeight;
+                    appliedRowHeight=rowHeight;
                     if(grid.ColumnHeadersHeightSizeMode!=DataGridViewColumnHeadersHeightSizeMode.AutoSize)
-                        grid.ColumnHeadersHeight=receiptVoucher ? RecordFormLayout.VoucherPixels(RecordDisplay.ColumnHeaderHeight(p.GridHeader)) :
-                            Math.Max(32*grid.DeviceDpi/96,header.Font.Height+header.Padding.Vertical+8);
+                        grid.ColumnHeadersHeight=(int)Math.Ceiling(RecordDisplay.ColumnHeaderHeight(p.GridHeader)*scale);
                     var visible=grid.Columns.Cast<DataGridViewColumn>().Where(c=>c.Visible).ToList();
                     if (purchaseWidths != null && purchaseWidths.HasBaseline(visible))
                     {
@@ -261,10 +276,13 @@ namespace Station_System
                 string display=narrative?Convert.ToString(e.FormattedValue):DisplayNumbers.CellText(e.Value,col.HeaderText);
                 if(display==null || !narrative && display==Convert.ToString(e.FormattedValue))return;
                 e.Paint(e.ClipBounds,e.PaintParts & ~DataGridViewPaintParts.ContentForeground);
-                Rectangle area=Rectangle.Inflate(e.CellBounds,-4,-1);
+                var padding = e.CellStyle.Padding;
+                Rectangle area = new Rectangle(e.CellBounds.Left + padding.Left, e.CellBounds.Top + padding.Top,
+                    Math.Max(0, e.CellBounds.Width - padding.Horizontal), Math.Max(0, e.CellBounds.Height - padding.Vertical));
                 bool selected=(e.State&DataGridViewElementStates.Selected)!=0;
                 var flags=TextFormatFlags.NoPrefix|TextFormatFlags.PreserveGraphicsClipping;
-                flags|=narrative?TextFormatFlags.Right|TextFormatFlags.RightToLeft:TextFormatFlags.HorizontalCenter;
+                var alignment=e.CellStyle.Alignment;
+                flags|=narrative || alignment==DataGridViewContentAlignment.MiddleRight || alignment==DataGridViewContentAlignment.TopRight || alignment==DataGridViewContentAlignment.BottomRight ? TextFormatFlags.Right|TextFormatFlags.RightToLeft : alignment==DataGridViewContentAlignment.MiddleLeft || alignment==DataGridViewContentAlignment.TopLeft || alignment==DataGridViewContentAlignment.BottomLeft ? TextFormatFlags.Left : TextFormatFlags.HorizontalCenter;
                 flags|=e.CellStyle.WrapMode==DataGridViewTriState.True?TextFormatFlags.WordBreak:TextFormatFlags.SingleLine|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis;
                 TextRenderer.DrawText(e.Graphics,display,e.CellStyle.Font,area,selected?e.CellStyle.SelectionForeColor:e.CellStyle.ForeColor,flags);
                 e.Handled=true;

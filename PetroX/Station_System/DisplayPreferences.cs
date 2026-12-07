@@ -56,6 +56,7 @@ namespace Station_System
         public int FieldBorderArgb { get; set; }
         public bool ButtonColorsConfigured { get; set; }
         public bool ButtonFillAvailableSpace { get; set; } = true;
+        public int ScreenDesignPercent { get; set; } = 80;
         public FieldLabelAlignment FieldLabelAlignment { get; set; }
         public DisplayStyle Title { get; set; }
         public DisplayStyle Label { get; set; }
@@ -86,32 +87,14 @@ namespace Station_System
 
         public static DisplayPreferences CreateDefaults()
         {
-            var defaults = new DisplayPreferences
-            {
-                ScreenBackArgb = -986896,
-                GridBackArgb = -1,
-                FieldBorderArgb = -6115398,
-                Title = Make("Segoe UI", 13.5f, FontStyle.Bold, Color.Black, Color.FromArgb(16777215)),
-                Label = Make("Segoe UI", 9.75f, FontStyle.Bold, Color.FromArgb(-16364466), Color.FromArgb(-723713)),
-                TextBox = Make("Segoe UI", 9.75f, FontStyle.Regular, SystemColors.WindowText, SystemColors.Window),
-                ComboBox = Make("Segoe UI", 9.75f, FontStyle.Regular, SystemColors.WindowText, SystemColors.Window),
-                GridHeader = Make("Segoe UI", 9.75f, FontStyle.Bold, SystemColors.WindowText, SystemColors.Control),
-                GridCell = Make("Segoe UI", 9.75f, FontStyle.Regular, SystemColors.ControlText, SystemColors.Window, horizontalPadding: 5),
-                DateTime = Make("Segoe UI", 10.5f, FontStyle.Regular, SystemColors.WindowText, SystemColors.Window),
-                MainMenu = Make("Tajawal", 10.5f, FontStyle.Bold, Color.White, PetroXBrand.Navy),
-                Button = Make("Segoe UI", 9.75f, FontStyle.Regular, Color.Black, Color.FromArgb(-986896))
-            };
-            defaults.Button.MarginLeft = defaults.Button.MarginRight = 2;
-            return defaults;
+            return DisplaySettingsRepository.Deserialize(dataAcess.Presentation.PresentationDefaults.DisplaySettingsJson);
         }
-
-        private static DisplayStyle Make(string family, float size, FontStyle style, Color fore, Color back, int rowMargin = 0, int horizontalPadding = 0, int verticalPadding = 0)
-        { return new DisplayStyle { FontFamily = family, FontSize = size, FontStyle = style, ForeArgb = fore.ToArgb(), BackArgb = back.ToArgb(), MarginLeft = rowMargin, MarginTop = rowMargin, MarginRight = rowMargin, MarginBottom = rowMargin, PaddingLeft = horizontalPadding, PaddingRight = horizontalPadding, PaddingTop = verticalPadding, PaddingBottom = verticalPadding }; }
 
         public DisplayPreferences Clone()
         {
             return new DisplayPreferences { ScreenBackArgb = ScreenBackArgb, GridBackArgb = GridBackArgb,
                 FieldBorderArgb = FieldBorderArgb, ButtonColorsConfigured = ButtonColorsConfigured, ButtonFillAvailableSpace = ButtonFillAvailableSpace, FieldLabelAlignment = FieldLabelAlignment,
+                ScreenDesignPercent = ScreenDesignPercent,
                 Title = Title.Clone(), Label = Label.Clone(),
                 TextBox = TextBox.Clone(), ComboBox = ComboBox.Clone(), GridHeader = GridHeader.Clone(),
                 GridCell = GridCell.Clone(), DateTime = DateTime.Clone(), MainMenu = MainMenu.Clone(), Button = Button.Clone() };
@@ -123,6 +106,8 @@ namespace Station_System
 
         private void ValidateCore(bool requireAvailableFonts)
         {
+            if (ScreenDesignPercent < 1 || ScreenDesignPercent > 100)
+                throw new ArgumentException("نسبة ضغط تصميم الشاشات يجب أن تكون من 1 إلى 100 بالمئة.");
             if (!Enum.IsDefined(typeof(FieldLabelAlignment), FieldLabelAlignment))
                 throw new ArgumentException("اختر محاذاة صحيحة لتسميات الحقول.");
             if (Color.FromArgb(ScreenBackArgb).A != 255)
@@ -142,9 +127,10 @@ namespace Station_System
                 if (Color.FromArgb(style.ForeArgb).A != 255 || (alpha != 255 && !(transparentAllowed && alpha == 0)))
                     throw new ArgumentException("اختر لوناً غير شفاف؛ يسمح بالخلفية الشفافة للعناوين وتسميات الحقول فقط.");
                 style.ValidateSpacing();
-                using (Font font = style.CreateFont())
+                if (requireAvailableFonts)
                 {
-                    if (requireAvailableFonts && !string.Equals(font.FontFamily.Name, style.FontFamily, StringComparison.OrdinalIgnoreCase))
+                    using Font font = style.CreateFont();
+                    if (!string.Equals(font.FontFamily.Name, style.FontFamily, StringComparison.OrdinalIgnoreCase))
                         throw new ArgumentException("الخط المحدد غير متوفر: " + style.FontFamily);
                 }
             }

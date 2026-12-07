@@ -105,7 +105,7 @@ namespace Station_System.PL
             txtPhone = new TextBox { Name = "txtPhone", AccessibleName = "رقم الهاتف", Dock = DockStyle.Fill, RightToLeft = RightToLeft.No, MaxLength = 40, Margin = new Padding(4, 7, 4, 6) };
             var btnAddPhone = new Button { Name = "btnAddPhone", Text = "+", AccessibleName = "إضافة رقم الهاتف إلى القائمة", Dock = DockStyle.Fill, Margin = new Padding(2, 4, 2, 3), Font = PetroXTypography.Create(18f, FontStyle.Bold), FlatStyle = FlatStyle.Flat, BackColor = Color.White, ForeColor = Color.FromArgb(0, 127, 196), Cursor = Cursors.Hand };
             btnAddPhone.FlatAppearance.BorderColor = Color.FromArgb(124, 185, 224);
-            btnAddPhone.Click += delegate { RunAction(delegate { AddPhoneToDraft(txtPhone.Text); txtPhone.Clear(); txtPhone.Focus(); }, null); };
+            btnAddPhone.Click += delegate { RunAction(delegate { AddPhoneToDraft(txtPhone.Text); txtPhone.Clear(); dataAcess.Presentation.NativeInputState.Focus(txtPhone); }, null); };
             txtPhone.KeyDown += delegate(object sender, KeyEventArgs e) { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; btnAddPhone.PerformClick(); } };
             phoneEntry.Controls.Add(txtPhone, 0, 0);
             phoneEntry.Controls.Add(btnAddPhone, 1, 0);

@@ -27,6 +27,7 @@ namespace Station_System
             internal Size ReferenceMinimum;
             internal Size ReferenceCanvas;
             internal float FontScale = 1f;
+            internal float AppliedScaleFactor = 1f;
             internal readonly List<Geometry> Baselines = new List<Geometry>();
             internal bool Updating;
             internal bool Metrics;
@@ -155,7 +156,7 @@ namespace Station_System
         private static bool IsDashboard(Control control)
         {
             for (Control parent = control; parent != null; parent = parent.Parent)
-                if (parent is dataAcess.Presentation.IRecordPageHost || parent is PL.frmDailySalesPayment || parent is frm_dashboard || parent.GetType().Name.StartsWith("Dashboard", StringComparison.Ordinal) ||
+                if (parent is dataAcess.Presentation.IRecordPageHost || parent is frm_dashboard || parent.GetType().Name.StartsWith("Dashboard", StringComparison.Ordinal) ||
                     parent.GetType().Name == "frm_login" || parent.GetType().Name == "frmSplash" ||
                     (parent.GetType().FullName ?? "").StartsWith("Microsoft.Reporting.WinForms.", StringComparison.Ordinal)) return true;
             return false;
@@ -164,10 +165,33 @@ namespace Station_System
         internal static void Apply(Control root)
         {
             Form form = root as Form;
-            if (form == null || form.IsDisposed || PetroXBrand.IsDesignMode(form) || IsDashboard(form) || RecordFormLayout.IsInstalled(form) || form is PL.frm_DisplaySettings) return;
+            if (form == null || form.IsDisposed || PetroXBrand.IsDesignMode(form) || IsDashboard(form) && !(form is PL.frmDailySalesPayment) || RecordFormLayout.IsInstalled(form) || form is PL.frm_DisplaySettings) return;
             FormState existing;
-            if (Forms.TryGetValue(form, out existing)) return;
+            if (Forms.TryGetValue(form, out existing))
+            {
+                float updatedScale = PetroXDisplay.DesignScaleFactor(form);
+                if (Math.Abs(existing.AppliedScaleFactor - updatedScale) >= .001f && existing.AppliedScaleFactor > 0f)
+                {
+                    form.SuspendLayout();
+                    try
+                    {
+                        float ratio = updatedScale / existing.AppliedScaleFactor;
+                        form.Scale(new SizeF(ratio, ratio));
+                        existing.AppliedScaleFactor = updatedScale;
+                        if (existing.Content != null)
+                        {
+                            existing.Baselines.Clear();
+                            CaptureGeometry(existing.Content, existing);
+                            existing.ReferenceCanvas = existing.Content.Size;
+                        }
+                    }
+                    finally { form.ResumeLayout(true); }
+                    ResizeViewport(form, existing);
+                }
+                return;
+            }
             FormState state = new FormState();
+            state.AppliedScaleFactor = PetroXDisplay.DesignScaleFactor(form);
             Forms.Add(form, state);
             bool nativeDpi = form.AutoScaleMode == AutoScaleMode.Dpi;
             Size design;
@@ -179,8 +203,10 @@ namespace Station_System
                 {
                     form.AutoScaleMode = AutoScaleMode.None;
                     form.AutoScaleDimensions = new SizeF(96f, 96f);
-                    if (Math.Abs(ScaleFactor - 1f) > .001f) form.Scale(new SizeF(ScaleFactor, ScaleFactor));
+                    if (Math.Abs(state.AppliedScaleFactor - 1f) > .001f) form.Scale(new SizeF(state.AppliedScaleFactor, state.AppliedScaleFactor));
                 }
+                else if (Math.Abs(PetroXDisplay.DesignPercentFactor(form) - 1f) > .001f)
+                    form.Scale(new SizeF(PetroXDisplay.DesignPercentFactor(form), PetroXDisplay.DesignPercentFactor(form)));
                 // The shell is responsive; its legacy dialogs/tab pages keep a readable minimum canvas.
                 if (legacy && form.GetType().Name != "frm_container" && form.GetType().Name != "frm_DisplaySettings"
                     && form.GetType().Name != "frm_login" && form.GetType().Name != "frmSplash")

@@ -114,7 +114,7 @@ namespace Station_System.PL
 			cmbSaleRptType.DisplayMember = "theText";
 			cmbSaleRptType.ValueMember = "theValue";
 			DataTable dataTable = new DataTable();
-			dataTable = Requests.getData("select * from tblAccounts where fatherNumber='1237' and accounttype='فرعي'");
+			dataTable = ReferenceData.Accounts("fatherNumber='1237' and accounttype='فرعي'");
 			DataRow dataRow = dataTable.NewRow();
 			dataRow[0] = "0";
 			dataRow["accountName"] = "<كافة المخازن>";
@@ -123,7 +123,7 @@ namespace Station_System.PL
 			cmbStorageAccount.DisplayMember = "accountName";
 			cmbStorageAccount.ValueMember = "id";
 			DataTable dataTable2 = new DataTable();
-			dataTable2 = Requests.getData("select * from tblMaterials");
+			dataTable2 = ReferenceData.Read(ReferenceKind.Materials, "select * from tblMaterials");
 			DataRow dataRow2 = dataTable2.NewRow();
 			dataRow2[0] = "0";
 			dataRow2[1] = "<كافة المواد>";
@@ -132,7 +132,7 @@ namespace Station_System.PL
 			cmbMaterialSale.DisplayMember = "materialName";
 			cmbMaterialSale.ValueMember = "id";
 			DataTable dataTable3 = new DataTable();
-			dataTable3 = Requests.getData("select * from tblWorkTimes");
+			dataTable3 = ReferenceData.Read(ReferenceKind.Shifts, "select * from tblWorkTimes");
 			DataRow dataRow3 = dataTable3.NewRow();
 			dataRow3[0] = "0";
 			dataRow3[1] = "<كل الورديات>";
@@ -141,7 +141,7 @@ namespace Station_System.PL
 			cmbTime.DisplayMember = "workTime";
 			cmbTime.ValueMember = "id";
 			DataTable dataTable4 = new DataTable();
-			dataTable4 = Requests.getData("select * from tblPumps");
+			dataTable4 = ReferenceData.Read(ReferenceKind.Pumps, "select id,pumpName from tblPumps");
 			DataRow dataRow4 = dataTable4.NewRow();
 			dataRow4[0] = "0";
 			dataRow4[1] = "<كافة المضخات>";
@@ -150,7 +150,7 @@ namespace Station_System.PL
 			cmbPump.DisplayMember = "pumpName";
 			cmbPump.ValueMember = "id";
 			DataTable dataTable5 = new DataTable();
-			dataTable5 = Requests.getData("select * from tblWorkers");
+			dataTable5 = ReferenceData.Read(ReferenceKind.Workers, "select * from tblWorkers");
 			DataRow dataRow5 = dataTable5.NewRow();
 			dataRow5[0] = "0";
 			dataRow5[1] = "<كافة العمال>";
@@ -270,7 +270,7 @@ namespace Station_System.PL
 			if (cmbSaleRptType.SelectedIndex < 0)
 			{
 				msg.warningMsg("يجب تحديد نوع التقرير");
-				cmbSaleRptType.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmbSaleRptType);
 				return;
 			}
 			string text = getWhere();

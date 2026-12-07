@@ -374,17 +374,17 @@ namespace Station_System.PL
 					if (RowCurrency == 100)
 					{
 						RowCurrency = i;
-						dtCurrency = Requests.getData("select * from tblcurrencies");
+						dtCurrency = ReferenceData.Read(ReferenceKind.Currencies, "select * from tblCurrencies");
 					}
 					else if (RowCurrency2 == 100)
 					{
 						RowCurrency2 = i;
-						dtCurrency2 = Requests.getData("select * from tblcurrencies");
+						dtCurrency2 = ReferenceData.Read(ReferenceKind.Currencies, "select * from tblCurrencies");
 					}
 					else
 					{
 						RowCurrency3 = i;
-						dtCurrency3 = Requests.getData("select * from tblcurrencies");
+						dtCurrency3 = ReferenceData.Read(ReferenceKind.Currencies, "select * from tblCurrencies");
 					}
 				}
 				else if (dgvR.Columns[i].HeaderText.Contains("حساب") || dgvR.Columns[i].HeaderText.Contains("وكيل"))

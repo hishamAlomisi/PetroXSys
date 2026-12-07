@@ -215,7 +215,7 @@ namespace Station_System.PL
 			cmb_Currency.DisplayMember = "اسم العملة";
 			cmb_Currency.ValueMember = "id";
 			DataTable dataTable4 = new DataTable();
-			dataTable4 = Requests.getData("select * from tblAccounts where accountnumber like '1211%' and accountnumber<>1211");
+			dataTable4 = ReferenceData.Accounts("accountnumber like '1211%' and accountnumber<>1211");
 			dataTable.Columns.Add("id");
 			dataTable.Columns.Add("accountname");
 			dataTable.Rows.Add();
@@ -552,7 +552,7 @@ namespace Station_System.PL
 				ballon.SetBalloonCaption(textBox, "ارقام فقط !!");
 				ballon.SetBalloonText(textBox, "لايمكن اضافة حروف في هذا الحقل");
 				ballon.ShowBalloon(textBox);
-				textBox.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(textBox);
 			}
 		}
 

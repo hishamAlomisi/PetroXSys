@@ -1,7 +1,7 @@
 <UserControl x:Class="dataAcess.Presentation.RecordFilter"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:ui="clr-namespace:dataAcess.Presentation" FlowDirection="LeftToRight" VerticalAlignment="Top">
-    <UserControl.Resources><ResourceDictionary Source="RecordStyles.xaml"/></UserControl.Resources>
+    <UserControl.Resources><ui:RecordStyleResources/></UserControl.Resources>
     <StackPanel x:Name="Parts">
         <Border x:Name="ModeBorder" CornerRadius="4" Background="{StaticResource LabelFill}" Height="26" HorizontalAlignment="Left">
             <ComboBox x:Name="ModeControl" Style="{StaticResource Choice}" FontSize="12" TabIndex="12" AutomationProperties.Name="طريقة عرض السجلات"/>

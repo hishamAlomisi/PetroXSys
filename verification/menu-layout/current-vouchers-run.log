@@ -1,0 +1,11 @@
+Verifying WPF customer vouchers from E:\PetroXSys\artifacts\Release\dataAcess.dll
+Removed lifecycle callbacks frmRecivingFound keys=7 handlers=2
+Removed lifecycle callbacks frmSpending keys=7 handlers=2
+Removed lifecycle callbacks frmSimpleTies keys=7 handlers=2
+Spending refreshed records with large font reference record row/header heights
+Spending refreshed records with large font reference record header width مبلغ الدفع
+Spending refreshed records with large font reference record header width مبلغ الحساب
+Spending refreshed records with large font reference record header width التاريخ
+Journal refreshed records with large font reference record row/header heights
+Journal refreshed records with large font reference record header width التاريخ
+Passed=3922 Failed=6

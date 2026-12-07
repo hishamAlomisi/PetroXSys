@@ -18,6 +18,11 @@ namespace Station_System
         internal RecordLedger(string name, Form owner)
         {
             Name=name;
+            PaintEnhancedSelection=false;
+            EditingControlShowing+=(sender,args)=>
+            {
+                if(args.Control is DataGridViewTextBoxEditingControl editor) NumericEditorDisplay.AttachGrid(editor,this);
+            };
             BindingContext=new BindingContext();
             RightToLeft=RightToLeft.Yes;
             Dock=DockStyle.Fill;
@@ -54,7 +59,7 @@ namespace Station_System
             var previousHeader=headerFont;
             var previousRow=rowFont;
             headerFont=new Font(header.FontFamily,header.FontSize,FontStyle.Bold);
-            rowFont=new Font(cell.FontFamily,cell.FontSize);
+            rowFont=cell.CreateFont();
             ColumnHeadersDefaultCellStyle.Font=headerFont;
             DefaultCellStyle.Font=rowFont;
             previousHeader?.Dispose();
@@ -62,8 +67,12 @@ namespace Station_System
             ColumnHeadersDefaultCellStyle.Padding=header.GetPadding(scale);
             DefaultCellStyle.Padding=cell.GetPadding(scale);
             ColumnHeadersHeight=Math.Max((int)Math.Ceiling(33*scale),headerFont.Height+ColumnHeadersDefaultCellStyle.Padding.Vertical+4);
-            RowTemplate.Height=Math.Max((int)Math.Ceiling(27*scale),rowFont.Height+DefaultCellStyle.Padding.Vertical+4);
-            foreach(DataGridViewRow row in Rows) row.Height=RowTemplate.Height;
+            int rowHeight = Math.Max((int)Math.Ceiling(27*scale),rowFont.Height+DefaultCellStyle.Padding.Vertical+4);
+            if (RowTemplate.Height != rowHeight)
+            {
+                RowTemplate.Height = rowHeight;
+                foreach (DataGridViewRow row in Rows) row.Height = rowHeight;
+            }
             foreach(DataGridViewColumn column in Columns) SizeColumn(column);
             commands.Queue();
             Invalidate();
@@ -73,6 +82,14 @@ namespace Station_System
         {
             int width=TextRenderer.MeasureText(column.HeaderText,ColumnHeadersDefaultCellStyle.Font ?? Font).Width;
             column.MinimumWidth=Math.Max(62*DeviceDpi/96,width+ColumnHeadersDefaultCellStyle.Padding.Horizontal+12);
+        }
+
+        protected override void OnCellFormatting(DataGridViewCellFormattingEventArgs e)
+        {
+            base.OnCellFormatting(e);
+            if (rowFont == null) return;
+            PetroXDisplay.SetGridFont(e.CellStyle, rowFont);
+            e.CellStyle.Padding = DefaultCellStyle.Padding;
         }
 
         protected override void PaintBackground(Graphics graphics,Rectangle clip,Rectangle bounds)

@@ -3,6 +3,8 @@ using System.Data;
 using System.Data.SqlClient;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace dataAcess.forms
 {
@@ -29,21 +31,52 @@ namespace dataAcess.forms
         private static SqlConnection Open()
         {
             var db=(SqlConnection)((ICloneable)dataAccessLayer.con).Clone();
-            try { db.Open(); return db; } catch { db.Dispose(); throw; }
+            try { using (Presentation.FormOpeningTiming.Measure("Receipt SQL connect")) db.Open(); return db; } catch { db.Dispose(); throw; }
         }
 
-        public static DataTable Load(DateTime? date,bool userOnly)
+        public static DataTable Load(DateTime? date,bool userOnly,long? entryId = null)
         {
             using(var db=Open())
-            using(var cmd=new SqlCommand(Query+" WHERE r.ID<>0"+(date.HasValue?" AND e.TheDate=@date":"")+
-                (userOnly?" AND r.UserID=@user":"")+" ORDER BY r.ID DESC",db))
+            using(var cmd=RecordsCommand(db,date,userOnly,entryId))
             {
-                if(date.HasValue) cmd.Parameters.Add("@date",SqlDbType.DateTime).Value=date.Value.Date;
-                if(userOnly) cmd.Parameters.Add("@user",SqlDbType.BigInt).Value=Convert.ToInt64(clsSettings.userID);
                 var table=new DataTable();
-                using(var reader=cmd.ExecuteReader()) table.Load(reader);
+                SqlDataReader reader;
+                using (Presentation.FormOpeningTiming.Measure("Receipt SQL execute")) reader = cmd.ExecuteReader();
+                using (reader)
+                using (Presentation.FormOpeningTiming.Measure("Receipt DataTable.Load")) table.Load(reader);
                 return table;
             }
+        }
+
+        internal static async Task<DataTable> LoadAsync(DateTime? date,bool userOnly,CancellationToken token)
+        {
+            using var db=dataAccessLayer.CreateConnection();
+            using var cmd=RecordsCommand(db,date,userOnly);
+            using (Presentation.FormOpeningTiming.Measure("Receipt SQL connect (async)"))
+                await db.OpenAsync(token).ConfigureAwait(false);
+            SqlDataReader reader;
+            using (Presentation.FormOpeningTiming.Measure("Receipt SQL execute (async)"))
+                reader=await cmd.ExecuteReaderAsync(token).ConfigureAwait(false);
+            using (reader)
+            using (Presentation.FormOpeningTiming.Measure("Receipt DataTable.Load (async)"))
+            {
+                var table=new DataTable();
+                await Task.Run(() =>
+                {
+                    using (token.Register(cmd.Cancel)) table.Load(reader);
+                },token).ConfigureAwait(false);
+                return table;
+            }
+        }
+
+        private static SqlCommand RecordsCommand(SqlConnection db,DateTime? date,bool userOnly,long? entryId = null)
+        {
+            var cmd=new SqlCommand(Query+" WHERE r.ID<>0"+(date.HasValue?" AND e.TheDate=@date":"")+
+                (userOnly?" AND r.UserID=@user":"")+(entryId.HasValue?" AND r.EntryID=@entry":"")+" ORDER BY r.ID DESC",db);
+            if(date.HasValue) cmd.Parameters.Add("@date",SqlDbType.DateTime).Value=date.Value.Date;
+            if(userOnly) cmd.Parameters.Add("@user",SqlDbType.BigInt).Value=Convert.ToInt64(clsSettings.userID);
+            if(entryId.HasValue) cmd.Parameters.Add("@entry",SqlDbType.BigInt).Value=entryId.Value;
+            return cmd;
         }
 
         private const string Insert = @"

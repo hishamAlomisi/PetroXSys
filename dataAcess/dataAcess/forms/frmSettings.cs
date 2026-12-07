@@ -169,14 +169,14 @@ namespace dataAcess.forms
 			if (txtPassword.Text.Trim() == "")
 			{
 				msg.errorMsg("يجب ادخال كلمة مرور الاعدادات");
-				txtPassword.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(txtPassword);
 				return;
 			}
 			string text = "SmKKmtC0l0CCbFZ7ZabLDg==" + registeryClass.getPWD(DateTime.Now.ToString("yyyy"));
 			if (!txtPassword.Text.Trim().EndsWith(DateTime.Now.ToString("yyyy")))
 			{
 				msg.errorMsg("كلمة مرور الاعدادات غير صحيحة");
-				txtPassword.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(txtPassword);
 				return;
 			}
 			string text2 = txtPassword.Text.Trim().Replace(DateTime.Now.ToString("yyyy"), "");
@@ -199,13 +199,13 @@ namespace dataAcess.forms
 				bool flag10 = (textBox3.Enabled = flag8);
 				enabled = (textBox2.Enabled = flag10);
 				buttonX.Enabled = enabled;
-				txtArabicName.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(txtArabicName);
 				base.AcceptButton = btnSave;
 			}
 			else
 			{
 				msg.errorMsg("كلمة مرور الاعدادات غير صحيحة");
-				txtPassword.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(txtPassword);
 			}
 		}
 

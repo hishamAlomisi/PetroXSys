@@ -40,8 +40,8 @@ namespace dataAcess.Reports
 		{
 			reportViewer1.LocalReport.DisplayName = PrintFileName.GetDisplayName(reportTitle, reportViewer1.LocalReport);
 			reportViewer1.LocalReport.EnableExternalImages = true;
-			dataAcess.DisplayNumbers.FormatPrintRows(reportViewer1.LocalReport);
 			reportViewer1.LocalReport.SetParameters(purl.ToArray());
+			dataAcess.DisplayNumbers.PreparePrintViewer(reportViewer1);
 			reportViewer1.RefreshReport();
 			reportViewer1.SetDisplayMode(DisplayMode.PrintLayout);
 			reportViewer1.RefreshReport();

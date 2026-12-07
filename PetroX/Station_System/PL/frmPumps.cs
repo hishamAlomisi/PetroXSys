@@ -242,17 +242,15 @@ namespace Station_System.PL
 			events.addFocus(cmbPump);
 			events.addFocus(txtWorkerPumpNote, autoComplate: false);
 			events.addFocus(cmbStorageAccount);
-			cmbWorkTime.DataSource = Requests.getData("select * from tblWorkTimes");
+			cmbWorkTime.DataSource = ReferenceData.Read(ReferenceKind.Shifts, "select * from tblWorkTimes");
 			cmbWorkTime.DisplayMember = "workTime";
 			cmbWorkTime.ValueMember = "id";
-			cmbStorageAccount.DataSource = Requests.getData("select * from tblAccounts where fatherNumber='1237' and accounttype='فرعي'");
+			cmbStorageAccount.DataSource = ReferenceData.Accounts("fatherNumber='1237' and accounttype='فرعي'");
 			cmbStorageAccount.DisplayMember = "accountName";
 			cmbStorageAccount.ValueMember = "id";
 			materilaReferesh();
 			workersReferesh();
-			getMaterilas();
 			getPumps();
-			getWorkers();
 		}
 
 		private void buttonX4_Click(object sender, EventArgs e)
@@ -315,7 +313,7 @@ namespace Station_System.PL
 			txtMaterialName.Clear();
 			txtNote.Clear();
 			txtPrice.Clear();
-			txtMaterialName.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(txtMaterialName);
 			materialID = "0";
 			ButtonX buttonX = btnMaterialDelete;
 			bool enabled = (btnMaterialEdit.Enabled = false);
@@ -598,6 +596,7 @@ namespace Station_System.PL
 			}
 			else if (Requests.deleteWithParam(materilaModel.tableName, new string[1] { "id" }, new string[1] { materialID }))
 			{
+				ReferenceData.Invalidate(ReferenceKind.Materials);
 				materilaReferesh();
 			}
 		}
@@ -612,7 +611,7 @@ namespace Station_System.PL
 
 		private void getMaterilas()
 		{
-			cmbMaterials.DataSource = Requests.getData("select * from tblMaterials");
+			cmbMaterials.DataSource = ReferenceData.Read(ReferenceKind.Materials, "select * from tblMaterials");
 			cmbMaterials.DisplayMember = "materialName";
 			cmbMaterials.ValueMember = "id";
 		}
@@ -627,7 +626,7 @@ namespace Station_System.PL
 
 		private void getWorkers()
 		{
-			dtWorkers = Requests.getData("select dbo.tblWorkers.id as id,dbo.tblWorkers.workerName,dbo.tblWorkTimes.workTime from dbo.tblWorkers, tblWorkTimes where dbo.tblWorkers.workTime = dbo.tblWorkTimes.id");
+			dtWorkers = ReferenceData.Read(ReferenceKind.Workers, "select dbo.tblWorkers.id as id,dbo.tblWorkers.workerName,dbo.tblWorkTimes.workTime from dbo.tblWorkers, tblWorkTimes where dbo.tblWorkers.workTime = dbo.tblWorkTimes.id");
 			cmbWorker.DataSource = dtWorkers;
 			cmbWorker.DisplayMember = "workerName";
 			cmbWorker.ValueMember = "id";
@@ -659,6 +658,7 @@ namespace Station_System.PL
 		{
 			if (checkMaterialsModel() && Requests.insertDataModel(materila_Model, "materialName"))
 			{
+				ReferenceData.Invalidate(ReferenceKind.Materials);
 				materilaReferesh();
 			}
 		}
@@ -667,6 +667,7 @@ namespace Station_System.PL
 		{
 			if (checkMaterialsModel(isEdit: true) && Requests.editAllDataModel(materila_Model, new string[1] { "id" }, new string[1] { materialID }, "materialName"))
 			{
+				ReferenceData.Invalidate(ReferenceKind.Materials);
 				materilaReferesh();
 			}
 		}
@@ -675,6 +676,7 @@ namespace Station_System.PL
 		{
 			if (checkPumpsModel() && Requests.insertDataModel(pumps_Model, "pumpName"))
 			{
+				ReferenceData.Invalidate(ReferenceKind.Pumps);
 				pumpsReferesh();
 			}
 		}
@@ -705,6 +707,7 @@ namespace Station_System.PL
 		{
 			if (checkPumpsModel(isEdit: true) && Requests.editAllDataModel(pumps_Model, new string[1] { "id" }, new string[1] { pumpID }, "pumpName"))
 			{
+				ReferenceData.Invalidate(ReferenceKind.Pumps);
 				pumpsReferesh();
 			}
 		}
@@ -717,6 +720,7 @@ namespace Station_System.PL
 			}
 			else if (Requests.deleteWithParam(pumpsModel.tableName, new string[1] { "id" }, new string[1] { pumpID }))
 			{
+				ReferenceData.Invalidate(ReferenceKind.Pumps);
 				pumpsReferesh();
 			}
 		}
@@ -781,6 +785,7 @@ namespace Station_System.PL
 		{
 			if (checkWorkerModel() && Requests.setDataWithTransaction(workerQuery).ToLower().Contains("ok"))
 			{
+				WorkersChanged();
 				msg.infMsg();
 				workersReferesh();
 			}
@@ -794,6 +799,7 @@ namespace Station_System.PL
 			}
 			else if (msg.questionMsg("هل ترغب في حذف بيانات العامل " + txtWorkerName.Text) && Requests.setDataWithTransaction("delete from tblAccounts where id=" + accountID).ToLower().Contains("ok"))
 			{
+				WorkersChanged();
 				msg.infMsg();
 				workersReferesh();
 			}
@@ -803,9 +809,16 @@ namespace Station_System.PL
 		{
 			if (checkWorkerModel(isEdit: true) && Requests.setDataWithTransaction(workerQuery).ToLower().Contains("ok"))
 			{
+				WorkersChanged();
 				msg.infMsg();
 				workersReferesh();
 			}
+		}
+
+		private static void WorkersChanged()
+		{
+			ReferenceData.Invalidate(ReferenceKind.Workers);
+			dataAcess.classes.initialClass.RefreshAccounts();
 		}
 
 		private void dgvWorkers_CellClick(object sender, DataGridViewCellEventArgs e)
@@ -918,6 +931,7 @@ namespace Station_System.PL
 		{
 			if (checkWorkerLinskModel() && Requests.insertDataModel(WorkerLins_Model))
 			{
+				ReferenceData.Invalidate(ReferenceKind.Workers);
 				workersLinksReferesh();
 			}
 		}
@@ -930,6 +944,7 @@ namespace Station_System.PL
 			}
 			else if (Requests.deleteWithParam(workerLinksModel.tableName, new string[1] { "id" }, new string[1] { workerLinkID }))
 			{
+				ReferenceData.Invalidate(ReferenceKind.Workers);
 				workersLinksReferesh();
 			}
 		}
@@ -938,6 +953,7 @@ namespace Station_System.PL
 		{
 			if (checkWorkerLinskModel(isEdit: true) && Requests.editAllDataModel(WorkerLins_Model, new string[1] { "id" }, new string[1] { workerLinkID }))
 			{
+				ReferenceData.Invalidate(ReferenceKind.Workers);
 				workersLinksReferesh();
 			}
 		}

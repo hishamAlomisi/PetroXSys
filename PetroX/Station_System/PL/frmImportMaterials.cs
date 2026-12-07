@@ -75,6 +75,7 @@ namespace Station_System.PL
 		private double payAmount;
 
 		private DataTable dtAllBills = new DataTable();
+		private bool historyFiltersReady;
 
 		private string BuyEntryID = "0";
 
@@ -237,7 +238,7 @@ namespace Station_System.PL
 			InitializeComponent();
 			InitializeTankDistributionButton();
 			layoutSettings.checkTableLay(this);
-			events.addFocus(cmbMored);
+			events.addFocus(cmbMored, autoComplate: false);
 			events.addFocus(cmbMaterial);
 			events.addFocus(txtTotal);
 			events.addFocus(txtQuantity, autoComplate: false);
@@ -249,21 +250,17 @@ namespace Station_System.PL
 			events.addFocus(txtAccount, autoComplate: false);
 			events.addFocus(txtNote, autoComplate: false);
 			initalData();
-			cmbMaterial.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(cmbMaterial);
 			cmbShow.SelectedIndex = 0;
 			buttonX1.Enabled = true;
-			getAllBills();
-			getBillRows();
+			historyFiltersReady = true;
 			currentBill = 0;
-			getCurrentBill(currentBill + 1);
 		}
 
 		private void initalData()
 		{
-			dtAllAccounts = Requests.getData("select * from tblAccounts where accountType='فرعي'");
-			cmbMored.DataSource = myData.cloneDataTable(dtAllAccounts, "accountNumber like '1238%'");
-			cmbMored.DisplayMember = "accountName";
-			cmbMored.ValueMember = "id";
+			dtAllAccounts = ReferenceData.Accounts("accountType='فرعي'");
+			dataClass.BindAccountList(cmbMored, myData.cloneDataTable(dtAllAccounts, "accountNumber like '1238%'"));
 			cmbMored.Text = "";
 			txtDriver.DataSource = Requests.getData("select distinct driverName from tblImportEntries");
 			txtDriver.DisplayMember = "driverName";
@@ -273,11 +270,11 @@ namespace Station_System.PL
 			cmbReciever.DisplayMember = "receiverName";
 			cmbReciever.ValueMember = "receiverName";
 			cmbReciever.Text = "";
-			dtCurrencies = Requests.getData("select * from tblCurrencies");
+			dtCurrencies = ReferenceData.Read(ReferenceKind.Currencies, "select * from tblCurrencies");
 			cmbCurrencies.DataSource = dtCurrencies;
 			cmbCurrencies.DisplayMember = "currencyName";
 			cmbCurrencies.ValueMember = "id";
-			dtMaterials = Requests.getData("select * from tblMaterials");
+			dtMaterials = ReferenceData.Read(ReferenceKind.Materials, "select * from tblMaterials");
 			cmbMaterial.DataSource = dtMaterials;
 			cmbMaterial.DisplayMember = "materialName";
 			cmbMaterial.ValueMember = "id";
@@ -291,9 +288,8 @@ namespace Station_System.PL
 			txtPushType.DataSource = dataTable;
 			txtPushType.DisplayMember = "theText";
 			txtPushType.ValueMember = "thevalue";
-			txtAccount.DataSource = myData.cloneDataTable(dtAllAccounts, "accountNumber like '1211%'");
-			txtAccount.DisplayMember = "accountName";
-			txtAccount.ValueMember = "id";
+			if (txtAccount.DataSource == null)
+				dataClass.BindAccountList(txtAccount, myData.cloneDataTable(dtAllAccounts, "accountNumber like '1211%'"));
 			referesh();
 		}
 
@@ -345,7 +341,7 @@ namespace Station_System.PL
 			ButtonX buttonX = btnPumpDelete;
 			bool enabled = (btnPumpEdit.Enabled = false);
 			buttonX.Enabled = enabled;
-			cmbMaterial.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(cmbMaterial);
 		}
 
 		private void frmImportMaterials_Shown(object sender, EventArgs e)
@@ -391,7 +387,7 @@ namespace Station_System.PL
 			ButtonX buttonX = btnPumpDelete;
 			bool enabled = (btnPumpEdit.Enabled = false);
 			buttonX.Enabled = enabled;
-			cmbMaterial.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(cmbMaterial);
 			txtTotal.Text = "0";
 			txtTotal.Clear();
 			txtQuantity.Clear();
@@ -449,7 +445,7 @@ namespace Station_System.PL
 			{
 				msg.warningMsg("لم يتم دفع اي مبلغ للعملية\nلذا يجب ان تكون العملية آجل");
 				txtAccount.Text = cmbMored.Text;
-				txtPushType.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(txtPushType);
 				return false;
 			}
 			if (dataTypes.getDouble(txtPaidAmount.Text.Trim()) != dataTypes.getDouble(txtAllAmount.Text.Trim()) && txtPaidAmount.Text.Trim() != "" && txtPaidAmount.Text.Trim() != "0")
@@ -643,7 +639,7 @@ namespace Station_System.PL
 			cmbMaterial.SelectedIndex = -1;
 			txtQuantity.Text = "";
 			txtPrice.Text = "";
-			cmbMaterial.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(cmbMaterial);
 		}
 
 		private void getTotalAmount()
@@ -660,7 +656,7 @@ namespace Station_System.PL
 
 		private void btnAddPump_Click(object sender, EventArgs e)
 		{
-			if (cmbMaterial.Focused)
+			if (dataAcess.Presentation.NativeInputState.Focused(cmbMaterial))
 			{
 				materialChanged();
 			}
@@ -697,7 +693,7 @@ namespace Station_System.PL
 			bool enabled = (btnPumpEdit.Enabled = false);
 			buttonX.Enabled = enabled;
 			buttonX6.Enabled = dgvPumps.Rows.Count > 1;
-			cmbMaterial.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(cmbMaterial);
 			getTotalAmount();
 			calcAmount();
 		}
@@ -787,23 +783,19 @@ namespace Station_System.PL
 			if (txtPushType.SelectedIndex == 1)
 			{
 				lblAccount.Text = "الحساب";
-				txtAccount.DataSource = myData.cloneDataTable(dtAllAccounts, "accountNumber not like '1211%'");
-				txtAccount.DisplayMember = "accountName";
-				txtAccount.ValueMember = "id";
+				dataClass.BindAccountList(txtAccount, myData.cloneDataTable(dtAllAccounts, "accountNumber not like '1211%'"));
 				txtAccount.Text = cmbMored.Text;
 			}
 			else if (txtPushType.SelectedIndex == 0)
 			{
 				lblAccount.Text = "حساب الصندوق";
-				txtAccount.DataSource = myData.cloneDataTable(dtAllAccounts, "accountNumber like '1211%'");
-				txtAccount.DisplayMember = "accountName";
-				txtAccount.ValueMember = "id";
+				dataClass.BindAccountList(txtAccount, myData.cloneDataTable(dtAllAccounts, "accountNumber like '1211%'"));
 			}
-			if (clickedForEdit && ((ComboBoxEx)sender).Focused)
+			if (clickedForEdit && dataAcess.Presentation.NativeInputState.Focused(((ComboBoxEx)sender)))
 			{
 				reallyEdit = true;
 			}
-			if (beginInsert && ((ComboBoxEx)sender).Focused)
+			if (beginInsert && dataAcess.Presentation.NativeInputState.Focused(((ComboBoxEx)sender)))
 			{
 				reallyAdd = true;
 			}
@@ -815,7 +807,7 @@ namespace Station_System.PL
 			{
 				txtPrice.Text = dtMaterials.Rows[cmbMaterial.SelectedIndex]["materialPrice"].ToString();
 				txtQuantity.Clear();
-				txtQuantity.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(txtQuantity);
 			}
 			else
 			{
@@ -1062,6 +1054,8 @@ namespace Station_System.PL
 					return;
 				}
 			}
+			EnsureHistory();
+			if (!dtAllBills.Columns.Contains("thedate") || !dtBillRows.Columns.Contains("BuyEntryID")) return;
 			clearAll();
 			DataRow dataRow = dtAllBills.NewRow();
 			dataRow["thedate"] = dtp.Value;
@@ -1081,7 +1075,7 @@ namespace Station_System.PL
 			bool flag3 = (buttonX3.Enabled = flag);
 			bool enabled = (buttonX2.Enabled = flag3);
 			buttonX.Enabled = enabled;
-			cmbMaterial.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(cmbMaterial);
 			beginInsert = true;
 			if (dgvPumps.Columns.Contains("التاريخ"))
 			{
@@ -1148,11 +1142,11 @@ namespace Station_System.PL
 
 		private void cmbCurrencies_SelectedIndexChanged(object sender, EventArgs e)
 		{
-			if (clickedForEdit && ((ComboBoxEx)sender).Focused)
+			if (clickedForEdit && dataAcess.Presentation.NativeInputState.Focused(((ComboBoxEx)sender)))
 			{
 				reallyEdit = true;
 			}
-			if (beginInsert && ((ComboBoxEx)sender).Focused)
+			if (beginInsert && dataAcess.Presentation.NativeInputState.Focused(((ComboBoxEx)sender)))
 			{
 				reallyAdd = true;
 			}
@@ -1160,11 +1154,11 @@ namespace Station_System.PL
 
 		private void txtAccount_SelectedIndexChanged(object sender, EventArgs e)
 		{
-			if (clickedForEdit && ((ComboBoxEx)sender).Focused)
+			if (clickedForEdit && dataAcess.Presentation.NativeInputState.Focused(((ComboBoxEx)sender)))
 			{
 				reallyEdit = true;
 			}
-			if (beginInsert && ((ComboBoxEx)sender).Focused)
+			if (beginInsert && dataAcess.Presentation.NativeInputState.Focused(((ComboBoxEx)sender)))
 			{
 				reallyAdd = true;
 			}
@@ -1172,11 +1166,11 @@ namespace Station_System.PL
 
 		private void cmbPaidAccount_SelectedIndexChanged(object sender, EventArgs e)
 		{
-			if (clickedForEdit && ((ComboBoxEx)sender).Focused)
+			if (clickedForEdit && dataAcess.Presentation.NativeInputState.Focused(((ComboBoxEx)sender)))
 			{
 				reallyEdit = true;
 			}
-			if (beginInsert && ((ComboBoxEx)sender).Focused)
+			if (beginInsert && dataAcess.Presentation.NativeInputState.Focused(((ComboBoxEx)sender)))
 			{
 				reallyAdd = true;
 			}
@@ -1214,11 +1208,11 @@ namespace Station_System.PL
 
 		private void txtNote_TextChanged(object sender, EventArgs e)
 		{
-			if (txtNote.Focused && clickedForEdit)
+			if (dataAcess.Presentation.NativeInputState.Focused(txtNote) && clickedForEdit)
 			{
 				reallyEdit = true;
 			}
-			if (txtNote.Focused && beginInsert)
+			if (dataAcess.Presentation.NativeInputState.Focused(txtNote) && beginInsert)
 			{
 				reallyAdd = true;
 			}
@@ -1242,6 +1236,7 @@ namespace Station_System.PL
 
 		private void cmbShow_SelectedIndexChanged(object sender, EventArgs e)
 		{
+			if (!historyFiltersReady) return;
 			getAllBills();
 			getBillRows();
 			currentBill = 0;
@@ -1284,11 +1279,11 @@ namespace Station_System.PL
 		private void txtPayAmount_TextChanged(object sender, EventArgs e)
 		{
 			calcAmount();
-			if (clickedForEdit && ((TextBox)sender).Focused)
+			if (clickedForEdit && dataAcess.Presentation.NativeInputState.Focused(((TextBox)sender)))
 			{
 				reallyEdit = true;
 			}
-			if (beginInsert && ((TextBox)sender).Focused)
+			if (beginInsert && dataAcess.Presentation.NativeInputState.Focused(((TextBox)sender)))
 			{
 				reallyAdd = true;
 			}
@@ -1339,23 +1334,33 @@ namespace Station_System.PL
 			getCurrentBill(currentBill + 1);
 		}
 
+		private void EnsureHistory()
+		{
+			if (dtAllBills.Columns.Count == 0 || dtAllBills.Columns.Contains("error")) getAllBills();
+			if (dtBillRows.Columns.Count == 0 || dtBillRows.Columns.Contains("error")) getBillRows();
+		}
+
 		private void buttonX4_Click_2(object sender, EventArgs e)
 		{
+			EnsureHistory();
 			getCurrentBill(currentBill - 1);
 		}
 
 		private void buttonX10_Click(object sender, EventArgs e)
 		{
+			EnsureHistory();
 			getCurrentBill(currentBill + 1);
 		}
 
 		private void buttonX12_Click(object sender, EventArgs e)
 		{
+			EnsureHistory();
 			getCurrentBill(dtAllBills.Rows.Count);
 		}
 
 		private void buttonX11_Click(object sender, EventArgs e)
 		{
+			EnsureHistory();
 			getCurrentBill(1);
 		}
 

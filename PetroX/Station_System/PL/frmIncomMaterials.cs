@@ -30,7 +30,7 @@ namespace Station_System.PL
             view.FilterMode.ItemsSource=dataClass.dtShowTypes.Rows.Cast<DataRow>().Select(r=>Convert.ToString(r["theText"])).ToArray();
             view.FilterMode.SelectedIndex=0;
             LoadMaterials();
-            RefreshLedger();
+            ResetEntry();
             view.FilterMode.SelectionChanged+=(s,e)=>RefreshLedger();
             view.FilterDate.ValueChanged+=(s,e)=> { if(ByDate) RefreshLedger(); };
         }
@@ -90,7 +90,7 @@ namespace Station_System.PL
 
         private void LoadMaterials()
         {
-            var table=Requests.getData("select m.* from tblMaterials as m");
+            var table=ReferenceData.Read(ReferenceKind.Materials, "select * from tblMaterials");
             if(HasError(table)) return;
             view.Material.ItemsSource=table.Rows.Cast<DataRow>().Select(r=>new MaterialChoice {
                 Id=Convert.ToInt64(r["id"]),Name=Convert.ToString(r["materialName"]) }).ToList();
@@ -125,6 +125,11 @@ namespace Station_System.PL
             var table=Requests.getData(query+(ByDate ? " where s.thedate="+dataTypes.dataBaseDateFormat(view.FilterDate.Value) : ""));
             if(HasError(table)) return;
             view.Ledger.ItemsSource=table.Rows.Cast<DataRow>().Select(row=>new IncomeRecord(row)).ToList();
+            ResetEntry();
+        }
+
+        private void ResetEntry()
+        {
             view.Ledger.SelectedItem=null;
             view.FilterDateBorder.Visibility=ByDate ? Visibility.Visible : Visibility.Hidden;
             view.Material.SelectedIndex=view.Material.Items.Count>0 ? 0 : -1;
@@ -161,7 +166,7 @@ namespace Station_System.PL
         private bool Fail(string text,UIElement editor)
         {
             view.Feedback.Text=text;
-            editor.Focus();
+            dataAcess.Presentation.NativeInputState.Focus(editor);
             return false;
         }
 

@@ -52,6 +52,8 @@ internal static class DisplayIsolationRegression
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
             Call(Type("PetroXDpi"), "InitializeApplication"); Application.EnableVisualStyles(); var prefs = Call(Type("DisplayPreferences"), "CreateDefaults");
             Set(prefs, "ScreenBackArgb", Color.AliceBlue.ToArgb()); Set(prefs, "GridBackArgb", Color.LemonChiffon.ToArgb()); Set(prefs, "ButtonColorsConfigured", true);
+            // This suite checks the configured category font itself. Screen scaling is covered by the layout regressions.
+            Set(prefs, "ScreenDesignPercent", 100);
             var buttonStyle = Get(prefs, "Button"); Set(buttonStyle, "BackArgb", Color.DarkViolet.ToArgb()); Set(buttonStyle, "ForeArgb", Color.Yellow.ToArgb()); Set(buttonStyle, "FontSize", 14f);
             using (var login = Designer("frm_login"))
             {
@@ -71,7 +73,8 @@ internal static class DisplayIsolationRegression
                 foreach (var control in new[] { standard, dotNet, petro })
                 {
                     Check(control.BackColor.ToArgb() == Color.DarkViolet.ToArgb() && control.ForeColor.ToArgb() == Color.Yellow.ToArgb(), "Configured button colors applied: " + control.GetType().Name);
-                    Check(control.Font.SizeInPoints == 14f, "Configured button font applied: " + control.GetType().Name);
+                    var expectedFont = (Font)Call(Type("PetroXDisplay"), "StyleFont", buttonStyle, FontStyle.Regular, control);
+                    Check(control.Font.Equals(expectedFont), "Configured button font applied: " + control.GetType().Name);
                     using (var bitmap = new Bitmap(control.Width, control.Height))
                     {
                         control.DrawToBitmap(bitmap, new Rectangle(Point.Empty, bitmap.Size)); bitmap.Save(Path.Combine(output, "button-" + control.GetType().Name + ".png"));

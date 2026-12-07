@@ -28,7 +28,7 @@ namespace Station_System
         private DisplayPreferences appliedPreferences;
         private static float cachedCaptionScale;
         private static int cachedCaptionDpi;
-        private bool arranging, applyingStyle, labelOnRight = true;
+        private bool arranging, applyingStyle, labelOnRight = true, standardVoucherMetrics;
         private int labelWidth = 100;
         private Rectangle labelSegment;
         private readonly Dictionary<Control, Rectangle> inputSegments = new Dictionary<Control, Rectangle>();
@@ -59,7 +59,7 @@ namespace Station_System
             if (inputs == null || inputs.Count == 0 || inputs.Any(input => input == null)) throw new ArgumentException("A field requires a native input.", nameof(nativeInputs));
             if (editorHost != null && !inputs.All(editorHost.Contains)) throw new ArgumentException("The editor host must contain every native input.", nameof(editorHost));
             this.editorHost = editorHost;
-            originalHostHeight = editorHost == null ? 0 : Math.Max(1, PetroXDpi.OriginalBounds(editorHost).Height) / PetroXDpi.ScaleFactor;
+            originalHostHeight = editorHost == null ? 0 : Math.Max(1, PetroXDpi.OriginalBounds(editorHost).Height) / PetroXDisplay.DesignScaleFactor(editorHost);
             arranging = true;
             LabelControl = label;
             this.labelOnRight = labelOnRight;
@@ -76,7 +76,7 @@ namespace Station_System
             {
                 widthWeights[input] = Math.Max(1, input.Width);
                 originalInputStyles[input] = PetroXDisplay.OriginalInputFontStyle(input) & FontStyle.Bold;
-                originalInputHeights[input] = Math.Max(1, PetroXDpi.OriginalBounds(input).Height) / PetroXDpi.ScaleFactor;
+                originalInputHeights[input] = Math.Max(1, PetroXDpi.OriginalBounds(input).Height) / PetroXDisplay.DesignScaleFactor(input);
             }
             foreach (Control child in new[] { label }.Concat(editorHost == null ? (IEnumerable<Control>)inputs : new[] { editorHost }))
             {
@@ -117,8 +117,14 @@ namespace Station_System
         internal int MinimumFieldHeight => MeasureFieldHeight(StackInputs);
         protected int MeasureFieldHeight(bool stackInputs)
         {
+            if (standardVoucherMetrics && !stackInputs && editorHost == null)
+            {
+                var prefs = PetroXDisplay.Current;
+                var style = InputControl is DateTimePicker ? prefs.DateTime : InputControl is ComboBox ? prefs.ComboBox : prefs.TextBox;
+                return RecordFormLayout.VoucherPixels(RecordDisplay.FieldHeight(prefs.Label,style));
+            }
             int height = (int)Math.Ceiling(LabelControl.Font.Height * CaptionScale) + LabelControl.Padding.Vertical;
-            if (stackInputs) return Math.Max(18, inputs.Where(IsLocallyVisible).Sum(input => NativeInputHeight(input) + input.Padding.Vertical + 1) + 1);
+            if (stackInputs) return Math.Max((int)Math.Ceiling(18 * PetroXDisplay.DesignScaleFactor(this)), inputs.Where(IsLocallyVisible).Sum(input => NativeInputHeight(input) + input.Padding.Vertical + 1) + 1);
             foreach (Control input in inputs)
             {
                 int native = NativeInputHeight(input);
@@ -136,15 +142,16 @@ namespace Station_System
                 }
                 height = Math.Max(height, hostHeight + InputControl.Padding.Vertical);
             }
-            return Math.Max(18, height + 2);
+            float scale = PetroXDisplay.DesignScaleFactor(this);
+            return Math.Max((int)Math.Ceiling(18 * scale), height + (int)Math.Ceiling(2 * scale));
         }
         private int NativeInputHeight(Control input)
         {
-            if (input is ComboBox combo) return Math.Max(combo.Height, Math.Max(combo.PreferredHeight, combo.MinimumSize.Height));
-            if (input is TextBoxBase text) return text.Multiline ? Math.Max((int)Math.Ceiling(originalInputHeights[input] * PetroXDpi.ScaleFactor), text.MinimumSize.Height)
-                : Math.Max(text.Height, Math.Max(text.PreferredHeight, text.MinimumSize.Height));
+            if (input is ComboBox combo) return Math.Max(combo.PreferredHeight, combo.MinimumSize.Height);
+            if (input is TextBoxBase text) return text.Multiline ? Math.Max((int)Math.Ceiling(originalInputHeights[input] * PetroXDisplay.DesignScaleFactor(input)), text.MinimumSize.Height)
+                : Math.Max(text.PreferredHeight, text.MinimumSize.Height);
             if (input is DateTimePicker date) return Math.Max(date.PreferredHeight, date.MinimumSize.Height);
-            if (input is NumericUpDown) return (int)Math.Ceiling(input.Font.Height * CaptionScale + 2 * PetroXDpi.ScaleFactor);
+            if (input is NumericUpDown) return (int)Math.Ceiling(input.Font.Height * CaptionScale + 2 * PetroXDisplay.DesignScaleFactor(input));
             return (int)Math.Ceiling(input.Font.Height * CaptionScale);
         }
         private static float CaptionScale
@@ -184,9 +191,9 @@ namespace Station_System
                     if (input is TextBoxBase text) PetroXDpi.RefreshTextHeight(text);
                 }
                 if (HasCaptionAction)
-                    PetroXDisplay.SetControlFont(LabelControl, PetroXDisplay.StyleFont(InputStyle(InputControl, value), InputControl.Font.Style));
-                var labelMargin = value.Label.GetMargin(PetroXDpi.ScaleFactor);
-                var margins = inputs.Select(input => InputStyle(input, value).GetMargin(PetroXDpi.ScaleFactor)).Concat(new[] { labelMargin }).ToArray();
+                    PetroXDisplay.SetControlFont(LabelControl, PetroXDisplay.StyleFont(InputStyle(InputControl, value), InputControl.Font.Style, InputControl));
+                var labelMargin = value.Label.GetMargin(PetroXDisplay.DesignScaleFactor(LabelControl));
+                var margins = inputs.Select(input => InputStyle(input, value).GetMargin(PetroXDisplay.DesignScaleFactor(input))).Concat(new[] { labelMargin }).ToArray();
                 Margin = new Padding(margins.Max(margin => margin.Left), margins.Max(margin => margin.Top),
                     margins.Max(margin => margin.Right), margins.Max(margin => margin.Bottom));
                 BackColor = Color.FromArgb(InputStyle(InputControl, value).BackArgb);
@@ -209,7 +216,7 @@ namespace Station_System
         {
             Font font;
             if (!ownedFonts.TryGetValue(control, out font) || !control.Font.Equals(font) || control.ForeColor.ToArgb() != style.ForeArgb ||
-                control.Margin != style.GetMargin(PetroXDpi.ScaleFactor) || control.Padding != style.GetPadding(PetroXDpi.ScaleFactor)) return false;
+                control.Margin != style.GetMargin(PetroXDisplay.DesignScaleFactor(control)) || control.Padding != style.GetPadding(PetroXDisplay.DesignScaleFactor(control))) return false;
             return control.Focused || control != LabelControl && PetroXDisplay.HasSemanticInputBackground(control) || control.BackColor.ToArgb() == style.BackArgb;
         }
         private static bool SamePresentation(DisplayPreferences left, DisplayPreferences right)
@@ -231,17 +238,19 @@ namespace Station_System
             ownedFonts.TryGetValue(control, out previous);
             FontStyle extra; originalInputStyles.TryGetValue(control, out extra);
             FontStyle effective = style.FontStyle | extra;
-            if (previous == null || previous.FontFamily.Name != style.FontFamily || Math.Abs(previous.SizeInPoints - style.FontSize) > .001f || previous.Style != effective)
+            float pointSize = style.FontSize * PetroXDpi.PointScale * PetroXDisplay.DesignPercentFactor(control);
+            if (previous == null || previous.FontFamily.Name != style.FontFamily || Math.Abs(previous.SizeInPoints - pointSize) > .001f || previous.Style != effective)
             {
-                Font font = style.CreateFont(extra);
+                Font font = style.CreateFont(extra, pointSize);
                 PetroXDisplay.SetControlFont(control, font);
                 ownedFonts[control] = font;
                 if (previous != null) previous.Dispose();
             }
             control.ForeColor = Color.FromArgb(style.ForeArgb);
             if (!control.Focused && (control == LabelControl || !PetroXDisplay.HasSemanticInputBackground(control))) control.BackColor = Color.FromArgb(style.BackArgb);
-            control.Margin = style.GetMargin(PetroXDpi.ScaleFactor);
-            control.Padding = style.GetPadding(PetroXDpi.ScaleFactor);
+            float scale = PetroXDisplay.DesignScaleFactor(control);
+            control.Margin = style.GetMargin(scale);
+            control.Padding = style.GetPadding(scale);
         }
         internal static DisplayStyle InputStyle(Control input, DisplayPreferences value)
         {
@@ -372,7 +381,12 @@ namespace Station_System
                     int availableTop = native.Top, availableHeight = native.Height;
                     int targetHeight = input is TextBoxBase multiline && multiline.Multiline ? native.Height : Math.Min(native.Height, NativeInputHeight(input));
                     native.Y += Math.Max(0, (native.Height - targetHeight) / 2); native.Height = Math.Max(1, targetHeight); native.Width = Math.Max(1, native.Width);
-                    if (input.Bounds != native) { input.Bounds = native; changed = true; }
+                    if (input.Bounds != native)
+                    {
+                        if (standardVoucherMetrics) PetroXCompactFields.ArrangeStandardInput(input,native);
+                        else input.Bounds = native;
+                        changed = true;
+                    }
                     // Native date/combo windows can clamp a requested height.
                     // Center the height Windows actually accepted.
                     int acceptedTop = availableTop + Math.Max(0, (availableHeight - input.Height) / 2);

@@ -226,12 +226,12 @@ namespace Station_System.PL
 			if (cmb_to_account.SelectedIndex <= -1)
 			{
 				MessageBox.Show("اسم الحساب هذا غير صحيح", "قيد بسيط ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				cmb_to_account.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmb_to_account);
 			}
 			else if (cmb_from_account.SelectedIndex <= -1)
 			{
 				MessageBox.Show("اسم الحساب هذا غير صحيح", "قيد بسيط ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				cmb_from_account.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmb_from_account);
 			}
 			else
 			{
@@ -242,7 +242,7 @@ namespace Station_System.PL
 				if (cmb_currency.SelectedIndex <= -1)
 				{
 					MessageBox.Show("خطأ في اختيار عملة", "قيد بسيط ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					cmb_currency.Focus();
+					dataAcess.Presentation.NativeInputState.Focus(cmb_currency);
 					return;
 				}
 				dtsd = new DataTable();
@@ -328,12 +328,12 @@ namespace Station_System.PL
 			else if (cmb_to_account.SelectedIndex <= -1)
 			{
 				MessageBox.Show("اسم الحساب هذا غير صحيح", "قيد بسيط ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				cmb_to_account.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmb_to_account);
 			}
 			else if (cmb_from_account.SelectedIndex <= -1)
 			{
 				MessageBox.Show("اسم الحساب هذا غير صحيح", "قيد بسيط ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				cmb_from_account.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmb_from_account);
 			}
 			else
 			{
@@ -344,7 +344,7 @@ namespace Station_System.PL
 				if (cmb_currency.SelectedIndex <= -1)
 				{
 					MessageBox.Show("خطأ في اختيار عملة", "قيد بسيط ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					cmb_currency.Focus();
+					dataAcess.Presentation.NativeInputState.Focus(cmb_currency);
 					return;
 				}
 				dtsd = new DataTable();
@@ -754,13 +754,13 @@ namespace Station_System.PL
 			get_currency_accounts();
 			get_accounts();
 			s = "not";
-			txt_amount.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(txt_amount);
 		}
 
 		private void frm_SimpleTies_Shown(object sender, EventArgs e)
 		{
 			refresh();
-			txt_amount.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(txt_amount);
 		}
 
 		public void get_accounts()
@@ -1107,7 +1107,7 @@ namespace Station_System.PL
 				dgv_currency.DataSource = dtRows;
 				dgv_currency.Columns[0].Visible = false;
 				get_accounts();
-				txt_amount.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(txt_amount);
 				s = cmb_show.SelectedValue.ToString();
 				dgv_currency.ClearSelection();
 				clear();
@@ -1135,7 +1135,7 @@ namespace Station_System.PL
 				}
 				btn_delete.Enabled = false;
 				btn_update.Enabled = false;
-				txt_amount.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(txt_amount);
 				cmb_currency.SelectedIndex = 0;
 			}
 			catch (Exception ex)
@@ -1235,7 +1235,7 @@ namespace Station_System.PL
 
 		private void txt_amount_Enter(object sender, EventArgs e)
 		{
-			if (txt_amount.Text.Equals("") || !txt_amount.Focused)
+			if (txt_amount.Text.Equals("") || !dataAcess.Presentation.NativeInputState.Focused(txt_amount))
 			{
 				ballon.RemoveAll();
 				ballon.CloseBalloon();
@@ -1259,7 +1259,7 @@ namespace Station_System.PL
 				ballon.RemoveAll();
 				ballon.CloseBalloon();
 			}
-			else if (txt_amount.Focused)
+			else if (dataAcess.Presentation.NativeInputState.Focused(txt_amount))
 			{
 				tooltipShow(txt_amount);
 			}
@@ -1290,7 +1290,7 @@ namespace Station_System.PL
 				ballon.SetBalloonCaption(textBox, "لايمكن تكرار الفاصلة العشرية");
 				ballon.SetBalloonText(textBox, "ارقام فقط");
 				ballon.ShowBalloon(textBox);
-				textBox.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(textBox);
 			}
 			else
 			{
@@ -1298,13 +1298,13 @@ namespace Station_System.PL
 				ballon.SetBalloonCaption(textBox, "ارقام فقط !!");
 				ballon.SetBalloonText(textBox, "لايمكن اضافة حروف في هذا الحقل");
 				ballon.ShowBalloon(textBox);
-				textBox.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(textBox);
 			}
 		}
 
 		private void txt_amount_TextChanged(object sender, EventArgs e)
 		{
-			if (txt_amount.Text.Equals("") || !txt_amount.Focused)
+			if (txt_amount.Text.Equals("") || !dataAcess.Presentation.NativeInputState.Focused(txt_amount))
 			{
 				ballon.RemoveAll();
 				ballon.CloseBalloon();
@@ -1353,7 +1353,7 @@ namespace Station_System.PL
 
 		private void txt_notes_KeyDown(object sender, KeyEventArgs e)
 		{
-			if (e.KeyCode == Keys.Return && !btn_add.Focused)
+			if (e.KeyCode == Keys.Return && !dataAcess.Presentation.NativeInputState.Focused(btn_add))
 			{
 				btn_add.PerformClick();
 			}

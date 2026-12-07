@@ -5,7 +5,7 @@ namespace dataAcess.Presentation
 {
     public partial class RecordFilter : UserControl
     {
-        public RecordFilter() { InitializeComponent(); }
+        public RecordFilter() { using (FormOpeningTiming.Measure("RecordFilter XAML")) InitializeComponent(); }
         public ComboBox Mode => ModeControl;
         public DateSelector Date => DateControl;
         public Border DateFrame => DateBorder;

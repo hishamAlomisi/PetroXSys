@@ -214,7 +214,7 @@ namespace Station_System.PL
 			else if (cmb_accounts.SelectedIndex <= -1)
 			{
 				MessageBox.Show("اسم الحساب هذا غير صحيح", "قيد مزدوج ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				cmb_accounts.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmb_accounts);
 			}
 			else
 			{
@@ -245,7 +245,7 @@ namespace Station_System.PL
 					}
 				}
 				MessageBox.Show("خطأ في اختيار عملة", "قيد مزدوج ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				cmb_currency.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmb_currency);
 			}
 		}
 
@@ -301,7 +301,7 @@ namespace Station_System.PL
 				MessageBox.Show(" لايمكن اتمام العملية  بسبب قيود اقفال العمليات  ", "اضافة قيد ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 				return;
 			}
-			txt_amount.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(txt_amount);
 			deptor = 0.0;
 			creditor = 0.0;
 			dtn.Clear();
@@ -553,7 +553,7 @@ namespace Station_System.PL
 				return;
 			}
 			MessageBox.Show("ليس لديك صلاحية للتعامل مع هذا الحساب", "تعديل قيد ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			cmb_accounts.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(cmb_accounts);
 		}
 
 		private void button8_Click(object sender, EventArgs e)
@@ -825,7 +825,7 @@ namespace Station_System.PL
 			dgv_mixTises.DataSource = dtn;
 			dgv_mixTises.Columns[8].Visible = false;
 			txt_changePrice.Text = "1";
-			txt_amount.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(txt_amount);
 			bl1.getBranches(cmb_branch);
 		}
 
@@ -862,7 +862,7 @@ namespace Station_System.PL
 			{
 				MessageBox.Show(ex.Message);
 			}
-			txt_amount.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(txt_amount);
 		}
 
 		public void get_SelectBranch_accounts()
@@ -1046,7 +1046,7 @@ namespace Station_System.PL
                 bl.AddEdite_MixesT(array,"قيد مزدوج",tx);
                 return array[3];
             },plan);
-			txt_amount.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(txt_amount);
 		}
 
 		public void prints()
@@ -1329,7 +1329,7 @@ namespace Station_System.PL
 				ballon.SetBalloonCaption(textBox, "لايمكن تكرار الفاصلة العشرية");
 				ballon.SetBalloonText(textBox, "ارقام فقط");
 				ballon.ShowBalloon(textBox);
-				textBox.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(textBox);
 			}
 			else
 			{
@@ -1337,7 +1337,7 @@ namespace Station_System.PL
 				ballon.SetBalloonCaption(textBox, "ارقام فقط !!");
 				ballon.SetBalloonText(textBox, "لايمكن اضافة حروف في هذا الحقل");
 				ballon.ShowBalloon(textBox);
-				textBox.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(textBox);
 			}
 		}
 

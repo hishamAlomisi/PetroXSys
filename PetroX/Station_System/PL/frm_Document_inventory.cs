@@ -235,7 +235,7 @@ namespace Station_System.PL
 					if (cmb_to_account.Text.Equals(""))
 					{
 						MessageBox.Show("يجب اختيار حساب الفارق", " جرد الصندوق", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-						cmb_to_account.Focus();
+						dataAcess.Presentation.NativeInputState.Focus(cmb_to_account);
 					}
 					else
 					{
@@ -304,7 +304,7 @@ namespace Station_System.PL
 				if (cmb_from_account.SelectedIndex <= -1)
 				{
 					MessageBox.Show("اسم الحساب هذا غير صحيح", "جرد الصناديق ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					cmb_from_account.Focus();
+					dataAcess.Presentation.NativeInputState.Focus(cmb_from_account);
 				}
 				else
 				{
@@ -315,7 +315,7 @@ namespace Station_System.PL
 					if (cmb_currency.SelectedIndex <= -1)
 					{
 						MessageBox.Show("خطأ في اختيار عملة", "جرد الصناديق ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-						cmb_currency.Focus();
+						dataAcess.Presentation.NativeInputState.Focus(cmb_currency);
 						return;
 					}
 					dtsd2 = new DataTable();
@@ -337,7 +337,7 @@ namespace Station_System.PL
 			else
 			{
 				MessageBox.Show("اسم الحساب هذا غير صحيح", "جرد الصناديق ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				cmb_to_account.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmb_to_account);
 			}
 		}
 
@@ -360,7 +360,7 @@ namespace Station_System.PL
 				txtFoundAmount.Text = "";
 				txt_invenAmount.Text = "";
 				cmb_currency.Text = "";
-				txt_DeffAmount.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(txt_DeffAmount);
 				s = cmb_show.SelectedValue.ToString();
 				dgv_currency.ClearSelection();
 			}
@@ -370,7 +370,7 @@ namespace Station_System.PL
 			}
 			btn_delete.Enabled = false;
 			btn_update.Enabled = false;
-			txt_DeffAmount.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(txt_DeffAmount);
 			cmb_currency.Text = "";
 		}
 
@@ -417,11 +417,8 @@ namespace Station_System.PL
 		public void get_accounts()
 		{
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
-			DataTable dataTable = new DataTable();
-			DataTable dataTable2 = new DataTable();
-			dataTable = bl.getBranch_Accounts("and accountnumber like '1211%' and accountnumber<>'1211'");
-			dataTable2 = bl.getBranch_Accounts(" and accountNumber not like '412%' ");
-			dataTable = Requests.getData("select * from tblAccounts where accountnumber like '1211%' and accountnumber<>1211");
+			DataTable dataTable2 = bl.getBranch_Accounts(" and accountNumber not like '412%' ");
+			DataTable dataTable = ReferenceData.Accounts("accountnumber like '1211%' and accountnumber<>'1211'");
 			cmb_from_account.DataSource = dataTable;
 			cmb_from_account.DisplayMember = "accountname";
 			cmb_from_account.ValueMember = "id";
@@ -816,7 +813,7 @@ namespace Station_System.PL
 				ballon.SetBalloonCaption(textBox, "ارقام فقط !!");
 				ballon.SetBalloonText(textBox, "لايمكن اضافة حروف في هذا الحقل");
 				ballon.ShowBalloon(textBox);
-				textBox.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(textBox);
 			}
 		}
 
@@ -827,12 +824,11 @@ namespace Station_System.PL
 
 		private void frm_SimpleTies_Shown(object sender, EventArgs e)
 		{
-			txt_DeffAmount.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(txt_DeffAmount);
 			get_currency_accounts();
 			get_accounts();
 			s = "not";
-			refresh();
-			txt_DeffAmount.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(txt_DeffAmount);
 		}
 
 		private void button2_Click(object sender, EventArgs e)

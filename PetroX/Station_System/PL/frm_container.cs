@@ -688,22 +688,12 @@ namespace Station_System.PL
 			}
 			string name = sender is Button button ? button.Text : ((ToolStripMenuItem)sender).Text;
 			if (customTabControl1.SelectFormTab(name, frmType)) return;
-			IEnumerable<Type> source = from t in frmType.Assembly.GetTypes()
-				where t.FullName == frmType.FullName
-				select t;
-			if (source.Count() > 0)
-			{
-				Form form = (Form)Activator.CreateInstance(source.First());
-				form.WindowState = FormWindowState.Normal;
-				applayPermissions.getFormPermission(form);
-                form.AccessibleName=name;
-                PetroXDisplay.Apply(form);
-				customTabControl1.addNewTab(this, name, form);
-			}
-			else
-			{
-				msg.errorMsg("لايمكن العثور على النافذة المطلوبة");
-			}
+			Form form = (Form)Activator.CreateInstance(frmType);
+			form.WindowState = FormWindowState.Normal;
+			applayPermissions.getFormPermission(form);
+			form.AccessibleName = name;
+			PetroXDisplay.Apply(form);
+			customTabControl1.addNewTab(this, name, form);
 		}
 
 		public void دليلالحساباتToolStripMenuItem_Click(object sender, EventArgs e)
@@ -1975,6 +1965,7 @@ namespace Station_System.PL
 			this.toolStripSeparator14.Size = new System.Drawing.Size(267, 6);
 			this.تقريركشفحسابتجميعحسبالفروعToolStripMenuItem.Name = "تقريركشفحسابتجميعحسبالفروعToolStripMenuItem";
 			this.تقريركشفحسابتجميعحسبالفروعToolStripMenuItem.Size = new System.Drawing.Size(270, 22);
+			this.تقريركشفحسابتجميعحسبالفروعToolStripMenuItem.Visible = false;
 			this.تقريركشفحسابتجميعحسبالفروعToolStripMenuItem.Text = "تقرير كشف حساب تجميع حسب الفروع";
 			this.تقريركشفحسابتجميعحسبالفروعToolStripMenuItem.Click += new System.EventHandler(تقريركشفحسابتجميعحسبالفروعToolStripMenuItem_Click);
 			this.تقريرفوارقصرفالعملاتToolStripMenuItem.Name = "تقريرفوارقصرفالعملاتToolStripMenuItem";
@@ -2516,7 +2507,7 @@ namespace Station_System.PL
 			}
 			BeginInvoke((MethodInvoker)delegate
 			{
-				if (!base.IsDisposed && !petroxHeader.SearchContainsFocus && !screenSearchResults.ContainsFocus)
+				if (!base.IsDisposed && !petroxHeader.SearchContainsFocus && !dataAcess.Presentation.NativeInputState.ContainsFocus(screenSearchResults))
 				{
 					screenSearchPopup.Close(ToolStripDropDownCloseReason.CloseCalled);
 				}

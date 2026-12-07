@@ -382,7 +382,6 @@ namespace Station_System.PL
 
 		private Cls_Permissions per = new Cls_Permissions();
 
-		private int x;
 
 		private string GeneralAccounts;
 
@@ -612,20 +611,16 @@ namespace Station_System.PL
 			InitializeShowTypes();
 			branchSelectionAllowed = clsSettings.userGroupName.Contains("مدراء النظام");
 			cmb_branches_Deff.Enabled = branchSelectionAllowed;
-			x++;
 		}
 
 		private async void frm_ExchangeDefrent_Shown(object sender, EventArgs e)
 		{
-			if (normal > 0 || x > 0)
+			bool loaded = await RefreshExchangeAsync(loadRecords: normal > 0);
+			if (normal > 0 && loaded && EnsurePostingReady() && MessageBox.Show("سيتم ترحيل الفوارق \n هل ترغب بالمتابعة ؟", "ترحيل فوارق صرف العملات", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
 			{
-				bool loaded = await RefreshExchangeAsync();
-				if (normal > 0 && loaded && EnsurePostingReady() && MessageBox.Show("سيتم ترحيل الفوارق \n هل ترغب بالمتابعة ؟", "ترحيل فوارق صرف العملات", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
-				{
-					insertDeff();
-					Program.DeffRef = 10;
-					Close();
-				}
+				insertDeff();
+				Program.DeffRef = 10;
+				Close();
 			}
 		}
 
@@ -969,7 +964,7 @@ namespace Station_System.PL
 			base.UseWaitCursor = busy;
 		}
 
-		private async Task<bool> RefreshExchangeAsync()
+		private async Task<bool> RefreshExchangeAsync(bool loadRecords = true)
 		{
 			if (exchangeClosing || isExchangeLoading || base.IsDisposed || base.Disposing || exchangeLifetimeCancellation.IsCancellationRequested)
 			{
@@ -986,7 +981,7 @@ namespace Station_System.PL
 			try
 			{
 				exchangeOperationCancellation = operation;
-				SetExchangeBusy(busy: true, "جار\u064d تحميل فروق العملة...");
+				SetExchangeBusy(busy: true, loadRecords ? "جار\u064d تحميل فروق العملة..." : "جار\u064d تحميل الفروع...");
 				try
 				{
 					Progress<FinancialReportLoadProgress> progress = new Progress<FinancialReportLoadProgress>(delegate(FinancialReportLoadProgress value)
@@ -1009,6 +1004,11 @@ namespace Station_System.PL
 						{
 							return false;
 						}
+					}
+					if (!loadRecords)
+					{
+						exchangeLoadStatus.Visible = false;
+						return false;
 					}
 					ExchangeRequest request = CaptureExchangeRequest(preparePermissions: true);
 					using (ExchangeSnapshot snapshot = await (Task<ExchangeSnapshot>)(exchangeActiveLoad = FinancialReportDataLoader.RunAsync("فروق صرف العملات", (FinancialReportReadSession session) => BuildExchangeSnapshot(session, request), operation.Token, progress)))

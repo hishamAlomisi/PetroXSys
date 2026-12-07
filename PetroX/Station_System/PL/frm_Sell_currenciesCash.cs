@@ -263,7 +263,7 @@ namespace Station_System.PL
 		private void frm_Sell_currenciesCash_Load(object sender, EventArgs e)
 		{
 			applayPermissions.getFormPermission(this);
-			txt_amount.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(txt_amount);
 			x = 0;
 			try
 			{
@@ -288,7 +288,7 @@ namespace Station_System.PL
 			{
 				s = cmb_show.SelectedValue.ToString();
 				refresh();
-				txt_amount.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(txt_amount);
 				x = 0;
 			}
 			catch
@@ -421,7 +421,7 @@ namespace Station_System.PL
 			}
 			btn_delete.Enabled = false;
 			btn_update.Enabled = false;
-			txt_amount.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(txt_amount);
 		}
 
 		private void dtp2_ValueChanged(object sender, EventArgs e)
@@ -831,13 +831,13 @@ namespace Station_System.PL
 				ballon.SetBalloonCaption(textBox, "ارقام فقط !!");
 				ballon.SetBalloonText(textBox, "لايمكن اضافة حروف في هذا الحقل");
 				ballon.ShowBalloon(textBox);
-				textBox.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(textBox);
 			}
 		}
 
 		private void panel1_MouseEnter(object sender, EventArgs e)
 		{
-			txt_amount.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(txt_amount);
 		}
 
 		private void dgv_currency_SelectionChanged(object sender, EventArgs e)
@@ -888,7 +888,7 @@ namespace Station_System.PL
 		private void frm_Sell_currenciesCash_Shown(object sender, EventArgs e)
 		{
 			dgv_currency.ClearSelection();
-			txt_amount.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(txt_amount);
 		}
 
 		public void printSelected(int type)
@@ -1006,7 +1006,7 @@ namespace Station_System.PL
 			}
 			btn_delete.Enabled = false;
 			btn_update.Enabled = false;
-			txt_amount.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(txt_amount);
 			return num;
 		}
 

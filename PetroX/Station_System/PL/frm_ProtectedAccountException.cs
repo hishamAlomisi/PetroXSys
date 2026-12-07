@@ -125,7 +125,7 @@ namespace Station_System.PL
 			}
 			btn_delete.Enabled = false;
 			btn_update.Enabled = false;
-			cmb_users.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(cmb_users);
 		}
 
 		private void dtp2_ValueChanged(object sender, EventArgs e)
@@ -181,7 +181,7 @@ namespace Station_System.PL
 				{
 					if (dialogResult == DialogResult.Yes)
 					{
-						result = Program.dal.ExecuteCommandCustom("update tblProtectedAccountsExceptions set authuserid=" + cmb_users.SelectedValue.ToString() + ",pername='" + cmb_UserStatu.SelectedValue.ToString() + "',Accountsgroupid=" + cmb_UserGroup.SelectedValue.ToString() + ",notes='" + txt_notes.Text + "',entertime='" + DateTime.Now.ToString() + "' where id=" + proc_id + "  ");
+						result = Program.dal.ExecuteCommandCustom("update tblProtectedAccountsExceptions set authuserid=" + cmb_users.SelectedValue.ToString() + ",pername='" + cmb_UserStatu.SelectedValue.ToString() + "',Accountsgroupid=" + cmb_UserGroup.SelectedValue.ToString() + ",notes='" + txt_notes.Text + "',entertime='" + DateTime.Now.ToString() + "' where id=" + proc_id + "  ", dataAcess.ReferenceKind.Permissions);
 						if (Convert.ToInt32(result) > 0)
 						{
 							MessageBox.Show("تمت العملية بنجــــــاح", "تعديل", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
@@ -213,7 +213,7 @@ namespace Station_System.PL
 			}
 			else if (MessageBox.Show("سيتم حذف البيانات نهائيا\u064b \n هل انت متأكد؟", "حذف ", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) == DialogResult.Yes && !proc_id.Equals(""))
 			{
-				result = Program.dal.ExecuteCommandCustom("delete from tblProtectedAccountsExceptions where id=" + proc_id + " ");
+				result = Program.dal.ExecuteCommandCustom("delete from tblProtectedAccountsExceptions where id=" + proc_id + " ", dataAcess.ReferenceKind.Permissions);
 				if (result != "-1" && result != "0")
 				{
 					MessageBox.Show("  تمت العملية بنجاح", "حذف", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
@@ -385,7 +385,7 @@ namespace Station_System.PL
 				if (cmb_users.SelectedIndex > -1 && cmb_UserGroup.SelectedIndex > -1 && cmb_UserStatu.SelectedIndex > -1)
 				{
 					string query = string.Concat("insert into tblProtectedAccountsExceptions values(", cmb_users.SelectedValue, ",'", cmb_UserStatu.SelectedValue.ToString(), "','", cmb_UserGroup.SelectedValue.ToString(), "','", txt_notes.Text, "','", clsSettings.userID, "','", DateTime.Now.ToString(), "')");
-					result = Program.dal.ExecuteCommandCustom(query);
+					result = Program.dal.ExecuteCommandCustom(query, dataAcess.ReferenceKind.Permissions);
 					if (Convert.ToInt16(result) > 0)
 					{
 						refresh();

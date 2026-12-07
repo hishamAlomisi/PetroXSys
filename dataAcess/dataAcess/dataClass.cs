@@ -18,18 +18,13 @@ namespace dataAcess
 		public static DataTable dtBranches = new DataTable();
 
 		public static DataTable dtCurrencies = new DataTable();
+		public static Func<ComboBox, bool> PrepareAccountSuggestions;
 
 		public static void ComboboxFunds(ref ComboBoxEx cmb, bool autoCompale = true)
 		{
-			cmb.DataSource = ((clsSettings.per_groupName != "" && clsSettings.per_groupName != "مدراء النظام") ? myData.cloneDataTable(dtFunds, "accountName='" + clsSettings.FoundName + "'") : myData.cloneDataTable(dtFunds));
-			cmb.DisplayMember = "accountName";
-			cmb.ValueMember = "id";
+			BindAccountList(cmb, (clsSettings.per_groupName != "" && clsSettings.per_groupName != "مدراء النظام")
+				? myData.cloneDataTable(dtFunds, "accountName='" + clsSettings.FoundName + "'") : myData.cloneDataTable(dtFunds), autoCompale);
 			events.addFocus(cmb, autoComplate: false);
-			if (autoCompale)
-			{
-				cmb.AutoCompleteMode = AutoCompleteMode.Append;
-				cmb.AutoCompleteSource = AutoCompleteSource.ListItems;
-			}
 			if (clsSettings.FoundName != "")
 			{
 				cmb.Text = clsSettings.FoundName;
@@ -38,15 +33,9 @@ namespace dataAcess
 
 		public static void ComboboxFunds(ref ComboBox cmb, bool autoCompale = true)
 		{
-			cmb.DataSource = ((clsSettings.per_groupName != "" && clsSettings.per_groupName != "مدراء النظام") ? myData.cloneDataTable(dtFunds, "accountName='" + clsSettings.FoundName + "'") : myData.cloneDataTable(dtFunds));
-			cmb.DisplayMember = "accountName";
-			cmb.ValueMember = "id";
+			BindAccountList(cmb, (clsSettings.per_groupName != "" && clsSettings.per_groupName != "مدراء النظام")
+				? myData.cloneDataTable(dtFunds, "accountName='" + clsSettings.FoundName + "'") : myData.cloneDataTable(dtFunds), autoCompale);
 			events.addFocus(cmb, autoComplate: false);
-			if (autoCompale)
-			{
-				cmb.AutoCompleteMode = AutoCompleteMode.Append;
-				cmb.AutoCompleteSource = AutoCompleteSource.ListItems;
-			}
 			if (clsSettings.FoundName != "")
 			{
 				cmb.Text = clsSettings.FoundName;
@@ -151,15 +140,14 @@ namespace dataAcess
 		{
 			try
 			{
-				cmb.DataSource = myData.cloneDataTable(dtAllAccounts, whereColumns);
-				cmb.DisplayMember = "accountName";
-				cmb.ValueMember = "id";
-				events.addFocus(cmb, autoComplate: false);
-				if (autoCompale)
+				DataTable accounts;
+				using (Presentation.FormOpeningTiming.Measure("Account table filtering and copying"))
+					accounts = myData.cloneDataTable(dtAllAccounts, whereColumns);
+				using (Presentation.FormOpeningTiming.Measure("Native account list binding"))
 				{
-					cmb.AutoCompleteMode = AutoCompleteMode.Append;
-					cmb.AutoCompleteSource = AutoCompleteSource.ListItems;
+					BindAccountList(cmb, accounts, autoCompale);
 				}
+				events.addFocus(cmb, autoComplate: false);
 			}
 			catch (Exception ex)
 			{
@@ -169,15 +157,28 @@ namespace dataAcess
 
 		public static void ComboboxAccounts(ref ComboBox cmb, string whereColumns = "", bool autoCompale = true)
 		{
-			cmb.DataSource = myData.cloneDataTable(dtAllAccounts, whereColumns);
-			cmb.DisplayMember = "accountName";
-			cmb.ValueMember = "id";
+			BindAccountList(cmb, myData.cloneDataTable(dtAllAccounts, whereColumns), autoCompale);
 			events.addFocus(cmb, autoComplate: false);
-			if (autoCompale)
+		}
+
+		public static void BindAccountList(ComboBox editor, DataTable accounts, bool autoComplete = true)
+		{
+			editor.BeginUpdate();
+			try
 			{
-				cmb.AutoCompleteMode = AutoCompleteMode.Append;
-				cmb.AutoCompleteSource = AutoCompleteSource.ListItems;
+				editor.DisplayMember = "accountName";
+				editor.ValueMember = "id";
+				bool hasSuggestions = autoComplete && PrepareAccountSuggestions?.Invoke(editor) == true;
+				if (hasSuggestions && editor.AutoCompleteMode != AutoCompleteMode.None)
+					editor.AutoCompleteMode = AutoCompleteMode.None;
+				editor.DataSource = accounts;
+				if (autoComplete && !hasSuggestions)
+				{
+					editor.AutoCompleteMode = AutoCompleteMode.Append;
+					editor.AutoCompleteSource = AutoCompleteSource.ListItems;
+				}
 			}
+			finally { editor.EndUpdate(); }
 		}
 
 		public static void ComboboxShowType(ref ComboBoxEx cmb, ref DateTimePicker tag, bool autoCompale = true)

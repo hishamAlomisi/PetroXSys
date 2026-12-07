@@ -10,11 +10,12 @@ using Microsoft.Reporting.WinForms;
 using dataAcess.Reports;
 using dataAcess.classes;
 using dataAcess.models;
+using dataAcess.Presentation;
 using dataAcess.queries;
 
 namespace dataAcess.forms
 {
-	public class frmSellCurrencies : BaseForm
+	public class frmSellCurrencies : BaseForm, IRecordPageHost, IHostedFormPermissionOwner
 	{
 		public override bool OpenStatementDocument(dataAcess.Presentation.StatementDocument document)
 		{
@@ -57,17 +58,7 @@ namespace dataAcess.forms
 
 		private ReportDataSource rs = new ReportDataSource();
 
-		private IContainer components;
-
-		private TableLayoutPanel tableLayoutPanel1;
-
-		private Label label3;
-
-		private Label label4;
-
-		private Label label6;
-
-		private PanelEx panelEx1;
+		private Label panelEx1;
 
 		private ButtonX btnClose;
 
@@ -75,15 +66,7 @@ namespace dataAcess.forms
 
 		private ButtonX btnDelete;
 
-		private Label label10;
-
-		private OpenFileDialog openFileDialog1;
-
 		private DataGridViewX dgv;
-
-		private Label label11;
-
-		private Label label12;
 
 		private TextBox txtNumber;
 
@@ -98,8 +81,6 @@ namespace dataAcess.forms
 		private ButtonX btnSearch;
 
 		private ButtonX btnRefersh;
-
-		private ImageList imageList1;
 
 		private ComboBoxEx cmbCurrencies;
 
@@ -117,55 +98,88 @@ namespace dataAcess.forms
 
 		private ComboBoxEx cmbShowType;
 
-		private Label label2;
-
-		private Label label5;
-
 		private TextBox txtPrice;
 
 		private ComboBoxEx cmbValueCurrency;
 
 		private TextBox txtValueAmount;
 
-		private Label label1;
-
-		private Label label7;
-
-		private Label label8;
-
 		private ComboBoxEx cmbCustomer;
+
+		private CurrencyVoucherView view;
+		private VoucherControlBindings voucherBindings;
+		public RecordPage Page => view?.Page;
 
 		public frmSellCurrencies()
 		{
 			InitializeComponent();
-			layoutSettings.checkTableLay(this);
-			events.addFocus(txtAmount);
-			events.addFocus(txtPrice);
-			events.addFocus(txtValueAmount);
-			events.addFocus(txtNote);
-			dataClass.ComboboxShowType(ref cmbShowType, ref dtpShow);
-			initial();
+			view = new CurrencyVoucherView();
+			Page.Title = Text;
+			voucherBindings = new VoucherControlBindings(this, view, Page, "currencyVoucherScreen");
+			voucherBindings.Text(txtNumber, view.Number, true);
+			voucherBindings.Text(txtAmount, view.Amount);
+			voucherBindings.Text(txtPrice, view.Price);
+			voucherBindings.Text(txtValueAmount, view.ValueAmount);
+			voucherBindings.Text(txtNote, view.Notes);
+			voucherBindings.Choice(cmbCurrencies, view.Currency);
+			voucherBindings.Choice(cmbValueCurrency, view.ValueCurrency);
+			cmbBranch.DisplayMember = "branchName";
+			cmbBranch.ValueMember = "id";
+			voucherBindings.Choice(cmbBranch, view.Branch);
+			voucherBindings.Choice(cmbCustomer, view.Customer);
+			voucherBindings.Account(cmbAccount, view.Account);
+			voucherBindings.Date(dtpDate, view.EntryDate);
+			voucherBindings.Choice(cmbShowType, view.Filter.Mode);
+			voucherBindings.Date(dtpShow, view.Filter.Date);
+			voucherBindings.Check(chkUser, view.UserOnly);
+			voucherBindings.Action(btnAdd, view.Add, true);
+			voucherBindings.Action(btnEdit, view.Edit, true);
+			voucherBindings.Action(btnDelete, view.Remove);
+			voucherBindings.Action(btnRefersh, view.Refresh, true);
+			voucherBindings.Action(buttonX1, view.Print);
+			voucherBindings.Action(btnSearch, view.Search);
+			voucherBindings.Action(btnClose, view.Exit);
+			NativeEditorEvents.Attach(panelEx1, Page.TitleStripe);
+			dgv.BindingContext = BindingContext;
+			view.UseLedger(dgv);
 		}
 
-		private void initial()
+		void IHostedFormPermissions.ApplyRestrictedControls(ICollection<string> names)
 		{
-			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
-			dtCurrency = Requests.getData("select * from tblCurrencies");
-			dtValueCurrency = Requests.getData("select * from tblCurrencies");
-			dataClass.ComboboxBranches(ref cmbBranch);
-			string groupAccount = initialClass.getGroupAccount("", withAnd: false, madenType: true, daenType: true);
-			dataClass.ComboboxAccounts(ref cmbAccount, groupAccount);
-			cmbCurrencies.DataSource = dtCurrency;
-			cmbValueCurrency.DataSource = dtValueCurrency;
-			cmbCurrencies.DisplayMember = "CurrencyName";
-			cmbCurrencies.ValueMember = "ID";
-			cmbValueCurrency.DisplayMember = "CurrencyName";
-			cmbValueCurrency.ValueMember = "ID";
-			DataTable data = Requests.getData("select distinct CashCustomerName from (select  CashCustomerName from tblSellCurrencies\r\nunion all\r\nselect  CashCustomerName from tblsellCurrencies) as v");
-			cmbCustomer.DataSource = data;
+			voucherBindings.ApplyRestrictedControls(names);
+			dgv.Enabled = !names.Contains(dgv.Name);
+		}
+
+		private const string CustomerQuery = "select distinct CashCustomerName from (select  CashCustomerName from tblSellCurrencies\r\nunion all\r\nselect  CashCustomerName from tblsellCurrencies) as v";
+
+		private void initial(bool loadCustomers = true)
+		{
+			using var pinnedFields = EntryFieldPins.Preserve(this);
+			voucherBindings.BindChoices(() =>
+			{
+				dtCurrency = ReferenceData.Read(ReferenceKind.Currencies, "select * from tblCurrencies");
+				dtValueCurrency = dtCurrency.Copy();
+				dataClass.ComboboxBranches(ref cmbBranch, autoCompale: false);
+				string groupAccount = initialClass.getGroupAccount("", withAnd: false, madenType: true, daenType: true);
+				dataClass.ComboboxAccounts(ref cmbAccount, groupAccount, autoCompale: false);
+				cmbCurrencies.DisplayMember = "CurrencyName";
+				cmbCurrencies.ValueMember = "ID";
+				cmbValueCurrency.DisplayMember = "CurrencyName";
+				cmbValueCurrency.ValueMember = "ID";
+				cmbCurrencies.DataSource = dtCurrency;
+				cmbValueCurrency.DataSource = dtValueCurrency;
+				if (loadCustomers) BindCustomers(Requests.getData(CustomerQuery));
+				clear();
+			});
+		}
+
+		private void BindCustomers(DataTable customers)
+		{
+			if (!customers.Columns.Contains("CashCustomerName")) return;
+			string text = cmbCustomer.Text;
 			cmbCustomer.DisplayMember = "CashCustomerName";
-			cmbCustomer.Text = "";
-			referesh();
+			cmbCustomer.DataSource = customers;
+			cmbCustomer.Text = text;
 		}
 
 		private void buttonX4_Click(object sender, EventArgs e)
@@ -175,6 +189,7 @@ namespace dataAcess.forms
 
 		private void panelEx1_MouseDown(object sender, MouseEventArgs e)
 		{
+			if (!TopLevel) return;
 			dragging = true;
 			xOffset = Cursor.Position.X - base.Location.X;
 			yOffset = Cursor.Position.Y - base.Location.Y;
@@ -370,7 +385,7 @@ namespace dataAcess.forms
 			cmbCustomer.Text = "";
 			txtPrice.Clear();
 			txtValueAmount.Clear();
-			txtAmount.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(txtAmount);
 			selectedDate = DateTime.Now.Date;
 			rowIndex = -1;
 		}
@@ -378,6 +393,7 @@ namespace dataAcess.forms
 		private void btnRefersh_Click(object sender, EventArgs e)
 		{
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
+			voucherBindings.OpeningRecords.Cancel();
 			initial();
 			referesh();
 		}
@@ -493,7 +509,7 @@ namespace dataAcess.forms
 		private void txtAmount_TextChanged(object sender, EventArgs e)
 		{
 			TextBox edited = sender as TextBox;
-			if (edited == null || !edited.Focused || !edited.Modified) return;
+			if (edited == null || !dataAcess.Presentation.NativeInputState.Focused(edited) || !edited.Modified) return;
 			edited.Modified = false;
 			ev.tooltipShow(sender, cmbCurrencies.Text);
 			calc();
@@ -567,7 +583,7 @@ namespace dataAcess.forms
 
 		private void txtValueAmount_TextChanged(object sender, EventArgs e)
 		{
-			if (!txtValueAmount.Focused || !txtValueAmount.Modified) return;
+			if (!dataAcess.Presentation.NativeInputState.Focused(txtValueAmount) || !txtValueAmount.Modified) return;
 			txtValueAmount.Modified = false;
 			ev.tooltipShow(sender, cmbValueCurrency.Text);
 			calc2();
@@ -586,7 +602,7 @@ namespace dataAcess.forms
 
 		private void cmbCurrencies_SelectedIndexChanged(object sender, EventArgs e)
 		{
-			if (cmbCurrencies.Focused && cmbCurrencies.SelectedIndex >= 0 && cmbValueCurrency.SelectedIndex >= 0)
+			if (dataAcess.Presentation.NativeInputState.Focused(cmbCurrencies) && cmbCurrencies.SelectedIndex >= 0 && cmbValueCurrency.SelectedIndex >= 0)
 			{
 				ApplyCurrencyPrice();
 			}
@@ -594,7 +610,7 @@ namespace dataAcess.forms
 
 		private void cmbValueCurrency_SelectedIndexChanged(object sender, EventArgs e)
 		{
-			if (cmbValueCurrency.Focused && cmbCurrencies.SelectedIndex >= 0 && cmbValueCurrency.SelectedIndex >= 0)
+			if (dataAcess.Presentation.NativeInputState.Focused(cmbValueCurrency) && cmbCurrencies.SelectedIndex >= 0 && cmbValueCurrency.SelectedIndex >= 0)
 			{
 				ApplyCurrencyPrice();
 			}
@@ -608,14 +624,23 @@ namespace dataAcess.forms
 			calc();
 		}
 
-		private void frmSellCurrencies_Shown(object sender, EventArgs e)
+		private async void frmSellCurrencies_Shown(object sender, EventArgs e)
 		{
-			txtAmount.Focus();
+			NativeInputState.Focus(txtAmount);
+			await voucherBindings.OpeningRecords.LoadAsync(
+				token => Requests.ReadOpeningRecordsAsync(CustomerQuery, token),
+				table => voucherBindings.BindChoices(() => BindCustomers(table)));
 		}
 
 		private void frmSellCurrencies_Load(object sender, EventArgs e)
 		{
 			applayPermissions.getFormPermission(this);
+			events.addFocus(txtAmount);
+			events.addFocus(txtPrice);
+			events.addFocus(txtValueAmount);
+			events.addFocus(txtNote);
+			voucherBindings.BindChoices(() => dataClass.ComboboxShowType(ref cmbShowType, ref dtpShow, autoCompale: false));
+			initial(loadCustomers: false);
 		}
 
 		private void btnAdd_Click(object sender, EventArgs e)
@@ -634,33 +659,15 @@ namespace dataAcess.forms
 			}
 		}
 
-		protected override void Dispose(bool disposing)
-		{
-			if (disposing && components != null)
-			{
-				components.Dispose();
-			}
-			base.Dispose(disposing);
-		}
-
 		private void InitializeComponent()
 		{
-			this.components = new System.ComponentModel.Container();
 			System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle = new System.Windows.Forms.DataGridViewCellStyle();
 			System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle2 = new System.Windows.Forms.DataGridViewCellStyle();
 			System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle3 = new System.Windows.Forms.DataGridViewCellStyle();
-			System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(dataAcess.forms.frmSellCurrencies));
-			this.tableLayoutPanel1 = new System.Windows.Forms.TableLayoutPanel();
-			this.label2 = new System.Windows.Forms.Label();
 			this.txtAmount = new System.Windows.Forms.TextBox();
 			this.dgv = new DevComponents.DotNetBar.Controls.DataGridViewX();
-			this.label3 = new System.Windows.Forms.Label();
-			this.label6 = new System.Windows.Forms.Label();
-			this.panelEx1 = new DevComponents.DotNetBar.PanelEx();
+			this.panelEx1 = new System.Windows.Forms.Label();
 			this.buttonX5 = new DevComponents.DotNetBar.ButtonX();
-			this.label10 = new System.Windows.Forms.Label();
-			this.label4 = new System.Windows.Forms.Label();
-			this.label12 = new System.Windows.Forms.Label();
 			this.txtNumber = new System.Windows.Forms.TextBox();
 			this.btnDelete = new DevComponents.DotNetBar.ButtonX();
 			this.btnAdd = new DevComponents.DotNetBar.ButtonX();
@@ -674,100 +681,15 @@ namespace dataAcess.forms
 			this.chkUser = new System.Windows.Forms.CheckBox();
 			this.dtpShow = new System.Windows.Forms.DateTimePicker();
 			this.cmbShowType = new DevComponents.DotNetBar.Controls.ComboBoxEx();
-			this.label11 = new System.Windows.Forms.Label();
 			this.txtNote = new System.Windows.Forms.TextBox();
 			this.btnSearch = new DevComponents.DotNetBar.ButtonX();
 			this.buttonX1 = new DevComponents.DotNetBar.ButtonX();
-			this.label5 = new System.Windows.Forms.Label();
 			this.txtPrice = new System.Windows.Forms.TextBox();
 			this.cmbValueCurrency = new DevComponents.DotNetBar.Controls.ComboBoxEx();
 			this.txtValueAmount = new System.Windows.Forms.TextBox();
-			this.label1 = new System.Windows.Forms.Label();
-			this.label7 = new System.Windows.Forms.Label();
-			this.label8 = new System.Windows.Forms.Label();
 			this.cmbCustomer = new DevComponents.DotNetBar.Controls.ComboBoxEx();
-			this.imageList1 = new System.Windows.Forms.ImageList(this.components);
-			this.openFileDialog1 = new System.Windows.Forms.OpenFileDialog();
-			this.tableLayoutPanel1.SuspendLayout();
 			((System.ComponentModel.ISupportInitialize)this.dgv).BeginInit();
-			this.panelEx1.SuspendLayout();
 			base.SuspendLayout();
-			this.tableLayoutPanel1.BackColor = System.Drawing.Color.White;
-			this.tableLayoutPanel1.ColumnCount = 9;
-			this.tableLayoutPanel1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 50f));
-			this.tableLayoutPanel1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
-			this.tableLayoutPanel1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
-			this.tableLayoutPanel1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
-			this.tableLayoutPanel1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
-			this.tableLayoutPanel1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
-			this.tableLayoutPanel1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
-			this.tableLayoutPanel1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
-			this.tableLayoutPanel1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 50f));
-			this.tableLayoutPanel1.Controls.Add(this.label2, 0, 0);
-			this.tableLayoutPanel1.Controls.Add(this.txtAmount, 2, 1);
-			this.tableLayoutPanel1.Controls.Add(this.dgv, 0, 8);
-			this.tableLayoutPanel1.Controls.Add(this.label3, 1, 4);
-			this.tableLayoutPanel1.Controls.Add(this.label6, 5, 3);
-			this.tableLayoutPanel1.Controls.Add(this.panelEx1, 1, 0);
-			this.tableLayoutPanel1.Controls.Add(this.label10, 1, 1);
-			this.tableLayoutPanel1.Controls.Add(this.label4, 5, 2);
-			this.tableLayoutPanel1.Controls.Add(this.label12, 5, 1);
-			this.tableLayoutPanel1.Controls.Add(this.txtNumber, 6, 1);
-			this.tableLayoutPanel1.Controls.Add(this.btnDelete, 3, 6);
-			this.tableLayoutPanel1.Controls.Add(this.btnAdd, 2, 6);
-			this.tableLayoutPanel1.Controls.Add(this.btnEdit, 4, 6);
-			this.tableLayoutPanel1.Controls.Add(this.cmbCurrencies, 4, 1);
-			this.tableLayoutPanel1.Controls.Add(this.cmbAccount, 2, 4);
-			this.tableLayoutPanel1.Controls.Add(this.cmbBranch, 6, 3);
-			this.tableLayoutPanel1.Controls.Add(this.btnClose, 7, 6);
-			this.tableLayoutPanel1.Controls.Add(this.btnRefersh, 5, 7);
-			this.tableLayoutPanel1.Controls.Add(this.dtpDate, 6, 2);
-			this.tableLayoutPanel1.Controls.Add(this.chkUser, 4, 7);
-			this.tableLayoutPanel1.Controls.Add(this.dtpShow, 3, 7);
-			this.tableLayoutPanel1.Controls.Add(this.cmbShowType, 2, 7);
-			this.tableLayoutPanel1.Controls.Add(this.label11, 5, 4);
-			this.tableLayoutPanel1.Controls.Add(this.txtNote, 6, 4);
-			this.tableLayoutPanel1.Controls.Add(this.btnSearch, 7, 7);
-			this.tableLayoutPanel1.Controls.Add(this.buttonX1, 5, 6);
-			this.tableLayoutPanel1.Controls.Add(this.label5, 8, 0);
-			this.tableLayoutPanel1.Controls.Add(this.txtPrice, 2, 2);
-			this.tableLayoutPanel1.Controls.Add(this.cmbValueCurrency, 4, 2);
-			this.tableLayoutPanel1.Controls.Add(this.txtValueAmount, 2, 3);
-			this.tableLayoutPanel1.Controls.Add(this.label1, 1, 2);
-			this.tableLayoutPanel1.Controls.Add(this.label7, 1, 3);
-			this.tableLayoutPanel1.Controls.Add(this.label8, 1, 5);
-			this.tableLayoutPanel1.Controls.Add(this.cmbCustomer, 2, 5);
-			this.tableLayoutPanel1.Dock = System.Windows.Forms.DockStyle.Fill;
-			this.tableLayoutPanel1.Font = new System.Drawing.Font("Microsoft Sans Serif", 9f, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);
-			this.tableLayoutPanel1.Location = new System.Drawing.Point(0, 0);
-			this.tableLayoutPanel1.Name = "tableLayoutPanel1";
-			this.tableLayoutPanel1.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
-			this.tableLayoutPanel1.RowCount = 9;
-			this.tableLayoutPanel1.RowStyles.Add(new System.Windows.Forms.RowStyle());
-			this.tableLayoutPanel1.RowStyles.Add(new System.Windows.Forms.RowStyle());
-			this.tableLayoutPanel1.RowStyles.Add(new System.Windows.Forms.RowStyle());
-			this.tableLayoutPanel1.RowStyles.Add(new System.Windows.Forms.RowStyle());
-			this.tableLayoutPanel1.RowStyles.Add(new System.Windows.Forms.RowStyle());
-			this.tableLayoutPanel1.RowStyles.Add(new System.Windows.Forms.RowStyle());
-			this.tableLayoutPanel1.RowStyles.Add(new System.Windows.Forms.RowStyle());
-			this.tableLayoutPanel1.RowStyles.Add(new System.Windows.Forms.RowStyle());
-			this.tableLayoutPanel1.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100f));
-			this.tableLayoutPanel1.Size = new System.Drawing.Size(1077, 368);
-			this.tableLayoutPanel1.TabIndex = 0;
-			this.label2.BackColor = System.Drawing.Color.Transparent;
-			this.label2.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
-			this.label2.Dock = System.Windows.Forms.DockStyle.Fill;
-			this.label2.Font = new System.Drawing.Font("Tahoma", 6f, System.Drawing.FontStyle.Bold);
-			this.label2.ForeColor = System.Drawing.Color.Transparent;
-			this.label2.Location = new System.Drawing.Point(898, 0);
-			this.label2.Margin = new System.Windows.Forms.Padding(0, 0, 1, 0);
-			this.label2.Name = "label2";
-			this.tableLayoutPanel1.SetRowSpan(this.label2, 8);
-			this.label2.Size = new System.Drawing.Size(179, 233);
-			this.label2.TabIndex = 1032;
-			this.label2.Text = ".";
-			this.label2.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
-			this.tableLayoutPanel1.SetColumnSpan(this.txtAmount, 2);
 			this.txtAmount.Dock = System.Windows.Forms.DockStyle.Top;
 			this.txtAmount.Font = new System.Drawing.Font("Tahoma", 9f);
 			this.txtAmount.Location = new System.Drawing.Point(634, 40);
@@ -791,7 +713,6 @@ namespace dataAcess.forms
 			dataGridViewCellStyle.WrapMode = System.Windows.Forms.DataGridViewTriState.True;
 			this.dgv.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle;
 			this.dgv.ColumnHeadersHeight = 22;
-			this.tableLayoutPanel1.SetColumnSpan(this.dgv, 9);
 			dataGridViewCellStyle2.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter;
 			dataGridViewCellStyle2.BackColor = System.Drawing.SystemColors.Window;
 			dataGridViewCellStyle2.Font = new System.Drawing.Font("Microsoft Sans Serif", 9f, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);
@@ -820,51 +741,13 @@ namespace dataAcess.forms
 			this.dgv.TabIndex = 15;
 			this.dgv.CellClick += new System.Windows.Forms.DataGridViewCellEventHandler(dgv_CellClick);
 			this.dgv.SelectionChanged += new System.EventHandler(dgv_SelectionChanged);
-			this.label3.AutoSize = true;
-			this.label3.Dock = System.Windows.Forms.DockStyle.Fill;
-			this.label3.Font = new System.Drawing.Font("Segoe UI", 9f);
-			this.label3.Location = new System.Drawing.Point(834, 109);
-			this.label3.Name = "label3";
-			this.label3.Size = new System.Drawing.Size(60, 23);
-			this.label3.TabIndex = 0;
-			this.label3.Text = "الحساب";
-			this.label3.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
-			this.label6.AutoSize = true;
-			this.label6.Dock = System.Windows.Forms.DockStyle.Fill;
-			this.label6.Font = new System.Drawing.Font("Segoe UI", 9f);
-			this.label6.Location = new System.Drawing.Point(479, 86);
-			this.label6.Name = "label6";
-			this.label6.Size = new System.Drawing.Size(54, 23);
-			this.label6.TabIndex = 0;
-			this.label6.Text = "الفرع";
-			this.label6.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
-			this.panelEx1.CanvasColor = System.Drawing.SystemColors.Control;
-			this.panelEx1.ColorSchemeStyle = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
-			this.tableLayoutPanel1.SetColumnSpan(this.panelEx1, 7);
-			this.panelEx1.Controls.Add(this.buttonX5);
-			this.panelEx1.DisabledBackColor = System.Drawing.Color.Empty;
-			this.panelEx1.Dock = System.Windows.Forms.DockStyle.Fill;
-			this.panelEx1.Font = new System.Drawing.Font("Tahoma", 10f);
-			this.panelEx1.Location = new System.Drawing.Point(181, 0);
-			this.panelEx1.Margin = new System.Windows.Forms.Padding(0);
 			this.panelEx1.Name = "panelEx1";
-			this.panelEx1.Size = new System.Drawing.Size(716, 39);
-			this.panelEx1.Style.Alignment = System.Drawing.StringAlignment.Center;
-			this.panelEx1.Style.BackColor1.ColorSchemePart = DevComponents.DotNetBar.eColorSchemePart.PanelBackground;
-			this.panelEx1.Style.BackColor2.ColorSchemePart = DevComponents.DotNetBar.eColorSchemePart.PanelBackground2;
-			this.panelEx1.Style.Border = DevComponents.DotNetBar.eBorderType.SingleLine;
-			this.panelEx1.Style.BorderColor.ColorSchemePart = DevComponents.DotNetBar.eColorSchemePart.PanelBorder;
-			this.panelEx1.Style.ForeColor.ColorSchemePart = DevComponents.DotNetBar.eColorSchemePart.PanelText;
-			this.panelEx1.Style.GradientAngle = 90;
-			this.panelEx1.TabIndex = 1031;
-			this.panelEx1.Text = "بيع العملات";
 			this.panelEx1.MouseDown += new System.Windows.Forms.MouseEventHandler(panelEx1_MouseDown);
 			this.panelEx1.MouseMove += new System.Windows.Forms.MouseEventHandler(panelEx1_MouseMove);
 			this.panelEx1.MouseUp += new System.Windows.Forms.MouseEventHandler(panelEx1_MouseUp);
 			this.buttonX5.AccessibleRole = System.Windows.Forms.AccessibleRole.PushButton;
 			this.buttonX5.ColorTable = DevComponents.DotNetBar.eButtonColor.OrangeWithBackground;
 			this.buttonX5.Dock = System.Windows.Forms.DockStyle.Left;
-			this.buttonX5.Image = (System.Drawing.Image)resources.GetObject("buttonX5.Image");
 			this.buttonX5.ImagePosition = DevComponents.DotNetBar.eImagePosition.Right;
 			this.buttonX5.ImageTextSpacing = 5;
 			this.buttonX5.Location = new System.Drawing.Point(0, 0);
@@ -875,34 +758,6 @@ namespace dataAcess.forms
 			this.buttonX5.SymbolColor = System.Drawing.Color.DeepSkyBlue;
 			this.buttonX5.TabIndex = 3;
 			this.buttonX5.Click += new System.EventHandler(buttonX4_Click);
-			this.label10.AutoSize = true;
-			this.label10.Dock = System.Windows.Forms.DockStyle.Fill;
-			this.label10.Font = new System.Drawing.Font("Segoe UI", 9f, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);
-			this.label10.Location = new System.Drawing.Point(834, 39);
-			this.label10.Name = "label10";
-			this.label10.Size = new System.Drawing.Size(60, 24);
-			this.label10.TabIndex = 0;
-			this.label10.Text = "المبلغ";
-			this.label10.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
-			this.label4.AutoSize = true;
-			this.label4.Dock = System.Windows.Forms.DockStyle.Fill;
-			this.label4.Font = new System.Drawing.Font("Segoe UI", 9f);
-			this.label4.Location = new System.Drawing.Point(479, 63);
-			this.label4.Name = "label4";
-			this.label4.Size = new System.Drawing.Size(54, 23);
-			this.label4.TabIndex = 0;
-			this.label4.Text = "التاريخ";
-			this.label4.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
-			this.label12.AutoSize = true;
-			this.label12.Dock = System.Windows.Forms.DockStyle.Fill;
-			this.label12.Font = new System.Drawing.Font("Segoe UI", 9f);
-			this.label12.Location = new System.Drawing.Point(479, 39);
-			this.label12.Name = "label12";
-			this.label12.Size = new System.Drawing.Size(54, 24);
-			this.label12.TabIndex = 0;
-			this.label12.Text = "رقم السند";
-			this.label12.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
-			this.tableLayoutPanel1.SetColumnSpan(this.txtNumber, 2);
 			this.txtNumber.Dock = System.Windows.Forms.DockStyle.Top;
 			this.txtNumber.Enabled = false;
 			this.txtNumber.Font = new System.Drawing.Font("Tahoma", 9f);
@@ -917,7 +772,6 @@ namespace dataAcess.forms
 			this.btnDelete.ColorTable = DevComponents.DotNetBar.eButtonColor.OrangeWithBackground;
 			this.btnDelete.Dock = System.Windows.Forms.DockStyle.Fill;
 			this.btnDelete.Enabled = false;
-			this.btnDelete.Image = (System.Drawing.Image)resources.GetObject("btnDelete.Image");
 			this.btnDelete.ImagePosition = DevComponents.DotNetBar.eImagePosition.Right;
 			this.btnDelete.ImageTextSpacing = 5;
 			this.btnDelete.Location = new System.Drawing.Point(634, 158);
@@ -933,7 +787,6 @@ namespace dataAcess.forms
 			this.btnAdd.AccessibleRole = System.Windows.Forms.AccessibleRole.PushButton;
 			this.btnAdd.ColorTable = DevComponents.DotNetBar.eButtonColor.OrangeWithBackground;
 			this.btnAdd.Dock = System.Windows.Forms.DockStyle.Fill;
-			this.btnAdd.Image = (System.Drawing.Image)resources.GetObject("btnAdd.Image");
 			this.btnAdd.ImagePosition = DevComponents.DotNetBar.eImagePosition.Right;
 			this.btnAdd.ImageTextSpacing = 5;
 			this.btnAdd.Location = new System.Drawing.Point(730, 158);
@@ -949,7 +802,6 @@ namespace dataAcess.forms
 			this.btnEdit.ColorTable = DevComponents.DotNetBar.eButtonColor.OrangeWithBackground;
 			this.btnEdit.Dock = System.Windows.Forms.DockStyle.Fill;
 			this.btnEdit.Enabled = false;
-			this.btnEdit.Image = (System.Drawing.Image)resources.GetObject("btnEdit.Image");
 			this.btnEdit.ImagePosition = DevComponents.DotNetBar.eImagePosition.Right;
 			this.btnEdit.ImageTextSpacing = 5;
 			this.btnEdit.Location = new System.Drawing.Point(537, 158);
@@ -961,8 +813,6 @@ namespace dataAcess.forms
 			this.btnEdit.TabIndex = 10;
 			this.btnEdit.Text = "تعديل";
 			this.btnEdit.Click += new System.EventHandler(btnEdit_Click);
-			this.cmbCurrencies.AutoCompleteMode = System.Windows.Forms.AutoCompleteMode.Append;
-			this.cmbCurrencies.AutoCompleteSource = System.Windows.Forms.AutoCompleteSource.ListItems;
 			this.cmbCurrencies.DisplayMember = "Text";
 			this.cmbCurrencies.Dock = System.Windows.Forms.DockStyle.Top;
 			this.cmbCurrencies.DrawMode = System.Windows.Forms.DrawMode.OwnerDrawFixed;
@@ -978,9 +828,6 @@ namespace dataAcess.forms
 			this.cmbCurrencies.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
 			this.cmbCurrencies.TabIndex = 1;
 			this.cmbCurrencies.SelectedIndexChanged += new System.EventHandler(cmbCurrencies_SelectedIndexChanged);
-			this.cmbAccount.AutoCompleteMode = System.Windows.Forms.AutoCompleteMode.SuggestAppend;
-			this.cmbAccount.AutoCompleteSource = System.Windows.Forms.AutoCompleteSource.ListItems;
-			this.tableLayoutPanel1.SetColumnSpan(this.cmbAccount, 3);
 			this.cmbAccount.DisplayMember = "Text";
 			this.cmbAccount.Dock = System.Windows.Forms.DockStyle.Top;
 			this.cmbAccount.DrawMode = System.Windows.Forms.DrawMode.OwnerDrawFixed;
@@ -995,9 +842,6 @@ namespace dataAcess.forms
 			this.cmbAccount.Size = new System.Drawing.Size(293, 22);
 			this.cmbAccount.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
 			this.cmbAccount.TabIndex = 4;
-			this.cmbBranch.AutoCompleteMode = System.Windows.Forms.AutoCompleteMode.Append;
-			this.cmbBranch.AutoCompleteSource = System.Windows.Forms.AutoCompleteSource.ListItems;
-			this.tableLayoutPanel1.SetColumnSpan(this.cmbBranch, 2);
 			this.cmbBranch.DisplayMember = "Text";
 			this.cmbBranch.Dock = System.Windows.Forms.DockStyle.Top;
 			this.cmbBranch.DrawMode = System.Windows.Forms.DrawMode.OwnerDrawFixed;
@@ -1016,7 +860,6 @@ namespace dataAcess.forms
 			this.btnClose.ColorTable = DevComponents.DotNetBar.eButtonColor.OrangeWithBackground;
 			this.btnClose.DialogResult = System.Windows.Forms.DialogResult.Cancel;
 			this.btnClose.Dock = System.Windows.Forms.DockStyle.Top;
-			this.btnClose.Image = (System.Drawing.Image)resources.GetObject("btnClose.Image");
 			this.btnClose.ImagePosition = DevComponents.DotNetBar.eImagePosition.Right;
 			this.btnClose.ImageTextSpacing = 5;
 			this.btnClose.Location = new System.Drawing.Point(183, 158);
@@ -1030,9 +873,7 @@ namespace dataAcess.forms
 			this.btnClose.Click += new System.EventHandler(btnClose_Click);
 			this.btnRefersh.AccessibleRole = System.Windows.Forms.AccessibleRole.PushButton;
 			this.btnRefersh.ColorTable = DevComponents.DotNetBar.eButtonColor.OrangeWithBackground;
-			this.tableLayoutPanel1.SetColumnSpan(this.btnRefersh, 2);
 			this.btnRefersh.Dock = System.Windows.Forms.DockStyle.Top;
-			this.btnRefersh.Image = (System.Drawing.Image)resources.GetObject("btnRefersh.Image");
 			this.btnRefersh.ImagePosition = DevComponents.DotNetBar.eImagePosition.Right;
 			this.btnRefersh.ImageTextSpacing = 5;
 			this.btnRefersh.Location = new System.Drawing.Point(376, 195);
@@ -1044,7 +885,6 @@ namespace dataAcess.forms
 			this.btnRefersh.TabIndex = 12;
 			this.btnRefersh.Text = "تحديث";
 			this.btnRefersh.Click += new System.EventHandler(btnRefersh_Click);
-			this.tableLayoutPanel1.SetColumnSpan(this.dtpDate, 2);
 			this.dtpDate.CustomFormat = "dd/MM/yyyy";
 			this.dtpDate.Dock = System.Windows.Forms.DockStyle.Top;
 			this.dtpDate.Font = new System.Drawing.Font("Microsoft Sans Serif", 9f, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);
@@ -1084,30 +924,17 @@ namespace dataAcess.forms
 			this.cmbShowType.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
 			this.cmbShowType.TabIndex = 17;
 			this.cmbShowType.SelectedIndexChanged += new System.EventHandler(cmbShowType_SelectedIndexChanged);
-			this.label11.AutoSize = true;
-			this.label11.Dock = System.Windows.Forms.DockStyle.Fill;
-			this.label11.Font = new System.Drawing.Font("Segoe UI", 9f);
-			this.label11.Location = new System.Drawing.Point(479, 109);
-			this.label11.Name = "label11";
-			this.label11.Padding = new System.Windows.Forms.Padding(0, 3, 0, 0);
-			this.label11.Size = new System.Drawing.Size(54, 23);
-			this.label11.TabIndex = 0;
-			this.label11.Text = "ملاحظات";
-			this.label11.TextAlign = System.Drawing.ContentAlignment.TopRight;
-			this.tableLayoutPanel1.SetColumnSpan(this.txtNote, 2);
 			this.txtNote.Dock = System.Windows.Forms.DockStyle.Fill;
 			this.txtNote.Font = new System.Drawing.Font("Tahoma", 9f);
 			this.txtNote.Location = new System.Drawing.Point(183, 110);
 			this.txtNote.Margin = new System.Windows.Forms.Padding(0, 1, 2, 0);
 			this.txtNote.Multiline = true;
 			this.txtNote.Name = "txtNote";
-			this.tableLayoutPanel1.SetRowSpan(this.txtNote, 2);
 			this.txtNote.Size = new System.Drawing.Size(293, 45);
 			this.txtNote.TabIndex = 6;
 			this.btnSearch.AccessibleRole = System.Windows.Forms.AccessibleRole.PushButton;
 			this.btnSearch.ColorTable = DevComponents.DotNetBar.eButtonColor.OrangeWithBackground;
 			this.btnSearch.Dock = System.Windows.Forms.DockStyle.Top;
-			this.btnSearch.Image = (System.Drawing.Image)resources.GetObject("btnSearch.Image");
 			this.btnSearch.ImagePosition = DevComponents.DotNetBar.eImagePosition.Right;
 			this.btnSearch.ImageTextSpacing = 5;
 			this.btnSearch.Location = new System.Drawing.Point(182, 195);
@@ -1121,10 +948,8 @@ namespace dataAcess.forms
 			this.btnSearch.Click += new System.EventHandler(btnSearch_Click);
 			this.buttonX1.AccessibleRole = System.Windows.Forms.AccessibleRole.PushButton;
 			this.buttonX1.ColorTable = DevComponents.DotNetBar.eButtonColor.OrangeWithBackground;
-			this.tableLayoutPanel1.SetColumnSpan(this.buttonX1, 2);
 			this.buttonX1.Dock = System.Windows.Forms.DockStyle.Fill;
 			this.buttonX1.Enabled = false;
-			this.buttonX1.Image = (System.Drawing.Image)resources.GetObject("buttonX1.Image");
 			this.buttonX1.ImagePosition = DevComponents.DotNetBar.eImagePosition.Right;
 			this.buttonX1.ImageTextSpacing = 5;
 			this.buttonX1.Location = new System.Drawing.Point(376, 158);
@@ -1136,20 +961,6 @@ namespace dataAcess.forms
 			this.buttonX1.TabIndex = 14;
 			this.buttonX1.Text = "طباعة السند";
 			this.buttonX1.Click += new System.EventHandler(buttonX1_Click);
-			this.label5.BackColor = System.Drawing.Color.Transparent;
-			this.label5.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
-			this.label5.Dock = System.Windows.Forms.DockStyle.Fill;
-			this.label5.Font = new System.Drawing.Font("Tahoma", 6f, System.Drawing.FontStyle.Bold);
-			this.label5.ForeColor = System.Drawing.Color.Transparent;
-			this.label5.Location = new System.Drawing.Point(1, 0);
-			this.label5.Margin = new System.Windows.Forms.Padding(0, 0, 1, 0);
-			this.label5.Name = "label5";
-			this.tableLayoutPanel1.SetRowSpan(this.label5, 8);
-			this.label5.Size = new System.Drawing.Size(180, 233);
-			this.label5.TabIndex = 1032;
-			this.label5.Text = ".";
-			this.label5.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
-			this.tableLayoutPanel1.SetColumnSpan(this.txtPrice, 2);
 			this.txtPrice.Dock = System.Windows.Forms.DockStyle.Top;
 			this.txtPrice.Font = new System.Drawing.Font("Tahoma", 9f);
 			this.txtPrice.Location = new System.Drawing.Point(634, 64);
@@ -1160,8 +971,6 @@ namespace dataAcess.forms
 			this.txtPrice.TextAlign = System.Windows.Forms.HorizontalAlignment.Center;
 			this.txtPrice.TextChanged += new System.EventHandler(txtAmount_TextChanged);
 			this.txtPrice.KeyPress += new System.Windows.Forms.KeyPressEventHandler(txtAmount_KeyPress);
-			this.cmbValueCurrency.AutoCompleteMode = System.Windows.Forms.AutoCompleteMode.Append;
-			this.cmbValueCurrency.AutoCompleteSource = System.Windows.Forms.AutoCompleteSource.ListItems;
 			this.cmbValueCurrency.DisplayMember = "Text";
 			this.cmbValueCurrency.Dock = System.Windows.Forms.DockStyle.Top;
 			this.cmbValueCurrency.DrawMode = System.Windows.Forms.DrawMode.OwnerDrawFixed;
@@ -1177,7 +986,6 @@ namespace dataAcess.forms
 			this.cmbValueCurrency.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
 			this.cmbValueCurrency.TabIndex = 3;
 			this.cmbValueCurrency.SelectedIndexChanged += new System.EventHandler(cmbValueCurrency_SelectedIndexChanged);
-			this.tableLayoutPanel1.SetColumnSpan(this.txtValueAmount, 3);
 			this.txtValueAmount.Dock = System.Windows.Forms.DockStyle.Top;
 			this.txtValueAmount.Font = new System.Drawing.Font("Tahoma", 9f);
 			this.txtValueAmount.Location = new System.Drawing.Point(537, 87);
@@ -1189,37 +997,6 @@ namespace dataAcess.forms
 			this.txtValueAmount.TextAlign = System.Windows.Forms.HorizontalAlignment.Center;
 			this.txtValueAmount.TextChanged += new System.EventHandler(txtValueAmount_TextChanged);
 			this.txtValueAmount.KeyPress += new System.Windows.Forms.KeyPressEventHandler(txtAmount_KeyPress);
-			this.label1.AutoSize = true;
-			this.label1.Dock = System.Windows.Forms.DockStyle.Fill;
-			this.label1.Font = new System.Drawing.Font("Segoe UI", 9f, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);
-			this.label1.Location = new System.Drawing.Point(834, 63);
-			this.label1.Name = "label1";
-			this.label1.Size = new System.Drawing.Size(60, 23);
-			this.label1.TabIndex = 0;
-			this.label1.Text = "السعر";
-			this.label1.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
-			this.label7.AutoSize = true;
-			this.label7.Dock = System.Windows.Forms.DockStyle.Fill;
-			this.label7.Font = new System.Drawing.Font("Segoe UI", 9f, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);
-			this.label7.Location = new System.Drawing.Point(834, 86);
-			this.label7.Name = "label7";
-			this.label7.Size = new System.Drawing.Size(60, 23);
-			this.label7.TabIndex = 0;
-			this.label7.Text = "القيمة";
-			this.label7.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
-			this.label8.AutoSize = true;
-			this.label8.Dock = System.Windows.Forms.DockStyle.Fill;
-			this.label8.Font = new System.Drawing.Font("Segoe UI", 9f, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);
-			this.label8.Location = new System.Drawing.Point(834, 135);
-			this.label8.Margin = new System.Windows.Forms.Padding(3, 3, 3, 0);
-			this.label8.Name = "label8";
-			this.label8.Size = new System.Drawing.Size(60, 20);
-			this.label8.TabIndex = 0;
-			this.label8.Text = "اسم الزبون";
-			this.label8.TextAlign = System.Drawing.ContentAlignment.TopRight;
-			this.cmbCustomer.AutoCompleteMode = System.Windows.Forms.AutoCompleteMode.Append;
-			this.cmbCustomer.AutoCompleteSource = System.Windows.Forms.AutoCompleteSource.ListItems;
-			this.tableLayoutPanel1.SetColumnSpan(this.cmbCustomer, 3);
 			this.cmbCustomer.DisplayMember = "Text";
 			this.cmbCustomer.Dock = System.Windows.Forms.DockStyle.Top;
 			this.cmbCustomer.DrawMode = System.Windows.Forms.DrawMode.OwnerDrawFixed;
@@ -1234,17 +1011,11 @@ namespace dataAcess.forms
 			this.cmbCustomer.Size = new System.Drawing.Size(293, 22);
 			this.cmbCustomer.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
 			this.cmbCustomer.TabIndex = 5;
-			this.imageList1.ImageStream = (System.Windows.Forms.ImageListStreamer)resources.GetObject("imageList1.ImageStream");
-			this.imageList1.TransparentColor = System.Drawing.Color.Transparent;
-			this.imageList1.Images.SetKeyName(0, "floder.png");
-			this.imageList1.Images.SetKeyName(1, "account.png");
-			this.openFileDialog1.FileName = "openFileDialog1";
 			base.AcceptButton = this.btnAdd;
 			base.AutoScaleDimensions = new System.Drawing.SizeF(96f, 96f);
 			base.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
 			base.CancelButton = this.btnClose;
 			base.ClientSize = new System.Drawing.Size(1077, 368);
-			base.Controls.Add(this.tableLayoutPanel1);
 			base.FormBorderStyle = System.Windows.Forms.FormBorderStyle.None;
 			base.MaximizeBox = false;
 			base.MinimizeBox = false;
@@ -1253,13 +1024,14 @@ namespace dataAcess.forms
 			this.RightToLeftLayout = true;
 			base.SizeGripStyle = System.Windows.Forms.SizeGripStyle.Hide;
 			base.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
-			this.Text = "القيود البسيطة";
+			this.Text = "بيع العملات";
 			base.Load += new System.EventHandler(frmSellCurrencies_Load);
 			base.Shown += new System.EventHandler(frmSellCurrencies_Shown);
-			this.tableLayoutPanel1.ResumeLayout(false);
-			this.tableLayoutPanel1.PerformLayout();
 			((System.ComponentModel.ISupportInitialize)this.dgv).EndInit();
-			this.panelEx1.ResumeLayout(false);
+			base.Controls.AddRange(new Control[] { panelEx1, buttonX5, txtAmount, txtPrice, txtValueAmount,
+				txtNumber, txtNote, cmbCurrencies, cmbValueCurrency, cmbAccount, cmbBranch, cmbCustomer,
+				dtpDate, cmbShowType, dtpShow, chkUser, btnAdd, btnEdit, btnDelete, btnRefersh,
+				buttonX1, btnSearch, btnClose });
 			base.ResumeLayout(false);
 		}
 	}

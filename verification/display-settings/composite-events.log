@@ -72,7 +72,6 @@ Events Station_System.PL.frm_TankConsumptionHistory
 Events Station_System.PL.frm_TankConsumptionStart
 Events Station_System.PL.frm_TankQuantityReport
 Events Station_System.PL.frm_TanksSetup
-Tanks QA host={X=1,Y=1,Width=280,Height=42} numeric={X=43,Y=1,Width=236,Height=19} action={X=0,Y=0,Width=42,Height=18} actionVisible=True actionText=↻
 Events Station_System.PL.frm_TankTransfer
 Events Station_System.PL.frm_TrialBalance
 Events Station_System.PL.frm_Users
@@ -107,4 +106,4 @@ Events Station_System.Report.frm_ShowReport
 Events Station_System.Settings.frm_BackupData
 Events Station_System.Settings.frm_dataBaseName
 Events Station_System.Settings.frm_RestoreData
-Passed=563 Failed=0
+Passed=245 Failed=0

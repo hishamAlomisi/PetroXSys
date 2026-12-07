@@ -48,7 +48,6 @@ namespace Station_System
         {
             public Color LastBack, LastFore;
             public bool SemanticBack, SemanticFore;
-            public FontStyle OriginalStyle;
         }
 
         private static readonly ConditionalWeakTable<Control, ControlState> states = new ConditionalWeakTable<Control, ControlState>();
@@ -64,6 +63,7 @@ namespace Station_System
         private static bool sharedLoaded;
         private static Timer sharedRefreshTimer;
         private static bool refreshingShared;
+        private static readonly System.Threading.SemaphoreSlim sharedOperations = new System.Threading.SemaphoreSlim(1, 1);
         internal static string SharedSettingsError { get; private set; }
         internal static long SharedRevision => sharedRevision;
         private static readonly string[] spacingProperties = { "MarginLeft", "MarginTop", "MarginRight", "MarginBottom",
@@ -77,6 +77,7 @@ namespace Station_System
             if (initialized) return;
             initialized = true;
             current = LoadFromPath(SettingsPath);
+            dataAcess.dataClass.PrepareAccountSuggestions = PrepareAccountSuggestions;
             dataAcess.BaseForm.BeforeDisplayLoad += Apply;
             dataAcess.BaseForm.AfterDisplayLoad += ScreenFieldNavigation.Install;
             Application.Idle += delegate
@@ -102,34 +103,53 @@ namespace Station_System
             };
         }
 
-        internal static void Save(DisplayPreferences preferences)
-        { SaveAtRevision(preferences, sharedRevision); }
+        internal static bool PrepareAccountSuggestions(ComboBox editor)
+        {
+            RecordAccountSuggestions.Attach(editor, "");
+            return RecordAccountSuggestions.HasPopup(editor);
+        }
 
-        internal static void SaveAtRevision(DisplayPreferences preferences, long expectedRevision)
+        internal static async Task SaveAtRevisionAsync(DisplayPreferences preferences, long expectedRevision)
         {
             if (preferences == null) throw new ArgumentNullException(nameof(preferences));
-            preferences.Validate();
-            if (DisplaySettingsRepository.DatabaseKey == null)
+            var connection = dataAcess.dataAccessLayer.con;
+            string databaseKey = DisplaySettingsRepository.KeyFor(connection);
+            if (databaseKey == null)
                 throw new InvalidOperationException("لم يُضبط اتصال قاعدة البيانات؛ لا يمكن حفظ إعدادات العرض المشتركة.");
-            if (sharedDatabaseKey != null && sharedDatabaseKey != DisplaySettingsRepository.DatabaseKey)
-                throw new InvalidOperationException("تغيرت قاعدة البيانات؛ أغلق شاشة إعدادات العرض وأعد فتحها.");
+            var snapshot = preferences.Clone();
+            string userId = dataAcess.clsSettings.userID;
+            await sharedOperations.WaitAsync();
             try
             {
-                var saved = DisplaySettingsRepository.Save(preferences, expectedRevision);
-                sharedDatabaseKey = DisplaySettingsRepository.DatabaseKey;
-                sharedRevision = saved.Revision;
-                sharedLoaded = true;
-                SharedSettingsError = null;
+                VerifySaveSession(connection, databaseKey);
+                snapshot.Validate();
+                SharedDisplaySettings saved;
+                try
+                {
+                    saved = await Task.Run(() => DisplaySettingsRepository.Save(connection, snapshot, expectedRevision, userId));
+                }
+                catch (SqlException error)
+                {
+                    VerifySaveSession(connection, databaseKey);
+                    await Task.Run(() => SaveToPathCore(snapshot, SettingsPath, false));
+                    VerifySaveSession(connection, databaseKey);
+                    UsePreferences(snapshot);
+                    SharedSettingsError = "حُفظت الإعدادات محلياً فقط؛ تعذر حفظها في قاعدة البيانات. أعد الحفظ بعد استعادة الاتصال.";
+                    throw new InvalidOperationException(SharedSettingsError, error);
+                }
+                VerifySaveSession(connection, databaseKey);
+                string warning = await Task.Run(() => CacheShared(saved.Preferences));
+                VerifySaveSession(connection, databaseKey);
+                AcceptSharedSettings(databaseKey, saved, warning);
             }
-            catch (SqlException error)
-            {
-                SaveToPath(preferences, SettingsPath);
-                UsePreferences(preferences);
-                SharedSettingsError = "حُفظت الإعدادات محلياً فقط؛ تعذر حفظها في قاعدة البيانات. أعد الحفظ بعد استعادة الاتصال.";
-                throw new InvalidOperationException(SharedSettingsError, error);
-            }
-            CacheShared(preferences);
-            UsePreferences(preferences);
+            finally { sharedOperations.Release(); }
+        }
+
+        private static void VerifySaveSession(SqlConnection connection, string databaseKey)
+        {
+            if (!ReferenceEquals(connection, dataAcess.dataAccessLayer.con) ||
+                (sharedDatabaseKey != null && sharedDatabaseKey != databaseKey))
+                throw new InvalidOperationException("تغيرت قاعدة البيانات؛ أغلق شاشة إعدادات العرض وأعد فتحها.");
         }
 
         private static void UsePreferences(DisplayPreferences preferences)
@@ -140,17 +160,30 @@ namespace Station_System
                 if (!form.IsDisposed) Apply(form);
         }
 
-        private static void CacheShared(DisplayPreferences preferences)
+        private static string CacheShared(DisplayPreferences preferences)
         {
             try { SaveToPathCore(preferences, SettingsPath, false); }
             catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
-            { SharedSettingsError = "حُفظت الإعدادات في قاعدة البيانات؛ تعذر تحديث النسخة المحلية الاحتياطية."; }
+            { return "حُفظت الإعدادات في قاعدة البيانات؛ تعذر تحديث النسخة المحلية الاحتياطية."; }
+            return null;
         }
 
         internal static void StartSharedSession(Form owner)
         {
             if (sharedRefreshTimer != null) sharedRefreshTimer.Dispose();
-            ReloadSharedSettings();
+            var connection = dataAcess.dataAccessLayer.con;
+            string key = DisplaySettingsRepository.KeyFor(connection);
+            if (key != null)
+            {
+                SelectSharedDatabase(key);
+                try
+                {
+                    var settings = DisplaySettingsRepository.LoadOrMigrate(connection, LoadFromPath(SettingsPath), dataAcess.clsSettings.userID);
+                    AcceptSharedSettings(key, settings, CacheShared(settings.Preferences));
+                }
+                catch (Exception error) when (error is SqlException || error is InvalidOperationException || error is ArgumentException)
+                { SharedSettingsError = SharedReadError; }
+            }
             var timer = new Timer { Interval = 30000 };
             sharedRefreshTimer = timer;
             timer.Tick += async delegate
@@ -161,11 +194,7 @@ namespace Station_System
                 try
                 {
                     string databaseKey = sharedDatabaseKey;
-                    bool initialLoad = !sharedLoaded;
-                    var loaded = await Task.Run(() => initialLoad
-                        ? DisplaySettingsRepository.LoadOrMigrate(LoadFromPath(SettingsPath))
-                        : DisplaySettingsRepository.ReadShared());
-                    if (owner.IsDisposed || loaded == null || !ReferenceEquals(sharedRefreshTimer, timer) ||
+                    if (!await ReloadSharedSettingsAsync() || owner.IsDisposed || !ReferenceEquals(sharedRefreshTimer, timer) ||
                         DisplaySettingsRepository.DatabaseKey != databaseKey || sharedDatabaseKey != databaseKey) return;
                     var basic = await Task.Run(PL.BasicSystemSettingsRepository.LoadRuntimePreferences);
                     if (owner.IsDisposed || !ReferenceEquals(sharedRefreshTimer, timer) || DisplaySettingsRepository.DatabaseKey != databaseKey) return;
@@ -175,48 +204,65 @@ namespace Station_System
                         dataAcess.DisplayNumbers.Places = basic.DisplayDecimalPlaces;
                         foreach (Form open in Application.OpenForms) open.Invalidate(true);
                     }
-                    if (initialLoad || loaded.Revision > sharedRevision)
-                    {
-                        sharedRevision = loaded.Revision;
-                        sharedLoaded = true;
-                        CacheShared(loaded.Preferences);
-                        UsePreferences(loaded.Preferences);
-                    }
-                    SharedSettingsError = null;
                 }
                 catch (Exception error) when (error is SqlException || error is InvalidOperationException || error is ArgumentException)
-                { SharedSettingsError = "تعذر تحديث إعدادات العرض من قاعدة البيانات؛ تُستخدم آخر نسخة محفوظة."; }
+                { SharedSettingsError = SharedReadError; }
                 finally { refreshingShared = false; }
             };
             owner.FormClosed += delegate { timer.Dispose(); if (ReferenceEquals(sharedRefreshTimer, timer)) sharedRefreshTimer = null; };
             timer.Start();
         }
 
-        internal static bool ReloadSharedSettings()
+        private const string SharedReadError = "تعذر تحميل إعدادات العرض المشتركة؛ تُستخدم النسخة المحلية حتى استعادة الاتصال.";
+
+        internal static async Task<bool> ReloadSharedSettingsAsync()
         {
-            if (DisplaySettingsRepository.DatabaseKey == null) return false;
-            if (sharedDatabaseKey != DisplaySettingsRepository.DatabaseKey)
-            {
-                sharedDatabaseKey = DisplaySettingsRepository.DatabaseKey;
-                sharedRevision = 0;
-                sharedLoaded = false;
-            }
+            var connection = dataAcess.dataAccessLayer.con;
+            string key = DisplaySettingsRepository.KeyFor(connection);
+            if (key == null) return false;
+            string userId = dataAcess.clsSettings.userID;
+            await sharedOperations.WaitAsync();
             try
             {
-                var loaded = DisplaySettingsRepository.LoadOrMigrate(LoadFromPath(SettingsPath));
-                sharedDatabaseKey = DisplaySettingsRepository.DatabaseKey;
-                sharedRevision = loaded.Revision;
-                sharedLoaded = true;
-                SharedSettingsError = null;
-                CacheShared(loaded.Preferences);
-                UsePreferences(loaded.Preferences);
+                if (!ReferenceEquals(connection, dataAcess.dataAccessLayer.con)) return false;
+                SelectSharedDatabase(key);
+                bool initialLoad = !sharedLoaded;
+                var loaded = await Task.Run(() => initialLoad
+                    ? DisplaySettingsRepository.LoadOrMigrate(connection, LoadFromPath(SettingsPath), userId)
+                    : DisplaySettingsRepository.ReadShared(connection));
+                if (!ReferenceEquals(connection, dataAcess.dataAccessLayer.con) || loaded == null) return false;
+                if (initialLoad || loaded.Revision > sharedRevision)
+                {
+                    string warning = await Task.Run(() => CacheShared(loaded.Preferences));
+                    if (!ReferenceEquals(connection, dataAcess.dataAccessLayer.con)) return false;
+                    AcceptSharedSettings(key, loaded, warning);
+                }
+                else SharedSettingsError = null;
                 return true;
             }
             catch (Exception error) when (error is SqlException || error is InvalidOperationException || error is ArgumentException)
             {
-                SharedSettingsError = "تعذر تحميل إعدادات العرض المشتركة؛ تُستخدم النسخة المحلية حتى استعادة الاتصال.";
+                if (ReferenceEquals(connection, dataAcess.dataAccessLayer.con)) SharedSettingsError = SharedReadError;
                 return false;
             }
+            finally { sharedOperations.Release(); }
+        }
+
+        private static void SelectSharedDatabase(string databaseKey)
+        {
+            if (sharedDatabaseKey == databaseKey) return;
+            sharedDatabaseKey = databaseKey;
+            sharedRevision = 0;
+            sharedLoaded = false;
+        }
+
+        private static void AcceptSharedSettings(string databaseKey, SharedDisplaySettings settings, string warning)
+        {
+            sharedDatabaseKey = databaseKey;
+            sharedRevision = settings.Revision;
+            sharedLoaded = true;
+            SharedSettingsError = warning;
+            UsePreferences(settings.Preferences);
         }
 
         internal static DisplayPreferences LoadFromPath(string path)
@@ -243,6 +289,7 @@ namespace Station_System
                 if (root.Attribute("fieldBorder") != null) loaded.FieldBorderArgb = ParseInt(root.Attribute("fieldBorder"));
                 if (root.Attribute("buttonColors") != null) loaded.ButtonColorsConfigured = bool.Parse((string)root.Attribute("buttonColors"));
                 if (root.Attribute("buttonFillAvailableSpace") != null) loaded.ButtonFillAvailableSpace = bool.Parse((string)root.Attribute("buttonFillAvailableSpace"));
+                if (root.Attribute("screenDesignPercent") != null) loaded.ScreenDesignPercent = ParseInt(root.Attribute("screenDesignPercent"));
                 if (root.Attribute("fieldLabelAlignment") != null)
                     loaded.FieldLabelAlignment = (FieldLabelAlignment)ParseInt(root.Attribute("fieldLabelAlignment"));
                 foreach (DisplayElement element in Enum.GetValues(typeof(DisplayElement)))
@@ -283,6 +330,7 @@ namespace Station_System
             root.Add(new XAttribute("gridBack", preferences.GridBackArgb), new XAttribute("fieldBorder", preferences.FieldBorderArgb),
                 new XAttribute("buttonColors", preferences.ButtonColorsConfigured),
                 new XAttribute("buttonFillAvailableSpace", preferences.ButtonFillAvailableSpace),
+                new XAttribute("screenDesignPercent", preferences.ScreenDesignPercent),
                 new XAttribute("fieldLabelAlignment", (int)preferences.FieldLabelAlignment));
             foreach (DisplayElement element in Enum.GetValues(typeof(DisplayElement)))
             {
@@ -323,6 +371,17 @@ namespace Station_System
             return false;
         }
 
+        internal static float DesignPercentFactor(Control control)
+        {
+            if (control == null) return 1f;
+            Form owner = control as Form ?? control.FindForm();
+            if (owner is PL.frm_container) return 1f;
+            return Current.ScreenDesignPercent / 100f;
+        }
+
+        internal static float DesignScaleFactor(Control control)
+        { return PetroXDpi.ScaleFactor * DesignPercentFactor(control); }
+
         internal static void Apply(Control root)
         {
             if (root?.GetType().FullName == "dataAcess.Presentation.ScreenNavigationDialog") return;
@@ -340,7 +399,14 @@ namespace Station_System
             if (root is dataAcess.Presentation.IRecordPageHost host && host.Page!=null && !root.IsDisposed && !root.Disposing)
             {
                 var state=states.GetValue(root,CaptureState);
-                if(state.Revision!=revision) { RecordDisplay.Apply(host.Page,Current); state.Revision=revision; }
+                if (state.Revision != revision)
+                {
+                    RecordDisplay.Apply(host.Page, Current);
+                    if (root is Form nativeOwner && host.Page.CustomLedger is System.Windows.Forms.Integration.WindowsFormsHost nativeHost &&
+                        nativeHost.Child is DataGridView nativeLedger)
+                        RecordNativeStyle.ApplyGrid(nativeLedger, Current, nativeOwner);
+                    state.Revision = revision;
+                }
                 if (root is Form pageForm && host.Page.CustomLedger == null) WpfGridCommands.Attach(host.Page.Records,pageForm);
                 return;
             }
@@ -372,6 +438,7 @@ namespace Station_System
                 if ((root as Form ?? root.FindForm()) is PL.frmDailySalesPayment)
                 {
                     // The payment dialog measures its own summary, header and footer rows.
+                    PetroXDpi.Apply(root);
                     CaptureTree(root);
                     ApplyTree(root);
                     return;
@@ -493,8 +560,9 @@ namespace Station_System
             DisplayElement? element = states.TryGetValue(control, out state) ? state.Element : Classify(control);
             if (!element.HasValue) return;
             DisplayStyle style = Current.GetStyle(element.Value);
-            control.Margin = style.GetMargin(PetroXDpi.ScaleFactor);
-            System.Windows.Forms.Padding padding = style.GetPadding(PetroXDpi.ScaleFactor);
+            float scale = DesignScaleFactor(control);
+            control.Margin = style.GetMargin(scale);
+            System.Windows.Forms.Padding padding = style.GetPadding(scale);
             control.Padding = element == DisplayElement.Button ? PetroXActionLayout.ButtonPadding(control, padding) : padding;
             if (IsInput(element)) PetroXCompactFields.ApplyInputSpacing(control);
         }
@@ -511,11 +579,11 @@ namespace Station_System
             return states.TryGetValue(control, out state) ? state.OriginalStyle : control.Font.Style;
         }
 
-        internal static Font StyleFont(DisplayStyle style, FontStyle original = FontStyle.Regular)
+        internal static Font StyleFont(DisplayStyle style, FontStyle original = FontStyle.Regular, Control control = null)
         {
             // Monetary and total fields retain their emphasis while sharing the category family and point size.
             FontStyle extra = original & FontStyle.Bold;
-            float pointSize = Math.Max(1f, style.FontSize * PetroXDpi.PointScale);
+            float pointSize = Math.Max(1f, style.FontSize * PetroXDpi.PointScale * DesignPercentFactor(control));
             string key = style.FontFamily + "|" + pointSize.ToString(CultureInfo.InvariantCulture) + "|" + (int)(style.FontStyle | extra);
             Font font;
             if (!fonts.TryGetValue(key, out font)) { font = style.CreateFont(extra, pointSize); fonts.Add(key, font); }
@@ -583,7 +651,7 @@ namespace Station_System
             if (state.Element.HasValue)
             {
                 DisplayStyle style = Current.GetStyle(state.Element.Value);
-                SetControlFont(control, StyleFont(style, state.Element == DisplayElement.Button ? FontStyle.Regular : state.OriginalStyle));
+                SetControlFont(control, StyleFont(style, state.Element == DisplayElement.Button ? FontStyle.Regular : state.OriginalStyle, control));
                 control.ForeColor = Color.FromArgb(style.ForeArgb);
                 Color back = Color.FromArgb(style.BackArgb);
                 if (IsInput(state.Element) || state.GridEditor)
@@ -624,7 +692,7 @@ namespace Station_System
             else if (control is ButtonBase)
             {
                 // Button fonts inherit the quick-entry reference without changing action colors or symbols.
-                SetControlFont(control, StyleFont(Current.Label, state.OriginalStyle));
+                SetControlFont(control, StyleFont(Current.Label, state.OriginalStyle, control));
             }
             if (control.Parent?.Name == "menuHeadingBox" && control is Label) control.BackColor = Color.Transparent;
             if (control is PanelEx menuTitle && menuTitle.Name == "menuHeadingBox")
@@ -636,7 +704,7 @@ namespace Station_System
             }
             if (control is ToolStrip strip)
             {
-                SetControlFont(strip, StyleFont(Current.Label));
+                SetControlFont(strip, StyleFont(Current.Label, FontStyle.Regular, strip));
                 foreach (ToolStripItem item in strip.Items) ApplyToolStripItem(item);
             }
             // Tab captions keep their original tab-control theme. Title settings
@@ -695,25 +763,20 @@ namespace Station_System
 
         private static void ApplyToolStripItem(ToolStripItem item)
         {
-            Font font = StyleFont(Current.Label, item.Font.Style);
+            Font font = StyleFont(Current.Label, item.Font.Style, item.Owner);
             if (!SameFont(item.Font, font)) { item.Font = null; item.Font = font; }
-            item.Margin = Current.MainMenu.GetMargin(PetroXDpi.ScaleFactor);
-            item.Padding = Current.MainMenu.GetPadding(PetroXDpi.ScaleFactor);
+            float scale = DesignScaleFactor(item.Owner);
+            item.Margin = Current.MainMenu.GetMargin(scale);
+            item.Padding = Current.MainMenu.GetPadding(scale);
             if (item is ToolStripDropDownItem menu)
                 foreach (ToolStripItem child in menu.DropDownItems) ApplyToolStripItem(child);
         }
 
         private static void HookFocus(Control control, ControlState state)
         {
-            if (control is TextBoxX text && text.FocusHighlightEnabled) state.FocusColor = text.FocusHighlightColor;
-            if (control is ComboBoxEx combo && combo.FocusHighlightEnabled) state.FocusColor = combo.FocusHighlightColor;
+            state.FocusColor = Color.FromArgb(225,246,223);
             control.GotFocus += delegate
             {
-                // Existing Enter/GotFocus handlers may use a different focus cue (green or Moccasin).
-                Color back = control.BackColor;
-                if (!OrdinaryBack(back) && back.ToArgb() != Current.GetStyle(state.Element.Value).BackArgb &&
-                    (!state.SemanticBackground.HasValue || back.ToArgb() != state.SemanticBackground.Value.ToArgb()))
-                    state.FocusColor = back;
                 RestoreInputColor(control, state);
             };
             control.LostFocus += delegate { RestoreInputColor(control, state); };
@@ -774,12 +837,14 @@ namespace Station_System
             grid.EditingControlShowing += delegate(object sender, DataGridViewEditingControlShowingEventArgs e)
             {
                 if (e.Control == null) return;
+                if (e.Control is DataGridViewTextBoxEditingControl numberEditor)
+                    NumericEditorDisplay.AttachGrid(numberEditor, grid);
                 Apply(e.Control);
                 ControlState editorState = states.GetValue(e.Control, c => new ControlState { OriginalStyle = c.Font.Style });
                 editorState.Element = DisplayElement.GridCell;
                 editorState.GridEditor = true;
-                SetControlFont(e.Control, StyleFont(Current.GridCell));
-                e.Control.Padding = Current.GridCell.GetPadding(PetroXDpi.ScaleFactor);
+                SetControlFont(e.Control, StyleFont(Current.GridCell, FontStyle.Regular, grid));
+                e.Control.Padding = Current.GridCell.GetPadding(DesignScaleFactor(grid));
                 e.Control.Margin = System.Windows.Forms.Padding.Empty;
                 PetroXCompactFields.ApplyInputSpacing(e.Control);
                 e.Control.ForeColor = Color.FromArgb(Current.GridCell.ForeArgb);
@@ -789,15 +854,24 @@ namespace Station_System
             grid.CellFormatting += delegate(object sender, DataGridViewCellFormattingEventArgs e)
             {
                 DisplayStyle style = Current.GridCell;
-                SetGridFont(e.CellStyle, StyleFont(style, e.CellStyle.Font?.Style ?? FontStyle.Regular));
+                SetGridFont(e.CellStyle, grid.DefaultCellStyle.Font);
+                e.CellStyle.Padding = grid.DefaultCellStyle.Padding;
                 // Keep warning, total and material colors that carry a business meaning.
                 if (OrdinaryBack(e.CellStyle.BackColor)) e.CellStyle.BackColor = Color.FromArgb(style.BackArgb);
                 if (OrdinaryFore(e.CellStyle.ForeColor)) e.CellStyle.ForeColor = Color.FromArgb(style.ForeArgb);
             };
+            grid.CellToolTipTextNeeded += delegate(object sender, DataGridViewCellToolTipTextNeededEventArgs e)
+            {
+                if (e.RowIndex < 0 || e.ColumnIndex < 0 || !string.IsNullOrEmpty(e.ToolTipText)) return;
+                var column = grid.Columns[e.ColumnIndex];
+                string display = dataAcess.DisplayNumbers.CellText(grid.Rows[e.RowIndex].Cells[e.ColumnIndex].Value,
+                    column.HeaderText + " " + column.DataPropertyName);
+                if (display != null) e.ToolTipText = display;
+            };
             grid.CellPainting += delegate(object sender, DataGridViewCellPaintingEventArgs e)
             {
                 var style = e.RowIndex < 0 || e.ColumnIndex < 0 ? Current.GridHeader : Current.GridCell;
-                var margin = style.GetMargin(PetroXDpi.ScaleFactor);
+                var margin = style.GetMargin(DesignScaleFactor(grid));
                 if (!e.Handled && e.RowIndex >= 0 && e.ColumnIndex >= 0 &&
                     e.FormattedValue is string formatted && !string.IsNullOrWhiteSpace(formatted) &&
                     grid.Rows.SharedRow(e.RowIndex).Cells[e.ColumnIndex] is DataGridViewTextBoxCell cell)
@@ -853,7 +927,7 @@ namespace Station_System
 
         internal static void SetGridFont(DataGridViewCellStyle style, Font font)
         {
-            if (SameFont(style.Font, font)) return;
+            if (font == null || ReferenceEquals(style.Font, font) || SameFont(style.Font, font)) return;
             bool previous = applying;
             applying = true;
             try
@@ -873,28 +947,28 @@ namespace Station_System
         private static void ApplyGrid(DataGridView grid)
         {
             DisplayStyle cell = Current.GridCell, header = Current.GridHeader;
-            SetControlFont(grid, StyleFont(cell));
+            SetControlFont(grid, StyleFont(cell, FontStyle.Regular, grid));
             // Legacy designers sometimes share one style among multiple grids. Work on detached
             // clones so an owned style's change notifications cannot restore another grid's font.
             DataGridViewCellStyle defaultStyle = grid.DefaultCellStyle.Clone();
-            SetGridFont(defaultStyle, StyleFont(cell));
+            SetGridFont(defaultStyle, StyleFont(cell, FontStyle.Regular, grid));
             defaultStyle.ForeColor = Color.FromArgb(cell.ForeArgb);
             defaultStyle.BackColor = Color.FromArgb(cell.BackArgb);
-            defaultStyle.Padding = CellInsets(cell);
+            defaultStyle.Padding = CellInsets(cell, grid);
             grid.DefaultCellStyle = defaultStyle;
             grid.BackgroundColor = Color.FromArgb(Current.GridBackArgb);
             grid.EnableHeadersVisualStyles = false;
             DataGridViewCellStyle columnHeaderStyle = grid.ColumnHeadersDefaultCellStyle.Clone();
-            SetGridFont(columnHeaderStyle, StyleFont(header));
+            SetGridFont(columnHeaderStyle, StyleFont(header, FontStyle.Regular, grid));
             columnHeaderStyle.ForeColor = Color.FromArgb(header.ForeArgb);
             columnHeaderStyle.BackColor = Color.FromArgb(header.BackArgb);
-            columnHeaderStyle.Padding = CellInsets(header);
+            columnHeaderStyle.Padding = CellInsets(header, grid);
             grid.ColumnHeadersDefaultCellStyle = columnHeaderStyle;
             DataGridViewCellStyle rowHeaderStyle = grid.RowHeadersDefaultCellStyle.Clone();
-            SetGridFont(rowHeaderStyle, StyleFont(header));
+            SetGridFont(rowHeaderStyle, StyleFont(header, FontStyle.Regular, grid));
             rowHeaderStyle.ForeColor = Color.FromArgb(header.ForeArgb);
             rowHeaderStyle.BackColor = Color.FromArgb(header.BackArgb);
-            rowHeaderStyle.Padding = CellInsets(header);
+            rowHeaderStyle.Padding = CellInsets(header, grid);
             grid.RowHeadersDefaultCellStyle = rowHeaderStyle;
             foreach (DataGridViewColumn column in grid.Columns)
             {
@@ -903,15 +977,14 @@ namespace Station_System
                     SemanticBack = !OrdinaryBack(c.DefaultCellStyle.BackColor),
                     SemanticFore = !OrdinaryFore(c.DefaultCellStyle.ForeColor),
                     LastBack = c.DefaultCellStyle.BackColor,
-                    LastFore = c.DefaultCellStyle.ForeColor,
-                    OriginalStyle = c.DefaultCellStyle.Font?.Style ?? FontStyle.Regular
+                    LastFore = c.DefaultCellStyle.ForeColor
                 });
-                SetGridFont(column.HeaderCell.Style, StyleFont(header));
+                SetGridFont(column.HeaderCell.Style, StyleFont(header, FontStyle.Regular, grid));
                 column.HeaderCell.Style.ForeColor = Color.FromArgb(header.ForeArgb);
                 column.HeaderCell.Style.BackColor = Color.FromArgb(header.BackArgb);
-                column.HeaderCell.Style.Padding = CellInsets(header);
-                column.DefaultCellStyle.Padding = CellInsets(cell);
-                SetGridFont(column.DefaultCellStyle, StyleFont(cell, state.OriginalStyle));
+                column.HeaderCell.Style.Padding = CellInsets(header, grid);
+                column.DefaultCellStyle.Padding = CellInsets(cell, grid);
+                SetGridFont(column.DefaultCellStyle, defaultStyle.Font);
                 if (!state.SemanticBack && (OrdinaryBack(column.DefaultCellStyle.BackColor) || column.DefaultCellStyle.BackColor.ToArgb() == state.LastBack.ToArgb()))
                 {
                     column.DefaultCellStyle.BackColor = Color.FromArgb(cell.BackArgb);
@@ -925,7 +998,8 @@ namespace Station_System
             }
             grid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.DisplayedCells;
             grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            grid.RowTemplate.MinimumHeight = Math.Max(22, TextRenderer.MeasureText("إجمالي البيع", grid.Font).Height + 6 + CellInsets(cell).Vertical);
+            float scale = DesignScaleFactor(grid);
+            grid.RowTemplate.MinimumHeight = Math.Max((int)Math.Ceiling(22 * scale), TextRenderer.MeasureText("إجمالي البيع", grid.Font).Height + (int)Math.Ceiling(6 * scale) + CellInsets(cell, grid).Vertical);
             grid.Invalidate();
         }
 
@@ -935,10 +1009,11 @@ namespace Station_System
             if (property != null && property.CanWrite) property.SetValue(target, value, null);
         }
 
-        internal static System.Windows.Forms.Padding CellInsets(DisplayStyle style)
+        internal static System.Windows.Forms.Padding CellInsets(DisplayStyle style, Control control = null)
         {
-            var margin = style.GetMargin(PetroXDpi.ScaleFactor);
-            var padding = style.GetPadding(PetroXDpi.ScaleFactor);
+            float scale = DesignScaleFactor(control);
+            var margin = style.GetMargin(scale);
+            var padding = style.GetPadding(scale);
             return new System.Windows.Forms.Padding(margin.Left + padding.Left, margin.Top + padding.Top,
                 margin.Right + padding.Right, margin.Bottom + padding.Bottom);
         }
@@ -947,7 +1022,7 @@ namespace Station_System
         {
             if (picker == null || picker.IsDisposed || style == null) return;
             ApplyDateFormat(picker);
-            SetControlFont(picker, StyleFont(style));
+            SetControlFont(picker, StyleFont(style, FontStyle.Regular, picker));
             picker.ForeColor = Color.FromArgb(style.ForeArgb);
             picker.BackColor = Color.FromArgb(style.BackArgb);
             if (!SameFont(picker.CalendarFont, picker.Font)) { picker.CalendarFont = null; picker.CalendarFont = picker.Font; }
@@ -973,6 +1048,7 @@ namespace Station_System
         {
             string format = "dd/MM/yyyy";
             string previous = picker.CustomFormat ?? "";
+            if (picker.Format == DateTimePickerFormat.Custom && previous == "yyyy") return previous;
             int time = previous.IndexOf("HH", StringComparison.Ordinal);
             if (time < 0) time = previous.IndexOf("hh", StringComparison.Ordinal);
             if (time >= 0) format += "   " + previous.Substring(time);

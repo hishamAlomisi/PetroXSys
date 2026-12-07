@@ -1,0 +1,4 @@
+PASS 195 display formatting checks; preparing RDLC
+Setting original report parameters
+Preparing numeric print presentation
+PASS 204 display, compiled print function and RDLC parameter checks; rendering not requested; no database or user settings accessed

@@ -85,8 +85,14 @@ namespace dataAcess.forms
 				columnWhare.DataSource = dataSource;
 				columnWhare.DisplayMember = "theText";
 				columnWhare.ValueMember = "theValue";
-                foreach(var header in headers) dgvSearch.Rows.Add(header);
                 dtSearch=Requests.getData(searchQuery);
+                var searchFields = headers.ToArray();
+                if (searchFields.Length == 0 && !dtSearch.Columns.Contains("error"))
+                    searchFields = dtSearch.Columns.Cast<DataColumn>()
+                        .Select(column => column.ColumnName)
+                        .Where(name => !name.Equals("EntryID", StringComparison.OrdinalIgnoreCase))
+                        .ToArray();
+                foreach(var header in searchFields) dgvSearch.Rows.Add(header);
             }
             catch(Exception ex) { msg.errorMsg(ex.Message); }
         }

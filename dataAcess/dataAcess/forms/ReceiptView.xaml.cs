@@ -14,7 +14,7 @@ namespace dataAcess.forms
         public RecordPage Page { get; private set; }
         public ReceiptView()
         {
-            InitializeComponent();
+            using (FormOpeningTiming.Measure("ReceiptView XAML")) InitializeComponent();
             WpfAmountHint.Attach(Amount,Currency);
             var fields=(System.Windows.FrameworkElement)Content;
             Content=null;

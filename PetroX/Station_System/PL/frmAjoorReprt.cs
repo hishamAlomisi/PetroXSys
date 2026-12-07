@@ -102,7 +102,7 @@ namespace Station_System.PL
 			cmbSaleRptType.DisplayMember = "theText";
 			cmbSaleRptType.ValueMember = "theValue";
 			DataTable dataTable = new DataTable();
-			dataTable = Requests.getData("select * from tblaccounts where accounttype='فرعي' and accountNumber like '1238%'");
+			dataTable = ReferenceData.Accounts("accounttype='فرعي' and accountNumber like '1238%'");
 			DataRow dataRow = dataTable.NewRow();
 			dataRow[0] = "0";
 			dataRow["accountName"] = "<كافة الموردين>";
@@ -111,7 +111,7 @@ namespace Station_System.PL
 			cmbMored.DisplayMember = "accountName";
 			cmbMored.ValueMember = "id";
 			DataTable dataTable2 = new DataTable();
-			dataTable2 = Requests.getData("select * from tblMaterials");
+			dataTable2 = ReferenceData.Read(ReferenceKind.Materials, "select * from tblMaterials");
 			DataRow dataRow2 = dataTable2.NewRow();
 			dataRow2[0] = "0";
 			dataRow2[1] = "<كافة المواد>";
@@ -216,7 +216,7 @@ namespace Station_System.PL
 			if (cmbSaleRptType.SelectedIndex < 0)
 			{
 				msg.warningMsg("يجب تحديد نوع التقرير");
-				cmbSaleRptType.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmbSaleRptType);
 				return;
 			}
 			dgvMaterials.DataSource = null;

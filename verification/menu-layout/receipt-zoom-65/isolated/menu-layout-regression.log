@@ -1,0 +1,43 @@
+Removed lifecycle callbacks frmRecivingFound keys=7 handlers=2
+Removed lifecycle callbacks frmSpending keys=7 handlers=2
+Removed lifecycle callbacks frmSimpleTies keys=7 handlers=2
+Checking voucher forms at 1908x868/9 (113% display scale)
+Receipt geometry: {X=481,Y=17,Width=946,Height=301} title {X=482,Y=18,Width=944,Height=48} grid {X=20,Y=342,Width=1868,Height=504}, minimum fields 836 DIP, action minima 433 DIP
+Receipt geometry: {X=647,Y=11,Width=614,Height=196} title {X=647,Y=12,Width=614,Height=31} grid {X=13,Y=222,Width=1882,Height=632}, minimum fields 836 DIP, action minima 433 DIP
+Checking voucher forms at 1908x868/14 (113% display scale)
+Receipt geometry: {X=384,Y=17,Width=1140,Height=312} title {X=385,Y=18,Width=1138,Height=48} grid {X=20,Y=353,Width=1868,Height=493}, minimum fields 1008 DIP, action minima 621 DIP
+Receipt geometry: {X=583,Y=11,Width=742,Height=203} title {X=584,Y=12,Width=740,Height=31} grid {X=13,Y=230,Width=1882,Height=624}, minimum fields 1008 DIP, action minima 621 DIP
+Checking voucher forms at 1908x868/7 (113% display scale)
+Receipt geometry: {X=495,Y=17,Width=917,Height=301} title {X=496,Y=18,Width=915,Height=48} grid {X=20,Y=342,Width=1868,Height=504}, minimum fields 811 DIP, action minima 355 DIP
+Receipt geometry: {X=655,Y=11,Width=597,Height=196} title {X=656,Y=12,Width=595,Height=31} grid {X=13,Y=222,Width=1882,Height=632}, minimum fields 811 DIP, action minima 355 DIP
+Checking voucher forms at 1908x868/9 (113% display scale)
+Receipt geometry: {X=481,Y=17,Width=946,Height=301} title {X=482,Y=18,Width=944,Height=48} grid {X=20,Y=342,Width=1868,Height=504}, minimum fields 836 DIP, action minima 433 DIP
+Receipt geometry: {X=647,Y=11,Width=614,Height=196} title {X=647,Y=12,Width=614,Height=31} grid {X=13,Y=222,Width=1882,Height=632}, minimum fields 836 DIP, action minima 433 DIP
+Checking voucher forms at 1177x724/9 (113% display scale)
+Receipt geometry: {X=115,Y=17,Width=947,Height=301} title {X=117,Y=18,Width=943,Height=48} grid {X=20,Y=342,Width=1137,Height=361}, minimum fields 836 DIP, action minima 433 DIP
+Receipt geometry: {X=281,Y=11,Width=615,Height=196} title {X=282,Y=12,Width=613,Height=31} grid {X=13,Y=222,Width=1151,Height=488}, minimum fields 836 DIP, action minima 433 DIP
+Checking voucher forms at 1177x724/14 (113% display scale)
+Receipt geometry: {X=18,Y=17,Width=1141,Height=312} title {X=19,Y=18,Width=1139,Height=48} grid {X=20,Y=353,Width=1137,Height=350}, minimum fields 1008 DIP, action minima 621 DIP
+Receipt geometry: {X=218,Y=11,Width=741,Height=203} title {X=218,Y=12,Width=741,Height=31} grid {X=13,Y=230,Width=1151,Height=480}, minimum fields 1008 DIP, action minima 621 DIP
+Checking voucher forms at 1177x724/7 (113% display scale)
+Receipt geometry: {X=129,Y=17,Width=918,Height=301} title {X=130,Y=18,Width=916,Height=48} grid {X=20,Y=342,Width=1137,Height=361}, minimum fields 811 DIP, action minima 355 DIP
+Receipt geometry: {X=290,Y=11,Width=596,Height=196} title {X=291,Y=12,Width=595,Height=31} grid {X=13,Y=222,Width=1151,Height=488}, minimum fields 811 DIP, action minima 355 DIP
+Checking voucher forms at 1177x724/9 (113% display scale)
+Receipt geometry: {X=115,Y=17,Width=947,Height=301} title {X=117,Y=18,Width=943,Height=48} grid {X=20,Y=342,Width=1137,Height=361}, minimum fields 836 DIP, action minima 433 DIP
+Receipt geometry: {X=281,Y=11,Width=615,Height=196} title {X=282,Y=12,Width=613,Height=31} grid {X=13,Y=222,Width=1151,Height=488}, minimum fields 836 DIP, action minima 433 DIP
+Checking voucher forms at 1738x1018/9 (113% display scale)
+Receipt geometry: {X=396,Y=17,Width=946,Height=301} title {X=397,Y=18,Width=944,Height=48} grid {X=20,Y=342,Width=1698,Height=655}, minimum fields 836 DIP, action minima 433 DIP
+Receipt geometry: {X=561,Y=11,Width=615,Height=196} title {X=562,Y=12,Width=613,Height=31} grid {X=13,Y=222,Width=1712,Height=782}, minimum fields 836 DIP, action minima 433 DIP
+Checking voucher forms at 1738x1018/14 (113% display scale)
+Receipt geometry: {X=299,Y=17,Width=1140,Height=312} title {X=300,Y=18,Width=1138,Height=48} grid {X=20,Y=353,Width=1698,Height=644}, minimum fields 1008 DIP, action minima 621 DIP
+Receipt geometry: {X=498,Y=11,Width=741,Height=203} title {X=499,Y=12,Width=740,Height=31} grid {X=13,Y=229,Width=1712,Height=775}, minimum fields 1008 DIP, action minima 621 DIP
+Checking voucher forms at 1738x1018/7 (113% display scale)
+Receipt geometry: {X=410,Y=17,Width=917,Height=301} title {X=411,Y=18,Width=915,Height=48} grid {X=20,Y=342,Width=1698,Height=655}, minimum fields 811 DIP, action minima 355 DIP
+Receipt geometry: {X=571,Y=11,Width=596,Height=196} title {X=571,Y=12,Width=596,Height=31} grid {X=13,Y=222,Width=1712,Height=782}, minimum fields 811 DIP, action minima 355 DIP
+Checking voucher forms at 1738x1018/9 (113% display scale)
+Receipt geometry: {X=396,Y=17,Width=946,Height=301} title {X=397,Y=18,Width=944,Height=48} grid {X=20,Y=342,Width=1698,Height=655}, minimum fields 836 DIP, action minima 433 DIP
+Receipt geometry: {X=561,Y=11,Width=615,Height=196} title {X=562,Y=12,Width=613,Height=31} grid {X=13,Y=222,Width=1712,Height=782}, minimum fields 836 DIP, action minima 433 DIP
+Checking voucher forms at 815x724/14 (113% display scale)
+Receipt geometry: {X=14,Y=17,Width=1141,Height=312} title {X=15,Y=18,Width=1138,Height=48} grid {X=20,Y=372,Width=775,Height=331}, minimum fields 1008 DIP, action minima 621 DIP
+Receipt geometry: {X=37,Y=11,Width=741,Height=203} title {X=38,Y=12,Width=739,Height=31} grid {X=13,Y=230,Width=789,Height=480}, minimum fields 1008 DIP, action minima 621 DIP
+Passed=462 Failed=0

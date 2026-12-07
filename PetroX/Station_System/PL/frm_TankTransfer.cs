@@ -307,7 +307,7 @@ namespace Station_System.PL
 		protected override void OnShown(EventArgs e)
 		{
 			base.OnShown(e);
-			LoadDataAsync();
+			LoadDataAsync(loadRecords: false);
 		}
 
 		private void SetBusy(bool value)
@@ -440,7 +440,7 @@ namespace Station_System.PL
 			catch (Exception ex) { if (IsCurrent(version)) { ShowStatus(ex.Message,true); SetBusy(false); } }
 		}
 
-		private async void LoadDataAsync()
+		private async void LoadDataAsync(bool loadRecords = true)
 		{
 			if (busy)
 			{
@@ -460,7 +460,8 @@ namespace Station_System.PL
 					return;
 				}
 				BindTanks(dataTable, sourceId, targetId);
-				await BindRecords(version);
+				if (loadRecords) await BindRecords(version);
+				if (!IsCurrent(version)) return;
 				ShowStatus(ready ? "اختر المصدر والهدف وأدخل كمية التفريغ." : "يلزم وجود خزانين على الأقل. أضف الخزانات من تهئية الخزانات ثم اضغط تحديث الأرصدة.", !ready);
 			}
 			catch (Exception ex)
@@ -597,7 +598,7 @@ namespace Station_System.PL
 		private bool InputError(Control control, string message)
 		{
 			errors.SetError(control, message);
-			control.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(control);
 			ShowStatus(message, error: true);
 			return false;
 		}

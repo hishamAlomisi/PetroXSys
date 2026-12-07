@@ -24,7 +24,14 @@ namespace Station_System
                 NumericEditorDisplay.Attach(number);
                 NativeAmountEditors.Attach(number);
             }
-            if (control is DataGridView grid) NativeAmountEditors.AttachGrid(grid);
+            if (control is DataGridView grid)
+            {
+                NativeAmountEditors.AttachGrid(grid);
+                grid.EditingControlShowing += (sender, args) =>
+                {
+                    if (args.Control is DataGridViewTextBoxEditingControl editor) NumericEditorDisplay.AttachGrid(editor, grid);
+                };
+            }
             if (control is ComboBox combo) return new EditableComboSelection(combo);
             control.ControlAdded += (sender, args) => AttachTree(args.Control);
             if (control.HasChildren)

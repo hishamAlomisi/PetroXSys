@@ -108,7 +108,7 @@ namespace Station_System.PL
                 {
                     definition.Save(configured);
                     configured.Position = 0;
-                    viewer.LocalReport.LoadReportDefinition(configured);
+                    dataAcess.DisplayNumbers.LoadPrintDefinition(viewer.LocalReport, configured);
                 }
 			}
 			printData = PrepareData(report, reportKind);
@@ -180,6 +180,7 @@ namespace Station_System.PL
 			try
 			{
 				viewer.SetDisplayMode(DisplayMode.PrintLayout);
+                dataAcess.DisplayNumbers.PreparePrintViewer(viewer);
 				viewer.RefreshReport();
 				rendered = true;
 			}

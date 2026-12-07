@@ -192,7 +192,7 @@ namespace Station_System.PL
 		{
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			DataTable dataTable = new DataTable();
-			dataTable = Requests.getData("select * from tblAccounts where accountnumber>4");
+			dataTable = ReferenceData.Accounts("accountnumber>4");
 			cmb_Accounts.DataSource = dataTable;
 			cmb_Accounts.DisplayMember = dataTable.Columns[2].ToString();
 			cmb_Accounts.ValueMember = dataTable.Columns[0].ToString();
@@ -388,7 +388,7 @@ namespace Station_System.PL
 			else
 			{
 				MessageBox.Show("يجب اختيار الحساب والعملة بشكل صحيح ", "تعديل ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				cmb_Accounts.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmb_Accounts);
 			}
 		}
 
@@ -451,7 +451,7 @@ namespace Station_System.PL
 				ballon.SetBalloonCaption(textBox, "ارقام فقط !!");
 				ballon.SetBalloonText(textBox, "لايمكن اضافة حروف في هذا الحقل");
 				ballon.ShowBalloon(textBox);
-				textBox.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(textBox);
 			}
 		}
 
@@ -465,7 +465,6 @@ namespace Station_System.PL
 			get_currency_accounts();
 			get_accounts();
 			s = "not";
-			refresh();
 		}
 
 		private void button2_Click(object sender, EventArgs e)

@@ -181,7 +181,7 @@ namespace Station_System.PL
 			get_info();
 			clear();
 			txt_c_name.ReadOnly = false;
-			txt_c_name.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(txt_c_name);
 		}
 
 		public void select_dgv_currency()
@@ -262,7 +262,7 @@ namespace Station_System.PL
 							MessageBox.Show("  تمت العملية بنجاح", "اضافة عملة", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 							get_info();
 							clear();
-							txt_c_name.Focus();
+							dataAcess.Presentation.NativeInputState.Focus(txt_c_name);
 						}
 						else
 						{
@@ -305,7 +305,7 @@ namespace Station_System.PL
 					MessageBox.Show("  تمت العملية بنجاح", "حذف عملة", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 					get_info();
 					clear();
-					txt_c_name.Focus();
+					dataAcess.Presentation.NativeInputState.Focus(txt_c_name);
 				}
 				else
 				{
@@ -341,7 +341,7 @@ namespace Station_System.PL
 			if (Convert.ToDouble(txt_c_mac_price.Text) < Convert.ToDouble(txt_c_min_price.Text) || Convert.ToDouble(txt_c_mac_price.Text) > Convert.ToDouble(txt_c_max_price.Text))
 			{
 				MessageBox.Show("يجب ان يكون سعر التحويل في المدى بين اعلى سعر وادنى سعر", "اضافة عملة", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				txt_c_mac_price.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(txt_c_mac_price);
 				return;
 			}
 			string[] array = new string[11]
@@ -365,7 +365,7 @@ namespace Station_System.PL
 				MessageBox.Show("تمت العملية بنجاح", "تعديل عملة", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 				get_info();
 				clear();
-				txt_c_name.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(txt_c_name);
 			}
 			else
 			{
@@ -438,7 +438,7 @@ namespace Station_System.PL
 				ballon.SetBalloonCaption(textBox, "ارقام فقط !!");
 				ballon.SetBalloonText(textBox, "لايمكن اضافة حروف في هذا الحقل");
 				ballon.ShowBalloon(textBox);
-				textBox.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(textBox);
 			}
 		}
 

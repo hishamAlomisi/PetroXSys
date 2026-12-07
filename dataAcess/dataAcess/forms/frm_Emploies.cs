@@ -293,10 +293,10 @@ namespace dataAcess.forms
 						}
 						MessageBox.Show("تمت العملية بنجاح ...\n والان يمكنك تعديل بيانات الموظف");
 						get_info();
-						cmb_Emploees.Focus();
+						dataAcess.Presentation.NativeInputState.Focus(cmb_Emploees);
 						cmb_Emploees.Text = empName;
 						empName = "";
-						cmb_jobs.Focus();
+						dataAcess.Presentation.NativeInputState.Focus(cmb_jobs);
 						if (!cmb_Emploees.SelectedValue.ToString().Equals(accounts))
 						{
 							new DataTable();
@@ -584,10 +584,10 @@ namespace dataAcess.forms
 					{
 						MessageBox.Show("تمت العملية بنجاح ...\n والان يمكنك اضافة الموظف");
 						get_info();
-						cmb_Emploees.Focus();
+						dataAcess.Presentation.NativeInputState.Focus(cmb_Emploees);
 						cmb_Emploees.Text = empName;
 						empName = "";
-						cmb_jobs.Focus();
+						dataAcess.Presentation.NativeInputState.Focus(cmb_jobs);
 						addEmp();
 					}
 				}

@@ -217,7 +217,7 @@ namespace Station_System.PL
 				txt_amount.Text = senderAmount.ToString();
 				cmb_currency.Text = senderCurrency;
 				cmb_accounts.Text = senderAccount;
-				txt_price.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(txt_price);
 			}
 		}
 
@@ -375,7 +375,7 @@ namespace Station_System.PL
 		public void get_currency_accounts()
 		{
 			DataTable dataTable = new DataTable();
-			dt = Requests.getData("select * from tblcurrencies");
+			dt = ReferenceData.Read(ReferenceKind.Currencies, "select * from tblCurrencies");
 			dataTable = bl.get_currences("sp_get_currency", "null");
 			cmb_currency.DataSource = dt;
 			cmb_currency.DisplayMember = dt.Columns[1].ToString();
@@ -441,7 +441,7 @@ namespace Station_System.PL
 			{
 				s = cmb_show.SelectedValue.ToString();
 				refresh();
-				txt_amount.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(txt_amount);
 				x = 0;
 			}
 			catch
@@ -460,7 +460,7 @@ namespace Station_System.PL
 					if (cmb_currency2.Text == "" || cmb_currency2.SelectedIndex < 0)
 					{
 						cls_Messages.Error_M("يجب تحديد عملة المقابل");
-						cmb_currency2.Focus();
+						dataAcess.Presentation.NativeInputState.Focus(cmb_currency2);
 					}
 					else if (txt_amount.Text != "" && txt_price.Text != "" && txt_totalAmount.Text != "" && cmb_accounts.Text != "" && cmb_currency.Text != "" && cmb_accounts.SelectedIndex >= 0 && cmb_currency.SelectedIndex >= 0 && cmb_currency2.SelectedIndex >= 0)
 					{
@@ -558,12 +558,12 @@ namespace Station_System.PL
 				if (Convert.ToDouble(txt_price.Text) > MaxPrice || Convert.ToDouble(txt_price.Text) < MinPrice)
 				{
 					MessageBox.Show("يجب ان يكون سعر التحويل في المدى المحدد بين ادنى سعر واعلى سعر", "عملية الشراء ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					txt_price.Focus();
+					dataAcess.Presentation.NativeInputState.Focus(txt_price);
 				}
 				else if (cmb_accounts.SelectedIndex <= -1)
 				{
 					MessageBox.Show("اسم الحساب هذا غير صحيح", "عملية الشراء ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					cmb_accounts.Focus();
+					dataAcess.Presentation.NativeInputState.Focus(cmb_accounts);
 				}
 				else
 				{
@@ -574,7 +574,7 @@ namespace Station_System.PL
 					if (cmb_currency.SelectedIndex <= -1 || cmb_currency2.SelectedIndex <= -1)
 					{
 						MessageBox.Show("خطأ في اختيار عملة", "عملية الشراء ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-						cmb_currency.Focus();
+						dataAcess.Presentation.NativeInputState.Focus(cmb_currency);
 					}
 					else if (DateTime.Now.Date.ToString("M/d/yyyy") != dtp_date.Value.Date.ToString("M/d/yyyy"))
 					{
@@ -603,7 +603,7 @@ namespace Station_System.PL
 			else
 			{
 				MessageBox.Show("يجب ادخال سعر التحويل", "عملية الشراء ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				txt_price.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(txt_price);
 			}
 		}
 
@@ -722,7 +722,7 @@ namespace Station_System.PL
 			}
 			btn_delete.Enabled = false;
 			btn_update.Enabled = false;
-			txt_amount.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(txt_amount);
 		}
 
 		private void dtp2_ValueChanged(object sender, EventArgs e)
@@ -766,7 +766,7 @@ namespace Station_System.PL
 					if (cmb_currency2.Text == "" || cmb_currency2.SelectedIndex < 0)
 					{
 						cls_Messages.Error_M("يجب تحديد عملة المقابل");
-						cmb_currency2.Focus();
+						dataAcess.Presentation.NativeInputState.Focus(cmb_currency2);
 						return;
 					}
 					if (txt_amount.Text != "" && txt_price.Text != "" && txt_totalAmount.Text != "" && cmb_accounts.Text != "" && cmb_currency.Text != "" && cmb_accounts.SelectedIndex >= 0 && cmb_currency.SelectedIndex >= 0 && cmb_currency2.SelectedIndex >= 0)
@@ -978,7 +978,7 @@ namespace Station_System.PL
 		{
 			try
 			{
-				if (!txt_amount.Text.Equals("") && txt_amount.Focused)
+				if (!txt_amount.Text.Equals("") && dataAcess.Presentation.NativeInputState.Focused(txt_amount))
 				{
 					tooltipShow(txt_amount);
 				}
@@ -1040,7 +1040,7 @@ namespace Station_System.PL
 				if (Convert.ToDouble(txt_price.Text) > MaxPrice || Convert.ToDouble(txt_price.Text) < MinPrice)
 				{
 					MessageBox.Show("يجب ان يكون سعر التحويل في المدى المحدد بين ادنى سعر واعلى سعر", "عملية الشراء ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					txt_price.Focus();
+					dataAcess.Presentation.NativeInputState.Focus(txt_price);
 				}
 				else if (process_id == 0.0)
 				{
@@ -1049,7 +1049,7 @@ namespace Station_System.PL
 				else if (cmb_accounts.SelectedIndex <= -1)
 				{
 					MessageBox.Show("اسم الحساب هذا غير صحيح", "عملية الشراء ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					cmb_accounts.Focus();
+					dataAcess.Presentation.NativeInputState.Focus(cmb_accounts);
 				}
 				else
 				{
@@ -1060,7 +1060,7 @@ namespace Station_System.PL
 					if (cmb_currency.SelectedIndex <= -1 || cmb_currency2.SelectedIndex <= -1)
 					{
 						MessageBox.Show("خطأ في اختيار عملة", "عملية الشراء ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-						cmb_currency.Focus();
+						dataAcess.Presentation.NativeInputState.Focus(cmb_currency);
 						return;
 					}
 					dtsd = new DataTable();
@@ -1113,7 +1113,7 @@ namespace Station_System.PL
 			else
 			{
 				MessageBox.Show("يجب ادخال سعر التحويل", "عملية الشراء ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				txt_price.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(txt_price);
 			}
 		}
 
@@ -1207,13 +1207,13 @@ namespace Station_System.PL
 				ballon.SetBalloonCaption(textBox, "ارقام فقط !!");
 				ballon.SetBalloonText(textBox, "لايمكن اضافة حروف في هذا الحقل");
 				ballon.ShowBalloon(textBox);
-				textBox.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(textBox);
 			}
 		}
 
 		private void panel1_MouseEnter(object sender, EventArgs e)
 		{
-			txt_amount.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(txt_amount);
 		}
 
 		private void select()
@@ -1313,18 +1313,18 @@ namespace Station_System.PL
 			{
 				refresh();
 				Ser = "SELECT  dbo.tblBuyCurrencies.ID, dbo.tblBuyCurrencies.TheNumber AS الرقم,Round(dbo.tblBuyCurrencies.SourceAmount,3) AS المبلغ,                dbo.tblCurrencies.CurrencyName AS العملة, dbo.tblAccounts.AccountName AS [حساب المبلغ],Round( dbo.tblBuyCurrencies.TargetAmount,3) AS القيمة, tblCurrencies_1.CurrencyName AS [عملة القيمة], convert(varchar,convert(datetime,dbo.tblBuyCurrencies.TheDate),103) AS التاريخ, dbo.tblBuyCurrencies.Notes AS ملاحظات,                       dbo.tblBuyCurrencies.CashCustomerName AS [اسم زبون النقد], dbo.tblBuyCurrencies.price AS السعر, dbo.tblUsers.UserName AS المستخدم, dbo.tblBuyCurrencies.Prints AS الطبعات, dbo.tblBuyCurrencies.EnterTime AS [وقت الإدخال], dbo.tblBuyCurrencies.Purpose AS الغرض, dbo.tblBuyCurrencies.Source AS المصدر ,dbo.tblBuyCurrencies.entryid AS [رقم السند]  FROM         dbo.tblBuyCurrencies INNER JOIN                       dbo.tblAccounts ON dbo.tblBuyCurrencies.accountnumber = dbo.tblAccounts.ID INNER JOIN                                 dbo.tblCurrencies ON dbo.tblBuyCurrencies.SourceCurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblCurrencies tblCurrencies_1 ON dbo.tblBuyCurrencies.TargetCurrencyID = tblCurrencies_1.ID INNER JOIN           \r\ndbo.tblUsers ON dbo.tblBuyCurrencies.UserID = dbo.tblUsers.ID where  dbo.tblBuyCurrencies.ID<>0 " + users + " order by  dbo.tblBuyCurrencies.ID";
-				txt_amount.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(txt_amount);
 				if (ss.Contains("شراء عملة"))
 				{
 					get_select();
 				}
-				txt_amount.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(txt_amount);
 				if (senderAmount != 0.0 && senderCurrency != "")
 				{
 					txt_amount.Text = senderAmount.ToString();
 					cmb_currency.Text = senderCurrency;
 					cmb_accounts.Text = senderAccount;
-					txt_price.Focus();
+					dataAcess.Presentation.NativeInputState.Focus(txt_price);
 				}
 				else if (senderNumber != "" && senderNumber != "0")
 				{
@@ -1470,7 +1470,7 @@ namespace Station_System.PL
 			}
 			btn_delete.Enabled = false;
 			btn_update.Enabled = false;
-			txt_amount.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(txt_amount);
 		}
 
 		private void frm_buy_currencies_Activated(object sender, EventArgs e)

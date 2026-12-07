@@ -32,32 +32,44 @@ namespace dataAcess
         // cells) while carrying up to eighteen decimal places through aggregation.
         public static bool IsProjectedDecimal(string text)
         {
-            if (text == null || text.Length < 20 || text[text.Length - 19] != '.') return false;
+            if (text == null) return false;
+            int point=text.IndexOf('.');
+            if(point<0 || text.Length-point-1<6)return false;
             return decimal.TryParse(text, NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign,
                 CultureInfo.InvariantCulture, out _);
         }
 
+        public static void PreparePrintViewer(Microsoft.Reporting.WinForms.ReportViewer viewer) => PrintHeaderPresentation.PrepareViewer(viewer);
+
         public static void FormatPrintRows(Microsoft.Reporting.WinForms.LocalReport report)
         {
-            foreach (Microsoft.Reporting.WinForms.ReportDataSource source in report.DataSources)
-            {
-                if (!(source.Value is System.Collections.IList rows) || rows.Count == 0 || rows[0] == null) continue;
-                // These objects are generated specifically for this print/preview. Data
-                // tables and binding sources can also back an editor and must stay intact.
-                var model = rows[0].GetType();
-                if (model.Namespace != "Station_System.PL" && model.Namespace != "dataAcess.models") continue;
-                foreach (var prop in model.GetProperties())
-                {
-                    if (prop.PropertyType != typeof(string) || !prop.CanRead || !prop.CanWrite || prop.GetIndexParameters().Length != 0) continue;
-                    foreach (var row in rows)
-                    {
-                        string text = (string)prop.GetValue(row, null);
-                        if (IsProjectedDecimal(text))
-                            prop.SetValue(row, Format(decimal.Parse(text, CultureInfo.InvariantCulture)), null);
-                    }
-                }
-            }
+            PrintNumberPresentation.Apply(report);
         }
+        public static void LoadPrintDefinition(Microsoft.Reporting.WinForms.LocalReport report, System.IO.Stream definition)
+        {
+            PrintNumberPresentation.LoadDefinition(report, definition);
+        }
+        public static string PrintResourceName(Microsoft.Reporting.WinForms.LocalReport report)=>PrintNumberPresentation.ResourceName(report);
+
+        public static string EditorText(object value, string caption)
+        {
+            if (value == null || value == DBNull.Value) return null;
+            if (value is decimal amount) return amount.ToString("0.############################", CultureInfo.InvariantCulture);
+            if (value is double || value is float) return Convert.ToString(value, CultureInfo.InvariantCulture);
+            string text = value as string;
+            if (text == null || IsIdentifier(caption) || (!IsQuantity(caption) && !IsProjectedDecimal(text))) return null;
+            string normalized = Presentation.NumberBox.Normalize(text).Trim();
+            if (!System.Text.RegularExpressions.Regex.IsMatch(normalized, @"\A[+-]?(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]+)?\z"))
+            {
+                if (IsQuantity(caption) && decimal.TryParse(normalized, NumberStyles.Number, CultureInfo.CurrentCulture, out decimal localized))
+                    return localized.ToString("0.############################", CultureInfo.CurrentCulture);
+                return null;
+            }
+            return normalized.IndexOf('.') < 0 ? normalized : normalized.TrimEnd('0').TrimEnd('.');
+        }
+
+        internal static bool IsIdentifier(string caption) => !IsQuantity(caption) &&
+            System.Text.RegularExpressions.Regex.IsMatch(caption ?? "", "number|code|(^|_)id|name|phone|mobile|description|notes|رقم|كود|معرف|اسم|هاتف|جوال|تلفون|هوية|ملاحظ|البيان", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
         public static string CellText(object value, string caption)
         {
@@ -67,23 +79,26 @@ namespace dataAcess
                 try { return Format(Convert.ToDecimal(value)); } catch (OverflowException) { return null; }
             }
             string text = value as string;
+            if(text!=null && IsIdentifier(caption))return null;
             if (IsProjectedDecimal(text)) return Format(decimal.Parse(text, CultureInfo.InvariantCulture));
             if (!IsQuantity(caption)) return null;
             if (value is int || value is long || value is short || value is byte ||
                 value is uint || value is ulong || value is ushort || value is sbyte)
                 return Format(Convert.ToDecimal(value));
-            return decimal.TryParse(text, NumberStyles.Number, CultureInfo.CurrentCulture, out decimal amount) ||
+            text=Presentation.NumberBox.Normalize(text ?? "");
+            const NumberStyles plain=NumberStyles.AllowLeadingSign|NumberStyles.AllowDecimalPoint|NumberStyles.AllowExponent;
+            return decimal.TryParse(text,plain,CultureInfo.InvariantCulture,out decimal amount) || decimal.TryParse(text, NumberStyles.Number, CultureInfo.CurrentCulture, out amount) ||
                 decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out amount) ? Format(amount) : null;
         }
 
         public static bool IsQuantity(string name)
         {
             return System.Text.RegularExpressions.Regex.IsMatch(name ?? "",
-                "amount|money|price|total|qty|quantity|liters|reading|balance|debit|credit|cost|rate|(^|txt)pay|كمية|كميه|الكمية|مبلغ|المبلغ|قيمة|القيمة|سعر|رصيد|الرصيد|مدين|دائن|إجمالي|اجمالي|قراءة|تكلفة|لتر",
+                "amount|money|price|total|qty|quantity|liters|reading|(?:previous|current|last|start|end|new)read|balance|debit|credit|maden|madeen|dain|daen|cost|rate|paid|(^|txt)pay|كمية|كميه|الكمية|مبلغ|المبلغ|قيمة|القيمة|سعر|اسعار|أسعار|رصيد|الرصيد|أرصدة|ارصدة|مدين|دائن|إجمالي|اجمالي|قراء|قرائ|تكلفة|لتر",
                 System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         }
 
-        public static string Format(decimal value, bool grouped = true) => Format(value, grouped, CultureInfo.CurrentCulture);
+        public static string Format(decimal value, bool grouped = true) => Format(value, grouped, CultureInfo.InvariantCulture);
 
         public static string Format(decimal value, bool grouped, IFormatProvider culture)
         {

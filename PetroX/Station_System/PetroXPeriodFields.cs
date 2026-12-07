@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Windows.Forms;
+using dataAcess.Presentation;
 
 namespace Station_System
 {
@@ -13,25 +15,100 @@ namespace Station_System
         internal static void Apply(Control root)
         {
             if (root == null || root.IsDisposed || PetroXDisplay.Excluded(root) || root is PetroXLabeledField) return;
+            Form owner = root as Form ?? root.FindForm();
+            bool report = RecordFormLayout.IsReport(owner);
             foreach (ComboBox selector in root.Controls.OfType<ComboBox>().Where(IsPeriodSelector).Where(selector => !PetroXTitleBarLayout.IsTitleBar(root)).ToArray())
             {
-                DateTimePicker[] dates = AdjacentDates(root, selector);
-                if (dates.Length > 0) Wrap(root, selector, dates);
+                DateTimePicker[] dates = report ? ReportDates(selector) : AdjacentDates(root, selector);
+                if (report)
+                {
+                    if (dates.Length > 1) PeriodVisibility.Attach(selector, dates);
+                }
+                else if (dates.Length > 0) Wrap(root, selector, dates);
             }
             foreach (Control child in root.Controls.Cast<Control>().ToArray()) Apply(child);
         }
         internal static bool IsPeriodSelector(ComboBox selector)
         {
-            string name = (selector.Name ?? "").Replace("_", "");
-            return name.StartsWith("cmbShowType", StringComparison.OrdinalIgnoreCase) || name.Equals("cmbShow", StringComparison.OrdinalIgnoreCase) ||
-                name.Equals("cmbShowBy", StringComparison.OrdinalIgnoreCase) || name.Equals("cmbOneShowType", StringComparison.OrdinalIgnoreCase);
+            return IsPeriodSelectorName(selector.Name);
         }
 
         internal static bool IsPeriodSelectorName(string name)
         {
             name = (name ?? "").Replace("_", "");
             return name.StartsWith("cmbShowType", StringComparison.OrdinalIgnoreCase) || name.Equals("cmbShow", StringComparison.OrdinalIgnoreCase) ||
-                name.Equals("cmbShowBy", StringComparison.OrdinalIgnoreCase) || name.Equals("cmbOneShowType", StringComparison.OrdinalIgnoreCase);
+                name.Equals("cmbShowBy", StringComparison.OrdinalIgnoreCase) || name.Equals("cmbOneShowType", StringComparison.OrdinalIgnoreCase) ||
+                name.Equals("cmbPeriod", StringComparison.OrdinalIgnoreCase);
+        }
+
+        internal static DateTimePicker[] ReportDates(ComboBox selector)
+        {
+            var field = selector.Parent as PetroXLabeledField;
+            if (field != null && field.Inputs.OfType<DateTimePicker>().Any())
+                return field.Inputs.OfType<DateTimePicker>().ToArray();
+            for (Control scope = field ?? selector.Parent; scope != null; scope = scope.Parent)
+            {
+                DateTimePicker[] dates = RecordFormLayout.Descendants(scope).OfType<DateTimePicker>().ToArray();
+                var pairs = dates.Select(first => new[] { first, dates.FirstOrDefault(last => last != first && IsEndDate(first, last)) })
+                    .Where(pair => pair[1] != null).ToArray();
+                if (pairs.Length == 1) return pairs[0];
+                if (pairs.Length > 1)
+                {
+                    string name = selector.Name.Replace("_", "");
+                    bool single = name.IndexOf("One", StringComparison.OrdinalIgnoreCase) >= 0;
+                    var matched = pairs.Where(pair => (pair[0].Name.IndexOf("One", StringComparison.OrdinalIgnoreCase) >= 0) == single &&
+                        (!char.IsDigit(name.Last()) || pair[0].Name.EndsWith(name.Last().ToString(), StringComparison.Ordinal))).ToArray();
+                    if (matched.Length == 1) return matched[0];
+                    return Array.Empty<DateTimePicker>();
+                }
+                if (scope is Form || scope is TabPage || scope is DevComponents.DotNetBar.SuperTabControlPanel) break;
+            }
+            return Array.Empty<DateTimePicker>();
+        }
+
+        private static bool IsEndDate(DateTimePicker first, DateTimePicker last)
+        {
+            string firstName = first.Name.Replace("_", ""), lastName = last.Name.Replace("_", "");
+            return lastName.Equals(firstName + "2", StringComparison.OrdinalIgnoreCase) ||
+                firstName.StartsWith("dtp", StringComparison.OrdinalIgnoreCase) &&
+                lastName.Equals("dtpTo" + firstName.Substring(3), StringComparison.OrdinalIgnoreCase);
+        }
+
+        private sealed class PeriodVisibility
+        {
+            private static readonly ConditionalWeakTable<ComboBox, PeriodVisibility> bindings = new ConditionalWeakTable<ComboBox, PeriodVisibility>();
+            private readonly ComboBox selector;
+            private readonly DateTimePicker[] dates;
+            private bool updating;
+
+            internal static void Attach(ComboBox selector, DateTimePicker[] dates)
+            {
+                bindings.GetValue(selector, source => new PeriodVisibility(source, dates)).Refresh(null, EventArgs.Empty);
+            }
+
+            private PeriodVisibility(ComboBox selector, DateTimePicker[] dates)
+            {
+                this.selector = selector;
+                this.dates = dates;
+                selector.SelectedIndexChanged += Refresh;
+                selector.SelectedValueChanged += Refresh;
+                selector.DataSourceChanged += Refresh;
+                selector.TextChanged += Refresh;
+                foreach (DateTimePicker date in dates.Skip(1)) date.VisibleChanged += Refresh;
+            }
+
+            private void Refresh(object sender, EventArgs args)
+            {
+                if (updating || selector.IsDisposed) return;
+                updating = true;
+                try
+                {
+                    bool range = DateFilterMode.IsRange(selector.SelectedValue, selector.GetItemText(selector.SelectedItem));
+                    foreach (DateTimePicker date in dates.Skip(1))
+                        if (!date.IsDisposed && RecordFormLayout.LocalVisible(date) != range) date.Visible = range;
+                }
+                finally { updating = false; }
+            }
         }
         private static DateTimePicker[] AdjacentDates(Control parent, ComboBox selector)
         {
@@ -81,7 +158,7 @@ namespace Station_System
                 {
                     result.Add(date);
                     DateTimePicker second = parent.Controls.OfType<DateTimePicker>().Where(candidate => candidate != date &&
-                        (candidate.Name.Equals(date.Name + "2", StringComparison.OrdinalIgnoreCase) ||
+                        (candidate.Name.Replace("_", "").Equals(date.Name.Replace("_", "") + "2", StringComparison.OrdinalIgnoreCase) ||
                          candidate.Name.StartsWith("dtpTo", StringComparison.OrdinalIgnoreCase) && candidate.Name.Last() == date.Name.Last()))
                         .OrderBy(candidate => Math.Abs(candidate.Left - date.Left)).FirstOrDefault();
                     if (second != null) result.Add(second);
@@ -127,6 +204,7 @@ namespace Station_System
                     Name = "period_" + selector.Name, Bounds = bounds, TabIndex = selector.TabIndex,
                     Anchor = AnchorStyles.Top | AnchorStyles.Right
                 };
+                field.UseReceiptAppearance();
                 if (table != null)
                 {
                     field.Height = field.MinimumFieldHeight; table.Controls.Add(field, column, row);
@@ -152,10 +230,12 @@ namespace Station_System
         private readonly DateTimePicker[] dates;
         private bool refreshing, receiptAppearance;
         internal bool HasReceiptAppearance => receiptAppearance;
+        internal bool SizeToWidestMode { get; set; }
         internal int InputGap => receiptAppearance ? RecordFormLayout.VoucherPixels(4) : 1;
 
         internal void UseReceiptAppearance()
         {
+            if (receiptAppearance) return;
             receiptAppearance = true;
             selector.RightToLeft = RightToLeft.Yes;
             PetroXCompactFields.ConfigureReceiptFilterInput(selector);
@@ -199,8 +279,13 @@ namespace Station_System
             if (receiptAppearance)
             {
                 string text = string.IsNullOrWhiteSpace(combo.Text) ? "عرض حسب تاريخ" : combo.Text;
-                return Math.Max(RecordFormLayout.VoucherPixels(RecordDisplay.FilterModeWidth(PetroXDisplay.Current.ComboBox, text)),
-                    ReceiptEditorWidth(combo,text));
+                int ModeWidth(string caption) => Math.Max(
+                    RecordFormLayout.VoucherPixels(RecordDisplay.FilterModeWidth(PetroXDisplay.Current.ComboBox, caption)),
+                    ReceiptEditorWidth(combo,caption));
+                int selectedWidth = ModeWidth(text);
+                return SizeToWidestMode
+                    ? combo.Items.Cast<object>().Select(item => ModeWidth(combo.GetItemText(item))).DefaultIfEmpty(selectedWidth).Max()
+                    : selectedWidth;
             }
             return DropDownWidth(combo);
         }
@@ -231,8 +316,7 @@ namespace Station_System
             SuspendLayout();
             try
             {
-                bool range = string.Equals(Convert.ToString(selector.SelectedValue), "between", StringComparison.OrdinalIgnoreCase) ||
-                    selector.GetItemText(selector.SelectedItem).Contains("خلال الفترة");
+                bool range = DateFilterMode.IsRange(selector.SelectedValue, selector.GetItemText(selector.SelectedItem));
                 for (int index = 0; index < dates.Length; index++)
                 {
                     dates[index].Format = DateTimePickerFormat.Custom;

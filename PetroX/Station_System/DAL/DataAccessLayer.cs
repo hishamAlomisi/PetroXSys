@@ -97,7 +97,7 @@ namespace Station_System.DAL
 			{
 				dtCurrencies = new DataTable();
 				menuDefult();
-				dtCurrencies = Requests.getData("select * from tblCurrencies");
+				dtCurrencies = ReferenceData.Read(ReferenceKind.Currencies, "select * from tblCurrencies");
 				Program.TestConnection = 11;
 			}
 			catch (Exception ex)
@@ -339,13 +339,15 @@ namespace Station_System.DAL
 			}
 		}
 
-		public string ExecuteCommandCustom(string query)
+		public string ExecuteCommandCustom(string query, ReferenceKind? updatedReference = null)
 		{
 			string text = Requests.setDataWithTransaction(query);
 			if (!(text.ToLower() == "ok"))
 			{
 				return text;
 			}
+			if (updatedReference == ReferenceKind.Branches) dataAcess.classes.initialClass.RefreshBranches();
+			else if (updatedReference.HasValue) ReferenceData.Invalidate(updatedReference.Value);
 			return "1";
 		}
 

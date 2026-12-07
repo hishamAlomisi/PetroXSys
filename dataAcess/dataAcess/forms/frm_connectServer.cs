@@ -180,13 +180,13 @@ namespace dataAcess.forms
 					if (txt_user.Text.Trim() == "")
 					{
 						msg.errorMsg("يجب ادخال اسم المستخدم اولا\u064b");
-						txt_user.Focus();
+						dataAcess.Presentation.NativeInputState.Focus(txt_user);
 						return false;
 					}
 					if (txt_password.Text.Trim() == "")
 					{
 						msg.errorMsg("يجب ادخال كلمة المرور اولا\u064b");
-						txt_password.Focus();
+						dataAcess.Presentation.NativeInputState.Focus(txt_password);
 						return false;
 					}
 					text = "false;User ID=" + txt_user.Text + ";password=" + txt_password.Text + ";";

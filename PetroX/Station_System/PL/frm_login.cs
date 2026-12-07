@@ -12,8 +12,9 @@ using dataAcess.forms;
 
 namespace Station_System.PL
 {
-	public class frm_login : dataAcess.BaseForm
+	public partial class frm_login : dataAcess.BaseForm
 	{
+		private readonly bool initializeData;
 		private cls_login BL;
 
 		private cls_encryption enc = new cls_encryption();
@@ -54,10 +55,15 @@ namespace Station_System.PL
 
 		private Button petroxMinimize;
 
-		public frm_login()
+		public frm_login() : this(true)
 		{
+		}
+
+		internal frm_login(bool initializeData)
+		{
+			this.initializeData = initializeData;
 			InitializeComponent();
-			if (!PetroXBrand.IsDesignMode(this))
+			if (initializeData && !PetroXBrand.IsDesignMode(this))
 			{
 				layoutSettings.checkTableLay(this);
 				initialClass.initalData();
@@ -68,15 +74,17 @@ namespace Station_System.PL
 		{
 			try
 			{
-				if (!(cmb_username.Text != ""))
+				var catalog = (cmb_username.DataSource as DataTable) ?? (cmb_username.DataSource as DataView)?.Table;
+				var user = LoginUserCatalog.Find(catalog, cmb_username.Text);
+				if (user == null)
 				{
+					MessageBox.Show("اسم المستخدم أو رقم المستخدم غير صحيح", "تسجيل الدخول", MessageBoxButtons.OK, MessageBoxIcon.Exclamation, MessageBoxDefaultButton.Button1, MessageBoxOptions.RtlReading);
+					FocusUsername();
 					return;
 				}
-				dataAcess.Properties.Settings.Default.currentUser = cmb_username.Text;
-				registeryClass.setRegistingValue("currentUser", cmb_username.Text);
-				dataAcess.Properties.Settings.Default.Save();
+				string userName = Convert.ToString(user["userName"]);
 				DataTable dataTable = new DataTable();
-				dataTable = ((txt_password.Text != "") ? BL.login(cmb_username.Text, enc.getPWD(txt_password.Text)) : BL.login(cmb_username.Text, "0"));
+				dataTable = ((txt_password.Text != "") ? BL.login(userName, enc.getPWD(txt_password.Text)) : BL.login(userName, "0"));
 				if (dataTable.Columns.Count <= 2)
 				{
 					MessageBox.Show("يوجد خطأ في عملية تسجيل الدخول\nراجع مدير النظام لحل المشكلة\n" + ((dataTable.Rows.Count > 0) ? dataTable.Rows[0][0] : ""), "تسجيل الدخول", MessageBoxButtons.OK, MessageBoxIcon.Exclamation, MessageBoxDefaultButton.Button1, MessageBoxOptions.RtlReading);
@@ -85,14 +93,19 @@ namespace Station_System.PL
 				if (dataTable.Rows.Count <= 0)
 				{
 					MessageBox.Show("كلمة المرور غير صحيحة", "تسجيل الدخول", MessageBoxButtons.OK, MessageBoxIcon.Exclamation, MessageBoxDefaultButton.Button1, MessageBoxOptions.RtlReading);
+					FocusPassword();
+					return;
 				}
 				else if (!dataTable.Rows[0]["userstate"].ToString().Equals("ممكن"))
 				{
 					MessageBox.Show("هذا الحساب محجوب يرجى مراجعة مدير النظام", "لايمكن تسجيل الدخول", MessageBoxButtons.OK, MessageBoxIcon.Exclamation, MessageBoxDefaultButton.Button1, MessageBoxOptions.RtlReading);
-					cmb_username.Focus();
+					FocusUsername();
+					return;
 				}
 				else if (!dataTable.Rows[0]["UserPassword"].ToString().Equals("0") || (!(txt_password.Text == "") && !(txt_password.Text == "0")))
 				{
+					RememberLoginUser(userName);
+					cmb_username.Text = userName;
 					clsSettings.userID = dataTable.Rows[0][0].ToString();
 					clsSettings.userName = dataTable.Rows[0][1].ToString();
 					clsSettings.userGroupName = cmb_username.SelectedValue.ToString();
@@ -112,6 +125,8 @@ namespace Station_System.PL
 				{
 					if (MessageBox.Show("?يجب عليك تعيين كلمة مرور.. هل تريد تعيين كلمة مرور", "تسجيل الدخول لأول مرة", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button1, MessageBoxOptions.RtlReading) == DialogResult.Yes)
 					{
+						RememberLoginUser(userName);
+						cmb_username.Text = userName;
 						clsSettings.userID = dataTable.Rows[0][0].ToString();
 						clsSettings.userName = dataTable.Rows[0][1].ToString();
 						clsSettings.userGroupName = cmb_username.SelectedValue.ToString();
@@ -131,10 +146,9 @@ namespace Station_System.PL
 				else
 				{
 					MessageBox.Show("كلمة المرور غير صحيحة", "تسجيل الدخول", MessageBoxButtons.OK, MessageBoxIcon.Exclamation, MessageBoxDefaultButton.Button1, MessageBoxOptions.RtlReading);
-					cmb_username.Focus();
+					FocusPassword();
 				}
-				txt_password.Focus();
-				txt_password.SelectAll();
+				FocusPassword();
 			}
 			catch (Exception ex)
 			{
@@ -145,6 +159,13 @@ namespace Station_System.PL
 		private void button2_Click(object sender, EventArgs e)
 		{
 			Close();
+		}
+
+		private static void RememberLoginUser(string name)
+		{
+			dataAcess.Properties.Settings.Default.currentUser = name;
+			registeryClass.setRegistingValue("currentUser", name);
+			dataAcess.Properties.Settings.Default.Save();
 		}
 
 		private void cmb_username_Enter(object sender, EventArgs e)
@@ -163,7 +184,7 @@ namespace Station_System.PL
 
 		private void frm_login_Load(object sender, EventArgs e)
 		{
-			if (!PetroXBrand.IsDesignMode(this))
+			if (initializeData && !PetroXBrand.IsDesignMode(this))
 			{
 				start();
 			}
@@ -175,7 +196,7 @@ namespace Station_System.PL
 			{
 				DataTable dataTable = new DataTable();
 				dataTable = BL.get_users2();
-				if (dataTable.Rows[0][1].ToString().Equals("err"))
+				if (dataTable.Columns.Contains("err") || !dataTable.Columns.Contains("userName"))
 				{
 					MessageBox.Show(dataTable.Rows[0][0].ToString());
 					Form form = new frmConnectDataBase();
@@ -302,7 +323,7 @@ namespace Station_System.PL
 			this.label2.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
 			this.label2.RightToLeft = System.Windows.Forms.RightToLeft.No;
 			this.button1.Name = "button1";
-			this.button1.Text = "موافق";
+			this.button1.Text = "دخول";
 			this.button1.Primary = true;
 			this.button1.BackColor = System.Drawing.Color.Transparent;
 			this.button1.Dock = System.Windows.Forms.DockStyle.None;
@@ -313,7 +334,7 @@ namespace Station_System.PL
 			this.button1.TabIndex = 2;
 			this.button1.Click += new System.EventHandler(button1_Click);
 			this.button2.Name = "button2";
-			this.button2.Text = "إلغاء الأمر";
+			this.button2.Text = "إغلاق";
 			this.button2.DialogResult = System.Windows.Forms.DialogResult.Cancel;
 			this.button2.BackColor = System.Drawing.Color.Transparent;
 			this.button2.Dock = System.Windows.Forms.DockStyle.None;
@@ -443,10 +464,12 @@ namespace Station_System.PL
 			this.groupBox1.ResumeLayout(false);
 			this.groupBox1.PerformLayout();
 			base.ResumeLayout(false);
+			InstallLoginView();
 		}
 
 		internal void ApplyCredentialSpacing(DisplayPreferences preferences)
 		{
+			if (loginView != null) return;
 			if (tableLayoutPanel2?.Parent == null) return;
 			float scale = DeviceDpi / 96f;
 			int Pixels(int value) => (int)Math.Round(value * scale, MidpointRounding.AwayFromZero);

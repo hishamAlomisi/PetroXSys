@@ -363,7 +363,7 @@ namespace Station_System.BL
 			DataTable dataTable2 = new DataTable();
 			try
 			{
-				dataTable = Requests.getData("select userName,usergroupName from tblUsers,tblUserGroup where tblUserGroup.id=tblUsers.usergroupID");
+				dataTable = Requests.getData("select tblUsers.id,tblUsers.userName,tblUserGroup.usergroupName from tblUsers inner join tblUserGroup on tblUserGroup.id=tblUsers.usergroupID");
 				dataTable2 = Requests.getData("select name from sys.servers");
 				if (dataTable2.Rows.Count > 0)
 				{
@@ -431,12 +431,12 @@ namespace Station_System.BL
 			dataTable.Rows.Add();
 			dataTable.Rows[0]["sho_type"] = "all";
 			dataTable.Rows[0]["sho_diplay"] = "<كافة الفروع>";
-			dataTable.Merge(Requests.getData("select convert(varchar,id) as sho_type,case when userGroupName='مدراء النظام' then 'المركز الرئيسي' else userGroupName end as sho_diplay from tblUserGroup where userGroupName='مدراء النظام'"));
+			dataTable.Merge(ReferenceData.Read(ReferenceKind.Branches, "select convert(varchar,id) as sho_type,case when userGroupName='مدراء النظام' then 'المركز الرئيسي' else userGroupName end as sho_diplay from tblUserGroup where userGroupName='مدراء النظام'"));
 			if (dataTable.Rows.Count >= 2)
 			{
 				dataTable.Rows[0][0] = dataTable.Rows[1][0];
 			}
-			dataTable.Merge(Requests.getData("select convert(varchar,id) as sho_type,case when userGroupName='مدراء النظام' then 'المركز الرئيسي' else userGroupName end as sho_diplay from tblUserGroup where userGroupName<>'مدراء النظام'"));
+			dataTable.Merge(ReferenceData.Read(ReferenceKind.Branches, "select convert(varchar,id) as sho_type,case when userGroupName='مدراء النظام' then 'المركز الرئيسي' else userGroupName end as sho_diplay from tblUserGroup where userGroupName<>'مدراء النظام'"));
 			if (cmb.Name.Contains("cmb_branches_Deff"))
 			{
 				dataTable.Rows.RemoveAt(0);
@@ -457,7 +457,7 @@ namespace Station_System.BL
 				list_accounts = " and id in(" + lstx + ") ";
 			}
 			new DataTable();
-			return Requests.getData("select * from tblAccounts where accounttype<>'رئيسي' " + where + " " + list_accounts + " ");
+			return ReferenceData.Accounts("accounttype<>'رئيسي' " + where + " " + list_accounts);
 		}
 
 		public string getMordensCustomers()
@@ -808,7 +808,7 @@ namespace Station_System.BL
 
 		public DataTable login(string user_name, string user_password)
 		{
-			return Requests.getData(string.Format(clsSettings.loginQuery(), user_name, user_password));
+			return Requests.getData(string.Format(clsSettings.loginQuery(), user_name.Replace("'", "''"), user_password.Replace("'", "''")));
 		}
 
 		public string updatePassword(string userPassword, int userID)

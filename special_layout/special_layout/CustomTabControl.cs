@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using DevComponents.DotNetBar;
 
@@ -12,6 +13,42 @@ namespace special_layout
 	{
 		private SuperTabItem permanentTab;
 		private Bitmap closeGlyph;
+		private IntPtr redrawWindow;
+		private int redrawDepth;
+
+		private const int WmSetRedraw = 0x000B;
+		private const int SwHide = 0;
+		private const uint RedrawFrameAndChildren = 0x0485; // INVALIDATE | ERASE | ALLCHILDREN | FRAME
+
+		[DllImport("user32.dll")]
+		private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
+		[DllImport("user32.dll")]
+		private static extern bool IsWindowVisible(IntPtr window);
+		[DllImport("user32.dll")]
+		private static extern bool ShowWindow(IntPtr window, int command);
+		[DllImport("user32.dll")]
+		private static extern bool RedrawWindow(IntPtr window, IntPtr rect, IntPtr region, uint flags);
+
+		private bool SuspendTabRedraw()
+		{
+			if (!IsHandleCreated) return false;
+			if (redrawDepth == 0)
+			{
+				if (!IsWindowVisible(Handle)) return false;
+				redrawWindow = Handle;
+				SendMessage(redrawWindow, WmSetRedraw, IntPtr.Zero, IntPtr.Zero);
+			}
+			redrawDepth++;
+			return true;
+		}
+
+		private void ResumeTabRedraw()
+		{
+			if (--redrawDepth != 0 || !IsHandleCreated || Handle != redrawWindow) return;
+			SendMessage(redrawWindow, WmSetRedraw, (IntPtr)1, IntPtr.Zero);
+			if (Visible) RedrawWindow(redrawWindow, IntPtr.Zero, IntPtr.Zero, RedrawFrameAndChildren);
+			else ShowWindow(redrawWindow, SwHide);
+		}
 
 		[Browsable(false)]
 		public SuperTabItem PermanentTab => permanentTab;
@@ -251,6 +288,37 @@ namespace special_layout
 
 		public void addNewTab(Form parent, string text, Form frms)
 		{
+			Visible = true;
+			if (!SuspendTabRedraw())
+			{
+				AddFormTab(parent, text, frms);
+				return;
+			}
+
+			bool pending = true;
+			void Present(object sender, EventArgs args)
+			{
+				if (!pending) return;
+				pending = false;
+				frms.Disposed -= Present;
+				ResumeTabRedraw();
+			}
+			frms.Disposed += Present;
+			try
+			{
+				AddFormTab(parent, text, frms);
+				// Use the form's callback queue, after the Shown posted by Form.Show.
+				if (pending) frms.BeginInvoke(new MethodInvoker(() => Present(frms, EventArgs.Empty)));
+			}
+			catch
+			{
+				Present(frms, EventArgs.Empty);
+				throw;
+			}
+		}
+
+		private void AddFormTab(Form parent, string text, Form frms)
+		{
 			frms.FormBorderStyle = FormBorderStyle.None;
 			frms.MinimumSize = Size.Empty;
 			frms.MaximumSize = Size.Empty;
@@ -278,11 +346,19 @@ namespace special_layout
 			frms.FormClosed += (s,e) =>
 			{
 				if (Disposing || IsDisposed) return;
-				Tabs.Remove(superTabItem);
-				superTabControlPanel.Controls.Remove(frms);
-				Controls.Remove(superTabControlPanel);
-				superTabControlPanel.Dispose();
-				superTabItem.Dispose();
+				bool redrawSuspended = SuspendTabRedraw();
+				try
+				{
+					Tabs.Remove(superTabItem);
+					superTabControlPanel.Controls.Remove(frms);
+					Controls.Remove(superTabControlPanel);
+					superTabControlPanel.Dispose();
+					superTabItem.Dispose();
+				}
+				finally
+				{
+					if (redrawSuspended) ResumeTabRedraw();
+				}
 			};
 			frms.Show();
 			frms.WindowState = FormWindowState.Normal;
@@ -291,7 +367,6 @@ namespace special_layout
 			{
 				base.SelectedTab = superTabItem;
 			}
-			base.Visible = true;
 			SizeTab(superTabItem);
 			superTabItem.CloseButtonVisible = true;
 		}

@@ -14,6 +14,10 @@ namespace dataAcess
 		void ApplyRestrictedControls(ICollection<string> controlNames);
 	}
 
+	public interface IHostedFormPermissionOwner : IHostedFormPermissions
+	{
+	}
+
 	public class applayPermissions
 	{
 		private static DataTable dtAllPermissions = new DataTable();
@@ -58,6 +62,7 @@ namespace dataAcess
 					}
 				}
 				if (frm is IHostedFormPermissions hosted) hosted.ApplyRestrictedControls(dictionary.Keys);
+				if (frm is IHostedFormPermissionOwner) return;
 				List<object> list = new List<object>();
 				GetAllControl(frm, list);
 				foreach (object item in list)

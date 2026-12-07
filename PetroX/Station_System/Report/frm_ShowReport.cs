@@ -39,12 +39,12 @@ namespace Station_System.Report
 
 		private void frm_ShowReport_Load(object sender, EventArgs e)
 		{
-			reportViewer1.SetDisplayMode(DisplayMode.PrintLayout);
 			purl.Add(new ReportParameter("image_param", dataAcess.Properties.Settings.Default.reportImage));
 			reportViewer1.LocalReport.DisplayName = dataAcess.PrintFileName.GetDisplayName(null, reportViewer1.LocalReport);
 			reportViewer1.LocalReport.EnableExternalImages = true;
-			dataAcess.DisplayNumbers.FormatPrintRows(reportViewer1.LocalReport);
 			reportViewer1.LocalReport.SetParameters(purl.ToArray());
+			dataAcess.DisplayNumbers.PreparePrintViewer(reportViewer1);
+			reportViewer1.SetDisplayMode(DisplayMode.PrintLayout);
 			reportViewer1.RefreshReport();
 		}
 

@@ -691,7 +691,7 @@ namespace Station_System.PL
             error = AdaptMessage(error);
             SetError(error);
             MessageBox.Show(this, error, documentTitle == null ? "توزيع مرتجع المبيعات" : Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            gridTanks.Focus();
+            dataAcess.Presentation.NativeInputState.Focus(gridTanks);
         }
 
         private string AdaptMessage(string message)

@@ -353,12 +353,13 @@ namespace Station_System.PL
 			if (compactDisplay && PetroXActionTemplate.For(this) != null)
 			{
 				int side = PetroXActionTemplate.IconSize(this);
-				return new Size(text.Width + side + (int)Math.Ceiling(5 * PetroXDpi.ScaleFactor) + Padding.Horizontal, Math.Max(text.Height, side) + 2 + Padding.Vertical);
+                return new Size(text.Width + side + (int)Math.Ceiling(5 * PetroXDisplay.DesignScaleFactor(this)) + Padding.Horizontal, Math.Max(text.Height, side) + (int)Math.Ceiling(2 * PetroXDisplay.DesignScaleFactor(this)) + Padding.Vertical);
 			}
 			float dpiScale = 1f;
 			if (IsHandleCreated) using (Graphics graphics = CreateGraphics()) dpiScale = graphics.DpiX / 96f;
-			if (compactDisplay) return new Size(text.Width + (int)Math.Ceiling(25 * dpiScale) + Padding.Horizontal, Math.Max(text.Height, (int)Math.Ceiling(23 * dpiScale)) + 2 + Padding.Vertical);
-			return new Size(text.Width + (int)Math.Ceiling(45 * dpiScale), Math.Max(text.Height + (int)Math.Ceiling(12 * dpiScale), (int)Math.Ceiling(44 * dpiScale)));
+            float designScale = PetroXDisplay.DesignScaleFactor(this);
+            if (compactDisplay) return new Size(text.Width + (int)Math.Ceiling(25 * designScale) + Padding.Horizontal, Math.Max(text.Height, (int)Math.Ceiling(23 * designScale)) + (int)Math.Ceiling(2 * designScale) + Padding.Vertical);
+            return new Size(text.Width + (int)Math.Ceiling(45 * designScale), Math.Max(text.Height + (int)Math.Ceiling(12 * designScale), (int)Math.Ceiling(44 * designScale)));
 		}
 
 		protected override void OnFontChanged(EventArgs e)

@@ -180,12 +180,14 @@ namespace dataAcess.Presentation
                 Forms.MessageBox.Show(state.Form, state.ReadError, "تعذر قراءة ترتيب التنقل", Forms.MessageBoxButtons.OK, Forms.MessageBoxIcon.Error);
                 return;
             }
-            var defaults = state.Collect().Where(field => field.IsField).ToArray();
+            var adoptedOrder = PresentationDefaults.NavigationOrder(state.Form.GetType().FullName);
+            var defaults = OrderedFields(state.Collect(), adoptedOrder).ToArray();
             var ordered = OrderedFields(defaults, state.Order).ToArray();
             string[] saved = null;
             string title = string.IsNullOrWhiteSpace(state.Form.AccessibleName) ? state.Form.Text : state.Form.AccessibleName;
             using (var dialog = new ScreenNavigationDialog(title, defaults, ordered, order => { state.Write(order); saved = order; }, reset))
-                if (dialog.ShowDialog(state.Form) == Forms.DialogResult.OK) state.Order = saved ?? Array.Empty<string>();
+                if (dialog.ShowDialog(state.Form) == Forms.DialogResult.OK)
+                    state.Order = saved != null && saved.Length > 0 ? saved : adoptedOrder;
         }
 
         public static bool Move(object owner, bool backwards)

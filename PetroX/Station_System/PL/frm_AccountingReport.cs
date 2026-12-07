@@ -717,7 +717,7 @@ namespace Station_System.PL
 				{
 					SendKeys.Send("{Enter}");
 				}
-				lb_accounts.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(lb_accounts);
 				lb_accounts.SetSelected(0, value: true);
 				if (lb_accounts.SelectedIndex > -1)
 				{
@@ -753,7 +753,7 @@ namespace Station_System.PL
 
 		private void cmb_accounts_TextChanged_1(object sender, EventArgs e)
 		{
-			if (!cmb_accounts.Focused)
+			if (!dataAcess.Presentation.NativeInputState.Focused(cmb_accounts))
 			{
 				return;
 			}
@@ -824,7 +824,7 @@ namespace Station_System.PL
 
 		private void cmb_branch_SelectedIndexChanged(object sender, EventArgs e)
 		{
-			if (cmb_branch.Focused)
+			if (dataAcess.Presentation.NativeInputState.Focused(cmb_branch))
 			{
 				get_info(cmb_branch);
 			}
@@ -1029,7 +1029,7 @@ namespace Station_System.PL
 
 		private void cmb_branch2_SelectedIndexChanged(object sender, EventArgs e)
 		{
-			if (cmb_branch2.Focused && cmb_branch2.Enabled)
+			if (dataAcess.Presentation.NativeInputState.Focused(cmb_branch2) && cmb_branch2.Enabled)
 			{
 				get_info(cmb_branch2);
 			}
@@ -2062,7 +2062,7 @@ namespace Station_System.PL
 					firstSelect = " accountid=99999 and";
 					getReport();
 					dgv_currency.ClearSelection();
-					cmb_accounts.Focus();
+					dataAcess.Presentation.NativeInputState.Focus(cmb_accounts);
 				}
 				else if (bl.checkAccountProtecedReport(lb_accounts))
 				{
@@ -2308,7 +2308,7 @@ namespace Station_System.PL
 				}
 				MessageBox.Show("يجب اختيار حساب", "كشف حساب", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 				accountid = "0";
-				cmb_accounts.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmb_accounts);
 				dgv_currency.Rows.Clear();
 				dgv_currency.Refresh();
 			}
@@ -4217,7 +4217,7 @@ namespace Station_System.PL
 			catch
 			{
 			}
-			cmb_accounts.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(cmb_accounts);
 		}
 
 		private void tableLayoutPanel1_Paint(object sender, PaintEventArgs e)
@@ -4655,7 +4655,7 @@ namespace Station_System.PL
 				ballon.SetBalloonCaption(textBox, "لايمكن تكرار الفاصلة العشرية");
 				ballon.SetBalloonText(textBox, "ارقام فقط");
 				ballon.ShowBalloon(textBox);
-				textBox.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(textBox);
 			}
 			else
 			{
@@ -4663,7 +4663,7 @@ namespace Station_System.PL
 				ballon.SetBalloonCaption(textBox, "ارقام فقط !!");
 				ballon.SetBalloonText(textBox, "لايمكن اضافة حروف في هذا الحقل");
 				ballon.ShowBalloon(textBox);
-				textBox.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(textBox);
 			}
 		}
 

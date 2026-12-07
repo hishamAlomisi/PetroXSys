@@ -1,6 +1,6 @@
 <UserControl x:Class="Station_System.PL.AmanatIncome.IncomeView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:dataAcess.Presentation;assembly=dataAcess" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
     <UserControl.Resources><ResourceDictionary>
-        <ResourceDictionary.MergedDictionaries><ResourceDictionary Source="/dataAcess;component/dataAcess/Presentation/RecordStyles.xaml"/></ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary.MergedDictionaries><local:RecordStyleResources/></ResourceDictionary.MergedDictionaries>
         <x:Array x:Key="LedgerColumns" Type="{x:Type DataGridColumn}">
                             <DataGridTextColumn Header="الرقم" Binding="{Binding Id}" Width=".78*" ElementStyle="{StaticResource CellNumber}"/>
                             <DataGridTextColumn Header="حساب الأمانات" Binding="{Binding Account}" Width="1.42*" ElementStyle="{StaticResource CellText}"/>

@@ -11,6 +11,15 @@ internal static class GridNumberPaintRegression
 {
     private const BindingFlags Static = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
     private static int checks;
+    private static string EditorBuffer(Assembly app, TextBox editor)
+    {
+        var type = app.GetType("Station_System.NumericEditorDisplay", true);
+        object presenters = type.GetField("editors", Static).GetValue(null);
+        object[] arguments = { editor, null };
+        bool found = (bool)presenters.GetType().GetMethod("TryGetValue").Invoke(presenters, arguments);
+        Check(found, "Numeric editor presentation was not attached");
+        return (string)type.GetMethod("NativeText", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(arguments[1], null);
+    }
     [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr handle, int message, IntPtr buttons, IntPtr point);
 
     // Record the actual string delivered to the native text cell, independently of its stored value.
@@ -127,8 +136,24 @@ internal static class GridNumberPaintRegression
                 PaintGrid(grid);
                 Check(Equals(((ObservedCell)grid[0,3]).PaintedText, "15.123"), "Wrong display with cell margins and selection");
                 Check(grid.BeginEdit(false) && ((TextBox)grid.EditingControl).Text == "15.1234567", "Editor lost its original precision");
+                Check(EditorBuffer(app, (TextBox)grid.EditingControl) == "15.1234567", "Visible editor lost significant fractional digits");
                 grid.EndEdit();
                 Check(Equals(grid[0,3].Value, 15.1234567m), "Editing changed the amount");
+                grid[2,1].Value = "653555.000000000000000000";
+                grid.CurrentCell = grid[2,1];
+                Check(grid.BeginEdit(false), "Projected amount did not enter edit mode");
+                Check(EditorBuffer(app, (TextBox)grid.EditingControl) == "653555", "Visible editor contains an unwanted zero fraction");
+                grid.EndEdit();
+                Check(Equals(grid[2,1].Value, "653555.000000000000000000"), "Unedited projected amount was changed");
+                grid.CurrentCell = grid[1,0];
+                Check(grid.BeginEdit(false) && ((TextBox)grid.EditingControl).Text == "001.020", "Reused amount editor changed an account code");
+                grid.EndEdit();
+                grid.CurrentCell = grid[2,1];
+                grid.BeginEdit(false);
+                var amountEditor = (TextBox)grid.EditingControl;
+                amountEditor.SelectAll(); amountEditor.SelectedText = "653556.25";
+                grid.EndEdit();
+                Check(Equals(grid[2,1].Value, "653556.25"), "An edited amount was not committed");
                 host.Controls.Remove(grid);
                 // The account statement uses DotNetBar's DataGridViewX, which has its own selected-cell painter.
                 var themedType = Assembly.LoadFrom(Path.Combine(runtime, "DevComponents.DotNetBar2.dll"))
@@ -157,7 +182,82 @@ internal static class GridNumberPaintRegression
                         Check(Equals(cell.Value, raw[i]), "Selection modified the source amount");
                     }
                 }
+                var ledgerType = app.GetType("Station_System.RecordLedger", true);
+                using (var records = (DataGridView)Activator.CreateInstance(ledgerType, BindingFlags.Instance | BindingFlags.NonPublic,
+                    null, new object[] { "dgvPumps", host }, CultureInfo.InvariantCulture))
+                {
+                    host.Controls.Add(records);
+                    records.AllowUserToAddRows = false;
+                    records.EditMode = DataGridViewEditMode.EditOnKeystroke;
+                    Check(!(bool)records.GetType().GetProperty("PaintEnhancedSelection").GetValue(records), "daily sales ledger must not repaint selected cells with raw values");
+                    foreach (string name in new[] { "PreviousReading", "Price", "Amount" })
+                        records.Columns.Add(name, name);
+                    records.Rows.Add("653555.000000000000000000", "653555.000000000000000000", "653555.000000000000000000");
+                    records.CurrentCell = records[0, 0];
+                    using (var actual = new Bitmap(records.Width, records.Height))
+                    using (var expected = new Bitmap(records.Width, records.Height))
+                    {
+                        records.DrawToBitmap(actual, records.ClientRectangle);
+                        for (int column = 0; column < 3; column++) records[column, 0].Value = "653555";
+                        records.DrawToBitmap(expected, records.ClientRectangle);
+                        bool same = true;
+                        var area = records.GetRowDisplayRectangle(0, true);
+                        for (int y = area.Top; y < area.Bottom && same; y++)
+                            for (int x = area.Left; x < area.Right; x++)
+                                if (actual.GetPixel(x, y) != expected.GetPixel(x, y)) { same = false; break; }
+                        Check(same, "selected daily sales amounts paint differently from clean numbers");
+                        if (args.Length > 1) actual.Save(args[1]);
+                        for (int column = 0; column < 3; column++) records[column, 0].Value = "653555.000000000000000000";
+                    }
+                    for (int column = 0; column < 3; column++)
+                    {
+                        records.CurrentCell = records[column, 0];
+                        var rect = records.GetCellDisplayRectangle(column, 0, true);
+                        var point = new IntPtr((rect.Top + rect.Height / 2) << 16 | (rect.Left + rect.Width / 2));
+                        SendMessage(records.Handle, 0x0201, new IntPtr(1), point);
+                        SendMessage(records.Handle, 0x0202, IntPtr.Zero, point);
+                        PaintGrid(records);
+                        Check(records.BeginEdit(false), "daily sales ledger cell did not enter editing");
+                        Check(EditorBuffer(app, (TextBox)records.EditingControl) == "653555", "daily sales ledger editor exposes a zero fraction: " + records.Columns[column].Name);
+                        records.EndEdit();
+                        Check(Equals(records[column, 0].Value, "653555.000000000000000000"), "daily sales ledger changed an unedited source value");
+                    }
+                    records.CurrentCell = records[1, 0];
+                    records.BeginEdit(false);
+                    var editor = (TextBox)records.EditingControl;
+                    editor.SelectAll(); editor.SelectedText = "12.75";
+                    records.EndEdit();
+                    Check(Equals(records[1, 0].Value, "12.75"), "daily sales ledger did not commit an edited price");
+                }
+                var paymentFormat = app.GetType("Station_System.PL.DailySalesPaymentReport", true).GetMethod("Format", Static);
+                places.SetValue(null, 2);
+                Check(Equals(paymentFormat.Invoke(null, new object[] { 99060.17500000003m }), "99,060.18"), "payment descriptions ignore configured print precision");
+                places.SetValue(null, 3);
                 host.Close();
+            }
+            using (var host = new Form { ShowInTaskbar = false, StartPosition = FormStartPosition.Manual, Location = new Point(-5000, -5000) })
+            {
+                var attach = app.GetType("Station_System.NumericEditorDisplay", true).GetMethod("Attach", Static);
+                foreach (string name in new[] { "txt_amount", "txt_reading", "txt_price", "legacyField" })
+                using (var input = new TextBox { Name = name })
+                {
+                    host.Controls.Add(input);
+                    host.Show();
+                    attach.Invoke(null, new object[] { input, "" });
+                    input.Text = "653555.000000000000000000";
+                    Check(EditorBuffer(app, input) == "653555", name + " displays a zero fraction");
+                    Check(input.Text == "653555", name + " exposes insignificant zeroes to its readers");
+                    input.Text = "12.123456789000000000";
+                    Check(input.Text == "12.123456789", name + " lost significant digits");
+                    host.Controls.Remove(input);
+                }
+                using (var code = new TextBox { Name = "txtAccountNumber" })
+                {
+                    host.Controls.Add(code);
+                    attach.Invoke(null, new object[] { code, "رقم الحساب" });
+                    code.Text = "001.020000000000000000";
+                    Check(code.Text == "001.020000000000000000", "Account identifiers were normalized as amounts");
+                }
             }
             Console.WriteLine("PASS " + checks + " grid painting checks");
             return 0;

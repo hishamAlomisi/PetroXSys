@@ -50,9 +50,10 @@
                 </Border>
             </Grid>
             <ControlTemplate.Triggers>
+                <Trigger Property="Caption" Value="{x:Null}"><Setter TargetName="CaptionBox" Property="Visibility" Value="Collapsed"/></Trigger>
                 <Trigger Property="CanPin" Value="True"><Setter TargetName="Pin" Property="Visibility" Value="Visible"/></Trigger>
                 <Trigger Property="IsPinned" Value="True"><Setter TargetName="Pin" Property="ToolTip" Value="إلغاء تثبيت قيمة الحقل"/></Trigger>
-                <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="Editor" Property="BorderBrush" Value="#3984CD"/></Trigger>
+                <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="Editor" Property="BorderBrush" Value="#3984CD"/><Setter TargetName="Editor" Property="Background" Value="#E1F6DF"/></Trigger>
             </ControlTemplate.Triggers>
         </ControlTemplate></Setter.Value></Setter>
     </Style>
@@ -112,16 +113,25 @@
                               IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
                     <DockPanel Margin="7,0">
                         <Path DockPanel.Dock="Left" Data="{StaticResource Chevron}" Stroke="#17365C" StrokeThickness="1.4" VerticalAlignment="Center"/>
-                        <ContentPresenter Margin="4,0,0,0" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
+                          <ContentPresenter x:Name="SelectedContent" Margin="4,0,0,0" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
                                           FlowDirection="RightToLeft" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                     </DockPanel>
                 </ToggleButton>
+                  <TextBox x:Name="PART_EditableTextBox" Margin="24,0,1,0" FlowDirection="RightToLeft"
+                           Visibility="Collapsed" Style="{StaticResource TextEntry}"
+                           FontWeight="{TemplateBinding FontWeight}" IsReadOnly="{TemplateBinding IsReadOnly}"/>
                 <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False">
                     <Border MinWidth="{Binding ActualWidth, ElementName=TriggerButton}" MaxHeight="225" Background="#FAFCFF" CornerRadius="4" BorderBrush="#96B5DC" BorderThickness="1" Padding="2">
                         <ScrollViewer CanContentScroll="True"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/></ScrollViewer>
                     </Border>
                 </Popup>
             </Grid>
+              <ControlTemplate.Triggers>
+                  <Trigger Property="IsEditable" Value="True">
+                      <Setter TargetName="SelectedContent" Property="Visibility" Value="Hidden"/>
+                      <Setter TargetName="PART_EditableTextBox" Property="Visibility" Value="Visible"/>
+                  </Trigger>
+              </ControlTemplate.Triggers>
         </ControlTemplate></Setter.Value></Setter>
     </Style>
     <Style TargetType="{x:Type local:DateSelector}">

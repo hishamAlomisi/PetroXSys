@@ -864,7 +864,7 @@ namespace Station_System.PL
 				}
 			}
 			ShowStatus("وصلت إلى آخر مضخة محددة. اضغط حفظ لتثبيت الإعدادات.", error: false);
-			btnSave.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(btnSave);
 		}
 
 		private async void SaveAsync()

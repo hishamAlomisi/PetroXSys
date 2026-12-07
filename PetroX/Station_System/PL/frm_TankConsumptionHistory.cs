@@ -363,7 +363,7 @@ namespace Station_System.PL
 		protected override void OnShown(EventArgs e)
 		{
 			base.OnShown(e);
-			RefreshAsync();
+			RefreshAsync(loadHistory: initialTankId > 0);
 		}
 
 		private long SelectedTankId()
@@ -421,7 +421,7 @@ namespace Station_System.PL
 			dateTimePicker.Enabled = enabled;
 		}
 
-		private async void RefreshAsync()
+		private async void RefreshAsync(bool loadHistory = true)
 		{
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			if (busy || editing)
@@ -431,7 +431,7 @@ namespace Station_System.PL
 			int operationVersion = ++version;
 			long tankId = (initialized ? SelectedTankId() : initialTankId);
 			SetBusy(value: true);
-			Status("جاري تحميل سجل تغييرات الاستهلاك…", error: false);
+			Status(loadHistory ? "جاري تحميل سجل تغييرات الاستهلاك…" : "جاري تحميل الخزانات…", error: false);
 			try
 			{
 				DataTable dataTable = await Task.Run(() => TankRepository.LoadTanks());
@@ -463,6 +463,11 @@ namespace Station_System.PL
 				finally
 				{
 					binding = false;
+				}
+				if (!loadHistory)
+				{
+					Status("اختر الخزان أو اضغط تحديث لعرض سجل تغييرات الاستهلاك.", error: false);
+					return;
 				}
 				long selectedTankId = SelectedTankId();
 				DataTable dataTable3 = await Task.Run(() => TankConsumptionRepository.LoadHistory(selectedTankId));
@@ -538,7 +543,7 @@ namespace Station_System.PL
 				editing = true;
 				SetBusy(value: false);
 				Status("عد\u0651ل القراءات وتاريخ التحويل ثم اضغط حفظ التعديل.", error: false);
-				dtpEffectiveAt.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(dtpEffectiveAt);
 			}
 		}
 
@@ -551,7 +556,7 @@ namespace Station_System.PL
 			if (numCurrent.Value < numPrevious.Value)
 			{
 				Status("قراءة التحويل يجب ألا تقل عن القراءة السابقة.", error: true);
-				numCurrent.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(numCurrent);
 				return;
 			}
 			long linkId = editingLinkId;

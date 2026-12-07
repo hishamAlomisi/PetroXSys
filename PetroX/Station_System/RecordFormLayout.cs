@@ -22,8 +22,7 @@ namespace Station_System
         internal static bool LocalVisible(Control c) => !c.IsDisposed && GetState(c,2);
         internal static bool LocalEnabled(Control c) => !c.IsDisposed && GetState(c,4);
         internal static bool IsAction(Control c) => c is Button || c is ButtonX || c is PL.PetroXButton;
-        internal static bool IsReceiptVoucher(Form owner) => owner is dataAcess.forms.frmSpending || owner is dataAcess.forms.frmSimpleTies;
-        internal static int VoucherPixels(double dips) => (int)Math.Round(dips * PetroXDpi.ScaleFactor, MidpointRounding.AwayFromZero);
+        internal static int VoucherPixels(double dips) => (int)Math.Round(dips * PetroXDpi.ScaleFactor * PetroXDisplay.Current.ScreenDesignPercent / 100f, MidpointRounding.AwayFromZero);
         internal static bool IsInstalled(Form form) => form!=null && pages.TryGetValue(form,out _);
         internal static IEnumerable<Control> NavigationRoots(Form form) => pages.TryGetValue(form, out var installed)
             ? installed.Select(page => (Control)page.fields).ToArray() : new Control[] { form };
@@ -48,7 +47,7 @@ namespace Station_System
             if(owner==null || owner.IsDisposed || owner.Disposing || owner is IRecordPageHost || PetroXBrand.IsDesignMode(owner)) return false;
             var type=owner.GetType();
             if(type.Assembly!=typeof(RecordFormLayout).Assembly && type.Assembly!=typeof(dataAcess.BaseForm).Assembly) return false;
-            if(owner is PL.frm_login || owner is PL.frm_container || owner is PL.frm_dashboard || type.Name=="frmSplash" || type.Name=="frmShowReport" ||
+            if(owner is PL.frm_login || owner is PL.frm_container || owner is PL.frm_dashboard || owner is PL.frm_permissions || type.Name=="frmSplash" || type.Name=="frmShowReport" ||
                 type.Name=="frm_ShowReport" || type.Name=="TankReportPrintPreview") return false;
             if(pages.TryGetValue(owner,out var installed))
             {
@@ -97,16 +96,20 @@ namespace Station_System
         private readonly Label[] reportMessages = Array.Empty<Label>();
         private readonly bool compactTreeReport;
         private readonly Control intact;
+        private readonly PL.InvoiceHistoryView invoiceHistory;
         private readonly bool treeRight,side,settings;
         private readonly bool dialogContent;
         private int expandedFilterCardWidth;
-        internal bool UsesReceiptVoucherLayout { get; }
+        internal bool UsesStandardVoucherLayout { get; }
+        internal bool UsesStationEntryLayout => form is PL.frmChangePrices || form is PL.frmFirstAmountMaterials || form is PL.frm_TanksSetup;
         internal bool UsesJournalLayout => form is dataAcess.forms.frmMixTies || form is dataAcess.forms.frmFirstAmounts;
         internal bool IsStationReport => form is PL.frmReports || form is PL.frmBuyReports || form is PL.frmStoreReport ||
             form is PL.frmGeneralReport || form is PL.frmAmanatReport || form is PL.frmAjoorReprt || form is PL.frm_TankQuantityReport || form is PL.frm_TankConsumptionHistory;
         internal bool UsesReportLayout => IsStationReport || IsReport(form);
         internal bool ReportFiltersCollapsed { get; private set; }
+        internal Form Owner => form;
         internal bool FitsDialog => dialogContent && form.TopLevel && !form.IsMdiChild && form.WindowState == FormWindowState.Normal;
+        internal float DesignScaleFactor => PetroXDisplay.DesignScaleFactor(form);
         private bool arranging,refreshPending;
         internal void RequestMeasure()
         {
@@ -121,6 +124,7 @@ namespace Station_System
         private RecordFormLayout(Form owner,Control root,string defaultTitle,DisplayPreferences prefs)
         {
             form=owner;
+            invoiceHistory = (owner as PL.frmBuies)?.InvoiceHistory ?? (owner as PL.frmDailySalse2)?.InvoiceHistory;
             BindingContext=root.BindingContext;
             Name="recordFormSurface";
             Dock=DockStyle.Fill;
@@ -133,7 +137,7 @@ namespace Station_System
             settings=owner is PL.frm_DisplaySettings;
             var nodes=Descendants(root).ToArray();
             dialogContent = root == owner && !settings && !nodes.Any(c => c is DataGridView);
-            popupGrid = root == owner && !settings && !dialogContent && IsPopup(owner);
+            popupGrid = root == owner && !settings && !dialogContent && !UsesStationEntryLayout && invoiceHistory == null && IsPopup(owner);
             originalClient = owner.ClientSize;
             var title=nodes.FirstOrDefault(c=>c is PanelEx && !(owner is PL.messageBoxForm) && !string.IsNullOrWhiteSpace(c.Text)) ??
                 nodes.FirstOrDefault(c=>(c is Label || c is LabelX) && (c.Name.IndexOf("title",StringComparison.OrdinalIgnoreCase)>=0 || c.Text==defaultTitle && !string.IsNullOrWhiteSpace(c.Text)));
@@ -145,7 +149,7 @@ namespace Station_System
             titleHost.PropertyMap.Clear();titleHost.BackColor=Paper;
             heading.Background=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(237,243,253));titleHost.Child=heading;
             heading.Caption.Text=caption;
-            if ((popupGrid || dialogContent) && owner.FormBorderStyle==FormBorderStyle.None)
+            if ((popupGrid || dialogContent || UsesStationEntryLayout) && owner.FormBorderStyle==FormBorderStyle.None)
                 heading.MouseLeftButtonDown += (s,e) => {
                     if (owner.TopLevel && owner.WindowState==FormWindowState.Normal) DragPopup(owner);
                 };
@@ -188,9 +192,12 @@ namespace Station_System
                 PetroXCompactFields.ReplaceWithComponents(root);
                 old=root.Controls.Cast<Control>().ToArray();
                 var leaves=new List<RecordFieldBoard.Item>();
-                foreach(var control in old) Collect(control,root,Point.Empty,new List<Control>(),leaves,title);
+                foreach(var control in old)
+                    if (invoiceHistory == null || control != invoiceHistory && control != invoiceHistory.TabHost)
+                        Collect(control,root,Point.Empty,new List<Control>(),leaves,title);
                 if(owner is dataAcess.forms.frm_TrialBalance)
                 {
+                    ComposeTrialBalanceSelectors(leaves);
                     reportMessages=leaves.Select(i=>i.Control).OfType<Label>()
                         .Where(label=>label.Name=="balanceStatus" || label.Name=="loadStatus").ToArray();
                     foreach(var message in reportMessages)
@@ -228,11 +235,16 @@ namespace Station_System
                 results.Clear(); results.AddRange(byX);
                 foreach(var c in results){Controls.Add(c);c.Dock=DockStyle.None;c.Anchor=AnchorStyles.Top|AnchorStyles.Left;}
                 bool voucher = !UsesJournalLayout && !IsStationReport && !popupGrid && results.Count > 0 && tree == null && !side && RecordFieldBoard.HasVoucherCommands(leaves);
-                UsesReceiptVoucherLayout = voucher && IsReceiptVoucher(owner);
-                board=new RecordFieldBoard(this, leaves, voucher, compactTreeReport, dialogFooter:dialogContent && IsPopup(owner));boards.Add(board);fields.Controls.Add(board);
+                UsesStandardVoucherLayout = voucher || UsesStationEntryLayout;
+                board=new RecordFieldBoard(this, leaves, voucher && !UsesStationEntryLayout, compactTreeReport, dialogFooter:dialogContent && IsPopup(owner));boards.Add(board);fields.Controls.Add(board);
                 if(compactTreeReport && leaves.FirstOrDefault(i=>i.Control is SuperTabControl)?.Control is SuperTabControl reportTabs)
                     board.PlaceReportBranch(reportTabs, RequestMeasure);
                 if(tree!=null){fields.Controls.Add(tree);tree.Dock=DockStyle.None;tree.MinimumSize=Size.Empty;tree.Anchor=AnchorStyles.Top|AnchorStyles.Left;}
+                if (invoiceHistory != null)
+                {
+                    Controls.AddRange(new Control[] { invoiceHistory, invoiceHistory.TabHost });
+                    invoiceHistory.Tabs.SelectionChanged += (s,e) => ShowInvoiceTab();
+                }
                 // Park the old layout objects for their lifetime/event references; they no longer arrange the page.
                 var parking=new Panel {Name="recordLayoutSources",TabStop=false,Size=Size.Empty};
                 foreach(var c in old.Where(c=>c.Parent==root))
@@ -266,6 +278,26 @@ namespace Station_System
             if(root==owner){owner.MinimumSize=Size.Empty;owner.AutoScroll=false;}
             if (dialogContent || popupGrid) owner.Shown += (s,e) => RequestMeasure();
             ApplyStyle(prefs);
+        }
+
+        private static void ComposeTrialBalanceSelectors(List<RecordFieldBoard.Item> items)
+        {
+            foreach (var item in items.Where(i => i.Control is ComboBox &&
+                (i.Control.Name == "cmbBranch1" || i.Control.Name == "cmbShowType1" || i.Control.Name == "cmbLevel")).ToArray())
+            {
+                var selector = (ComboBox)item.Control;
+                var captionItem = selector.Name == "cmbShowType1" ? items.FirstOrDefault(i => i.Control.Name == "label14") : null;
+                var caption = captionItem?.Control ?? new Label { Visible = false };
+                if (captionItem != null)
+                {
+                    item.Design = Rectangle.Union(item.Design, captionItem.Design);
+                    items.Remove(captionItem);
+                }
+                item.Control = new PetroXComboField(caption, new Control[] { selector })
+                {
+                    Name = "field_" + selector.Name
+                };
+            }
         }
 
         private void UpdateFilterToggle()
@@ -347,17 +379,24 @@ namespace Station_System
             applied=prefs;
             var style=prefs.Title;
             heading.Caption.FontFamily=new System.Windows.Media.FontFamily(style.FontFamily);
-            heading.Caption.FontSize=style.FontSize*96d/72*PetroXDpi.PointScale;
+            heading.Caption.FontSize=style.FontSize*96d/72*PetroXDpi.PointScale*PetroXDisplay.DesignPercentFactor(form);
             heading.Caption.Padding=new System.Windows.Thickness(style.PaddingLeft,style.PaddingTop,style.PaddingRight,style.PaddingBottom);
-            if (UsesReceiptVoucherLayout) heading.Stripe.MinHeight = RecordDisplay.TitleHeight(style);
+            if (UsesStandardVoucherLayout) heading.Stripe.MinHeight = RecordDisplay.TitleHeight(style);
             foreach(var c in Controls.Cast<Control>().Where(c=>c.Name!="recordLayoutSources" && c!=titleHost))
-                RecordNativeStyle.Apply(c,prefs,form,settings);
+                RecordNativeStyle.Apply(c,prefs,form,settings,UsesStandardVoucherLayout);
+            if (invoiceHistory != null)
+            {
+                var label = prefs.Label;
+                invoiceHistory.Tabs.FontFamily = new System.Windows.Media.FontFamily(label.FontFamily);
+                invoiceHistory.Tabs.FontSize = label.FontSize * 96d / 72 * PetroXDpi.PointScale * PetroXDisplay.DesignPercentFactor(form);
+                invoiceHistory.Grid.ApplyDisplay(prefs);
+            }
             if (form is PL.frm_DisplaySettings settingsForm) settingsForm.ApplyEditorSpacing(prefs);
             foreach(var b in boards){b.MeasureCaptions();b.PerformLayout();}
             PerformLayout();Invalidate();
         }
 
-        private int S(int n)=>Math.Max(1,(int)Math.Round(n*PetroXDpi.ScaleFactor));
+        private int S(int n)=>Math.Max(1,(int)Math.Round(n*DesignScaleFactor));
         private int FitDialog(int gap, int inset, ref int titleHeight)
         {
             Rectangle work = PetroXDpi.DialogWorkArea(form);
@@ -451,7 +490,7 @@ namespace Station_System
             arranging=true;
             try
             {
-                if (UsesReceiptVoucherLayout)
+                if (UsesStandardVoucherLayout)
                 {
                     ArrangeReceiptVoucher();
                     Invalidate();
@@ -459,8 +498,8 @@ namespace Station_System
                 }
                 int w=ClientSize.Width,h=ClientSize.Height,gap=S(10),free=Math.Max(1,w-2*gap);
                 var ts=applied.Title;
-                int titleH=Math.Max(S(42),(int)Math.Ceiling((ts.FontSize*1.9+ts.PaddingTop+ts.PaddingBottom)*PetroXDpi.ScaleFactor));
-                int inset=S(8);
+                int titleH=Math.Max(S(42),(int)Math.Ceiling((ts.FontSize*1.9+ts.PaddingTop+ts.PaddingBottom)*DesignScaleFactor));
+                int inset=S(form is PL.frmDailySalse2 ? 6 : 8);
                 bool showTree = tree != null && !ReportFiltersCollapsed;
                 bool sidePanel = side && !ReportFiltersCollapsed;
                 bool fit = FitsDialog && board != null;
@@ -486,19 +525,31 @@ namespace Station_System
                 else if(sidePanel)cardW=Math.Min(Math.Max(S(240),ideal+2*inset),Math.Max(1,free*65/100));
                 else if(compactTreeReport && showTree)
                 {
-                    int filterWidth = Math.Min(Math.Max(S(560), PetroXDisplay.StyleFont(applied.Button).Height * 29), ideal);
+                    int filterWidth = Math.Min(Math.Max(S(560), PetroXDisplay.StyleFont(applied.Button, FontStyle.Regular, form).Height * 29), ideal);
                     int singleWidth = boards.Where(b => b.Visible).Select(b => b.StatementPreferredWidth).DefaultIfEmpty(0).Max();
                     if (singleWidth > 0) filterWidth = Math.Max(filterWidth, singleWidth + S(12));
                     cardW = Math.Min(free, (filterWidth + gap) * 100 / 65 + 2 * inset);
                 }
                 else if(board!=null && board.IsVoucher)cardW=Math.Min(free,Math.Max(S(860),ideal+2*inset));
                 else if(showTree)cardW=Math.Min(free,Math.Max(S(740),Math.Min(S(1250),(ideal+2*inset)*100/65)));
-                else if(form is PL.frm_BasicSystemSettings)cardW=Math.Min(free,ideal+2*inset);
+                else if(form is PL.frm_BasicSystemSettings)cardW=Math.Min(free,w*90/100);
                 else if(results.Count==0 && ideal>S(760))cardW=free*90/100;
                 else cardW=Math.Min(free,Math.Max(S(180),Math.Min(S(1100),ideal+2*inset)));
+                int tabsH = 0;
+                if (invoiceHistory != null)
+                {
+                    int preferredCardWidth = Math.Max(cardW, invoiceHistory.MinimumBarWidth + 2 * inset);
+                    if (form is PL.frmDailySalse2)
+                        preferredCardWidth = (int)Math.Round(preferredCardWidth * 1.20, MidpointRounding.AwayFromZero);
+                    cardW = Math.Min(free, preferredCardWidth);
+                    invoiceHistory.Tabs.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
+                    tabsH = Math.Max(S(30), (int)Math.Ceiling(invoiceHistory.Tabs.DesiredSize.Height * DeviceDpi / 96d));
+                    AutoScroll = false;
+                }
                 if(ReportFiltersCollapsed && expandedFilterCardWidth>0)
                     cardW=Math.Min(free,Math.Max(cardW,expandedFilterCardWidth));
                 int inner=Math.Max(1,cardW-2*inset);
+                int x=sidePanel?w-gap-cardW:(w-cardW)/2;
                 int treeW=showTree?(int)Math.Round(inner*.35):0;
                 int inputW=Math.Max(1,inner-(showTree?treeW+gap:0));
                 int wanted=intact!=null?Math.Max(S(260),intact.GetPreferredSize(new Size(inner,0)).Height):board.HeightFor(inputW)+ArrangeReportMessages(inner,false);
@@ -511,12 +562,17 @@ namespace Station_System
                 }
                 if(intact!=null && !settings)wanted=Math.Max(1,h-titleH-2*gap-2*inset);
                 int top=gap;
-                int cardH=Math.Min(Math.Max(titleH+S(35),h-2*gap-(results.Count>0 && !sidePanel?Math.Min(S(110),h/3):0)),titleH+2*inset+wanted);
-                int x=sidePanel?w-gap-cardW:(w-cardW)/2;
+                int cardH=Math.Min(Math.Max(titleH+tabsH+S(35),h-2*gap-(results.Count>0 && !sidePanel?Math.Min(S(110),h/3):0)),titleH+tabsH+2*inset+wanted);
+                if (invoiceHistory != null && invoiceHistory.Tabs.SelectedIndex == 1)
+                {
+                    ArrangeInvoiceHistory(gap, x, cardW, titleH, tabsH, h, cardH, free);
+                    return;
+                }
                 cardBounds=new Rectangle(x,top,cardW,Math.Max(titleH+1,cardH));
                 titleHost.SetBounds(x+1+ts.MarginLeft,top+1+ts.MarginTop,Math.Max(1,cardW-2-ts.MarginLeft-ts.MarginRight),Math.Max(1,titleH-ts.MarginTop-ts.MarginBottom));
+                invoiceHistory?.TabHost.SetBounds(x + inset, top + titleH + S(3), inner, tabsH);
                 viewport.AutoScroll = !fit || wanted > cardH - titleH - 2 * inset;
-                viewport.SetBounds(x+inset,top+titleH+inset,inner,Math.Max(1,cardH-titleH-2*inset));
+                viewport.SetBounds(x+inset,top+titleH+tabsH+inset,inner,Math.Max(1,cardH-titleH-tabsH-2*inset));
                 if(wanted>viewport.Height && intact==null)
                 {
                     inner=Math.Max(1,inner-SystemInformation.VerticalScrollBarWidth);
@@ -564,7 +620,7 @@ namespace Station_System
             if (!ledgerBounds.IsEmpty)
             {
                 Frame(e.Graphics,ledgerBounds,Color.FromArgb(242,246,254));
-                if (UsesReceiptVoucherLayout && ledgerBounds.Width > VoucherPixels(20) && ledgerBounds.Height > VoucherPixels(20))
+                if (UsesStandardVoucherLayout && ledgerBounds.Width > VoucherPixels(20) && ledgerBounds.Height > VoucherPixels(20))
                 {
                     var rim = Rectangle.Inflate(ledgerBounds, -VoucherPixels(RecordPage.LedgerInset), -VoucherPixels(RecordPage.LedgerInset));
                     using (var outline = Round(rim, VoucherPixels(5)))
@@ -583,7 +639,7 @@ namespace Station_System
             for(int i=3;i>=0;i--)
             {
                 var rect=r;rect.Offset(0,i);rect.Inflate(i/2,i/2);
-                using(var path=Round(rect,UsesReceiptVoucherLayout ? VoucherPixels(9) : S(8)))
+                using(var path=Round(rect,UsesStandardVoucherLayout ? VoucherPixels(9) : S(8)))
                 using(var brush=new SolidBrush(i==0?fill:Color.FromArgb(18,52,88,136)))
                 {g.FillPath(brush,path);if(i==0)using(var pen=new Pen(Color.FromArgb(157,184,219)))g.DrawPath(pen,path);}
             }

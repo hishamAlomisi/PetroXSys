@@ -254,6 +254,7 @@ namespace Station_System.PL
 				if (account_id > 0 && textBox1.Text != "")
 				{
 					result = Program.dal.ExecuteCommandCustom("update tblaccounts set id=" + textBox1.Text + " where id=" + account_id);
+					if (result == "1") dataAcess.classes.initialClass.RefreshAccounts();
 					dataGridView1.DataSource = Requests.getData("select id,accountname from tblaccounts");
 				}
 			}

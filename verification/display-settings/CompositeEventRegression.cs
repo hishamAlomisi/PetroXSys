@@ -133,17 +133,19 @@ internal static class CompositeEventRegression
             source.Dispose(); form.Close();
         }
     }
-    private static void Registry(string selectedName = null)
+    private static void Registry(string selectedName = null, bool originalEventsOnly = false)
     {
         Type helper = typeof(DisplayRegression);
         helper.GetField("product", all).SetValue(null, product); helper.GetField("runtime", all).SetValue(null, runtime); helper.GetField("output", all).SetValue(null, output);
         Assembly data = Assembly.LoadFrom(Path.Combine(runtime, "dataAcess.dll"));
         IDictionary registry = (IDictionary)ProductType("PetroXDpiDesignSizes").GetField("Sizes", all).GetValue(null);
+        string[] menuNames = originalEventsOnly ? File.ReadAllLines(Path.Combine(output,"active-menu-types.txt")).Select(name=>name.Substring(name.LastIndexOf('.')+1)).ToArray() : null;
         var records = new List<Dictionary<string, object>>(); int forms = 0, controls = 0, delegates = 0, bindingCount = 0, wrappers = 0;
         foreach (DictionaryEntry entry in registry)
         {
             string name = (string)entry.Key; Console.WriteLine("Events " + name);
             if (selectedName != null && name != selectedName) continue;
+            if (menuNames != null && !menuNames.Contains(name.Substring(name.LastIndexOf('.')+1))) continue;
             Type type = product.GetType(name, false) ?? data.GetType(name, false);
             Form form = (Form)helper.GetMethod("RegisteredForm", all).Invoke(null, new object[] { type });
             try
@@ -161,10 +163,15 @@ internal static class CompositeEventRegression
                 Check(original.All(control => final.Contains(control) && !control.IsDisposed), name + ": every original control remains reachable");
                 Check(before.All(pair => Retains(pair.Value, Handlers(pair.Key))), name + ": every original control event delegate survives migration");
                 Check(bindings.All(pair => pair.Value.All(binding => pair.Key.DataBindings.Cast<Binding>().Contains(binding))), name + ": original DataBinding objects survive migration");
-                Check(associated.All(Field), name + ": every previously associated caption is hosted by a reusable field");
-                Control[] remaining = final.Where(control => (bool)Call(ProductType("PetroXCompactFields"), "IsAssociatedLabel", control) && !Field(control)).ToArray();
-                Check(remaining.Length == 0, name + ": no associated caption remains outside a reusable field: " + string.Join(",", remaining.Select(control => control.Name)));
-                if (nestedNumeric != null)
+                if (originalEventsOnly)
+                    Check(!final.Where(control=>control is Label || control.GetType().Name=="LabelX").Any(control=>control.Text=="cmbTime" || control.Text=="cmbShowType"),name+": programming identifiers are never substituted for original Arabic captions");
+                if (!originalEventsOnly)
+                {
+                    Check(associated.All(Field), name + ": every previously associated caption is hosted by a reusable field");
+                    Control[] remaining = final.Where(control => (bool)Call(ProductType("PetroXCompactFields"), "IsAssociatedLabel", control) && !Field(control)).ToArray();
+                    Check(remaining.Length == 0, name + ": no associated caption remains outside a reusable field: " + string.Join(",", remaining.Select(control => control.Name)));
+                }
+                if (nestedNumeric != null && !originalEventsOnly)
                 {
                     Check(Field(nestedNumeric), "Real TanksSetup available quantity uses a reusable field ancestor");
                     Check(ReferenceEquals(nestedNumeric.Parent, nestedHost) && ReferenceEquals(nestedAction.Parent, actionHost) && ReferenceEquals(nestedHost, actionHost),
@@ -202,7 +209,8 @@ internal static class CompositeEventRegression
                 catch (Exception error) { Console.WriteLine("Constructor-bypass dispose note: " + error.Message); }
             }
         }
-        Check(forms == (selectedName == null ? 107 : 1), "Selected registered designer forms audited without invoking database loading events");
+        int expected = menuNames == null ? (selectedName == null ? 107 : 1) : registry.Keys.Cast<string>().Count(name=>menuNames.Contains(name.Substring(name.LastIndexOf('.')+1)));
+        Check(forms == expected, "Selected registered designer forms audited without invoking database loading events");
         File.WriteAllText(Path.Combine(output, "composite-events-registry.json"), new JavaScriptSerializer().Serialize(new Dictionary<string, object> { { "passed", true }, { "forms", forms }, { "originalControls", controls }, { "originalDelegates", delegates }, { "dataBindings", bindingCount }, { "composites", wrappers }, { "databaseAccess", false }, { "records", records } }));
     }
     private static void NestedHostEvents()
@@ -273,7 +281,8 @@ internal static class CompositeEventRegression
             product = Assembly.LoadFrom(Path.Combine(runtime, "PetroX.exe"));
             Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
             Call(ProductType("PetroXDpi"), "InitializeApplication"); Use(Defaults());
-            if (args.Length > 2 && args[2] == "tanks-preview") Registry("Station_System.PL.frm_TanksSetup");
+            if (args.Length > 2 && args[2] == "registry-only") Registry(null,true);
+            else if (args.Length > 2 && args[2] == "tanks-preview") Registry("Station_System.PL.frm_TanksSetup");
             else { SyntheticEvents(); NestedHostEvents(); EditableComboFocus(); Registry(); }
             File.WriteAllText(Path.Combine(output, "composite-events-results.txt"), "Passed=" + passed + " Failed=0");
             Console.WriteLine("Passed=" + passed + " Failed=0"); return 0;

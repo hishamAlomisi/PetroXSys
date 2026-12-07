@@ -1,0 +1,11 @@
+Text events=1 modified=True keys=EventBindingContext,EventText,EventContextMenu,EventContextMenuStrip,PropContextMenu,PropContextMenuStrip,PropUseCompatibleTextRendering,PropCacheTextCount,PropCacheTextField,UseCompatibleTextRenderingDefault
+Tree events=1 keys=TREEVIEWSTATE_checkBoxes
+Grid commit=True value=ملاحظة معدلة begin=1 end=1 validating=1 nativeEditing=False
+Live value=1234.5678 native=1234.5678 calculations=1 current=1 editing=True
+Normalized commit=True value=1234.57 nativeEditing=False
+Worker selected=29 native=29 dirty=1 editing=True control=DataGridViewComboBoxEditingControl
+Removed lifecycle callbacks frm_BasicSystemSettings keys=7 handlers=1
+WPF surface frm_Users
+Removed lifecycle callbacks frm_Users keys=7 handlers=3
+Geometry frm_Users form={Width=1280, Height=720} WPF=1024x576 model=recordEventSources:{X=0,Y=0,Width=1280,Height=720};recordFormSurface:{X=0,Y=0,Width=1280,Height=720}
+Passed=80 Failed=0

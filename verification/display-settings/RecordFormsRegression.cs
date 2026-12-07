@@ -289,14 +289,19 @@ internal static class RecordFormsRegression
                     p.Key.Parent==p.Value.Parent && p.Key.Visible==p.Value.Visible),"login size or control placement changed");
                 foreach(var name in new[]{"cmb_username","txt_password","button1","button2"})
                 {
-                    var editor=login.Controls.Find(name,true).Single();
-                    Check(editor.Visible && login.RectangleToScreen(login.ClientRectangle).Contains(editor.RectangleToScreen(editor.ClientRectangle)),
-                        "login control outside original window: "+name);
+                    Check(!login.Controls.Find(name,true).Single().Visible,"login source control must remain hidden: "+name);
                 }
-                var credentials=login.Controls.Find("tableLayoutPanel2",true).Single();
-                foreach(var action in new[]{"button1","button2"}.Select(n=>login.Controls.Find(n,true).Single()))
-                    Check(!credentials.Bounds.IntersectsWith(action.Bounds),"credential panel obscures login action "+action.Name);
-                Console.WriteLine("PASS login size, original fields and actions");
+                var loginHost=login.Controls.Find("loginScreen",true).Single();
+                Check(loginHost.Visible && loginHost.Bounds==login.ClientRectangle,"login WPF surface must fill the window");
+                var loginView=loginHost.GetType().GetProperty("Child").GetValue(loginHost,null);
+                foreach(var name in new[]{"cmb_username","txt_password","button1","button2"})
+                {
+                    var editor=loginView.GetType().GetMethod("FindName").Invoke(loginView,new object[]{name});
+                    Check(editor!=null && (bool)editor.GetType().GetProperty("IsVisible").GetValue(editor,null) &&
+                        (double)editor.GetType().GetProperty("ActualWidth").GetValue(editor,null)>0 &&
+                        (double)editor.GetType().GetProperty("ActualHeight").GetValue(editor,null)>0,"login WPF control is not visible: "+name);
+                }
+                Console.WriteLine("PASS login size, preserved sources and WPF fields/actions");
             }
             foreach(string id in new[]{"Station_System.PL.frm_accounts","dataAcess.forms.frmAccountsReports","dataAcess.forms.frm_TrialBalance",
                 "Station_System.PL.frm_ConstLocks","Station_System.PL.frm_MoniesCenterMenu","Station_System.PL.frm_arbahLock",

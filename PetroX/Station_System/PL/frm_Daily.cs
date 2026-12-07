@@ -198,7 +198,7 @@ namespace Station_System.PL
 			btn_allAccounts.Checked = true;
 			if (btn_allAccounts.Checked)
 			{
-				cmb_branch.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmb_branch);
 				btn_OneAccount.Checked = false;
 				cmb_Accounts.Enabled = false;
 				cmb_Accounts.Visible = false;
@@ -221,7 +221,7 @@ namespace Station_System.PL
 				txt_accountID.Visible = true;
 				cmb_branch.Enabled = false;
 				cmb_branch.Visible = false;
-				txt_accountID.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(txt_accountID);
 			}
 		}
 

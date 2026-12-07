@@ -158,7 +158,7 @@ namespace Station_System.PL
 
 		private void frm_SearshAccount_Load(object sender, EventArgs e)
 		{
-			txt_searsh.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(txt_searsh);
 			txt_searsh.Text = accountName;
 		}
 

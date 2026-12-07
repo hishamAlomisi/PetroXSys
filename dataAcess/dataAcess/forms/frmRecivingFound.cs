@@ -17,9 +17,16 @@ namespace dataAcess.forms
     {
         public override bool OpenStatementDocument(StatementDocument document)
         {
-            if (document.Date.HasValue) view.Filter.Date.Value = document.Date.Value;
-            else view.Filter.Mode.SelectedIndex = 1;
-            FilterChanged();
+            if (!ready || document.EntryId <= 0) return false;
+            ready = false;
+            try
+            {
+                if (document.Date.HasValue) view.Filter.Date.Value = document.Date.Value;
+                else view.Filter.Mode.SelectedIndex = 1;
+            }
+            finally { ready = true; }
+            try { ShowRecords(ReceiptStore.Load(null, UserOnly, document.EntryId)); }
+            catch (Exception ex) { view.Feedback.Text=ex.Message; return false; }
             int index = StatementDocuments.Find(dtViews, "EntryID", document.EntryId);
             if (index < 0) return false;
             view.Page.Records.SelectedItem = dtViews.DefaultView[index];
@@ -59,7 +66,7 @@ namespace dataAcess.forms
             view.Filter.Date.ValueChanged+=(s,e)=>FilterChanged();
             view.UserOnly.Checked+=(s,e)=>FilterChanged();
             view.UserOnly.Unchecked+=(s,e)=>FilterChanged();
-            Load+=(s,e)=> { applayPermissions.getFormPermission(this); LoadData(); };
+            Load+=(s,e)=> { applayPermissions.getFormPermission(this); LoadLookups(); if(ready) SelectRecord(); };
             Shown+=(s,e)=>view.Amount.Focus();
         }
 
@@ -71,6 +78,13 @@ namespace dataAcess.forms
 
         private void LoadData()
         {
+            LoadLookups();
+            FilterChanged();
+        }
+
+        private void LoadLookups()
+        {
+            using var timing = FormOpeningTiming.Measure("Receipt LoadData");
             using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
             bool previousUserFilter=ready && view.UserOnly.IsChecked==true;
             ready=false;
@@ -90,7 +104,6 @@ namespace dataAcess.forms
                 if(view.Filter.Mode.ItemsSource==null)
                     Bind(view.Filter.Mode,dataClass.dtShowTypes,"theText","thevalue");
                 ready=true;
-                FilterChanged();
             }
             catch(Exception ex){ShowRecords(new DataTable());view.Feedback.Text=ex.Message;}
         }
@@ -116,10 +129,16 @@ namespace dataAcess.forms
 
         private void ShowRecords(DataTable table)
         {
+            BindLedger(table);
+            SelectRecord();
+        }
+
+        private void BindLedger(DataTable table)
+        {
+            using var timing = FormOpeningTiming.Measure("Receipt bind ledger");
             using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
             dtViews=table;
             view.BindRecords(table);
-            SelectRecord();
         }
 
         private void SelectRecord()

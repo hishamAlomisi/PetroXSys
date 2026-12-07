@@ -15,7 +15,8 @@ namespace dataAcess.Presentation
 
         public RecordPage()
         {
-            InitializeComponent();
+            using (FormOpeningTiming.Measure("RecordPage XAML")) InitializeComponent();
+            RecordNumberPresentation.Attach(Ledger);
             KeyDown += EntryTab;
             Resources["ActionIconSize"]=19d;
             Paper.Grid = Ledger;
@@ -45,6 +46,7 @@ namespace dataAcess.Presentation
         public Border TitleStripe => PageHeading.Stripe;
         public double PreferredCardWidth { get; set; } = 794;
         public double MinimumFieldsWidth { get; set; } = 580;
+        public HorizontalAlignment CardHorizontalAlignment { get; set; } = HorizontalAlignment.Center;
         public Grid VoucherMoneyRow { get; set; }
 
         public void SetVoucherWidths(double details, double currencyCaptionAndInsets, double amountCaptionAndInsets)
@@ -64,11 +66,17 @@ namespace dataAcess.Presentation
         public FrameworkElement SidePanel
         {
             get => SideContent.Content as FrameworkElement;
-            set { SideContent.Content=value; FitCard(); }
+            set
+            {
+                SideContent.Content = value;
+                SideContent.Visibility = value == null ? Visibility.Collapsed : Visibility.Visible;
+                FitCard();
+            }
         }
 
         public void FitCard()
         {
+            using var timing = FormOpeningTiming.Measure("FitCard");
             double actionWidth=0;
             foreach (Button button in Actions.Children)
             {
@@ -82,16 +90,18 @@ namespace dataAcess.Presentation
             if(SidePanel!=null)
             {
                 SidePanel.Measure(new Size(double.PositiveInfinity,Math.Max(0,ActualHeight)));
-                side=Math.Ceiling(SidePanel.DesiredSize.Width)+10;
+                side=Math.Ceiling(SidePanel.DesiredSize.Width)+SideContent.Margin.Left;
             }
             InputCard.Width=Math.Max(minWidth, Math.Min(PreferredCardWidth, Math.Max(0,ActualWidth-2*CardSideMargin-side)));
             double gutters = Math.Max(0, ActualWidth - InputCard.Width - InputCard.Margin.Left - InputCard.Margin.Right);
-            double left = Math.Max(side, Math.Floor(gutters / 2));
+            double left = Math.Max(side, CardHorizontalAlignment == HorizontalAlignment.Right ? gutters : Math.Floor(gutters / 2));
             SideColumn.Width = new GridLength(left);
             BalanceColumn.Width = new GridLength(Math.Max(0, gutters - left));
             Upper.MaxHeight=Math.Max(0,ActualHeight-Math.Min(108,ActualHeight/3));
-            InputCard.MaxHeight=Math.Max(0,Upper.MaxHeight-InputCard.Margin.Top-InputCard.Margin.Bottom-
-                (side+InputCard.Width+InputCard.Margin.Left+InputCard.Margin.Right>ActualWidth ? SystemParameters.HorizontalScrollBarHeight : 0));
+            double height = Upper.MaxHeight -
+                (side+InputCard.Width+InputCard.Margin.Left+InputCard.Margin.Right>ActualWidth ? SystemParameters.HorizontalScrollBarHeight : 0);
+            InputCard.MaxHeight = Math.Max(0, height - InputCard.Margin.Top - InputCard.Margin.Bottom);
+            SideContent.MaxHeight = Math.Max(0, height - SideContent.Margin.Top - SideContent.Margin.Bottom);
             Paper.InvalidateVisual();
         }
     }
@@ -115,6 +125,7 @@ namespace dataAcess.Presentation
     {
         public static System.Windows.Forms.Integration.ElementHost Host(FrameworkElement view,string name)
         {
+            using var timing = FormOpeningTiming.Measure("ElementHost");
             var host=new System.Windows.Forms.Integration.ElementHost {Name=name,Dock=System.Windows.Forms.DockStyle.Fill,
                 RightToLeft=System.Windows.Forms.RightToLeft.No};
             host.PropertyMap.Clear();

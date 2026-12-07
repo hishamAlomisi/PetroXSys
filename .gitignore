@@ -5,4 +5,5 @@ artifacts/
 build-*.log
 *.user
 *.suo
+*.rar
 TankDailySales.connection

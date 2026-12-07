@@ -14,7 +14,6 @@ namespace Station_System.PL
     internal sealed class DailySalesPaymentReport
     {
         internal static readonly string[] TotalCaptions = { "النقد", "المحافظ والبنوك", "الآجل", "العجز" };
-        private const string NumberMask = "#,##0.################";
         internal string Description { get; }
         internal DataTable Rows { get; } = new DataTable("PaymentRows");
         internal IReadOnlyList<decimal> Totals { get; }
@@ -42,7 +41,7 @@ namespace Station_System.PL
                     plan.Remaining > 0m ? "عجز" : "زيادة", plan.ShortageDescription);
         }
 
-        internal static string Format(decimal value) => value.ToString(NumberMask, CultureInfo.InvariantCulture);
+        internal static string Format(decimal value) => DisplayNumbers.Format(value);
 
         private static string Describe(string invoiceNumber, DateTime date, string currency, decimal invoiceTotal, DataTable pumpRows)
         {
@@ -67,7 +66,7 @@ namespace Station_System.PL
         internal void ConfigurePrint(LocalReport report)
         {
             using (Stream definition = typeof(DailySalesPaymentReport).Assembly.GetManifestResourceStream("Station_System.Reports.DailySalesPayment.rdlc"))
-                report.LoadReportDefinition(definition);
+                DisplayNumbers.LoadPrintDefinition(report, definition);
             report.DataSources.Add(new ReportDataSource("PaymentRows", Rows));
             report.SetParameters(new[] { new ReportParameter("Description", Description),
                 new ReportParameter("Cash", Format(Totals[0])), new ReportParameter("Bank", Format(Totals[1])),
@@ -141,6 +140,7 @@ namespace Station_System.PL
                 using (var viewer = new ReportViewer { ProcessingMode = ProcessingMode.Local })
                 {
                     report.ConfigurePrint(viewer.LocalReport);
+                    DisplayNumbers.PreparePrintViewer(viewer);
                     viewer.PrintDialog();
                 }
             }

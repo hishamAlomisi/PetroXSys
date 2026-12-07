@@ -71,7 +71,7 @@ namespace Station_System.PL
                 header.Padding = new Padding(4);
                 header.MinimumSize = Size.Empty;
                 header.AutoSize = false;
-                if (modern) PrepareHeader(header, owner.Text);
+                if (modern) PrepareHeader(header, owner.Text, PetroXDisplay.DesignScaleFactor(owner));
                 else PrepareLegacyLabelGroups(header);
                 Controls.Add(header);
                 if (body != null)
@@ -252,7 +252,7 @@ namespace Station_System.PL
             }
         }
 
-        private static void PrepareHeader(Control parent, string title)
+        private static void PrepareHeader(Control parent, string title, float scale)
         {
             if (parent is frm_BasicSystemSettings.AccountFieldColumns) return;
             if (parent is TableLayoutPanel table)
@@ -262,7 +262,7 @@ namespace Station_System.PL
                     table.Tag = "PetroX.MenuFields";
                     if (table.Dock == DockStyle.Fill && !Descendants(table).OfType<DataGridView>().Any()) table.Dock = DockStyle.Top;
                 }
-                table.Margin = new Padding(0, 1, 0, 1);
+                table.Margin = new Padding(0, (int)Math.Round(scale), 0, (int)Math.Round(scale));
                 foreach (RowStyle row in table.RowStyles) { row.SizeType = SizeType.AutoSize; row.Height = 0; }
                 if (table.Parent != null) { table.AutoSize = true; table.AutoSizeMode = AutoSizeMode.GrowAndShrink; }
             }
@@ -272,7 +272,7 @@ namespace Station_System.PL
                 actions.AutoSizeMode = AutoSizeMode.GrowAndShrink;
                 actions.WrapContents = true;
                 actions.Dock = DockStyle.Top;
-                actions.Margin = new Padding(0, 2, 0, 2);
+                actions.Margin = new Padding(0, (int)Math.Round(2 * scale), 0, (int)Math.Round(2 * scale));
                 actions.Padding = Padding.Empty;
             }
             if (parent is GroupBox group)
@@ -281,36 +281,36 @@ namespace Station_System.PL
                 group.AutoSizeMode = AutoSizeMode.GrowAndShrink;
                 group.Dock = DockStyle.Top;
                 group.MinimumSize = Size.Empty;
-                group.Padding = new Padding(5, group.Font.Height + 4, 5, 4);
+                group.Padding = new Padding((int)Math.Round(5 * scale), group.Font.Height + (int)Math.Round(4 * scale), (int)Math.Round(5 * scale), (int)Math.Round(4 * scale));
             }
             if (parent is Label label)
             {
                 label.AutoSize = true;
                 label.Dock = DockStyle.Top;
-                label.Margin = new Padding(4, 1, 4, 1);
-                label.Padding = new Padding(0, 2, 0, 2);
+                label.Margin = new Padding((int)Math.Round(4 * scale), (int)Math.Round(scale), (int)Math.Round(4 * scale), (int)Math.Round(scale));
+                label.Padding = new Padding(0, (int)Math.Round(2 * scale), 0, (int)Math.Round(2 * scale));
                 if (label.Text == title)
                 {
                     label.Name = "lblHeading";
                     label.TextAlign = ContentAlignment.MiddleCenter;
                     label.BorderStyle = BorderStyle.FixedSingle;
                     label.BackColor = Color.FromArgb(233, 246, 241);
-                    label.Margin = new Padding(0, 0, 0, 3);
+                    label.Margin = new Padding(0, 0, 0, (int)Math.Round(3 * scale));
                 }
             }
             if (parent is TextBox text && !text.Multiline || parent is ComboBox || parent is NumericUpDown || parent is DateTimePicker)
             {
                 parent.MinimumSize = Size.Empty;
                 parent.Dock = DockStyle.Top;
-                parent.Margin = new Padding(4, 1, 4, 1);
+                parent.Margin = new Padding((int)Math.Round(4 * scale), (int)Math.Round(scale), (int)Math.Round(4 * scale), (int)Math.Round(scale));
                 if (parent is NumericUpDown number) number.AutoSize = true;
                 parent.Height = parent.GetPreferredSize(Size.Empty).Height;
             }
             if (parent is ButtonBase button && !(parent is CheckBox) && !(parent is RadioButton))
             {
-                button.Margin = new Padding(3, 1, 3, 1);
+                button.Margin = new Padding((int)Math.Round(3 * scale), (int)Math.Round(scale), (int)Math.Round(3 * scale), (int)Math.Round(scale));
                 button.MinimumSize = Size.Empty;
-                button.Height = Math.Max(24, button.Font.Height + 10);
+                button.Height = Math.Max((int)Math.Round(24 * scale), button.Font.Height + (int)Math.Round(10 * scale));
                 if (button.Dock == DockStyle.Fill) button.Dock = DockStyle.Top;
             }
             if (parent is ListBox list)
@@ -318,7 +318,7 @@ namespace Station_System.PL
                 list.Height = 88;
                 list.MinimumSize = new Size(0, 88);
             }
-            foreach (Control child in parent.Controls.Cast<Control>().ToArray()) PrepareHeader(child, title);
+            foreach (Control child in parent.Controls.Cast<Control>().ToArray()) PrepareHeader(child, title, scale);
         }
 
         protected override void OnLayout(LayoutEventArgs e)
@@ -334,11 +334,12 @@ namespace Station_System.PL
             arranging = true;
             try
             {
-                int width = Math.Min(ClientSize.Width, (int)Math.Round(editorWidth * PetroXDpi.ScaleFactor));
+                float scale = PetroXDisplay.DesignScaleFactor(owner);
+                int width = Math.Min(ClientSize.Width, (int)Math.Round(editorWidth * scale));
                 if (accountActions != null && accountActions.Controls.Count > 0)
                 {
                     int required = 4 * accountActions.Controls.Cast<Control>().Select(b => Math.Max(b.MinimumSize.Width, b.GetPreferredSize(Size.Empty).Width) + b.Margin.Horizontal + 2).Max() + 12;
-                    width = Math.Min(ClientSize.Width, Math.Max(width, required + (int)(260 * PetroXDpi.ScaleFactor)));
+                    width = Math.Min(ClientSize.Width, Math.Max(width, required + (int)(260 * scale)));
                     float percent = Math.Min(94f, Math.Max(52f, required * 100f / Math.Max(1, width)));
                     header.ColumnStyles[0].Width = percent;
                     header.ColumnStyles[1].Width = 100f - percent;

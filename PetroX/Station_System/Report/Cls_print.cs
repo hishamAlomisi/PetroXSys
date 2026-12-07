@@ -19,6 +19,8 @@ namespace Station_System.Report
 
 		private static int m_currentPageIndex;
 
+        private static PageSettings renderedPageSettings;
+
 		public static List<ReportParameter> purl2 = new List<ReportParameter>();
 
 		public void addDefultParams()
@@ -76,12 +78,17 @@ namespace Station_System.Report
 
 		public static void Export(LocalReport report, bool print = true)
 		{
-			string deviceInfo = "<DeviceInfo>\r\n                <OutputFormat>EMF</OutputFormat>\r\n                <PageWidth>20cm</PageWidth>\r\n                <PageHeight>29cm</PageHeight>\r\n                <MarginTop>0.2cm</MarginTop>\r\n                <MarginLeft>0.5cm</MarginLeft>\r\n                <MarginRight>0.5cm</MarginRight>\r\n                <MarginBottom>0in</MarginBottom>\r\n            </DeviceInfo>";
-			if ((Station_System.Properties.Settings.Default.Billreports.Contains("Small_Bills") && report.ReportEmbeddedResource.ToString().Contains("Small_Bills")) || report.ReportEmbeddedResource.ToString().Contains("Small"))
+            string resourceName=dataAcess.DisplayNumbers.PrintResourceName(report);
+            var page = report.GetDefaultPageSettings();
+            renderedPageSettings = new PageSettings { PaperSize = page.PaperSize, Margins = page.Margins, Landscape = page.IsLandscape };
+            string deviceInfo = "<DeviceInfo><OutputFormat>EMF</OutputFormat></DeviceInfo>";
+            if ((Station_System.Properties.Settings.Default.Billreports.Contains("Small_Bills") && resourceName.Contains("Small_Bills")) || resourceName.Contains("Small"))
 			{
+                renderedPageSettings = null;
 				deviceInfo = ((!Station_System.Properties.Settings.Default.chk_billSize) ? "<DeviceInfo>\r\n            <OutputFormat>EMF</OutputFormat>\r\n            <PageWidth>{pageSettings.PaperSize.Width * 100}in</PageWidth>\r\n            <PageHeight>{pageSettings.PaperSize.Height * 100}in</PageHeight>\r\n            <MarginTop>0in</MarginTop>\r\n            <MarginLeft>0in</MarginLeft>\r\n            <MarginRight>0in</MarginRight>\r\n            <MarginBottom>0in</MarginBottom>\r\n        </DeviceInfo>" : ("<DeviceInfo>\r\n                        <OutputFormat>EMF</OutputFormat>\r\n                        <PageWidth>" + Station_System.Properties.Settings.Default.smallBillWidth + "cm</PageWidth>\r\n                        <PageHeight>" + Station_System.Properties.Settings.Default.smallBillHeight + "cm</PageHeight>\r\n                        <MarginTop>0cm</MarginTop>\r\n                        <MarginLeft>0.2cm</MarginLeft>\r\n                        <MarginRight>0.2cm</MarginRight>\r\n                        <MarginBottom>0cm</MarginBottom>\r\n                    </DeviceInfo>"));
 			}
 			m_streams = new List<Stream>();
+            dataAcess.DisplayNumbers.FormatPrintRows(report);
 			report.Render("Image", deviceInfo, CreateStream, out var _);
 			foreach (Stream stream in m_streams)
 			{
@@ -100,6 +107,7 @@ namespace Station_System.Report
 				throw new Exception("Error: no stream to print.");
 			}
 			PrintDocument printDocument = new PrintDocument();
+            if (renderedPageSettings != null) printDocument.DefaultPageSettings = renderedPageSettings;
 			if (!printDocument.PrinterSettings.IsValid)
 			{
 				throw new Exception("Error: cannot find the default printer.");

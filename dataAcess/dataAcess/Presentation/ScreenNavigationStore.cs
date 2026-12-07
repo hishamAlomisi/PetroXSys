@@ -32,7 +32,7 @@ namespace dataAcess.Presentation
                 var fields = new List<string>();
                 using (var reader = command.ExecuteReader())
                     while (reader.Read()) fields.Add(reader.GetString(0));
-                return fields.ToArray();
+                return fields.Count == 0 ? PresentationDefaults.NavigationOrder(screen) : fields.ToArray();
             }
         }
 

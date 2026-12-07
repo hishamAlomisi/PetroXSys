@@ -101,7 +101,7 @@ namespace Station_System.PL
 				{
 					if (dialogResult == DialogResult.Yes)
 					{
-						result = Program.dal.ExecuteCommandCustom("update tblusers set userpassword='0' where id=" + proc_id + " ");
+						result = Program.dal.ExecuteCommandCustom("update tblusers set userpassword='0' where id=" + proc_id + " ", dataAcess.ReferenceKind.Permissions);
 						if (Convert.ToInt32(result) > 0)
 						{
 							MessageBox.Show("تمت العملية بنجــــــاح", "حذف كلمة المرور", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
@@ -250,7 +250,7 @@ namespace Station_System.PL
 						cls_Messages.Error_M("لايمكن تكرار اسم المستخدم لمستخدم آخر");
 						return;
 					}
-					result = Program.dal.ExecuteCommandCustom("update tblusers set username='" + txt_UserName.Text + "',notes='" + txt_notes.Text + "',userstate='" + cmb_UserStatu.Text + "',usergroupid=" + cmb_UserGroup.SelectedValue.ToString() + ",userid=" + clsSettings.userID + " where id=" + proc_id + ";\r\n                                update tbl_PermissionsGroup_users set groupID=" + cmb_PermGroup.SelectedValue.ToString() + "\r\nwhere userID=" + proc_id + " and id=" + gu_id + ";");
+					result = Program.dal.ExecuteCommandCustom("update tblusers set username='" + txt_UserName.Text + "',notes='" + txt_notes.Text + "',userstate='" + cmb_UserStatu.Text + "',usergroupid=" + cmb_UserGroup.SelectedValue.ToString() + ",userid=" + clsSettings.userID + " where id=" + proc_id + ";\r\n                                update tbl_PermissionsGroup_users set groupID=" + cmb_PermGroup.SelectedValue.ToString() + "\r\nwhere userID=" + proc_id + " and id=" + gu_id + ";", dataAcess.ReferenceKind.Permissions);
 					if (Convert.ToInt32(result) > 0)
 					{
 						MessageBox.Show("تمت العملية بنجــــــاح", "تعديل", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
@@ -289,10 +289,10 @@ namespace Station_System.PL
 					MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b\n\n" + proc_id, " حذف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 					return;
 				}
-				result = Program.dal.ExecuteCommandCustom("delete from tblusers where id=" + proc_id + "; ");
+				result = Program.dal.ExecuteCommandCustom("delete from tblusers where id=" + proc_id + "; ", dataAcess.ReferenceKind.Permissions);
 				if (result != "" && result.Length <= 2)
 				{
-					result = Program.dal.ExecuteCommandCustom("delete from tbl_PermissionsGroup_users where id=" + gu_id + " and userID=" + proc_id + "; ");
+					result = Program.dal.ExecuteCommandCustom("delete from tbl_PermissionsGroup_users where id=" + gu_id + " and userID=" + proc_id + "; ", dataAcess.ReferenceKind.Permissions);
 					MessageBox.Show("  تمت العملية بنجاح", "حذف", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 					refresh();
 				}
@@ -486,7 +486,7 @@ namespace Station_System.PL
 						return;
 					}
 					string query = string.Concat("insert into tblusers values('", txt_UserName.Text, "',", cmb_UserGroup.SelectedValue.ToString(), ",'", cmb_UserStatu.Text, "','", txt_notes.Text, "','0',' ',", clsSettings.userID, ",'", DateTime.Now.ToString(), "');\r\ninsert into tbl_PermissionsGroup_users values(", cmb_PermGroup.SelectedValue, ",(select top 1 id from tblusers where UserName='", txt_UserName.Text, "' and UserGroupID=", cmb_UserGroup.SelectedValue.ToString(), " order by id desc));\r\n                        ");
-					result = Program.dal.ExecuteCommandCustom(query);
+					result = Program.dal.ExecuteCommandCustom(query, dataAcess.ReferenceKind.Permissions);
 					if (Convert.ToInt16(result) > 0)
 					{
 						refresh();

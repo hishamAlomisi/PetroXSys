@@ -1,0 +1,204 @@
+<UserControl x:Class="Station_System.PL.LoginView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="#052653" FlowDirection="LeftToRight" Foreground="#08296A"
+    FontFamily="/PetroX;component/#Tajawal" UseLayoutRounding="True" SnapsToDevicePixels="True"
+    KeyboardNavigation.TabNavigation="Cycle" PreviewKeyDown="Login_PreviewKeyDown">
+    <UserControl.Resources>
+        <LinearGradientBrush x:Key="IconBackground" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#EAF3FF" Offset="0"/><GradientStop Color="#D8E7FC" Offset="1"/>
+        </LinearGradientBrush>
+        <Style x:Key="HeaderAction" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="White"/>
+            <Setter Property="Focusable" Value="False"/><Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value><ControlTemplate TargetType="Button">
+                    <Border x:Name="Surface" Background="{TemplateBinding Background}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="#235082"/></Trigger>
+                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Surface" Property="Background" Value="#346A9E"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate></Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="LoginChoiceItem" TargetType="ComboBoxItem">
+            <Setter Property="FontSize" Value="20"/><Setter Property="Padding" Value="10,6"/>
+            <Setter Property="HorizontalContentAlignment" Value="Right"/><Setter Property="FlowDirection" Value="RightToLeft"/>
+        </Style>
+        <Style x:Key="BranchChoiceItem" TargetType="ComboBoxItem">
+            <Setter Property="FontSize" Value="24"/><Setter Property="Padding" Value="12,8"/>
+            <Setter Property="HorizontalContentAlignment" Value="Right"/><Setter Property="FlowDirection" Value="RightToLeft"/>
+            <Setter Property="ContentTemplate"><Setter.Value><DataTemplate>
+                <TextBlock Text="{Binding DisplayName}" FlowDirection="RightToLeft"/>
+            </DataTemplate></Setter.Value></Setter>
+        </Style>
+        <Style x:Key="BranchChoice" TargetType="ComboBox">
+            <Setter Property="FontSize" Value="26"/><Setter Property="Foreground" Value="#08296A"/>
+            <Setter Property="IsEditable" Value="False"/><Setter Property="ItemContainerStyle" Value="{StaticResource BranchChoiceItem}"/>
+            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBox">
+                <Grid>
+                    <Border x:Name="BranchBorder" CornerRadius="28" BorderBrush="#7198E2" BorderThickness="2" Background="#F7FCFFFF"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="72"/><ColumnDefinition Width="*"/><ColumnDefinition Width="52"/></Grid.ColumnDefinitions>
+                        <Path Width="40" Height="40" Stretch="Uniform" Fill="#092C82" VerticalAlignment="Center" HorizontalAlignment="Center"
+                              Data="M2,10 L20,0 38,10 V14 H34 V35 H24 V21 H16 V35 H6 V14 H2 Z M11,12 V18 H17 V12 Z M23,12 V18 H29 V12 Z"/>
+                        <TextBlock x:Name="BranchSelectionText" Grid.Column="1" Margin="18,0" Text="{Binding SelectedItem.DisplayName, RelativeSource={RelativeSource TemplatedParent}}"
+                                   VerticalAlignment="Center" HorizontalAlignment="Right" IsHitTestVisible="False" FlowDirection="RightToLeft"/>
+                        <ToggleButton Grid.ColumnSpan="3" Focusable="False" Background="Transparent" BorderThickness="0" Cursor="Hand"
+                                      IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                            <ToggleButton.Template><ControlTemplate TargetType="ToggleButton"><Border Background="Transparent"/></ControlTemplate></ToggleButton.Template>
+                        </ToggleButton>
+                        <Path Grid.Column="2" Width="24" Height="14" Stretch="Fill" Stroke="#092C82" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                              Data="M1,1 L12,12 23,1" IsHitTestVisible="False" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                    </Grid>
+                    <Popup x:Name="PART_Popup" Placement="Bottom" AllowsTransparency="True" Focusable="False" IsOpen="{TemplateBinding IsDropDownOpen}" PopupAnimation="None">
+                        <Border MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="300" Margin="0,4,0,8"
+                                CornerRadius="14" Background="White" BorderBrush="#8FB5E6" BorderThickness="1.5">
+                            <ScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><ItemsPresenter/></ScrollViewer>
+                        </Border>
+                    </Popup>
+                </Grid>
+                <ControlTemplate.Triggers>
+                    <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="BranchBorder" Property="BorderBrush" Value="#0088F0"/><Setter TargetName="BranchBorder" Property="BorderThickness" Value="3"/></Trigger>
+                    <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.55"/></Trigger>
+                </ControlTemplate.Triggers>
+            </ControlTemplate></Setter.Value></Setter>
+        </Style>
+        <Style x:Key="LoginChoice" TargetType="ComboBox">
+            <Setter Property="FontSize" Value="24"/><Setter Property="Foreground" Value="#08296A"/>
+            <Setter Property="IsEditable" Value="True"/><Setter Property="IsTextSearchEnabled" Value="False"/>
+            <Setter Property="StaysOpenOnEdit" Value="True"/><Setter Property="ItemContainerStyle" Value="{StaticResource LoginChoiceItem}"/>
+            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBox">
+                <Grid>
+                    <Border x:Name="FieldBorder" CornerRadius="14" BorderBrush="#A7C5EC" BorderThickness="1.5" Background="#DFFFFFFF"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="58"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <ToggleButton Focusable="False" IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                                      Cursor="Hand" ToolTip="اختيار المستخدم">
+                            <ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
+                                <Border Background="{StaticResource IconBackground}" CornerRadius="13,0,0,13" BorderBrush="#C4D7F1" BorderThickness="0,0,1,0" Margin="1.5">
+                                    <Path Width="27" Height="30" Stretch="Uniform" Fill="#08296A"
+                                          Data="M20,0 A11,11 0 1 1 19.99,22 A11,11 0 1 1 20,0 M0,44 C0,30 8,25 20,25 C32,25 40,30 40,44 Z"/>
+                                </Border>
+                            </ControlTemplate></ToggleButton.Template>
+                        </ToggleButton>
+                        <TextBox x:Name="PART_EditableTextBox" Grid.Column="1" Margin="12,4" BorderThickness="0" Background="Transparent"
+                                 Foreground="{TemplateBinding Foreground}" FontSize="{TemplateBinding FontSize}" FlowDirection="RightToLeft"
+                                 VerticalContentAlignment="Center" TextAlignment="Left" HorizontalContentAlignment="Stretch" FocusVisualStyle="{x:Null}"
+                                 Text="{Binding Text, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBlock x:Name="UsernameHint" Grid.Column="1" Text="اسم المستخدم" FontSize="24" Margin="12,0"
+                                   FlowDirection="RightToLeft" VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed"/>
+                    </Grid>
+                    <Popup x:Name="PART_Popup" Placement="Bottom" AllowsTransparency="True" Focusable="False"
+                           IsOpen="{TemplateBinding IsDropDownOpen}" PopupAnimation="None">
+                        <Border x:Name="UserList" MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="320"
+                                Margin="0,4,0,8" CornerRadius="12" Background="White" BorderBrush="#8FB5E6" BorderThickness="1.5">
+                            <ScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
+                            </ScrollViewer>
+                        </Border>
+                    </Popup>
+                </Grid>
+                <ControlTemplate.Triggers>
+                    <Trigger Property="Text" Value=""><Setter TargetName="UsernameHint" Property="Visibility" Value="Visible"/></Trigger>
+                    <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="FieldBorder" Property="BorderBrush" Value="#0088F0"/><Setter TargetName="FieldBorder" Property="BorderThickness" Value="2"/><Setter TargetName="FieldBorder" Property="Background" Value="#E1F6DF"/></Trigger>
+                    <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.55"/></Trigger>
+                </ControlTemplate.Triggers>
+            </ControlTemplate></Setter.Value></Setter>
+        </Style>
+        <Style x:Key="PrimaryLoginAction" TargetType="Button">
+            <Setter Property="FontSize" Value="23"/><Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="White"/><Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+                <Border x:Name="Surface" CornerRadius="15" BorderBrush="#0088D7" BorderThickness="2">
+                    <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#00ADFF" Offset="0"/><GradientStop Color="#0065D4" Offset="0.48"/><GradientStop Color="#0039A3" Offset="1"/></LinearGradientBrush></Border.Background>
+                    <Border.Effect><DropShadowEffect Color="#275386" BlurRadius="5" ShadowDepth="3" Opacity="0.22"/></Border.Effect>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <ContentPresenter VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <Path Width="27" Height="29" Stretch="Uniform" Stroke="White" StrokeThickness="3.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                              Data="M16,2 H24 Q27,2 27,5 V24 Q27,27 24,27 H16 M2,14 H20 M12,6 L20,14 12,22"/>
+                    </StackPanel>
+                </Border>
+                <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Opacity" Value="0.92"/></Trigger>
+                    <Trigger Property="IsPressed" Value="True"><Setter TargetName="Surface" Property="Opacity" Value="0.8"/></Trigger>
+                    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="White"/><Setter TargetName="Surface" Property="BorderThickness" Value="3"/></Trigger>
+                    <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Surface" Property="Opacity" Value="0.5"/></Trigger>
+                </ControlTemplate.Triggers>
+            </ControlTemplate></Setter.Value></Setter>
+        </Style>
+        <Style x:Key="CancelLoginAction" TargetType="Button">
+            <Setter Property="FontSize" Value="20"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="#08296A"/>
+            <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+                <Border x:Name="Surface" CornerRadius="15" BorderBrush="#8DAFE3" BorderThickness="1.5">
+                    <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#F9FBFF" Offset="0"/><GradientStop Color="#D5E4FC" Offset="1"/></LinearGradientBrush></Border.Background>
+                    <Grid>
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Path Width="17" Height="17" Stretch="Uniform" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,13,0"
+                              Data="M2,2 L15,15 M15,2 L2,15" Stroke="#08296A" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                    </Grid>
+                </Border>
+                <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Opacity" Value="0.85"/></Trigger>
+                    <Trigger Property="IsPressed" Value="True"><Setter TargetName="Surface" Property="Opacity" Value="0.7"/></Trigger>
+                    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="#0878D6"/><Setter TargetName="Surface" Property="BorderThickness" Value="3"/></Trigger>
+                    <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Surface" Property="Opacity" Value="0.5"/></Trigger>
+                </ControlTemplate.Triggers>
+            </ControlTemplate></Setter.Value></Setter>
+        </Style>
+    </UserControl.Resources>
+    <Viewbox x:Name="DesignViewport" Stretch="Uniform">
+        <Canvas x:Name="LoginCanvas" Width="1158" Height="992" Background="Transparent" MouseLeftButtonDown="LoginCanvas_MouseLeftButtonDown">
+            <Canvas.Clip><RectangleGeometry Rect="0,0,1158,992" RadiusX="18" RadiusY="18"/></Canvas.Clip>
+            <Image x:Name="Artwork" Width="1158" Height="992" Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality"
+                   Source="/PetroX;component/Station_System.Branding.LoginBackground.png" IsHitTestVisible="False"/>
+            <Image x:Name="LoginCardArtwork" Canvas.Left="614" Canvas.Top="142" Width="531" Height="740" Stretch="Fill"
+                   RenderOptions.BitmapScalingMode="HighQuality" Source="/PetroX;component/Station_System.Branding.LoginCard.png" IsHitTestVisible="False"/>
+            <Border x:Name="WindowTitleBar" Canvas.Left="0" Canvas.Top="0" Width="1158" Height="52"
+                    Background="#F5002250" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <Grid x:Name="TitleBarSurface">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="112"/><ColumnDefinition Width="*"/><ColumnDefinition Width="74"/></Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Stretch" HorizontalAlignment="Left">
+                        <Button x:Name="petroxClose" Width="56" Style="{StaticResource HeaderAction}" Click="Close_Click" AutomationProperties.Name="إغلاق">
+                            <Path Width="18" Height="18" Data="M1,1 L17,17 M17,1 L1,17" Stretch="Uniform" Stroke="White" StrokeThickness="2.5"/>
+                        </Button>
+                        <Button x:Name="petroxMinimize" Width="56" Style="{StaticResource HeaderAction}" Click="Minimize_Click" AutomationProperties.Name="تصغير">
+                            <Path Width="20" Data="M0,0 H20" Stroke="White" StrokeThickness="2.5"/>
+                        </Button>
+                    </StackPanel>
+                    <TextBlock x:Name="TitleText" Grid.Column="1" Text="تسجيل الدخول إلى النظام" FontSize="24" FontWeight="Bold" Foreground="White"
+                               FlowDirection="RightToLeft" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="12,0"/>
+                    <Path Grid.Column="2" Width="30" Height="34" Stretch="Uniform" Fill="White" VerticalAlignment="Center" HorizontalAlignment="Center"
+                          Data="M5,0 H22 Q26,0 26,4 V11 H30 V34 H23 V19 H18 V34 H0 V5 Q0,0 5,0 M4,5 V18 H14 V5 Z M23,3 V9 H27 V5 Q27,3 25,3 Z M25,23 V29 H28 V23 Z"/>
+                </Grid>
+            </Border>
+            <ComboBox x:Name="cmb_branch" Canvas.Left="639" Canvas.Top="488" Width="477" Height="70" Style="{StaticResource BranchChoice}"
+                      SelectedValuePath="GroupName" TabIndex="0" AutomationProperties.Name="الفرع" AutomationProperties.AutomationId="cmb_branch"/>
+            <ComboBox x:Name="cmb_username" Canvas.Left="639" Canvas.Top="569" Width="477" Height="70" Style="{StaticResource LoginChoice}"
+                      TabIndex="1" AutomationProperties.Name="اسم المستخدم" AutomationProperties.AutomationId="cmb_username"/>
+            <Border x:Name="PasswordFrame" Canvas.Left="639" Canvas.Top="650" Width="477" Height="70" CornerRadius="25" BorderBrush="#A7C5EC" BorderThickness="2" Background="#EFFFFFFF">
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="72"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <Border Background="{StaticResource IconBackground}" CornerRadius="23,0,0,23" BorderBrush="#C4D7F1" BorderThickness="0,0,1,0" Margin="2">
+                        <Path Width="23" Height="27" Stretch="Uniform" Fill="#08296A"
+                              Data="M7,12 V8 A5,5 0 0 1 17,8 V12 M4,12 H20 V25 H4 Z M12,17 V21"/>
+                    </Border>
+                    <PasswordBox x:Name="txt_password" Grid.Column="1" Margin="12,4" FontSize="28" BorderThickness="0" Background="Transparent" Foreground="#08296A"
+                                 PasswordChar="●" FlowDirection="RightToLeft" VerticalContentAlignment="Center" HorizontalContentAlignment="Stretch"
+                                 TabIndex="2" PasswordChanged="Password_PasswordChanged" GotKeyboardFocus="Password_FocusChanged" LostKeyboardFocus="Password_FocusChanged"
+                                 AutomationProperties.Name="كلمة المرور" AutomationProperties.AutomationId="txt_password"/>
+                    <TextBlock x:Name="PasswordHint" Grid.Column="1" Text="كلمة المرور" FontSize="28" FlowDirection="RightToLeft" VerticalAlignment="Center" Margin="12,0" IsHitTestVisible="False"/>
+                </Grid>
+            </Border>
+            <Button x:Name="button2" Canvas.Left="639" Canvas.Top="735" Width="198" Height="82" Content="إغلاق" Style="{StaticResource CancelLoginAction}"
+                    TabIndex="4" Click="Cancel_Click" AutomationProperties.AutomationId="button2"/>
+            <Button x:Name="button1" Canvas.Left="851" Canvas.Top="735" Width="265" Height="82" Content="دخول" Style="{StaticResource PrimaryLoginAction}"
+                    TabIndex="3" Click="Login_Click" AutomationProperties.AutomationId="button1"/>
+            <TextBlock x:Name="lblDatabse" Canvas.Left="639" Canvas.Top="834" Width="477" Height="22" FontSize="13" Foreground="#486B9F" TextAlignment="Center"
+                       FlowDirection="RightToLeft" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+        </Canvas>
+    </Viewbox>
+</UserControl>

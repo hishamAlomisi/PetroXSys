@@ -48,11 +48,11 @@ internal static partial class MenuLayoutRegression
         return host;
     }
 
-    private static void ArrangeVoucherFixture(Form form, Form host, Size viewport, float font)
+    private static void ArrangeVoucherFixture(Form form, Form host, Size viewport, float font, int designPercent = 100)
     {
         host.ClientSize = viewport;
         form.Bounds = new Rectangle(Point.Empty, viewport);
-        Apply(form, font);
+        Apply(form, font, designPercent);
         Dispatcher.CurrentDispatcher.Invoke(DispatcherPriority.ApplicationIdle, new Action(delegate { }));
         Application.DoEvents();
         Check(form.ClientSize == viewport, form.Name + " fills its host tab at " + viewport + "/" + font);
@@ -263,8 +263,52 @@ internal static partial class MenuLayoutRegression
         Check(((WpfControls.TextBox)view.FindName("Notes")).AcceptsReturn && result.Fields["Notes"].Bottom <= actions[0].Top,
             context + " receipt notes stay multiline above the actions");
         if (capture != null)
-            using (var stream = File.Create(capture)) VoucherBitmap(page, viewport).Save(stream);
+            using (var stream = File.Create(capture))
+                VoucherBitmap((Wpf.FrameworkElement)Wpf.PresentationSource.FromVisual(view).RootVisual, viewport).Save(stream);
         return result;
+    }
+
+    private static void CheckReceiptZoom(Form receipt, Form host, object[] originals, Size viewport,
+        float font, float displayScale, int percentage, ReceiptGeometry source, string context, string capture)
+    {
+        double scale = percentage / 100d;
+        var view = WpfPart(Named(receipt, "receiptScreen"), "Child");
+        var page = WpfPart(receipt, "Page");
+        var grid = (WpfControls.DataGrid)WpfPart(page, "Records");
+        ArrangeVoucherFixture(receipt, host, viewport, font, 100);
+        var root = (Wpf.FrameworkElement)Wpf.PresentationSource.FromVisual(view).RootVisual;
+        double gridFont = grid.FontSize, rowHeight = grid.RowHeight, headerHeight = grid.ColumnHeaderHeight;
+        double measuredRowHeight = double.IsNaN(rowHeight) ? grid.MinRowHeight : rowHeight;
+        double paintedRowHeight = grid.TransformToAncestor(root).TransformBounds(new Wpf.Rect(0, 0, 1, measuredRowHeight)).Height;
+        ArrangeVoucherFixture(receipt, host, viewport, font, percentage);
+        double expectedTransform = Convert.ToDouble(Call("PetroXDpi", "get_PointScale")) * scale;
+        Check(Math.Abs(page.LayoutTransform.Value.M11 - expectedTransform) < 0.000001 && Math.Abs(page.LayoutTransform.Value.M22 - expectedTransform) < 0.000001,
+            context + " receipt uses uniform " + percentage + "% layout zoom from display preferences");
+        ReceiptGeometry compact = ReadReceipt(receipt, originals, viewport, (float)(displayScale * scale),
+            font == 9, context + " " + percentage + "% zoom", capture);
+        Check(Near(compact.Card.Width, (int)Math.Round(source.Card.Width * scale), 2) &&
+            Near(compact.Card.Height, (int)Math.Round(source.Card.Height * scale), 2) &&
+            Near(compact.Title.Height, (int)Math.Round(source.Title.Height * scale), 2) &&
+            Near(compact.FooterHeight, (int)Math.Round(source.FooterHeight * scale), 2),
+            context + " receipt card, heading and actions use " + percentage + "% of original geometry");
+        foreach (string name in VoucherFields)
+        {
+            Rectangle before = source.Fields[name], after = compact.Fields[name];
+            Check(Near(after.Width, (int)Math.Round(before.Width * scale), 2) &&
+                Near(after.Height, (int)Math.Round(before.Height * scale), 2) &&
+                Near(after.Left - compact.Card.Left, (int)Math.Round((before.Left - source.Card.Left) * scale), 2) &&
+                Near(after.Top - compact.Card.Top, (int)Math.Round((before.Top - source.Card.Top) * scale), 2),
+                context + " receipt preserves scaled field geometry for " + name);
+        }
+        Check(Near(compact.Grid.Left, (int)Math.Round(source.Grid.Left * scale), 2) &&
+            Near(viewport.Width - compact.Grid.Right, (int)Math.Round((viewport.Width - source.Grid.Right) * scale), 2) &&
+            Near(viewport.Height - compact.Grid.Bottom, (int)Math.Round((viewport.Height - source.Grid.Bottom) * scale), 2) &&
+            compact.Grid.Top <= source.Grid.Top && compact.Grid.Height >= source.Grid.Height,
+            context + " receipt ledger fills all remaining width and height after zoom");
+        Check(grid.FontSize == gridFont && grid.RowHeight.Equals(rowHeight) && grid.ColumnHeaderHeight.Equals(headerHeight) &&
+            Math.Abs(grid.TransformToAncestor(root).TransformBounds(new Wpf.Rect(0, 0, 1, measuredRowHeight)).Height -
+                paintedRowHeight * scale) < 0.001,
+            context + " receipt grid text, rows and headers share the same outer zoom");
     }
 
     private static Control VoucherField(Form form, string name)
@@ -365,6 +409,7 @@ internal static partial class MenuLayoutRegression
         var viewport = (Panel)surface.GetType().GetField("viewport", flags).GetValue(surface);
         Control titleHost = Named(form, "recordTitle");
         var title = NativeBounds(form, titleHost);
+        if (context.StartsWith("frmSpending 1448x815/14",StringComparison.Ordinal)) Console.WriteLine("Diagnostic card=" + card + " title=" + title + " viewport=" + viewport.Bounds + " content=" + viewport.ClientSize);
         Wpf.FrameworkElement heading = WpfPart(titleHost, "Child");
         Wpf.FrameworkElement stripe = WpfPart(heading, "Stripe");
         heading.UpdateLayout();
@@ -453,6 +498,7 @@ internal static partial class MenuLayoutRegression
             Control field = VoucherField(form, pair.Value);
             Control editor = Named(form, pair.Value);
             Rectangle actual = NativeBounds(form, field), expected = receipt.Fields[pair.Key];
+            if (context.StartsWith("frmSpending 1448x815/14",StringComparison.Ordinal)) Console.WriteLine("Diagnostic field " + pair.Key + " " + actual + " expected=" + expected + " editor=" + editor.Bounds + " preferred=" + editor.PreferredSize.Height);
             if (pair.Key == "Amount" || pair.Key == "Currency")
             {
                 string label = pair.Key == "Amount" ? "label10" : "voucherCurrencyLabel";
@@ -484,23 +530,66 @@ internal static partial class MenuLayoutRegression
         return card;
     }
 
-    private static void VoucherLayouts(Assembly data, string output)
+    private static void CheckReceiptInitialScale(Type receiptType)
     {
+        object previous = TypeOf("PetroXDisplay").GetField("current", flags).GetValue(null);
+        try
+        {
+            foreach (int percentage in new[] { 80, 70, 100, 80 })
+            {
+                object preferences = Call("DisplayPreferences", "CreateDefaults");
+                preferences.GetType().GetProperty("ScreenDesignPercent").SetValue(preferences, percentage, null);
+                TypeOf("PetroXDisplay").GetField("current", flags).SetValue(null, preferences);
+                using (var receipt = (Form)Activator.CreateInstance(receiptType))
+                {
+                    Call("PetroXDisplay", "Apply", receipt);
+                    var view = WpfPart(Named(receipt, "receiptScreen"), "Child");
+                    var page = (dataAcess.Presentation.RecordPage)view.GetType().GetProperty("Page").GetValue(view, null);
+                    double expectedTransform = Convert.ToDouble(Call("PetroXDpi", "get_PointScale")) * percentage / 100d;
+                    Check(!receipt.IsHandleCreated && !receipt.Visible &&
+                        Math.Abs(page.LayoutTransform.Value.M11 - expectedTransform) < 0.000001 &&
+                        Math.Abs(page.LayoutTransform.Value.M22 - expectedTransform) < 0.000001,
+                        "Receipt design starts at saved " + percentage + "% before native handle creation, loading or first paint");
+                }
+                var ordinaryPage = new dataAcess.Presentation.RecordPage();
+                Call("RecordDisplay", "Apply", ordinaryPage, preferences);
+                Check(Math.Abs(ordinaryPage.LayoutTransform.Value.M11 - Convert.ToDouble(Call("PetroXDpi", "get_PointScale")) * percentage / 100d) < 0.001,
+                    "All record pages use saved " + percentage + "% before first paint");
+                using (var screen = new Form())
+                {
+                    Check(Math.Abs(Convert.ToDouble(Call("PetroXDisplay", "DesignPercentFactor", screen)) - percentage / 100d) < 0.001,
+                        "Ordinary screens receive saved " + percentage + "% design scaling");
+                }
+                var shell = (Form)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(TypeOf("PL.frm_container"));
+                Check(Math.Abs(Convert.ToDouble(Call("PetroXDisplay", "DesignPercentFactor", shell)) - 1d) < 0.001,
+                    "Main shell keeps its original design at saved " + percentage + "%");
+            }
+        }
+        finally { TypeOf("PetroXDisplay").GetField("current", flags).SetValue(null, previous); }
+    }
+
+    private static void VoucherLayouts(Assembly data, string output, bool receiptsOnly = false)
+    {
+        if (!receiptsOnly)
+        {
+            CustomerVoucherCases(data, output);
+            return;
+        }
         string prefix = "dataAcess.forms.";
         System.Threading.Thread.CurrentThread.CurrentCulture = CultureInfo.GetCultureInfo("ar-EG");
         float displayScale = (float)Call("PetroXDpi", "get_ScaleFactor");
         var logicalSizes = new[] { new Size(1280, 720), new Size(1040, 640), new Size(1536, 900), new Size(720, 640) };
         var viewports = logicalSizes.Select(size => new Size((int)Math.Round(size.Width * displayScale),
             (int)Math.Round(size.Height * displayScale))).ToArray();
+        if (receiptsOnly) viewports[0] = new Size(1908, 868);
         var store = TypeOf("GridLayoutStore").GetField("DirectoryPath", flags);
         string previousStore = (string)store.GetValue(null);
         string temporaryStore = Path.Combine(Path.GetTempPath(), "PetroX-VoucherLayout-" + Guid.NewGuid().ToString("N"));
         store.SetValue(null, temporaryStore);
         try
         {
-            // This reference constructor builds the WPF view only. The other two forms run
-            // data queries in their constructors, so use the existing designer-only fixture.
             var receiptType = data.GetType(prefix + "frmRecivingFound", true);
+            if (receiptsOnly) CheckReceiptInitialScale(receiptType);
             var initial = viewports[0];
             using (var receipt = (Form)Activator.CreateInstance(receiptType))
             using (var spending = Construct(prefix + "frmSpending"))
@@ -509,6 +598,21 @@ internal static partial class MenuLayoutRegression
                 spending.AccessibleName = "سند صرف عملاء";
                 journal.AccessibleName = "القيود البسيطة";
                 SetVoucherPreviewValues(data, receipt, spending, journal);
+                var receiptView = WpfPart(Named(receipt, "receiptScreen"), "Child");
+                if (receiptsOnly)
+                {
+                    var currency = (WpfControls.ComboBox)receiptView.FindName("Currency");
+                    currency.Items.Add("يمني");
+                    currency.SelectedIndex = 0;
+                    var branch = (WpfControls.ComboBox)receiptView.FindName("Branch");
+                    branch.Items.Add("<كافة الفروع>");
+                    branch.SelectedIndex = 0;
+                    ((dataAcess.Presentation.AccountEntry)receiptView.FindName("Fund")).Choose(
+                        new Station_System.PL.DailySalesPaymentAccount(1, "1", "الصندوق الرئيسي", ""));
+                    foreach (var date in new[] { receiptView.FindName("EntryDate"),
+                        WpfPart(receiptView.FindName("Filter"), "Date") })
+                        date.GetType().GetProperty("Value").SetValue(date, new DateTime(2026, 12, 4), null);
+                }
                 object[] originalReceipt = ReceiptControls(receipt);
                 Control[] originalSpending = All(spending).ToArray(), originalJournal = All(journal).ToArray();
                 using (var receiptHost = VoucherHost(receipt, initial))
@@ -526,8 +630,17 @@ internal static partial class MenuLayoutRegression
                         ArrangeVoucherFixture(journal, journalHost, viewport, font);
                         bool capture = viewport == initial && font == 9;
                         ReceiptGeometry reference = ReadReceipt(receipt, originalReceipt, viewport, displayScale, font == 9, context,
-                            capture ? Path.Combine(output, "frmRecivingFound.png") : null);
+                            capture ? Path.Combine(output, "frmRecivingFound-before.png") : null);
                         exercisedOverflow |= reference.HorizontalOverflow;
+                        if (receiptsOnly)
+                        {
+                            foreach (int percentage in new[] { 80, 70, 100 })
+                            {
+                                CheckReceiptZoom(receipt, receiptHost, originalReceipt, viewport, font, displayScale,
+                                    percentage, reference, context, capture ? Path.Combine(output, "frmRecivingFound-" + percentage + ".png") : null);
+                            }
+                            continue;
+                        }
                         Rectangle spendingCard = CheckNativeVoucher(spending, originalSpending, reference, displayScale,
                             font == 9, spending.Name + " " + context, true);
                         Rectangle journalCard = CheckNativeVoucher(journal, originalJournal, reference, displayScale,
@@ -549,8 +662,17 @@ internal static partial class MenuLayoutRegression
                             CaptureNativeVoucher(spending, output);
                             CaptureNativeVoucher(journal, output);
                         }
+                        CheckReceiptZoom(receipt, receiptHost, originalReceipt, viewport, font, displayScale,
+                            80, reference, context, capture ? Path.Combine(output, "frmRecivingFound.png") : null);
                     }
                     Check(exercisedOverflow, "voucher fixture exercised the narrow upper scrolling layout");
+                    if (!receiptsOnly)
+                    {
+                        ArrangeVoucherFixture(spending, spendingHost, initial, 9f, 80);
+                        ArrangeVoucherFixture(journal, journalHost, initial, 9f, 80);
+                        CaptureNativeVoucher(spending, output);
+                        CaptureNativeVoucher(journal, output);
+                    }
                 }
             }
         }

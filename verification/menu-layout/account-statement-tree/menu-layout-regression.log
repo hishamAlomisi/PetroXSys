@@ -1,0 +1,13 @@
+Run dataAcess.forms.frmAccountsReports {Width=1280, Height=720}
+Constructed dataAcess.forms.frmAccountsReports
+Removed lifecycle callbacks frmAccountsReports keys=7 handlers=0
+Shown dataAcess.forms.frmAccountsReports
+Run dataAcess.forms.frmAccountsReports {Width=900, Height=680}
+Constructed dataAcess.forms.frmAccountsReports
+Removed lifecycle callbacks frmAccountsReports keys=7 handlers=0
+Shown dataAcess.forms.frmAccountsReports
+Run dataAcess.forms.frmAccountsReports {Width=1600, Height=900}
+Constructed dataAcess.forms.frmAccountsReports
+Removed lifecycle callbacks frmAccountsReports keys=7 handlers=0
+Shown dataAcess.forms.frmAccountsReports
+Passed=1077 Failed=0

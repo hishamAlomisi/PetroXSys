@@ -16,6 +16,13 @@ namespace Station_System
         private Button accountSearch;
         private bool voucherStyle, receiptVoucherStyle;
 
+        internal void UseStandardAppearance()
+        {
+            voucherStyle = true;
+            receiptVoucherStyle = true;
+            LayoutField();
+        }
+
         private int VoucherCurrencyCaptionWidth => RecordFormLayout.VoucherPixels(RecordDisplay.CaptionWidth(PetroXDisplay.Current.Label,"العملة"));
 
         internal int ReceiptMoneyWidth(int amountCaptionWidth)
@@ -30,6 +37,13 @@ namespace Station_System
         {
             voucherStyle=true;
             receiptVoucherStyle=matchReceipt;
+            standardVoucherMetrics=matchReceipt;
+            if (matchReceipt)
+                foreach (Control input in inputs)
+                {
+                    input.MinimumSize = new Size(input.MinimumSize.Width,0);
+                    if (input is TextBoxBase text) text.AutoSize = false;
+                }
             if (this is PetroXPeriodField period)
             {
                 if (matchReceipt) period.UseReceiptAppearance();

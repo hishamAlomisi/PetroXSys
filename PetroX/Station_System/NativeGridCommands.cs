@@ -28,6 +28,11 @@ namespace Station_System
         private DataGridViewColumn target;
         private bool mouseMenu, queued;
         private Action resetStyle;
+        private readonly ToolStripMenuItem[] alignments = new ToolStripMenuItem[3];
+        private readonly ToolStripMenuItem wrapText = new ToolStripMenuItem("التفاف النص") { CheckOnClick = false };
+        private readonly ToolStripMenuItem autoSize = new ToolStripMenuItem("العرض التلقائي للعمود");
+        private readonly Dictionary<DataGridViewColumn,bool> automatic = new Dictionary<DataGridViewColumn,bool>();
+        private DataGridViewAutoSizeRowsMode originalRowSizing;
         internal Func<bool> Ready { get; set; }
 
         internal static NativeGridCommands Attach(DataGridView grid, Form form)
@@ -46,6 +51,7 @@ namespace Station_System
         private NativeGridCommands(DataGridView grid, Form owner) : base(owner.GetType().FullName + "/" + grid.Name)
         {
             this.grid = grid;
+            originalRowSizing = grid.AutoSizeRowsMode;
             menu.Name = "recordColumnMenu";
             for (int i=0;i<items.Length;i++)
             {
@@ -54,6 +60,19 @@ namespace Station_System
                 item.Click += (s,e) => Execute(command,target);
                 menu.Items.Add(items[i] = item);
             }
+            var alignmentMenu = new ToolStripMenuItem("محاذاة النص");
+            for (int i=0;i<alignments.Length;i++)
+            {
+                string alignment = GridTextPresentation.Alignments[i];
+                var item = alignments[i] = new ToolStripMenuItem(GridTextPresentation.Labels[i]);
+                item.Click += (s,e) => SetPresentation(target,alignment,null);
+                alignmentMenu.DropDownItems.Add(item);
+            }
+            wrapText.Click += (s,e) => { if (CanWrap(target)) SetPresentation(target,null,!IsWrapped(target)); };
+            menu.Items.Add(alignmentMenu);
+            menu.Items.Add(wrapText);
+            autoSize.Click += (s,e) => { if(target!=null)SetPresentation(target,null,null,!Automatic(target)); };
+            menu.Items.Add(autoSize);
             if (grid.ContextMenuStrip != null) UseLegacy(grid.ContextMenuStrip);
             grid.ContextMenuStrip = menu;
             menu.KeyDown += (s,e) => {
@@ -64,8 +83,14 @@ namespace Station_System
             menu.Opening += (s,e) => {
                 if (!mouseMenu) target = grid.CurrentCell?.OwningColumn;
                 mouseMenu = false;
+                autoSize.Enabled=target?.Visible==true && target.CellTemplate is DataGridViewTextBoxCell;
+                autoSize.Checked=target!=null && Automatic(target);
                 items[0].Enabled = target?.Visible == true;
                 items[4].Enabled = CanTotal(target);
+                alignmentMenu.Enabled = target?.Visible == true;
+                for (int i=0;i<alignments.Length;i++) alignments[i].Checked = target != null && Alignment(target) == GridTextPresentation.Alignments[i];
+                wrapText.Enabled = CanWrap(target);
+                wrapText.Checked = target != null && IsWrapped(target);
             };
             grid.MouseDown += MouseDown;
             grid.MouseUp += (s,e) => { EndResize(); };
@@ -76,6 +101,9 @@ namespace Station_System
             };
             grid.ColumnRemoved += (s,e) => Forget(e.Column);
             grid.DataBindingComplete += (s,e) => Queue();
+            grid.CellValueChanged += (s,e) => Queue();
+            grid.RowsAdded += (s,e) => Queue();
+            grid.RowsRemoved += (s,e) => Queue();
             grid.HandleCreated += (s,e) => Queue();
             grid.VisibleChanged += (s,e) => Queue();
             grid.Disposed += (s,e) => { if (more != null && legacy?.OwnerItem == more) more.DropDown = null; menu.Dispose(); };
@@ -118,6 +146,51 @@ namespace Station_System
             int px=Math.Max(2,Math.Min(65536,(int)Math.Round(dips*grid.DeviceDpi/96d)));
             if (col.MinimumWidth>px) col.MinimumWidth=px;
             if (col.Width!=px) col.Width=px;
+        }
+        private string Alignment(DataGridViewColumn column)
+        {
+            var alignment = column.InheritedStyle.Alignment;
+            if (alignment == DataGridViewContentAlignment.TopCenter || alignment == DataGridViewContentAlignment.MiddleCenter || alignment == DataGridViewContentAlignment.BottomCenter) return "Center";
+            if (alignment == DataGridViewContentAlignment.TopLeft || alignment == DataGridViewContentAlignment.MiddleLeft || alignment == DataGridViewContentAlignment.BottomLeft) return "Left";
+            return "Right";
+        }
+        private bool IsWrapped(DataGridViewColumn column) => column.InheritedStyle.WrapMode == DataGridViewTriState.True;
+        private bool DefaultAutomatic(DataGridViewColumn column) => column.CellTemplate is DataGridViewTextBoxCell && GridTextPresentation.Automatic(column.ValueType,column.DataPropertyName+" "+column.Name,column.HeaderText,grid.ReadOnly || column.ReadOnly);
+        private bool Automatic(DataGridViewColumn column) => automatic.TryGetValue(column,out bool value) ? value : DefaultAutomatic(column);
+        private bool CanWrap(DataGridViewColumn column) => column?.Visible == true && column.CellTemplate is DataGridViewTextBoxCell &&
+            GridTextPresentation.TextColumn(column.ValueType,Records().Select(row => row.Cells[column.Index].Value));
+        protected override void ReadPresentation(DataGridViewColumn column, GridColumnChoice choice)
+        { choice.Alignment = Alignment(column); choice.Wrap = IsWrapped(column); choice.AutoSize=Automatic(column); }
+        protected override void ApplyPresentation(DataGridViewColumn column, GridColumnChoice choice)
+        {
+            bool fit=choice.AutoSize ?? (choice.Wrap==true ? false : DefaultAutomatic(column));
+            automatic[column]=fit;
+            if (choice.Alignment == "Right") column.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+            else if (choice.Alignment == "Left") column.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
+            else if (choice.Alignment == "Center") column.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+            if (choice.Wrap.HasValue) column.DefaultCellStyle.WrapMode = choice.Wrap.Value && CanWrap(column) ? DataGridViewTriState.True : DataGridViewTriState.False;
+            if(fit)
+            {
+                column.DefaultCellStyle.WrapMode=DataGridViewTriState.False;
+                column.MinimumWidth=Math.Max(2,column.GetPreferredWidth(DataGridViewAutoSizeColumnMode.ColumnHeader,true));
+                column.AutoSizeMode=DataGridViewAutoSizeColumnMode.AllCells;
+                column.Resizable=DataGridViewTriState.False;
+            }
+            else
+            {
+                if(column.AutoSizeMode==DataGridViewAutoSizeColumnMode.AllCells)column.AutoSizeMode=DataGridViewAutoSizeColumnMode.None;
+                column.Resizable=DataGridViewTriState.True;
+            }
+            grid.AutoSizeRowsMode = Columns.Any(IsWrapped) ? DataGridViewAutoSizeRowsMode.DisplayedCellsExceptHeaders : originalRowSizing;
+            grid.InvalidateColumn(column.Index);
+        }
+        protected override Action CapturePresentationDefault(DataGridViewColumn column)
+        {
+            var alignment = column.DefaultCellStyle.Alignment;
+            var wrap = column.DefaultCellStyle.WrapMode;
+            return () => { column.DefaultCellStyle.Alignment = alignment; column.DefaultCellStyle.WrapMode = wrap;
+                automatic.Remove(column);ApplyPresentation(column,new GridColumnChoice {Alignment=Alignment(column),Wrap=wrap==DataGridViewTriState.True,AutoSize=DefaultAutomatic(column)});
+                grid.AutoSizeRowsMode = Columns.Any(IsWrapped) ? DataGridViewAutoSizeRowsMode.DisplayedCellsExceptHeaders : originalRowSizing; };
         }
         protected override Action CaptureDefault(DataGridViewColumn col)
         {

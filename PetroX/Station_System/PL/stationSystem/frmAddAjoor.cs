@@ -229,7 +229,7 @@ namespace Station_System.PL.stationSystem
 					ballon.SetBalloonCaption(currentCell, "ارقام فقط !!");
 					ballon.SetBalloonText(currentCell, "لايمكن اضافة حروف في هذا الحقل");
 					ballon.ShowBalloon(currentCell);
-					currentCell.Focus();
+					dataAcess.Presentation.NativeInputState.Focus(currentCell);
 				}
 			}
 			else

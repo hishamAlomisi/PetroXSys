@@ -1,9 +1,11 @@
 <UserControl x:Class="Station_System.PL.MaterialSalesTotals" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Width="214" FlowDirection="RightToLeft">
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Padding="1,0,2,0">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Width="410" FlowDirection="LeftToRight">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
         <ItemsControl x:Name="Materials" AutomationProperties.Name="إجماليات مواد الفاتورة">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate><DataTemplate>
-                <Border Margin="0,0,0,6" Padding="9,5,9,7" CornerRadius="6" BorderBrush="#ACC4DF" BorderThickness="1">
+                <Border Margin="0,0,8,4" Padding="9,5,9,7" FlowDirection="RightToLeft"
+                        CornerRadius="6" BorderBrush="#ACC4DF" BorderThickness="1">
                     <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                         <GradientStop Color="#FBFDFF" Offset="0"/><GradientStop Color="#E9F2FC" Offset="1"/>
                     </LinearGradientBrush></Border.Background>

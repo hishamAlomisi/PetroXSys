@@ -69,7 +69,6 @@ namespace dataAcess.forms
             ready=false;restoring=true;
             try
             {
-                PrepareDatabase();
                 canViewOtherUsers=initialClass.CanViewOtherUsers();view.UserOnly.IsChecked=!canViewOtherUsers;
                 view.Accounts=Accounts(dataClass.dtAllAccounts,initialClass.getGroupAccount("",false,false,true).Trim());
                 bool assigned=clsSettings.per_groupName!="" && clsSettings.per_groupName!="مدراء النظام";
@@ -81,10 +80,10 @@ namespace dataAcess.forms
                 view.Branch.SelectedIndex=view.Branch.Items.Count>0?0:-1;
                 view.Filter.Mode.DisplayMemberPath="theText";view.Filter.Mode.SelectedValuePath="thevalue";view.Filter.Mode.ItemsSource=dataClass.dtShowTypes.DefaultView;
                 view.Filter.Mode.SelectedIndex=0;view.Filter.Date.Value=DateTime.Today;ready=true;
+                filterDate=view.Filter.Date.Value;filterMode=view.Filter.Mode.SelectedIndex;filterUser=view.UserOnly.IsChecked==true;
             }
             catch(Exception exception){Error(exception);}
             finally {restoring=false;ApplyAvailability();}
-            if(ready)FilterChanged();
         }
         private void FilterChanged()
         {
@@ -156,7 +155,9 @@ namespace dataAcess.forms
                 restoring=true;
                 try {view.Filter.Mode.SelectedIndex=1;}
                 finally {restoring=false;}
-                ReloadHeaders(document.EntryId);OpenDocument(document.EntryId);return true;
+                DataTable matches=MultiReceiptStore.List(null,UserOnly,document.EntryId);
+                if(matches.Rows.Count==0)return false;
+                BindHeaders(matches,document.EntryId);OpenDocument(document.EntryId);return true;
             }
             catch(Exception exception){Error(exception);return false;}
         }

@@ -225,8 +225,8 @@ namespace Station_System.PL
 			cmb_agents.DataSource = dataTable2;
 			cmb_agents.DisplayMember = dataTable2.Columns[2].ToString();
 			cmb_agents.ValueMember = dataTable2.Columns[0].ToString();
-			dtFounds = Requests.getData("select * from tblaccounts where fathernumber=1211 and accountType<>'رئيسي'");
-			dtAccounts = Requests.getData("select * from tblaccounts where fathernumber<>1211 and accountType<>'رئيسي'");
+			dtFounds = ReferenceData.Accounts("fathernumber=1211 and accountType<>'رئيسي'");
+			dtAccounts = ReferenceData.Accounts("fathernumber<>1211 and accountType<>'رئيسي'");
 			cmb_agents.DataSource = dtAccounts;
 			cmb_agents.DisplayMember = dtAccounts.Columns[2].ToString();
 			cmb_agents.ValueMember = dtAccounts.Columns[0].ToString();
@@ -307,7 +307,7 @@ namespace Station_System.PL
 			txt_senderName.Text = "";
 			txt_sNumber.Text = "";
 			cmb_agents.Text = "";
-			cmb_agents.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(cmb_agents);
 			cmb_currency.Text = "";
 			cmb_incommingAccount.Text = "";
 			txt_date.Text = "";
@@ -437,7 +437,7 @@ namespace Station_System.PL
 				if (cmb_agents.SelectedIndex <= -1 || cmb_agents.Text.Equals(""))
 				{
 					MessageBox.Show(" لايمكن اضافة بدون تحديد حساب القبض ", "صرف حوالة واردة", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					cmb_agents.Focus();
+					dataAcess.Presentation.NativeInputState.Focus(cmb_agents);
 					return;
 				}
 				cmb_agents.Name = "cmb_to_account";
@@ -456,13 +456,13 @@ namespace Station_System.PL
 						return;
 					}
 					MessageBox.Show("يجب تحديد طريقة الصرف", "صرف حوالة واردة", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					cmb_DeliveringMethod.Focus();
+					dataAcess.Presentation.NativeInputState.Focus(cmb_DeliveringMethod);
 				}
 			}
 			else
 			{
 				MessageBox.Show("يجب تحديد عملة العمولة ", "صرف حوالة واردة", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				cmb_age_com_currency.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmb_age_com_currency);
 			}
 		}
 
@@ -471,7 +471,7 @@ namespace Station_System.PL
 			TextBox textBox = (TextBox)text;
 			try
 			{
-				if (textBox.Focused)
+				if (dataAcess.Presentation.NativeInputState.Focused(textBox))
 				{
 					if (textBox.Text != "")
 					{
@@ -682,7 +682,7 @@ namespace Station_System.PL
 			else
 			{
 				MessageBox.Show(" لايمكن اضافة بدون تحديد حساب القبض ", "صرف حوالة واردة", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				cmb_agents.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(cmb_agents);
 			}
 		}
 
@@ -744,7 +744,7 @@ namespace Station_System.PL
 				ballon.SetBalloonCaption(textBox, "ارقام فقط !!");
 				ballon.SetBalloonText(textBox, "لايمكن اضافة حروف في هذا الحقل");
 				ballon.ShowBalloon(textBox);
-				textBox.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(textBox);
 			}
 		}
 
@@ -789,7 +789,7 @@ namespace Station_System.PL
 							return;
 						}
 						MessageBox.Show("يجب تحديد عملة العمولة ", "تعديل حوالة واردة", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-						cmb_age_com_currency.Focus();
+						dataAcess.Presentation.NativeInputState.Focus(cmb_age_com_currency);
 					}
 				}
 				else if (!(txt_agent_comm.Text != "0") || !(txt_agent_comm.Text != ""))
@@ -803,7 +803,7 @@ namespace Station_System.PL
 				else
 				{
 					MessageBox.Show("يجب تحديد عملة العمولة ", "تعديل حوالة واردة", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					cmb_age_com_currency.Focus();
+					dataAcess.Presentation.NativeInputState.Focus(cmb_age_com_currency);
 				}
 			}
 			else

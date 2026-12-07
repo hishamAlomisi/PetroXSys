@@ -14,6 +14,7 @@
     <RootNamespace />
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="PresentationDefaults.xml" LogicalName="PetroX.PresentationDefaults.xml" />
     <None Remove="dataAcess.Reports.MixesTies.rdlc" />
     <None Remove="dataAcess.Reports.MultiReceipt.rdlc" />
     <EmbeddedResource Include="dataAcess.Reports.MultiReceipt.rdlc" LogicalName="dataAcess.Reports.MultiReceipt.rdlc" />

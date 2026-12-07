@@ -66,25 +66,25 @@ internal static partial class MenuLayoutRegression
             using (Form statement = Construct("dataAcess.forms.frmAccountsReports"))
             {
                 RemoveBusinessEvents(statement);
-                var tabs = Named(statement, "superTabControl1");
-                tabs.GetType().GetProperty("SelectedTabIndex").SetValue(tabs, 1, null);
-                var grid = (DataGridView)Named(statement, "dgv");
+                var page = ((dataAcess.Presentation.IRecordPageHost)statement).Page;
+                var tabs = (WpfControls.TabControl)page.Fields.FindName("superTabControl1");
+                tabs.SelectedIndex = 1;
+                var grid = page.Records;
                 var rows = new DataTable();
                 foreach (string column in new[] { "العملية", "رقمها", "التاريخ", "EntryID" }) rows.Columns.Add(column);
                 rows.Rows.Add("قبض عملاء", "19", "03/06/2026", "731");
                 rows.Rows.Add("", "", "", "0");
-                grid.BindingContext = new BindingContext();
-                grid.DataSource = rows;
-                grid.CurrentCell = grid.Rows[0].Cells[0];
+                statement.GetType().GetMethod("BindLedger", flags).Invoke(statement, new object[] { rows });
+                grid.CurrentCell = new WpfControls.DataGridCellInfo(rows.DefaultView[0], grid.Columns[0]);
                 statement.GetType().GetMethod("dgvSelection", flags).Invoke(statement, null);
-                var button = Named(statement, "btnEditDoc");
-                Check(button.Enabled, "statement button: real document enables edit command");
+                var button = (WpfControls.Button)page.Fields.FindName("btnEditDoc");
+                Check(button.IsEnabled, "statement button: real document enables edit command");
                 int before = documentOpenCount;
-                button.GetType().GetMethod("OnClick", flags).Invoke(button, new object[] { EventArgs.Empty });
+                button.RaiseEvent(new Wpf.RoutedEventArgs(WpfControls.Primitives.ButtonBase.ClickEvent));
                 Check(documentOpenCount == before + 1 && (long)DocumentProperty(requestedDocument, "EntryId") == 731L, "statement button: actual click handler dispatches the selected document");
-                grid.CurrentCell = grid.Rows[1].Cells[0];
+                grid.CurrentCell = new WpfControls.DataGridCellInfo(rows.DefaultView[1], grid.Columns[0]);
                 statement.GetType().GetMethod("dgvSelection", flags).Invoke(statement, null);
-                Check(!button.Enabled, "statement button: summary row disables edit command");
+                Check(!button.IsEnabled, "statement button: summary row disables edit command");
             }
 
             var special = Assembly.LoadFrom(Path.Combine(Path.GetDirectoryName(product.Location), "special layout.dll"));
@@ -225,7 +225,7 @@ internal static partial class MenuLayoutRegression
                     int changes = 0; date.ValueChanged += delegate { changes++; };
                     date.Format = DateTimePickerFormat.Custom;
                     date.CustomFormat = "yyyy/MM/dd";
-                    Call("RecordNativeStyle", "Apply", date, preferences, form, false);
+                    Call("RecordNativeStyle", "Apply", date, preferences, form, false, false);
                     Check(date.CustomFormat == "dd/MM/yyyy" && date.Format == DateTimePickerFormat.Custom, type.Name + "/" + date.Name + ": date-only format normalized");
                     Check(date.RightToLeft == RightToLeft.No && !date.RightToLeftLayout, type.Name + "/" + date.Name + ": date segments keep LTR order");
                     date.CustomFormat = "MM-yyyy";

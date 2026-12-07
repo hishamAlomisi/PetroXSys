@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -12,6 +13,36 @@ namespace Station_System
     {
         private static readonly DependencyProperty WeightProperty=DependencyProperty.RegisterAttached("Weight",typeof(double),typeof(RecordDisplay),new PropertyMetadata(1d));
         private static readonly DependencyProperty DesignMinimumProperty=DependencyProperty.RegisterAttached("DesignMinimum",typeof(double),typeof(RecordDisplay),new PropertyMetadata(0d));
+        private sealed class VoucherColumnStyle
+        {
+            internal DisplayStyle Header;
+        }
+        private static readonly ConditionalWeakTable<RecordPage,VoucherColumnStyle> voucherColumnStyles = new ConditionalWeakTable<RecordPage,VoucherColumnStyle>();
+
+        private static void ColumnMinimum(DataGridColumn column, DisplayStyle header)
+        {
+            if(column.ReadLocalValue(DesignMinimumProperty)==DependencyProperty.UnsetValue)
+                column.SetValue(DesignMinimumProperty,column.MinWidth);
+            column.MinWidth=Math.Max((double)column.GetValue(DesignMinimumProperty),
+                Math.Ceiling(Measure(Convert.ToString(column.Header),new FontFamily(header.FontFamily),Dips(header),true)
+                    +header.PaddingLeft+header.PaddingRight+8));
+        }
+
+        private static void WatchVoucherColumns(RecordPage page, DisplayStyle header)
+        {
+            if(page.VoucherMoneyRow==null) return;
+            var state=voucherColumnStyles.GetValue(page, owner =>
+            {
+                var style=new VoucherColumnStyle();
+                owner.Columns.CollectionChanged+=(sender,args)=>
+                {
+                    if(args.NewItems==null || style.Header==null) return;
+                    foreach(DataGridColumn column in args.NewItems) ColumnMinimum(column,style.Header);
+                };
+                return style;
+            });
+            state.Header=header;
+        }
         private static double Measure(string text,FontFamily face,double size,bool bold)
         {
             return new FormattedText(text,System.Globalization.CultureInfo.CurrentCulture,FlowDirection.RightToLeft,
@@ -19,13 +50,13 @@ namespace Station_System
                 size,Brushes.Black,1).WidthIncludingTrailingWhitespace;
         }
 
-        private static System.Collections.Generic.IEnumerable<T> Descendants<T>(DependencyObject root) where T:DependencyObject
+        private static System.Collections.Generic.IEnumerable<T> Descendants<T>(DependencyObject root, bool includeTabs = false) where T:DependencyObject
         {
             if(root==null) yield break;
             if(root is T item) yield return item;
-            if(root is Control && !(root is ContentControl)) yield break;
+            if(root is Control && !(root is ContentControl) && !(includeTabs && root is TabControl)) yield break;
             foreach(var child in LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>())
-                foreach(var match in Descendants<T>(child)) yield return match;
+                foreach(var match in Descendants<T>(child, includeTabs)) yield return match;
         }
 
         private static Thickness MarginOf(DisplayStyle s) => new Thickness(s.MarginLeft,s.MarginTop,s.MarginRight,s.MarginBottom);
@@ -66,7 +97,8 @@ namespace Station_System
 
         internal static void Apply(RecordPage page, DisplayPreferences p)
         {
-            float scale = PetroXDpi.PointScale;
+            using var timing = FormOpeningTiming.Measure("RecordDisplay.Apply");
+            float scale = PetroXDpi.PointScale * p.ScreenDesignPercent / 100f;
             if (Math.Abs(scale - 1f) < .001f) page.LayoutTransform = System.Windows.Media.Transform.Identity;
             else if (!(page.LayoutTransform is ScaleTransform previous) || Math.Abs(previous.ScaleX - scale) >= .001)
                 page.LayoutTransform = new ScaleTransform(scale, scale);
@@ -74,9 +106,10 @@ namespace Station_System
             page.TitleText.FontSize=Dips(p.Title);
             page.TitleStripe.Margin=MarginOf(p.Title);
             page.TitleText.Padding=PaddingOf(p.Title);
+            bool statement = page.Fields is dataAcess.forms.AccountStatementView;
             page.TitleStripe.MinHeight=TitleHeight(p.Title);
-            var fields=Descendants<InputField>(page.Fields).ToList();
-            var editorCurrency = fields.FirstOrDefault(field => field.Caption.Contains("عملة") && field.Content is ComboBox)?.Content as ComboBox;
+            var fields=Descendants<InputField>(page.Fields, statement).ToList();
+            var editorCurrency = fields.FirstOrDefault(field => field.Caption?.Contains("عملة") == true && field.Content is ComboBox)?.Content as ComboBox;
             foreach(var field in fields)
             {
                 var editor=(Control)field.Content;
@@ -88,10 +121,14 @@ namespace Station_System
                 field.CaptionMargin=MarginOf(p.Label);
                 field.EditorMargin=MarginOf(s);
                 field.MinHeight=FieldHeight(p.Label,s);
+                if (statement && editor is DateSelector && field.Parent is dataAcess.forms.StatementActionRow)
+                    field.MinWidth = Math.Ceiling(Measure("88/88/8888", editor.FontFamily, editor.FontSize, false) + 30);
                 if(!(editor is TextBox box && box.AcceptsReturn)) field.Height=field.MinHeight;
             }
             double inlineWidth=0;
-            foreach(var check in Descendants<CheckBox>(page.Fields)) FontFor(check,p.Label);
+            foreach(var check in Descendants<CheckBox>(page.Fields, statement)) FontFor(check,p.Label);
+            if (page.Fields is dataAcess.forms.AccountStatementView statementView)
+                FontFor(statementView.IncludeAccountTreeOption, p.Label);
             foreach(var filter in Descendants<RecordFilter>(page.Fields))
             {
                 var FilterMode=filter.Mode;
@@ -117,14 +154,17 @@ namespace Station_System
 
             double icon=Math.Round(19 * Dips(p.Button) / 13);
             page.Resources["ActionIconSize"]=icon;
-            foreach(var button in page.Buttons.Children.OfType<Button>().Concat(Descendants<Button>(page.Fields).Where(b=>b.Style!=null && b.Tag is Geometry)))
+            foreach(var button in page.Buttons.Children.OfType<Button>().Concat(Descendants<Button>(page.Fields, statement).Where(b=>b.Style!=null && b.Tag is Geometry)))
             {
                 FontFor(button,p.Button);
-                button.Margin=MarginOf(p.Button);
-                button.Padding=PaddingOf(p.Button);
-                button.Height=ActionHeight(p.Button);
+                bool compact = statement && button.Parent is dataAcess.forms.StatementActionRow row && row.CompactActions;
+                double buttonIcon = compact ? Math.Round(icon * .8) : icon;
+                if (compact) button.Resources["ActionIconSize"] = buttonIcon;
+                button.Margin=compact ? new Thickness(1,0,1,0) : MarginOf(p.Button);
+                button.Padding=compact ? new Thickness(2,0,2,0) : PaddingOf(p.Button);
+                button.Height=compact ? Math.Max(30, Math.Ceiling(Dips(p.Button) * 1.6 + 4)) : ActionHeight(p.Button);
                 button.MinWidth=button.Parent==page.Buttons && p.ButtonFillAvailableSpace ? 0 :
-                    Math.Ceiling(Measure(Convert.ToString(button.Content),button.FontFamily,button.FontSize,true)+icon+button.Padding.Left+button.Padding.Right+20);
+                    Math.Ceiling(Measure(Convert.ToString(button.Content),button.FontFamily,button.FontSize,true)+buttonIcon+button.Padding.Left+button.Padding.Right+(compact ? 10 : 20));
             }
             page.Buttons.HorizontalAlignment=p.ButtonFillAvailableSpace ? HorizontalAlignment.Stretch : HorizontalAlignment.Right;
             foreach(var col in page.Buttons.ColumnDefinitions) {
@@ -133,16 +173,9 @@ namespace Station_System
             }
             var Ledger=page.Records;
             Ledger.ColumnHeaderStyle=CellStyle(page,"LedgerHeader",typeof(DataGridColumnHeader),p.GridHeader);
-            Ledger.CellStyle=CellStyle(page,"LedgerCell",typeof(DataGridCell),p.GridCell);
-            foreach(var column in Ledger.Columns)
-            {
-                if(column.ReadLocalValue(DesignMinimumProperty)==DependencyProperty.UnsetValue)
-                    column.SetValue(DesignMinimumProperty,column.MinWidth);
-                column.MinWidth=Math.Max((double)column.GetValue(DesignMinimumProperty),
-                    Math.Ceiling(Measure(Convert.ToString(column.Header),new FontFamily(p.GridHeader.FontFamily),Dips(p.GridHeader),true)
-                        +p.GridHeader.PaddingLeft+p.GridHeader.PaddingRight+8));
-            }
-            Ledger.RowHeight=RowHeight(p.GridCell);
+            WpfGridCommands.ApplyDisplay(Ledger, CellStyle(page,"LedgerCell",typeof(DataGridCell),p.GridCell), RowHeight(p.GridCell));
+            WatchVoucherColumns(page,p.GridHeader);
+            foreach(var column in Ledger.Columns) ColumnMinimum(column,p.GridHeader);
             Ledger.ColumnHeaderHeight=ColumnHeaderHeight(p.GridHeader);
             if (page.VoucherMoneyRow != null)
             {
@@ -154,7 +187,8 @@ namespace Station_System
                     amountCaption + amount.EditorMargin.Left + amount.EditorMargin.Right + 2);
             }
             else
-                page.MinimumFieldsWidth=Math.Max(Math.Max(580,inlineWidth*2+32),fields.Select(f=>CaptionWidth(p.Label,f.Caption)).DefaultIfEmpty(0).Max()*2+Math.Max(320, Dips(p.ComboBox)*21));
+                page.MinimumFieldsWidth=Math.Max(Math.Max(580,inlineWidth*2+32),fields.Select(f=>CaptionWidth(p.Label,f.Caption ?? "")).DefaultIfEmpty(0).Max()*2+Math.Max(320, Dips(p.ComboBox)*21));
+            if (page.Parent is PL.QuickSalesView quickSales) quickSales.FitInvoiceDate(p, fields);
             foreach(var grid in Descendants<System.Windows.Forms.Integration.WindowsFormsHost>(page.Fields).Concat(Descendants<System.Windows.Forms.Integration.WindowsFormsHost>(page.CustomLedger)))
                 if(grid.Child is RecordLedger native) native.ApplyDisplay(p);
             page.FitCard();
@@ -166,6 +200,13 @@ namespace Station_System
             style.Setters.Add(new Setter(Control.FontSizeProperty,Dips(s)));
             style.Setters.Add(new Setter(Control.FontFamilyProperty,new FontFamily(s.FontFamily)));
             style.Setters.Add(new Setter(Control.PaddingProperty,PaddingOf(s)));
+            if (type == typeof(DataGridCell))
+            {
+                style.Setters.Add(new Setter(Control.FontWeightProperty,
+                    s.FontStyle.HasFlag(System.Drawing.FontStyle.Bold) ? FontWeights.Bold : FontWeights.Normal));
+                style.Setters.Add(new Setter(Control.FontStyleProperty,
+                    s.FontStyle.HasFlag(System.Drawing.FontStyle.Italic) ? FontStyles.Italic : FontStyles.Normal));
+            }
             return style;
         }
     }

@@ -31,12 +31,6 @@ namespace Station_System.PL
 
 		private DataTable dtCurrencies = new DataTable();
 
-		private bool dragging;
-
-		private int xOffset;
-
-		private int yOffset;
-
 		private string processID = "0";
 
 		private string EntryID = "0";
@@ -59,11 +53,7 @@ namespace Station_System.PL
 
 		private ImageList imageList1;
 
-		private TableLayoutPanel tableLayoutPanel1;
-
 		private DataGridViewX dgvPumps;
-
-		private PanelEx panelEx2;
 
 		private ButtonX btnPumpDelete;
 
@@ -110,8 +100,6 @@ namespace Station_System.PL
 		public frmFirstAmountMaterials()
 		{
 			InitializeComponent();
-			InitializeTankDistributionButton();
-			layoutSettings.checkTableLay(this);
 			events.addFocus(cmbMaterial);
 			events.addFocus(txtQuantity, autoComplate: false);
 			events.addFocus(cmbFirstAccountId);
@@ -124,7 +112,7 @@ namespace Station_System.PL
 
 		private void getMaterials()
 		{
-			dtMaterials = Requests.getData("select m.* from tblMaterials as m");
+			dtMaterials = ReferenceData.Read(ReferenceKind.Materials, "select * from tblMaterials");
 			cmbMaterial.DataSource = dtMaterials;
 			cmbMaterial.DisplayMember = "materialName";
 			cmbMaterial.ValueMember = "id";
@@ -139,34 +127,12 @@ namespace Station_System.PL
 				cmbFirstAccountId.Text = array.CopyToDataTable().Rows[0]["accountName"].ToString();
 			}
 			dataClass.ComboboxShowType(ref cmbShow, ref dtp_show);
-			getMaterials();
-			referesh();
+			pumpsClear();
 		}
 
 		private void buttonX4_Click(object sender, EventArgs e)
 		{
 			Close();
-		}
-
-		private void panelEx1_MouseDown(object sender, MouseEventArgs e)
-		{
-			dragging = true;
-			xOffset = Cursor.Position.X - base.Location.X;
-			yOffset = Cursor.Position.Y - base.Location.Y;
-		}
-
-		private void panelEx1_MouseMove(object sender, MouseEventArgs e)
-		{
-			if (dragging)
-			{
-				base.Location = new Point(Cursor.Position.X - xOffset, Cursor.Position.Y - yOffset);
-				Update();
-			}
-		}
-
-		private void panelEx1_MouseUp(object sender, MouseEventArgs e)
-		{
-			dragging = false;
 		}
 
 		private void frmFirstAmountMaterials_Load(object sender, EventArgs e)
@@ -193,7 +159,7 @@ namespace Station_System.PL
 			ButtonX buttonX = btnPumpDelete;
 			bool enabled = (btnPumpEdit.Enabled = false);
 			buttonX.Enabled = enabled;
-			cmbMaterial.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(cmbMaterial);
 		}
 
 		private void btnClose_Click(object sender, EventArgs e)
@@ -307,7 +273,7 @@ namespace Station_System.PL
 
 		private void cmbMaterial_SelectedValueChanged(object sender, EventArgs e)
 		{
-			txtQuantity.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(txtQuantity);
 		}
 
 		private string getDgvRowValue(DataGridViewCell row)
@@ -395,7 +361,7 @@ namespace Station_System.PL
 
 		private void txtSystemQuantity_TextChanged(object sender, EventArgs e)
 		{
-			if (txtQuantity.Focused || txtBuyPrice.Focused)
+			if (dataAcess.Presentation.NativeInputState.Focused(txtQuantity) || dataAcess.Presentation.NativeInputState.Focused(txtBuyPrice))
 			{
 				calcAmount();
 			}
@@ -430,7 +396,7 @@ namespace Station_System.PL
 
 		private void txtAmount_TextChanged(object sender, EventArgs e)
 		{
-			if (txtAmount.Focused)
+			if (dataAcess.Presentation.NativeInputState.Focused(txtAmount))
 			{
 				if (txtQuantity.Text.Trim() != "")
 				{
@@ -468,17 +434,15 @@ namespace Station_System.PL
 			txtAmount.Text = dataTypes.FormatNumber(amount);
 		}
 
-
         private void InitializeTankDistributionButton()
         {
             btnTankDistribution = new ButtonX
             {
                 Name = "btnTankDistribution", Text = "توزيع الخزانات",
-                Dock = DockStyle.Fill, Height = 32, MinimumSize = new Size(120, 30),
-                Enabled = false, Margin = new System.Windows.Forms.Padding(3, 2, 3, 2)
+                TabIndex = 11,
+                Enabled = false, Visible = false
             };
-            tableLayoutPanel1.Controls.Add(btnTankDistribution, 2, 6);
-            tableLayoutPanel1.SetColumnSpan(btnTankDistribution, 3);
+            Controls.Add(btnTankDistribution);
             btnTankDistribution.Click += delegate
             {
                 long entryId;
@@ -490,9 +454,8 @@ namespace Station_System.PL
         private void UpdateTankDistributionButton()
         {
             long entryId;
-            if (btnTankDistribution != null)
-                btnTankDistribution.Enabled = long.TryParse(EntryID, NumberStyles.Integer,
-                    CultureInfo.InvariantCulture, out entryId) && entryId > 0;
+            btnTankDistribution.Visible = btnTankDistribution.Enabled = long.TryParse(EntryID, NumberStyles.Integer,
+                CultureInfo.InvariantCulture, out entryId) && entryId > 0;
         }
         private bool SaveWithTankDistribution(bool isEdit)
         {
@@ -536,9 +499,7 @@ namespace Station_System.PL
 			System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle2 = new System.Windows.Forms.DataGridViewCellStyle();
 			this.imageList1 = new System.Windows.Forms.ImageList(this.components);
 			this.openFileDialog1 = new System.Windows.Forms.OpenFileDialog();
-			this.tableLayoutPanel1 = new System.Windows.Forms.TableLayoutPanel();
 			this.dgvPumps = new DevComponents.DotNetBar.Controls.DataGridViewX();
-			this.panelEx2 = new DevComponents.DotNetBar.PanelEx();
 			this.btnPumpDelete = new DevComponents.DotNetBar.ButtonX();
 			this.btnPumpEdit = new DevComponents.DotNetBar.ButtonX();
 			this.btnAddPump = new DevComponents.DotNetBar.ButtonX();
@@ -560,7 +521,6 @@ namespace Station_System.PL
 			this.txtAmount = new System.Windows.Forms.TextBox();
 			this.txtBuyPrice = new System.Windows.Forms.TextBox();
 			this.dtp = new System.Windows.Forms.DateTimePicker();
-			this.tableLayoutPanel1.SuspendLayout();
 			((System.ComponentModel.ISupportInitialize)this.dgvPumps).BeginInit();
 			base.SuspendLayout();
 			this.imageList1.ImageStream = (System.Windows.Forms.ImageListStreamer)resources.GetObject("imageList1.ImageStream");
@@ -568,54 +528,6 @@ namespace Station_System.PL
 			this.imageList1.Images.SetKeyName(0, "floder.png");
 			this.imageList1.Images.SetKeyName(1, "account.png");
 			this.openFileDialog1.FileName = "openFileDialog1";
-			this.tableLayoutPanel1.BackColor = System.Drawing.Color.Transparent;
-			this.tableLayoutPanel1.ColumnCount = 7;
-			this.tableLayoutPanel1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 50f));
-			this.tableLayoutPanel1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
-			this.tableLayoutPanel1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
-			this.tableLayoutPanel1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
-			this.tableLayoutPanel1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
-			this.tableLayoutPanel1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
-			this.tableLayoutPanel1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 50f));
-			this.tableLayoutPanel1.Controls.Add(this.dgvPumps, 0, 8);
-			this.tableLayoutPanel1.Controls.Add(this.panelEx2, 1, 0);
-			this.tableLayoutPanel1.Controls.Add(this.btnPumpDelete, 2, 7);
-			this.tableLayoutPanel1.Controls.Add(this.btnPumpEdit, 3, 7);
-			this.tableLayoutPanel1.Controls.Add(this.btnAddPump, 1, 7);
-			this.tableLayoutPanel1.Controls.Add(this.buttonX4, 5, 7);
-			this.tableLayoutPanel1.Controls.Add(this.label5, 4, 1);
-			this.tableLayoutPanel1.Controls.Add(this.label6, 1, 5);
-			this.tableLayoutPanel1.Controls.Add(this.txtQuantity, 5, 1);
-			this.tableLayoutPanel1.Controls.Add(this.txtNote, 2, 5);
-			this.tableLayoutPanel1.Controls.Add(this.btnPumpRef, 4, 7);
-			this.tableLayoutPanel1.Controls.Add(this.label7, 1, 1);
-			this.tableLayoutPanel1.Controls.Add(this.cmbMaterial, 2, 1);
-			this.tableLayoutPanel1.Controls.Add(this.label1, 4, 3);
-			this.tableLayoutPanel1.Controls.Add(this.label3, 1, 3);
-			this.tableLayoutPanel1.Controls.Add(this.label12, 1, 4);
-			this.tableLayoutPanel1.Controls.Add(this.lblAccount, 4, 4);
-			this.tableLayoutPanel1.Controls.Add(this.cmbShow, 5, 5);
-			this.tableLayoutPanel1.Controls.Add(this.dtp_show, 5, 6);
-			this.tableLayoutPanel1.Controls.Add(this.cmbFirstAccountId, 2, 4);
-			this.tableLayoutPanel1.Controls.Add(this.txtAmount, 5, 4);
-			this.tableLayoutPanel1.Controls.Add(this.txtBuyPrice, 5, 3);
-			this.tableLayoutPanel1.Controls.Add(this.dtp, 2, 3);
-			this.tableLayoutPanel1.Dock = System.Windows.Forms.DockStyle.Fill;
-			this.tableLayoutPanel1.Location = new System.Drawing.Point(0, 0);
-			this.tableLayoutPanel1.Name = "tableLayoutPanel1";
-			this.tableLayoutPanel1.RowCount = 9;
-			this.tableLayoutPanel1.RowStyles.Add(new System.Windows.Forms.RowStyle());
-			this.tableLayoutPanel1.RowStyles.Add(new System.Windows.Forms.RowStyle());
-			this.tableLayoutPanel1.RowStyles.Add(new System.Windows.Forms.RowStyle());
-			this.tableLayoutPanel1.RowStyles.Add(new System.Windows.Forms.RowStyle());
-			this.tableLayoutPanel1.RowStyles.Add(new System.Windows.Forms.RowStyle());
-			this.tableLayoutPanel1.RowStyles.Add(new System.Windows.Forms.RowStyle());
-			this.tableLayoutPanel1.RowStyles.Add(new System.Windows.Forms.RowStyle());
-			this.tableLayoutPanel1.RowStyles.Add(new System.Windows.Forms.RowStyle());
-			this.tableLayoutPanel1.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100f));
-			this.tableLayoutPanel1.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 20f));
-			this.tableLayoutPanel1.Size = new System.Drawing.Size(1174, 735);
-			this.tableLayoutPanel1.TabIndex = 1;
 			this.dgvPumps.AutoSizeRowsMode = System.Windows.Forms.DataGridViewAutoSizeRowsMode.DisplayedCells;
 			this.dgvPumps.BackgroundColor = System.Drawing.Color.White;
 			this.dgvPumps.CellBorderStyle = System.Windows.Forms.DataGridViewCellBorderStyle.Raised;
@@ -629,7 +541,6 @@ namespace Station_System.PL
 			dataGridViewCellStyle.WrapMode = System.Windows.Forms.DataGridViewTriState.True;
 			this.dgvPumps.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle;
 			this.dgvPumps.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-			this.tableLayoutPanel1.SetColumnSpan(this.dgvPumps, 7);
 			dataGridViewCellStyle2.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter;
 			dataGridViewCellStyle2.BackColor = System.Drawing.SystemColors.Window;
 			dataGridViewCellStyle2.Font = new System.Drawing.Font("Segoe UI", 9f, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);
@@ -649,28 +560,6 @@ namespace Station_System.PL
 			this.dgvPumps.TabIndex = 15;
 			this.dgvPumps.CellClick += new System.Windows.Forms.DataGridViewCellEventHandler(dgvPumps_CellClick);
 			this.dgvPumps.SelectionChanged += new System.EventHandler(dgvPumps_SelectionChanged);
-			this.panelEx2.CanvasColor = System.Drawing.SystemColors.Control;
-			this.panelEx2.ColorSchemeStyle = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
-			this.tableLayoutPanel1.SetColumnSpan(this.panelEx2, 5);
-			this.panelEx2.DisabledBackColor = System.Drawing.Color.Empty;
-			this.panelEx2.Dock = System.Windows.Forms.DockStyle.Fill;
-			this.panelEx2.Font = new System.Drawing.Font("Tahoma", 9f);
-			this.panelEx2.Location = new System.Drawing.Point(228, 0);
-			this.panelEx2.Margin = new System.Windows.Forms.Padding(0);
-			this.panelEx2.Name = "panelEx2";
-			this.panelEx2.Size = new System.Drawing.Size(718, 31);
-			this.panelEx2.Style.Alignment = System.Drawing.StringAlignment.Center;
-			this.panelEx2.Style.BackColor1.ColorSchemePart = DevComponents.DotNetBar.eColorSchemePart.PanelBackground;
-			this.panelEx2.Style.BackColor2.ColorSchemePart = DevComponents.DotNetBar.eColorSchemePart.PanelBackground2;
-			this.panelEx2.Style.Border = DevComponents.DotNetBar.eBorderType.SingleLine;
-			this.panelEx2.Style.BorderColor.ColorSchemePart = DevComponents.DotNetBar.eColorSchemePart.PanelBorder;
-			this.panelEx2.Style.ForeColor.ColorSchemePart = DevComponents.DotNetBar.eColorSchemePart.PanelText;
-			this.panelEx2.Style.GradientAngle = 90;
-			this.panelEx2.TabIndex = 1031;
-			this.panelEx2.Text = "شاشة رصيد افتتاحي مشتقات نفطية";
-			this.panelEx2.MouseDown += new System.Windows.Forms.MouseEventHandler(panelEx1_MouseDown);
-			this.panelEx2.MouseMove += new System.Windows.Forms.MouseEventHandler(panelEx1_MouseMove);
-			this.panelEx2.MouseUp += new System.Windows.Forms.MouseEventHandler(panelEx1_MouseUp);
 			this.btnPumpDelete.AccessibleRole = System.Windows.Forms.AccessibleRole.PushButton;
 			this.btnPumpDelete.ColorTable = DevComponents.DotNetBar.eButtonColor.OrangeWithBackground;
 			this.btnPumpDelete.Dock = System.Windows.Forms.DockStyle.Fill;
@@ -762,14 +651,12 @@ namespace Station_System.PL
 			this.txtQuantity.TextAlign = System.Windows.Forms.HorizontalAlignment.Center;
 			this.txtQuantity.TextChanged += new System.EventHandler(txtSystemQuantity_TextChanged);
 			this.txtQuantity.KeyPress += new System.Windows.Forms.KeyPressEventHandler(txtPrice_KeyPress);
-			this.tableLayoutPanel1.SetColumnSpan(this.txtNote, 2);
 			this.txtNote.Dock = System.Windows.Forms.DockStyle.Fill;
 			this.txtNote.Font = new System.Drawing.Font("Segoe UI", 9f, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);
 			this.txtNote.Location = new System.Drawing.Point(591, 109);
 			this.txtNote.Margin = new System.Windows.Forms.Padding(3, 0, 3, 1);
 			this.txtNote.Multiline = true;
 			this.txtNote.Name = "txtNote";
-			this.tableLayoutPanel1.SetRowSpan(this.txtNote, 2);
 			this.txtNote.Size = new System.Drawing.Size(225, 48);
 			this.txtNote.TabIndex = 5;
 			this.btnPumpRef.AccessibleRole = System.Windows.Forms.AccessibleRole.PushButton;
@@ -798,7 +685,6 @@ namespace Station_System.PL
 			this.label7.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
 			this.cmbMaterial.AutoCompleteMode = System.Windows.Forms.AutoCompleteMode.SuggestAppend;
 			this.cmbMaterial.AutoCompleteSource = System.Windows.Forms.AutoCompleteSource.ListItems;
-			this.tableLayoutPanel1.SetColumnSpan(this.cmbMaterial, 2);
 			this.cmbMaterial.DisplayMember = "Text";
 			this.cmbMaterial.Dock = System.Windows.Forms.DockStyle.Top;
 			this.cmbMaterial.DrawMode = System.Windows.Forms.DrawMode.OwnerDrawFixed;
@@ -877,7 +763,6 @@ namespace Station_System.PL
 			this.dtp_show.TabStop = false;
 			this.cmbFirstAccountId.AutoCompleteMode = System.Windows.Forms.AutoCompleteMode.SuggestAppend;
 			this.cmbFirstAccountId.AutoCompleteSource = System.Windows.Forms.AutoCompleteSource.ListItems;
-			this.tableLayoutPanel1.SetColumnSpan(this.cmbFirstAccountId, 2);
 			this.cmbFirstAccountId.DisplayMember = "Text";
 			this.cmbFirstAccountId.DrawMode = System.Windows.Forms.DrawMode.OwnerDrawFixed;
 			this.cmbFirstAccountId.FocusHighlightColor = System.Drawing.Color.LightSkyBlue;
@@ -911,7 +796,6 @@ namespace Station_System.PL
 			this.txtBuyPrice.TextAlign = System.Windows.Forms.HorizontalAlignment.Center;
 			this.txtBuyPrice.TextChanged += new System.EventHandler(txtSystemQuantity_TextChanged);
 			this.txtBuyPrice.KeyPress += new System.Windows.Forms.KeyPressEventHandler(txtPrice_KeyPress);
-			this.tableLayoutPanel1.SetColumnSpan(this.dtp, 2);
 			this.dtp.CustomFormat = "dd/MM/yyyy";
 			this.dtp.Dock = System.Windows.Forms.DockStyle.Top;
 			this.dtp.Font = new System.Drawing.Font("Segoe UI", 9f);
@@ -926,7 +810,6 @@ namespace Station_System.PL
 			base.AutoScaleDimensions = new System.Drawing.SizeF(96f, 96f);
 			base.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
 			base.ClientSize = new System.Drawing.Size(1174, 735);
-			base.Controls.Add(this.tableLayoutPanel1);
 			base.FormBorderStyle = System.Windows.Forms.FormBorderStyle.None;
 			base.MaximizeBox = false;
 			base.MinimizeBox = false;
@@ -935,11 +818,19 @@ namespace Station_System.PL
 			this.RightToLeftLayout = true;
 			base.SizeGripStyle = System.Windows.Forms.SizeGripStyle.Hide;
 			base.StartPosition = System.Windows.Forms.FormStartPosition.Manual;
-			this.Text = "شاشة رصيد افتتاحي مشتقات نفطية";
+			this.Text = "الأرصدة الافتتاحية للمواد";
 			base.Shown += new System.EventHandler(frmFirstAmountMaterials_Shown);
-			this.tableLayoutPanel1.ResumeLayout(false);
-			this.tableLayoutPanel1.PerformLayout();
 			((System.ComponentModel.ISupportInitialize)this.dgvPumps).EndInit();
+			RecordFormLayout.AddEntryField(this, cmbMaterial, label7);
+			RecordFormLayout.AddEntryField(this, txtQuantity, label5);
+			RecordFormLayout.AddEntryField(this, dtp, label3);
+			RecordFormLayout.AddEntryField(this, txtBuyPrice, label1);
+			RecordFormLayout.AddEntryField(this, cmbFirstAccountId, label12);
+			RecordFormLayout.AddEntryField(this, txtAmount, lblAccount);
+			RecordFormLayout.AddEntryField(this, txtNote, label6);
+			RecordFormLayout.AddEntryPeriod(this, cmbShow, dtp_show);
+			Controls.AddRange(new Control[] { btnAddPump, btnPumpDelete, btnPumpEdit, btnPumpRef, buttonX4, dgvPumps });
+			InitializeTankDistributionButton();
 			base.ResumeLayout(false);
 		}
 	}

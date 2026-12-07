@@ -96,7 +96,7 @@ namespace Station_System.PL
 			cmbUsers.DataSource = dt;
 			cmbUsers.DisplayMember = "username";
 			cmbUsers.ValueMember = "id";
-			dataTable = Requests.getData("select * from tblAccounts where accountnumber like '1211%' and accountnumber<>1211");
+			dataTable = ReferenceData.Accounts("accountnumber like '1211%' and accountnumber<>1211");
 			cmbFounds.DataSource = dataTable;
 			cmbFounds.DisplayMember = "accountname";
 			cmbFounds.ValueMember = "id";
@@ -411,7 +411,6 @@ namespace Station_System.PL
 			applayPermissions.getFormPermission(this);
 			get_currency_accounts();
 			get_accounts();
-			refresh();
 		}
 
 		private void txt_amount_KeyPress(object sender, KeyPressEventArgs e)
@@ -428,7 +427,7 @@ namespace Station_System.PL
 				ballon.SetBalloonCaption(textBox, "ارقام فقط !!");
 				ballon.SetBalloonText(textBox, "لايمكن اضافة حروف في هذا الحقل");
 				ballon.ShowBalloon(textBox);
-				textBox.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(textBox);
 			}
 		}
 

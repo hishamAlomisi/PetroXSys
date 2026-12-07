@@ -52,6 +52,8 @@ namespace dataAcess
 		protected override void OnLoad(EventArgs e)
 		{
 			BeforeDisplayLoad?.Invoke(this);
+			Presentation.InputFocus.Install();
+			Presentation.InputFocus.Attach(this);
 			ConfigureDatePickers(this);
 			Application.AddMessageFilter(this);
 			base.OnLoad(e);

@@ -108,7 +108,7 @@ namespace dataAcess.forms
 			if (!txtActiveKey.Text.Contains("$"))
 			{
 				msg.errorMsg("رمز التفعيل الذي ادخلته غير صحيح");
-				txtActiveKey.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(txtActiveKey);
 				return;
 			}
 			string decPWD = registeryClass.getDecPWD(txtActiveKey.Text.Substring(0, txtActiveKey.Text.IndexOf("$")));
@@ -116,7 +116,7 @@ namespace dataAcess.forms
 			if (!decPWD.Contains("#"))
 			{
 				msg.errorMsg("رمز التفعيل الذي ادخلته غير صحيح");
-				txtActiveKey.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(txtActiveKey);
 				return;
 			}
 			string text2 = decPWD;
@@ -125,13 +125,13 @@ namespace dataAcess.forms
 			if (registingValue != null && registingValue == registeryClass.getPWD(txtActiveKey.Text.Trim()))
 			{
 				msg.errorMsg("رمز التفعيل الذي ادخلته منتهي الصلاحية ولايمكنك استخدامه مرة اخرى");
-				txtActiveKey.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(txtActiveKey);
 				return;
 			}
 			if (text3 + "$" + text != pWD + "$" + Settings.Default.ourKey)
 			{
 				msg.errorMsg("رمز التفعيل الذي ادخلته غير صحيح");
-				txtActiveKey.Focus();
+				dataAcess.Presentation.NativeInputState.Focus(txtActiveKey);
 				return;
 			}
 			string value = decPWD.Substring(0, decPWD.IndexOf("#"));
@@ -151,7 +151,7 @@ namespace dataAcess.forms
 		private void frmActiveSys_Shown(object sender, EventArgs e)
 		{
 			btnActive.Enabled = false;
-			txtActiveKey.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(txtActiveKey);
 			lblContact.Text += Settings.Default.ourContact;
 		}
 

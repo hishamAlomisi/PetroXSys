@@ -17,12 +17,31 @@ namespace dataAcess.Presentation
         public static readonly DependencyProperty IsPinnedProperty = DependencyProperty.Register(nameof(IsPinned), typeof(bool), typeof(InputField),
             new PropertyMetadata(false, (d,e) => ((InputField)d).PinChanged()));
         public bool IsPinned { get => (bool)GetValue(IsPinnedProperty); set => SetValue(IsPinnedProperty,value); }
+        private bool allowPin = true;
+        private Func<Action> customPin;
+        public bool AllowPin
+        {
+            get => allowPin;
+            set { allowPin = value; UpdatePinAvailability(); }
+        }
+
+        internal void ConfigurePin(Func<Action> capture)
+        {
+            customPin = capture;
+            UpdatePinAvailability();
+        }
+
+        private void UpdatePinAvailability()
+        {
+            CanPin = AllowPin && (customPin != null || Content is AccountEntry || Content is DateSelector);
+            if (!CanPin) IsPinned = false;
+        }
 
         protected override void OnContentChanged(object oldContent, object newContent)
         {
             if (IsPinned) IsPinned = false;
             base.OnContentChanged(oldContent,newContent);
-            CanPin = newContent is AccountEntry || newContent is DateSelector;
+            UpdatePinAvailability();
         }
 
         private void PinChanged()
@@ -34,6 +53,7 @@ namespace dataAcess.Presentation
 
         private Action CapturePinnedValue()
         {
+            if (customPin != null) return customPin();
             if (Content is AccountEntry account) return account.CaptureSelection();
             var date = (DateSelector)Content;
             date.TryCommit();
@@ -57,12 +77,20 @@ namespace dataAcess.Presentation
         public string Caption { get => (string)GetValue(CaptionProperty); set => SetValue(CaptionProperty, value); }
     }
 
+    public enum DatePeriodFormat { Day, Month, Year }
+
     public sealed class DateSelector : Control
     {
         public static readonly DependencyProperty ValueProperty = DependencyProperty.Register(nameof(Value), typeof(DateTime), typeof(DateSelector),
             new FrameworkPropertyMetadata(DateTime.Today, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, (d,e) => ((DateSelector)d).OnValueChanged()));
         public DateTime Value { get => (DateTime)GetValue(ValueProperty); set => SetValue(ValueProperty,value.Date); }
         public bool DayFirst { get; set; } = true;
+        private DatePeriodFormat periodFormat;
+        public DatePeriodFormat PeriodFormat
+        {
+            get => periodFormat;
+            set { periodFormat = value; RenderDate(); }
+        }
         public event EventHandler ValueChanged;
         private TextBox editor;
         private bool dirty;
@@ -80,7 +108,8 @@ namespace dataAcess.Presentation
         {
             if(editor==null) return;
             rendering=true;
-            editor.Text=Value.ToString(DayFirst ? "dd/MM/yyyy" : "yyyy/MM/dd",Invariant);
+            editor.Text=Value.ToString(PeriodFormat == DatePeriodFormat.Year ? "yyyy" :
+                PeriodFormat == DatePeriodFormat.Month ? "MM-yyyy" : DayFirst ? "dd/MM/yyyy" : "yyyy/MM/dd",Invariant);
             rendering=false;
             dirty=false;
             editor.ClearValue(ToolTipProperty);
@@ -101,13 +130,17 @@ namespace dataAcess.Presentation
         {
             if(!dirty || editor==null) return true;
             string raw=NumberBox.Normalize(editor.Text.Trim()).Replace('-','/');
-            if(DateTime.TryParseExact(raw,new[]{"yyyy/M/d","d/M/yyyy"},Invariant,DateTimeStyles.None,out var date))
+            string[] formats = PeriodFormat == DatePeriodFormat.Year ? new[] { "yyyy" } :
+                PeriodFormat == DatePeriodFormat.Month ? new[] { "M/yyyy", "yyyy/M" } : new[] { "yyyy/M/d", "d/M/yyyy" };
+            if(DateTime.TryParseExact(raw,formats,Invariant,DateTimeStyles.None,out var date))
             {
                 SetCurrentValue(ValueProperty,date.Date);
                 RenderDate();
                 return true;
             }
-            editor.ToolTip=DayFirst ? "أدخل تاريخاً صحيحاً بصيغة يوم/شهر/سنة" : "أدخل تاريخاً صحيحاً بصيغة سنة/شهر/يوم";
+            editor.ToolTip=PeriodFormat == DatePeriodFormat.Year ? "أدخل سنة صحيحة" :
+                PeriodFormat == DatePeriodFormat.Month ? "أدخل شهراً وسنة صحيحين" :
+                DayFirst ? "أدخل تاريخاً صحيحاً بصيغة يوم/شهر/سنة" : "أدخل تاريخاً صحيحاً بصيغة سنة/شهر/يوم";
             editor.Foreground=Brushes.Maroon;
             return false;
         }
@@ -122,6 +155,19 @@ namespace dataAcess.Presentation
             if(e.Key==Key.Enter) { TryCommit(); e.Handled=true; return; }
             if((e.Key!=Key.Up && e.Key!=Key.Down && e.Key!=Key.Left && e.Key!=Key.Right) || Keyboard.Modifiers!=ModifierKeys.None) return;
             if((e.Key==Key.Left || e.Key==Key.Right) && dirty) return;
+            if (PeriodFormat != DatePeriodFormat.Day)
+            {
+                if (e.Key != Key.Up && e.Key != Key.Down) return;
+                if (TryCommit())
+                {
+                    int offset = e.Key == Key.Up ? 1 : -1;
+                    try { Value = PeriodFormat == DatePeriodFormat.Year ? Value.AddYears(offset) : Value.AddMonths(offset); }
+                    catch (ArgumentOutOfRangeException) { }
+                    editor.SelectAll();
+                }
+                e.Handled = true;
+                return;
+            }
             int caret=editor.SelectionStart;
             int middle=DayFirst ? 3 : 5;
             int last=DayFirst ? 6 : 8;
@@ -145,6 +191,7 @@ namespace dataAcess.Presentation
             {
                 calendar.RemoveHandler(Mouse.MouseUpEvent, new MouseButtonEventHandler(Pick));
                 calendar.PreviewKeyDown -= CalendarKey;
+                calendar.DisplayModeChanged -= CalendarPeriodChanged;
             }
             if (popup != null) popup.Opened -= OpenCalendar;
             if(editor!=null)
@@ -168,14 +215,25 @@ namespace dataAcess.Presentation
             popup.Opened += OpenCalendar;
             calendar.AddHandler(Mouse.MouseUpEvent, new MouseButtonEventHandler(Pick), true);
             calendar.PreviewKeyDown += CalendarKey;
+            calendar.DisplayModeChanged += CalendarPeriodChanged;
         }
         private void OpenCalendar(object sender, EventArgs e)
         {
             TryCommit();
-            calendar.DisplayMode = CalendarMode.Month;
             calendar.DisplayDate = Value;
             calendar.SelectedDate = Value;
+            calendar.DisplayMode = PeriodFormat == DatePeriodFormat.Year ? CalendarMode.Decade :
+                PeriodFormat == DatePeriodFormat.Month ? CalendarMode.Year : CalendarMode.Month;
             calendar.Focus();
+        }
+        private void CalendarPeriodChanged(object sender, CalendarModeChangedEventArgs e)
+        {
+            if (!popup.IsOpen ||
+                !(PeriodFormat == DatePeriodFormat.Year && e.OldMode == CalendarMode.Decade && e.NewMode == CalendarMode.Year ||
+                  PeriodFormat == DatePeriodFormat.Month && e.OldMode == CalendarMode.Year && e.NewMode == CalendarMode.Month)) return;
+            Value = calendar.DisplayDate;
+            RenderDate();
+            popup.SetCurrentValue(Popup.IsOpenProperty, false);
         }
         private void Pick(object sender, MouseButtonEventArgs e)
         {
@@ -266,6 +324,18 @@ namespace dataAcess.Presentation
                 return;
             }
             lastValid=Text;
+            if (!formatting && !IsKeyboardFocused)
+            {
+                string clean = dataAcess.DisplayNumbers.EditorText(Text, "amount");
+                if (clean != null && clean != Text)
+                {
+                    exact = null;
+                    formatting = true;
+                    try { SetCurrentValue(TextProperty, clean); }
+                    finally { formatting = false; }
+                    return;
+                }
+            }
             if (!formatting) exact = null;
             base.OnTextChanged(e);
         }

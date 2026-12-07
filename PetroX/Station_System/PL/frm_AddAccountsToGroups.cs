@@ -447,7 +447,7 @@ namespace Station_System.PL
 						accountsListValues = accountsListValues + "," + dgv_accounts.Rows[i].Cells[0].Value.ToString();
 					}
 				}
-				result = Program.dal.ExecuteCommandCustom("update tblAccountsGroups set accountslist='" + accountsListValues + "' where tblAccountsGroups.id=" + groupID);
+				result = Program.dal.ExecuteCommandCustom("update tblAccountsGroups set accountslist='" + accountsListValues + "' where tblAccountsGroups.id=" + groupID, dataAcess.ReferenceKind.Permissions);
 				if (result.Equals("1"))
 				{
 					reff();

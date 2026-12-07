@@ -1,0 +1,8 @@
+System.TypeLoadException: تعذر تحميل النوع 'Station_System.PL.tss' من التجميع 'PetroX, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null'.
+   عند System.Reflection.RuntimeAssembly.GetType(RuntimeAssembly assembly, String name, Boolean throwOnError, Boolean ignoreCase, ObjectHandleOnStack type)
+   عند System.Reflection.RuntimeAssembly.GetType(String name, Boolean throwOnError, Boolean ignoreCase)
+   عند System.Reflection.Assembly.GetType(String name, Boolean throwOnError)
+   عند MenuLayoutRegression.TypeOf(String name)
+   عند MenuLayoutRegression.Construct(String name)
+   عند MenuLayoutRegression.WpfMigrationCases(String output)
+   عند MenuLayoutRegression.Main(String[] args)

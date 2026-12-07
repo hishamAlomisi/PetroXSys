@@ -21,6 +21,42 @@ $window.Left=-9000
 $window.Width=950
 $window.Height=520
 try {
+    $numericRows=[Data.DataTable]::new()
+    $null=$numericRows.Columns.Add('price',[decimal])
+    $null=$numericRows.Rows.Add([decimal]653555)
+    $numericGrid=[Windows.Controls.DataGrid]::new()
+    $numericGrid.AutoGenerateColumns=$false
+    $priceColumn=[Windows.Controls.DataGridTextColumn]::new()
+    $priceColumn.Header='السعر'
+    $priceBinding=[Windows.Data.Binding]::new('price')
+    $priceBinding.Mode='TwoWay'
+    $priceBinding.UpdateSourceTrigger='LostFocus'
+    $priceBinding.ValidatesOnExceptions=$true
+    $priceColumn.Binding=$priceBinding
+    $numericGrid.Columns.Add($priceColumn)
+    $numericGrid.ItemsSource=$numericRows.DefaultView
+    [dataAcess.Presentation.RecordNumberPresentation]::Attach($numericGrid)
+    $window.Content=$numericGrid
+    $window.Show()
+    $window.UpdateLayout()
+    $null=$window.Dispatcher.Invoke([Action]{},[Windows.Threading.DispatcherPriority]::Background)
+    $numericItem=$numericRows.DefaultView[0]
+    Check ($priceColumn.GetCellContent($numericItem).Text -ceq '653555') 'Editable WPF price display contains a zero fraction'
+    $numericGrid.CurrentCell=[Windows.Controls.DataGridCellInfo]::new($numericItem,$priceColumn)
+    Check ($numericGrid.BeginEdit()) 'WPF price could not enter edit mode'
+    $window.UpdateLayout()
+    $numericEditor=$priceColumn.GetCellContent($numericItem)
+    Check ($numericEditor.Text -ceq '653555') 'WPF price editor contains a zero fraction'
+    $numericEditor.Text='653556.25'
+    $numericEditor.GetBindingExpression([Windows.Controls.TextBox]::TextProperty).UpdateSource()
+    $null=$numericGrid.CommitEdit([Windows.Controls.DataGridEditingUnit]::Cell,$true)
+    Check ($numericRows.Rows[0]['price'] -eq [decimal]653556.25) 'WPF numeric edit failed to preserve a nonzero fraction'
+    Check $priceColumn.Binding.ValidatesOnExceptions 'Numeric presentation lost the original validation settings'
+    $plainNumber=[dataAcess.Presentation.NumberBox]::new()
+    $plainNumber.Text='653555.000000000000000000'
+    Check ($plainNumber.Text -ceq '653555') 'WPF amount input contains a zero fraction'
+    $window.Content=$null
+    $numericRows.Dispose()
     foreach($view in @([dataAcess.forms.ReceiptView]::new(),[Station_System.PL.AmanatIncome.IncomeView]::new())){
         $window.Content=$view
         $window.Show()

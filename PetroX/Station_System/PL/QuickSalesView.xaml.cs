@@ -16,6 +16,7 @@ namespace Station_System.PL
     {
         internal RecordPage Page { get; }
         internal Button New, Save, Edit, Print, Cancel, Exit;
+        private bool dailySalesLayout;
         internal QuickSalesView(DataGridViewX history,DataGridViewX pumps)
         {
             InitializeComponent();
@@ -46,6 +47,30 @@ namespace Station_System.PL
                 History.Visibility=entering ? Visibility.Collapsed : Visibility.Visible;
                 Page.SetActionsVisible(entering);
             };
+        }
+
+        internal void ConfigureDailySalesLayout()
+        {
+            dailySalesLayout = true;
+            Page.PreferredCardWidth = 960;
+            SalesDetailsColumn.Width = InvoiceNumberColumn.Width = new GridLength(4, GridUnitType.Star);
+            InvoiceColumn.Width = InvoiceDateColumn.Width = new GridLength(5, GridUnitType.Star);
+            InvoiceHeader.ColumnDefinitions[1].Width = new GridLength(4);
+        }
+
+        internal void FitInvoiceDate(DisplayPreferences preferences, IEnumerable<InputField> fields)
+        {
+            if (!dailySalesLayout) return;
+            string captionGroup = ((InputField)InvoiceDate.Parent).CaptionGroup;
+            double captionWidth = fields.Where(field => field.CaptionGroup == captionGroup)
+                .Max(field => RecordDisplay.CaptionWidth(preferences.Label, field.Caption));
+            // The date editor needs room for its pin as well as the text and calendar arrow.
+            InvoiceDateColumn.MinWidth = captionWidth + RecordDisplay.FilterDateWidth(preferences.DateTime) + 24;
+            InvoiceNumberColumn.MinWidth = captionWidth + 76;
+            InvoiceColumn.MinWidth = InvoiceDateColumn.MinWidth + InvoiceNumberColumn.MinWidth + InvoiceHeader.ColumnDefinitions[1].Width.Value;
+            double insets = RecordPage.CardContentMargin.Left + RecordPage.CardContentMargin.Right + 2;
+            Page.MinimumFieldsWidth = Math.Max(Page.MinimumFieldsWidth,
+                InvoiceColumn.MinWidth + 190 + EntryFields.ColumnDefinitions[1].Width.Value + insets);
         }
 
         internal void ConfigureReturn()
@@ -87,7 +112,7 @@ namespace Station_System.PL
 		{
 			if(choice.SelectedIndex>=0) return true;
 			msg.errorMsg("يجب تحديد "+caption+" بشكل صحيح");
-			choice.Focus();
+			dataAcess.Presentation.NativeInputState.Focus(choice);
 			return false;
 		}
 
@@ -127,9 +152,9 @@ namespace Station_System.PL
 			Filter.DateFrame.IsEnabled=!restricted.Contains("dtp_show");
 			Filter.ModeFrame.IsEnabled=!restricted.Contains("cmbShow");
 			Refresh.IsEnabled=!restricted.Contains("btnRefresh");
-			var pumps = (WindowsFormsHost)Page.CustomLedger;
-			pumps.IsEnabled = pumps.Child.Enabled = !restricted.Contains("dgvPumps");
-			HistoryHost.IsEnabled = HistoryHost.Child.Enabled = !restricted.Contains("dataGridViewX1");
+            var pumps = (WindowsFormsHost)Page.CustomLedger;
+            pumps.IsEnabled = pumps.Child.Enabled = !restricted.Contains("dgvPumps");
+            HistoryHost.IsEnabled = HistoryHost.Child.Enabled = !restricted.Contains("dataGridViewX1");
 		}
     }
 }

@@ -1,0 +1,165 @@
+<UserControl x:Class="dataAcess.forms.AccountStatementView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="clr-namespace:dataAcess.Presentation"
+    xmlns:local="clr-namespace:dataAcess.forms"
+    FontFamily="Segoe UI" FontSize="13" Foreground="#0D386A"
+    UseLayoutRounding="True" SnapsToDevicePixels="True">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ui:RecordStyleResources/>
+                <ResourceDictionary Source="AccountStatementTree.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="StatementChoice" TargetType="ComboBox" BasedOn="{StaticResource Choice}">
+                <Setter Property="MinHeight" Value="22"/>
+            </Style>
+            <Style x:Key="AllAccountsChoice" TargetType="ComboBox" BasedOn="{StaticResource StatementChoice}">
+                <Setter Property="FlowDirection" Value="RightToLeft"/>
+            </Style>
+            <Style x:Key="StatementCheck" TargetType="CheckBox">
+                <Setter Property="VerticalAlignment" Value="Center"/>
+                <Setter Property="Margin" Value="2,1"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+            </Style>
+            <Style x:Key="StatementTab" TargetType="TabItem">
+                <Setter Property="Foreground" Value="#103766"/>
+                <Setter Property="FontSize" Value="14"/>
+                <Setter Property="Padding" Value="12,3"/>
+                <Setter Property="Template">
+                    <Setter.Value><ControlTemplate TargetType="TabItem">
+                        <Border x:Name="Surface" CornerRadius="6,6,0,0" Background="#E6EFFA"
+                                BorderBrush="#B6CEEB" BorderThickness="1,1,1,0" Margin="1,0">
+                            <ContentPresenter ContentSource="Header" Margin="{TemplateBinding Padding}" HorizontalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="#C9DFF7"/>
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="#5B98D4"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate></Setter.Value>
+                </Setter>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <Grid x:Name="FieldsLayout">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="FiltersColumn" Width="65*"/><ColumnDefinition x:Name="TreeGap" Width="5"/><ColumnDefinition x:Name="TreeColumn" Width="35*"/>
+        </Grid.ColumnDefinitions>
+        <TreeView x:Name="treeVew" Grid.Column="2" Style="{StaticResource StatementAccountTree}"
+                  Height="{Binding ActualHeight, ElementName=superTabControl1}" MinHeight="100" VerticalAlignment="Top"
+                  AutomationProperties.Name="شجرة الحسابات"/>
+        <TabControl x:Name="superTabControl1" FlowDirection="RightToLeft" Background="Transparent" BorderThickness="0"
+                    ItemContainerStyle="{StaticResource StatementTab}" Margin="9,0,0,0" Padding="1,3,0,0"
+                    SelectedIndex="0" VerticalAlignment="Top">
+            <TabControl.Template>
+                <ControlTemplate TargetType="TabControl">
+                    <Grid KeyboardNavigation.TabNavigation="Local">
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                        <DockPanel LastChildFill="True" Margin="0,0,0,3">
+                            <TabPanel x:Name="HeaderPanel" DockPanel.Dock="Left" IsItemsHost="True" KeyboardNavigation.TabIndex="1"/>
+                            <CheckBox x:Name="IncludeAccountTree" Content="تضمين شجرة الحسابات" IsChecked="True"
+                                      Style="{StaticResource StatementCheck}" FlowDirection="RightToLeft"
+                                      HorizontalAlignment="Left" VerticalAlignment="Center" Margin="8,1,6,1"
+                                      Checked="IncludeAccountTree_Changed" Unchecked="IncludeAccountTree_Changed"
+                                      AutomationProperties.Name="تضمين شجرة الحسابات"/>
+                        </DockPanel>
+                        <ContentPresenter x:Name="PART_SelectedContentHost" Grid.Row="1" ContentSource="SelectedContent"
+                                          Margin="{TemplateBinding Padding}" KeyboardNavigation.TabIndex="2"/>
+                    </Grid>
+                </ControlTemplate>
+            </TabControl.Template>
+            <TabItem Header="كافة الحسابات">
+                <Grid FlowDirection="LeftToRight" KeyboardNavigation.TabNavigation="Local">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="25*"/><ColumnDefinition Width="37*"/><ColumnDefinition Width="38*"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <ui:InputField Grid.Column="1" Grid.ColumnSpan="2" KeyboardNavigation.TabIndex="0">
+                        <ComboBox x:Name="cmbRptType1" Style="{StaticResource AllAccountsChoice}" AutomationProperties.Name="نوع التقرير"/>
+                    </ui:InputField>
+                    <ui:InputField KeyboardNavigation.TabIndex="1">
+                        <ComboBox x:Name="cmbCurrency1" Style="{StaticResource AllAccountsChoice}" AutomationProperties.Name="العملة"/>
+                    </ui:InputField>
+                    <ui:InputField Grid.Row="1" Grid.Column="2" KeyboardNavigation.TabIndex="2">
+                        <ComboBox x:Name="cmbAccountType" Style="{StaticResource AllAccountsChoice}" AutomationProperties.Name="نوع الحساب"/>
+                    </ui:InputField>
+                    <ui:InputField Grid.Row="1" Grid.Column="1" KeyboardNavigation.TabIndex="3">
+                        <ComboBox x:Name="cmbShowType1" Style="{StaticResource AllAccountsChoice}" AutomationProperties.Name="الفترة"/>
+                    </ui:InputField>
+                    <ui:InputField Grid.Row="1" KeyboardNavigation.TabIndex="4">
+                        <ui:DateSelector x:Name="dtp_1" AutomationProperties.Name="من تاريخ"/>
+                    </ui:InputField>
+                    <ContentControl x:Name="AllBranch" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2"
+                                    HorizontalContentAlignment="Stretch" KeyboardNavigation.TabIndex="5"/>
+                    <ui:InputField x:Name="AllEnd" Grid.Row="2" KeyboardNavigation.TabIndex="6" Visibility="Collapsed">
+                        <ui:DateSelector x:Name="dtpTo_1" IsEnabled="False" AutomationProperties.Name="إلى تاريخ"/>
+                    </ui:InputField>
+                    <WrapPanel Grid.Row="3" Grid.ColumnSpan="3" FlowDirection="RightToLeft" KeyboardNavigation.TabIndex="7">
+                        <CheckBox x:Name="chkShowEradatDetails" Style="{StaticResource StatementCheck}" IsChecked="True" Content="عرض تفاصيل المصروفات والايرادات والفوارق"/>
+                        <CheckBox x:Name="chkHideEradat" Style="{StaticResource StatementCheck}" Content="اخفاء المصروفات والايرادات"/>
+                        <CheckBox x:Name="chkHideZero" Style="{StaticResource StatementCheck}" IsChecked="True" Content="اخفاء القيم الحسابات الصفرية"/>
+                    </WrapPanel>
+                    <DockPanel Grid.Row="4" Grid.ColumnSpan="3" LastChildFill="True" Margin="0,2,0,0" KeyboardNavigation.TabIndex="8">
+                        <ui:RecordButton x:Name="btnClose" DockPanel.Dock="Left" VerticalAlignment="Top"
+                                         Style="{StaticResource ExitAction}" Content="خروج"/>
+                        <WrapPanel FlowDirection="RightToLeft" HorizontalAlignment="Right">
+                            <ui:RecordButton x:Name="btnRefersh" Style="{StaticResource RefreshAction}" Content="تحديث"/>
+                            <ui:RecordButton x:Name="btnPrintAll1" Style="{StaticResource PrintAction}" Content="طباعة الكل"/>
+                            <ui:RecordButton x:Name="btnPrintOne1" Style="{StaticResource PrintAction}" Content="طباعة المحدد"/>
+                        </WrapPanel>
+                    </DockPanel>
+                </Grid>
+            </TabItem>
+            <TabItem Header="حساب واحد">
+                <Grid FlowDirection="LeftToRight" KeyboardNavigation.TabNavigation="Local">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="46*"/><ColumnDefinition Width="54*"/></Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                    <ui:InputField Grid.Column="1" KeyboardNavigation.TabIndex="0">
+                        <ComboBox x:Name="cmbCurrency2" Style="{StaticResource StatementChoice}" AutomationProperties.Name="العملة"/>
+                    </ui:InputField>
+                    <ui:InputField KeyboardNavigation.TabIndex="1">
+                        <ComboBox x:Name="cmbDoc" Style="{StaticResource StatementChoice}" AutomationProperties.Name="نوع المستند"/>
+                    </ui:InputField>
+                    <ContentControl x:Name="SingleBranch" Grid.Column="1" Grid.Row="1" HorizontalContentAlignment="Stretch"
+                                    KeyboardNavigation.TabIndex="2"/>
+                    <ui:InputField x:Name="AccountSearchField" Grid.Row="1" KeyboardNavigation.TabIndex="3">
+                        <TextBox x:Name="txtAccountName" Style="{StaticResource TextEntry}" FlowDirection="RightToLeft"
+                                 AutomationProperties.Name="البحث عن حساب"/>
+                    </ui:InputField>
+                    <ListBox x:Name="lbxAccounts" Grid.Row="2" FlowDirection="RightToLeft" Margin="0,1,2,0" MinHeight="82"
+                             Height="{Binding ActualHeight, ElementName=SingleDetails}" VerticalAlignment="Top" KeyboardNavigation.TabIndex="4"
+                             VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                             ScrollViewer.CanContentScroll="True" AutomationProperties.Name="الحسابات المطابقة"/>
+                    <StackPanel x:Name="SingleDetails" Grid.Row="2" Grid.Column="1" VerticalAlignment="Top" KeyboardNavigation.TabIndex="5">
+                        <local:StatementActionRow FlowDirection="LeftToRight" KeepSingleRow="True">
+                            <ui:InputField x:Name="SingleEnd" MinWidth="94" AllowPin="False" Visibility="Collapsed"><ui:DateSelector x:Name="dtpTo_2" IsEnabled="False" AutomationProperties.Name="إلى تاريخ"/></ui:InputField>
+                            <ui:InputField MinWidth="94" AllowPin="False"><ui:DateSelector x:Name="dtp_2" AutomationProperties.Name="من تاريخ"/></ui:InputField>
+                            <ui:InputField MinWidth="84"><ComboBox x:Name="cmbShowType2" Style="{StaticResource StatementChoice}" AutomationProperties.Name="الفترة"/></ui:InputField>
+                        </local:StatementActionRow>
+                        <WrapPanel FlowDirection="RightToLeft">
+                            <CheckBox x:Name="chkWithDetials" Style="{StaticResource StatementCheck}" Content="مع رصيد تفصيلي"/>
+                            <CheckBox x:Name="chkWithoutBackAmount" Style="{StaticResource StatementCheck}" Content="بدون رصيد سابق"/>
+                            <CheckBox x:Name="chkInvoiceDetails" Style="{StaticResource StatementCheck}" Content="عرض تفاصيل الفواتير"/>
+                        </WrapPanel>
+                        <local:StatementActionRow FlowDirection="RightToLeft" CompactActions="True" Margin="0,2,0,2">
+                            <ui:RecordButton x:Name="btnRefresh2" Style="{StaticResource RefreshAction}" Content="تحديث"/>
+                            <ui:RecordButton x:Name="btnPrintAll2" Style="{StaticResource PrintAction}" Content="طباعة الكل"/>
+                            <ui:RecordButton x:Name="btnPrintOne2" Style="{StaticResource PrintAction}" Content="طباعة المحدد"/>
+                        </local:StatementActionRow>
+                        <local:StatementActionRow FlowDirection="RightToLeft" CompactActions="True">
+                            <ui:RecordButton x:Name="btnEditDoc" Style="{StaticResource EditAction}" Content="تعديل المستند"/>
+                            <ui:RecordButton x:Name="btnEditDoc2" Style="{StaticResource EditAction}" Content="مطابقة"/>
+                            <ui:RecordButton x:Name="buttonX6" Style="{StaticResource ExitAction}" Content="خروج"/>
+                        </local:StatementActionRow>
+                    </StackPanel>
+                </Grid>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</UserControl>

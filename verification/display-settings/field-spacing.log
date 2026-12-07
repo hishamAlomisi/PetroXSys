@@ -1,1 +1,4 @@
-Passed=42 Failed=0
+System.Exception: Label preserves configured internal padding
+   عند FieldSpacingRegression.Check(Boolean value, String message)
+   عند FieldSpacingRegression.Alignment(Boolean rtl)
+   عند FieldSpacingRegression.Main(String[] args)
