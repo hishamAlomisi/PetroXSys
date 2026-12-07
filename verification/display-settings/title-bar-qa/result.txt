@@ -1,1 +1,0 @@
-PASS: 3827 checks; databaseAccess=false; assembly=D:\TestApp\PetroXSys\artifacts\Release\PetroX.exe

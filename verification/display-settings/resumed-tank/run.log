@@ -1,5 +1,0 @@
-Constructing frm_TankQuantityReport
-Applying frm_TankQuantityReport {Width=1280, Height=640}/9
-System.InvalidOperationException: frm_TankQuantityReport {Width=1280, Height=640}/9: page fills tab
-   عند MenuPageLayoutRegression.Check(Boolean value, String name)
-   عند MenuPageLayoutRegression.Main(String[] args)

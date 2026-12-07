@@ -1,6 +1,0 @@
-System.InvalidOperationException: لا يحتوي التسلسل على عنصر متطابق
-   عند System.Linq.Enumerable.Single[TSource](IEnumerable`1 source, Func`2 predicate)
-   عند MenuLayoutRegression.Named(Control root, String name)
-   عند MenuLayoutRegression.Geometry(Form form, String context, Boolean naturalFields)
-   عند MenuLayoutRegression.Run(String name, Size viewport, Single[] points, String output, Boolean modern)
-   عند MenuLayoutRegression.Main(String[] args)

@@ -1,4 +1,0 @@
-System.NullReferenceException: لم يتم تعيين مرجع كائن لمثيل كائن.
-   عند LoginDesignRegression.Bounds(FrameworkElement element, FrameworkElement root)
-   عند LoginDesignRegression.Geometry(FrameworkElement view, String context)
-   عند LoginDesignRegression.Main(String[] args)

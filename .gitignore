@@ -1,9 +1,71 @@
+# Visual Studio / IDE user files
 .vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Build output
 **/bin/
 **/obj/
 artifacts/
-build-*.log
-*.user
-*.suo
+
+# Logs and debug symbols
+*.log
+*.pdb
+*.cache
+
+# NuGet packages
+packages/
+*.nupkg
+*.snupkg
+
+# Test and coverage output
+TestResults/
+coverage/
+*.trx
+*.coverage
+
+# Development-only verification artifacts
+# Screenshots, reference snapshots, test executables and run logs
+verification/
+
+# Standalone UI prototype, not part of PetroX.sln
+prototypes/
+
+# Archives and backup copies
 *.rar
-TankDailySales.connection
+*.zip
+*.7z
+*.tar
+*.gz
+*.bak
+*.tmp
+*.old
+*.orig
+*.rej
+
+# Local databases and saved connection files
+*.mdf
+*.ldf
+*.db
+*.sqlite
+*.sqlite3
+*.accdb
+*.connection
+
+# Secrets and certificates
+*.pfx
+*.snk
+*.key
+*.pem
+secrets.json
+.env
+.env.*
+
+# OS junk
+Thumbs.db
+Desktop.ini
+.DS_Store

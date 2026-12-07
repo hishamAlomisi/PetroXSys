@@ -1,4 +1,0 @@
-System.NullReferenceException: لم يتم تعيين مرجع كائن لمثيل كائن.
-   عند MenuLayoutRegression.VerifyWpfAdapterEvents(String output)
-   عند MenuLayoutRegression.WpfMigrationCases(String output)
-   عند MenuLayoutRegression.Main(String[] args)

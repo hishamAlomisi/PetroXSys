@@ -1,3 +1,0 @@
-Passed=36 Failed=0
-DatabaseAccess=false
-UserSettingsModified=false

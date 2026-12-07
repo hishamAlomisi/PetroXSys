@@ -1,5 +1,0 @@
-System.NullReferenceException: لم يتم تعيين مرجع كائن لمثيل كائن.
-   عند DisplayRegression.Read(Object obj, String name)
-   عند DisplayRegression.Named(Form form, String name)
-   عند DisplayRegression.DefaultChecks()
-   عند DisplayRegression.Main(String[] args)

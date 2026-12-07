@@ -1,4 +1,0 @@
-System.Exception: ltr-label-transparent-9-1-initial: native WM_PAINT has one caption, without ghost copies (119.192156862745/91.0666666666667)
-   عند CaptionPaintRegression.Check(Boolean result, String name)
-   عند CaptionPaintRegression.PaintCheck(Control field, Control label, Int32 alignment, String output, String prefix)
-   عند CaptionPaintRegression.Main(String[] args)

@@ -1,3 +1,0 @@
-System.InvalidOperationException: accounts 96/9: five input widths agree
-   عند FieldColumnRegression.Check(Boolean value, String message)
-   عند FieldColumnRegression.Main(String[] args)

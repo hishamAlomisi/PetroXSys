@@ -1,4 +1,0 @@
-System.Exception: Station_System.PL.frm_PersonalInfo: every previously associated caption is hosted by a reusable field
-   عند CompositeEventRegression.Check(Boolean value, String name)
-   عند CompositeEventRegression.Registry(String selectedName)
-   عند CompositeEventRegression.Main(String[] args)

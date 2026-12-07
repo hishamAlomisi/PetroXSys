@@ -1,4 +1,0 @@
-System.InvalidOperationException: users 96/9: note spans the two original bands without enlarging ordinary fields; notes={X=0,Y=0,Width=282,Height=56}, branch={X=0,Y=17,Width=282,Height=21}, status={X=0,Y=0,Width=568,Height=21}
-   عند NaturalFieldHeightRegression.Check(Boolean value, String message)
-   عند NaturalFieldHeightRegression.UsersChecks(Form form, Int32 dpi, Single points)
-   عند NaturalFieldHeightRegression.Main(String[] args)
