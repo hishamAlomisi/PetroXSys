@@ -45,15 +45,7 @@ namespace Station_System.PL
 
 		private string where;
 
-		private string accID;
-
-		private DataTable dtFonds = new DataTable();
-
-		private DataTable dtBrokens = new DataTable();
-
 		private cls_login bl1 = new cls_login();
-
-		private string accounts;
 
 		private string colName;
 
@@ -73,11 +65,7 @@ namespace Station_System.PL
 
 		private Cls_Permissions per = new Cls_Permissions();
 
-		private int test;
-
 		public string ids_select = "0";
-
-		private string users;
 
 		private int click = 1;
 
@@ -464,7 +452,7 @@ namespace Station_System.PL
 				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
 				return;
 			}
-			string searsh = "SELECT     dbo.tblReceiving.entryid  AS الرقم, dbo.tblReceiving.ThePay AS الدفع,round( dbo.tblReceiving.PayAmount,3)  AS [مبلغ الدفع],                        dbo.tblCurrencies.CurrencyName AS [عملة الدفع], Round(dbo.tblReceiving.AccountAmount,3) AS [مبلغ الحساب], tblCurrencies_1.CurrencyName AS [عملة الحساب],                        dbo.tblAccounts.AccountName AS [اسم الحساب],  convert(varchar,convert(datetime,dbo.tblReceiving.TheDate),103)  AS التاريخ, dbo.tblReceiving.Notes AS ملاحظات,                        dbo.tblReceiving.Monawalat AS مناولة, tblAccounts_1.AccountName AS الصندوق, dbo.tblReceiving.ChequeNumber AS [رقم الشيك],                        dbo.tblReceiving.ChequeDate AS [تاريخ الشيك], dbo.tblReceiving.ChequeBank AS [اسم البنك], dbo.tblUsers.UserName AS المستخدم,                        dbo.tblReceiving.Prints AS الطبعات, dbo.tblReceiving.EnterTime AS [وقت الإدخال] FROM         dbo.tblReceiving INNER JOIN                       dbo.tblCurrencies ON dbo.tblReceiving.PayCurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblCurrencies tblCurrencies_1 ON dbo.tblReceiving.AccountCurrencyID = tblCurrencies_1.ID INNER JOIN                       dbo.tblAccounts ON dbo.tblReceiving.ToAccountID = dbo.tblAccounts.ID INNER JOIN                       dbo.tblAccounts tblAccounts_1 ON dbo.tblReceiving.FromAccountID = tblAccounts_1.ID INNER JOIN                       dbo.tblUsers ON dbo.tblReceiving.UserID = dbo.tblUsers.ID  where tblReceiving.id<>0 " + users + " order by tblReceiving.id";
+			string searsh = "SELECT     dbo.tblReceiving.entryid  AS الرقم, dbo.tblReceiving.ThePay AS الدفع,round( dbo.tblReceiving.PayAmount,3)  AS [مبلغ الدفع],                        dbo.tblCurrencies.CurrencyName AS [عملة الدفع], Round(dbo.tblReceiving.AccountAmount,3) AS [مبلغ الحساب], tblCurrencies_1.CurrencyName AS [عملة الحساب],                        dbo.tblAccounts.AccountName AS [اسم الحساب],  convert(varchar,convert(datetime,dbo.tblReceiving.TheDate),103)  AS التاريخ, dbo.tblReceiving.Notes AS ملاحظات,                        dbo.tblReceiving.Monawalat AS مناولة, tblAccounts_1.AccountName AS الصندوق, dbo.tblReceiving.ChequeNumber AS [رقم الشيك],                        dbo.tblReceiving.ChequeDate AS [تاريخ الشيك], dbo.tblReceiving.ChequeBank AS [اسم البنك], dbo.tblUsers.UserName AS المستخدم,                        dbo.tblReceiving.Prints AS الطبعات, dbo.tblReceiving.EnterTime AS [وقت الإدخال] FROM         dbo.tblReceiving INNER JOIN                       dbo.tblCurrencies ON dbo.tblReceiving.PayCurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblCurrencies tblCurrencies_1 ON dbo.tblReceiving.AccountCurrencyID = tblCurrencies_1.ID INNER JOIN                       dbo.tblAccounts ON dbo.tblReceiving.ToAccountID = dbo.tblAccounts.ID INNER JOIN                       dbo.tblAccounts tblAccounts_1 ON dbo.tblReceiving.FromAccountID = tblAccounts_1.ID INNER JOIN                       dbo.tblUsers ON dbo.tblReceiving.UserID = dbo.tblUsers.ID  where tblReceiving.id<>0 " + AccountVisibility.And("tblReceiving.FromAccountID") + AccountVisibility.And("tblReceiving.ToAccountID") + " order by tblReceiving.id";
 			new frm_Searsh(dgv_currency, searsh, Text).ShowDialog();
 		}
 
@@ -565,25 +553,8 @@ namespace Station_System.PL
 			}
 		}
 
-		private void cmb_branch_SelectedIndexChanged(object sender, EventArgs e)
-		{
-			getUsers();
-			if (cmb_branch.SelectedIndex >= 0)
-			{
-				get_SelectBranch_accounts();
-			}
-		}
-
 		private void cmb_currency_SelectedIndexChanged(object sender, EventArgs e)
 		{
-		}
-
-		private void cmb_currency_SelectedValueChanged(object sender, EventArgs e)
-		{
-			if (cmb_currency.SelectedIndex >= 0 && test > 0)
-			{
-				getBrocks();
-			}
 		}
 
 		private void cmb_from_account_MouseDoubleClick(object sender, MouseEventArgs e)
@@ -640,7 +611,7 @@ namespace Station_System.PL
 						txt_number.Text = "";
 						txt_amount.Text = "";
 						cmb_currency.SelectedIndex = -1;
-						cmb_from_account.Text = clsSettings.FoundName;
+						dataClass.SelectDefaultFund(cmb_from_account);
 						cmb_to_account.SelectedIndex = -1;
 					}
 				}
@@ -755,24 +726,9 @@ namespace Station_System.PL
 			dtp_date.CustomFormat = "dd/MM/yyyy";
 			dtp2.Format = DateTimePickerFormat.Custom;
 			dtp2.CustomFormat = "dd/MM/yyyy";
-			test = 0;
 			get_currency_accounts();
 			get_accounts();
 			s = "not";
-			if (!clsSettings.userGroupName.Contains("مدراء النظام"))
-			{
-				cmb_branch.Text = clsSettings.userGroupName;
-				cmb_branch.Enabled = false;
-			}
-			else
-			{
-				cmb_branch.Enabled = true;
-			}
-			getUsers();
-			if (cmb_branch.SelectedIndex >= 0)
-			{
-				get_SelectBranch_accounts();
-			}
 			refresh();
 			clrar();
 		}
@@ -796,18 +752,15 @@ namespace Station_System.PL
 		public void get_accounts()
 		{
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
-			dtBrokens.Clear();
-			dtFonds = new DataTable();
-			dtBrokens = bl.getBranch_Accounts("and accountnumber like '" + Station_System.Properties.Settings.Default.brockID + "%' and accountnumber<>'" + Station_System.Properties.Settings.Default.brockID + "' ");
 			ComboBox comboBox = new ComboBox();
-			cls_gets.getFounds(comboBox, Program.groupUser_id.ToString());
-			dtFonds = (DataTable)comboBox.DataSource;
+			cls_gets.getFounds(comboBox, AccountVisibility.Debit);
+			var dtFonds = (DataTable)comboBox.DataSource;
 			cmb_from_account.DataSource = dtFonds;
 			cmb_from_account.DisplayMember = dtFonds.Columns[2].ToString();
 			cmb_from_account.ValueMember = dtFonds.Columns[0].ToString();
-			cmb_from_account.Text = clsSettings.FoundName;
+			dataClass.SelectDefaultFund(cmb_from_account);
 			dtToAccounts = new DataTable();
-			dtToAccounts = bl.getBranch_Accounts("");
+			dtToAccounts = bl.GetLeafAccounts("", AccountVisibility.Credit);
 			cmb_to_account.DataSource = dtToAccounts;
 			cmb_to_account.DisplayMember = dtToAccounts.Columns[2].ToString();
 			cmb_to_account.ValueMember = dtToAccounts.Columns[0].ToString();
@@ -835,73 +788,6 @@ namespace Station_System.PL
 			cmb_show.DataSource = dataTable;
 			cmb_show.DisplayMember = "sho_diplay";
 			cmb_show.ValueMember = "sho_type";
-			bl1.getBranches(cmb_branch);
-			test++;
-		}
-
-		public void get_SelectBranch_accounts()
-		{
-			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
-			try
-			{
-				accID = "";
-				accID = Station_System.Properties.Settings.Default.brockID;
-				new DataTable();
-				dtToAccounts = new DataTable();
-				cmb_to_account.DataSource = null;
-				cmb_from_account.DataSource = null;
-				dtFonds = new DataTable();
-				dtBrokens.Clear();
-				if (cmb_branch.SelectedIndex != 0)
-				{
-					string lst = bl1.get_accountsList(cmb_branch.SelectedValue.ToString());
-					ComboBox comboBox = new ComboBox();
-					cls_gets.getFounds(comboBox, cmb_branch.SelectedValue.ToString());
-					dtFonds = (DataTable)comboBox.DataSource;
-					dtToAccounts = Requests.getData("select * from tblAccounts where accountType<>'رئيسي' " + accounts);
-					dtBrokens = bl.getselect_Accounts("and accountnumber like '" + accID + "%' and accountnumber<>'" + accID + "'", lst);
-				}
-				else
-				{
-					string lst2 = "";
-					ComboBox comboBox2 = new ComboBox();
-					cls_gets.getFounds(comboBox2, "1");
-					dtFonds = (DataTable)comboBox2.DataSource;
-					dtToAccounts = bl.getselect_Accounts("", lst2);
-					dtBrokens = bl.getselect_Accounts("and accountnumber like '" + accID + "%' and accountnumber<>'" + accID + "'", lst2);
-				}
-				cmb_to_account.DataSource = dtToAccounts;
-				cmb_to_account.DisplayMember = dtToAccounts.Columns[2].ToString();
-				cmb_to_account.ValueMember = dtToAccounts.Columns[0].ToString();
-				if (cmb_currency.SelectedIndex >= 0 && test > 0)
-				{
-					getBrocks();
-				}
-				cmb_from_account.DataSource = dtFonds;
-				cmb_from_account.DisplayMember = dtFonds.Columns[2].ToString();
-				cmb_from_account.ValueMember = dtFonds.Columns[0].ToString();
-				cmb_from_account.Text = clsSettings.FoundName;
-			}
-			catch (Exception ex)
-			{
-				MessageBox.Show(ex.Message);
-			}
-		}
-
-		private void getBrocks()
-		{
-			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
-			accID = "";
-			if (Convert.ToInt32(cmb_currency.SelectedValue.ToString()) > 4)
-			{
-				cmb_from_account.DataSource = dtBrokens;
-			}
-			else
-			{
-				cmb_from_account.DataSource = dtFonds;
-			}
-			cmb_from_account.DisplayMember = "accountName";
-			cmb_from_account.ValueMember = "id";
 		}
 
 		public void getColumnsName()
@@ -969,35 +855,7 @@ namespace Station_System.PL
 			return dtsd;
 		}
 
-		private void getUsers()
-		{
-			accounts = "";
-			users = "";
-			if (cmb_branch.SelectedIndex < 0)
-			{
-				users = "775288883";
-			}
-			else if (cmb_branch.Enabled)
-			{
-				if (cmb_branch.SelectedIndex != 0)
-				{
-					users = bl1.getsList_OFAcc(cmb_branch.SelectedValue.ToString());
-				}
-				else
-				{
-					users = "";
-				}
-			}
-			else if (cmb_branch.SelectedIndex > 0)
-			{
-				users = bl1.getsList_OFAcc(Program.groupUser_id.ToString());
-			}
-			if (users != "" && users != string.Empty)
-			{
-				accounts = " and id in(" + users + ") ";
-				users = " and (tblReceiving.ToAccountID in(" + users + ") or tblReceiving.FromAccountID in(" + users + "))";
-			}
-		}
+
 
 		private void groupBox2_Enter(object sender, EventArgs e)
 		{
@@ -1046,7 +904,7 @@ namespace Station_System.PL
 			try
 			{
 				showType();
-				where = usersType + dateType + users;
+				where = usersType + dateType + AccountVisibility.And("tblReceiving.FromAccountID") + AccountVisibility.And("tblReceiving.ToAccountID");
 				string query = "SELECT     dbo.tblReceiving.entryid  AS الرقم, dbo.tblReceiving.ThePay AS الدفع,round( dbo.tblReceiving.PayAmount,3)  AS [مبلغ الدفع],                        dbo.tblCurrencies.CurrencyName AS [عملة الدفع], Round(dbo.tblReceiving.AccountAmount,3) AS [مبلغ الحساب], tblCurrencies_1.CurrencyName AS [عملة الحساب],                        dbo.tblAccounts.AccountName AS [اسم الحساب],  convert(varchar,convert(datetime,dbo.tblReceiving.TheDate),103)  AS التاريخ, dbo.tblReceiving.Notes AS ملاحظات,                        dbo.tblReceiving.Monawalat AS مناولة, tblAccounts_1.AccountName AS الصندوق, dbo.tblReceiving.ChequeNumber AS [رقم الشيك],                        dbo.tblReceiving.ChequeDate AS [تاريخ الشيك], dbo.tblReceiving.ChequeBank AS [اسم البنك], dbo.tblUsers.UserName AS المستخدم,                        dbo.tblReceiving.Prints AS الطبعات, dbo.tblReceiving.EnterTime AS [وقت الإدخال] FROM         dbo.tblReceiving INNER JOIN                       dbo.tblCurrencies ON dbo.tblReceiving.PayCurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblCurrencies tblCurrencies_1 ON dbo.tblReceiving.AccountCurrencyID = tblCurrencies_1.ID INNER JOIN                       dbo.tblAccounts ON dbo.tblReceiving.ToAccountID = dbo.tblAccounts.ID INNER JOIN                       dbo.tblAccounts tblAccounts_1 ON dbo.tblReceiving.FromAccountID = tblAccounts_1.ID INNER JOIN                       dbo.tblUsers ON dbo.tblReceiving.UserID = dbo.tblUsers.ID  where tblReceiving.id<>0 " + where + " order by tblReceiving.id";
 				if (currentTime != "")
 				{
@@ -1182,7 +1040,7 @@ namespace Station_System.PL
 			txt_notes.Text = "";
 			txt_number.Text = "";
 			txt_from_acco_id.Text = "";
-			cmb_from_account.Text = clsSettings.FoundName;
+			dataClass.SelectDefaultFund(cmb_from_account);
 			cmb_monawlat.Text = "";
 			cmb_to_account.Text = "";
 			dataAcess.Presentation.NativeInputState.Focus(txt_amount);
@@ -1737,7 +1595,6 @@ namespace Station_System.PL
 			this.cmb_currency.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
 			this.cmb_currency.TabIndex = 2;
 			this.cmb_currency.SelectedIndexChanged += new System.EventHandler(cmb_currency_SelectedIndexChanged);
-			this.cmb_currency.SelectedValueChanged += new System.EventHandler(cmb_currency_SelectedValueChanged);
 			this.button2.Dock = System.Windows.Forms.DockStyle.Top;
 			this.button2.Font = new System.Drawing.Font("Tahoma", 8f);
 			this.button2.Image = Station_System.Properties.Resources.Zoom;
@@ -1880,7 +1737,6 @@ namespace Station_System.PL
 			this.cmb_branch.Size = new System.Drawing.Size(266, 28);
 			this.cmb_branch.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
 			this.cmb_branch.TabIndex = 1018;
-			this.cmb_branch.SelectedIndexChanged += new System.EventHandler(cmb_branch_SelectedIndexChanged);
 			this.label19.AutoSize = true;
 			this.label19.Dock = System.Windows.Forms.DockStyle.Fill;
 			this.label19.Font = new System.Drawing.Font("Segoe UI", 9f);

@@ -402,12 +402,20 @@ namespace Station_System
                 if (state.Revision != revision)
                 {
                     RecordDisplay.Apply(host.Page, Current);
+                    if (root is dataAcess.forms.frmMultiReceipt voucher)
+                        RecordDisplay.Apply(voucher.HistoryPage, Current);
                     if (root is Form nativeOwner && host.Page.CustomLedger is System.Windows.Forms.Integration.WindowsFormsHost nativeHost &&
                         nativeHost.Child is DataGridView nativeLedger)
                         RecordNativeStyle.ApplyGrid(nativeLedger, Current, nativeOwner);
                     state.Revision = revision;
                 }
-                if (root is Form pageForm && host.Page.CustomLedger == null) WpfGridCommands.Attach(host.Page.Records,pageForm);
+                if (root is Form pageForm)
+                {
+                    dataAcess.Presentation.BranchRecordScreen.AttachHeading(pageForm, host.Page.Heading);
+                    if (host.Page.CustomLedger == null) WpfGridCommands.Attach(host.Page.Records, pageForm);
+                    if (root is dataAcess.forms.frmMultiReceipt voucher)
+                        WpfGridCommands.Attach(voucher.HistoryPage.Records, pageForm);
+                }
                 return;
             }
             if (root is Form native && !applying)

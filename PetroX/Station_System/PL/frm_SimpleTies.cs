@@ -766,13 +766,13 @@ namespace Station_System.PL
 		public void get_accounts()
 		{
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
-			dtFromAccounts = bl.getBranch_Accounts("");
+			dtFromAccounts = bl.GetLeafAccounts("", AccountVisibility.Debit);
 			cmb_from_account.DataSource = dtFromAccounts;
 			cmb_from_account.DisplayMember = dtFromAccounts.Columns[2].ToString();
 			cmb_from_account.ValueMember = dtFromAccounts.Columns[0].ToString();
 			cmb_from_account.Text = "";
 			txt_from_acco_id.Text = "";
-			dtToAccounts = bl.getBranch_Accounts("");
+			dtToAccounts = bl.GetLeafAccounts("", AccountVisibility.Credit);
 			cmb_to_account.DataSource = dtToAccounts;
 			cmb_to_account.DisplayMember = dtToAccounts.Columns[2].ToString();
 			cmb_to_account.ValueMember = dtToAccounts.Columns[0].ToString();

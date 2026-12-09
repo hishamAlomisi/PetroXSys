@@ -42,6 +42,7 @@ namespace dataAcess.Presentation
             CustomLedger=content;
             LedgerLayer.Children.Add(content);
         }
+        public RecordHeading Heading => PageHeading;
         public TextBlock TitleText => PageHeading.Caption;
         public Border TitleStripe => PageHeading.Stripe;
         public double PreferredCardWidth { get; set; } = 794;

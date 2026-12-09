@@ -86,6 +86,7 @@ namespace Station_System.PL
 		public frm_AccountsMatching()
 		{
 			InitializeComponent();
+			dataAcess.Presentation.BranchRecordScreen.Configure(this, refresh, dgv_currency);
 			layoutSettings.checkTableLay(this);
 		}
 
@@ -151,17 +152,18 @@ namespace Station_System.PL
 
 		public void refresh()
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true, includeReferenceRecords: true);
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			try
 			{
 				if (cmb_show.SelectedValue.ToString().Equals("null"))
 				{
-					dgv_currency.DataSource = Requests.getData("select * from viewConfiguring order by id");
+					dgv_currency.DataSource = Requests.getData("select * from viewConfiguring where 1=1" + " AND EXISTS (SELECT 1 FROM dbo.tblConforming c WHERE c.id=viewConfiguring.id" + AccountVisibility.And("c.accountid") + ")" + " order by id");
 					dgv_currency.Columns[0].Visible = false;
 				}
 				else
 				{
-					dgv_currency.DataSource = Requests.getData("select * from viewConfiguring where التاريخ='" + dtp2.Value.Date.ToString("M/d/yyyy") + "' order by id");
+					dgv_currency.DataSource = Requests.getData("select * from viewConfiguring where التاريخ='" + dtp2.Value.Date.ToString("M/d/yyyy") + "'" + " AND EXISTS (SELECT 1 FROM dbo.tblConforming c WHERE c.id=viewConfiguring.id" + AccountVisibility.And("c.accountid") + ")" + " order by id");
 					dgv_currency.Columns[0].Visible = false;
 				}
 				txt_notes.Text = "";
@@ -192,7 +194,7 @@ namespace Station_System.PL
 		{
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			DataTable dataTable = new DataTable();
-			dataTable = ReferenceData.Accounts("accountnumber>4");
+			dataTable = ReferenceData.Accounts("accounttype='فرعي'");
 			cmb_Accounts.DataSource = dataTable;
 			cmb_Accounts.DisplayMember = dataTable.Columns[2].ToString();
 			cmb_Accounts.ValueMember = dataTable.Columns[0].ToString();

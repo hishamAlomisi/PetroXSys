@@ -21,8 +21,6 @@ namespace Station_System.PL
 
 		private string date_type;
 
-		private string accountsList;
-
 		private DataTable dtAccounts = new DataTable();
 
 		private Cls_Permissions per = new Cls_Permissions();
@@ -58,10 +56,6 @@ namespace Station_System.PL
 		private DataTable dt2 = new DataTable();
 
 		private ReportDataSource rs = new ReportDataSource();
-
-		private string accounts;
-
-		private string users;
 
 		private cls_login bl1 = new cls_login();
 
@@ -116,30 +110,8 @@ namespace Station_System.PL
 		public frm_Daily()
 		{
 			InitializeComponent();
+			dataAcess.Presentation.BranchRecordScreen.ConfigureReport(this, getDetails, dgv_currency);
 			layoutSettings.checkTableLay(this);
-		}
-
-		public void get_selected_accounts2()
-		{
-			DataTable dataTable = new DataTable();
-			accountsList = "";
-			if (cmb_branch.SelectedIndex > 0)
-			{
-				accountsList = " id in(" + accounts + ")";
-			}
-			DataRow[] array = dtAccounts.Select(accountsList);
-			if (array.Length != 0)
-			{
-				dataTable = array.CopyToDataTable();
-			}
-			cmb_Accounts.DataSource = null;
-			if (dataTable.Rows.Count > 0)
-			{
-				cmb_Accounts.DataSource = dataTable;
-				cmb_Accounts.DisplayMember = dataTable.Columns[2].ToString();
-				cmb_Accounts.ValueMember = dataTable.Columns[0].ToString();
-				txt_accountID.Text = dtAccounts.Rows[0][3].ToString();
-			}
 		}
 
 		public void get_accounts2()
@@ -150,7 +122,7 @@ namespace Station_System.PL
 			cmb_Accounts.DataSource = dtAccounts;
 			cmb_Accounts.DisplayMember = dtAccounts.Columns[2].ToString();
 			cmb_Accounts.ValueMember = dtAccounts.Columns[0].ToString();
-			txt_accountID.Text = dtAccounts.Rows[0][3].ToString();
+			txt_accountID.Text = dtAccounts.Rows.Count == 0 ? "" : dtAccounts.Rows[0][3].ToString();
 			DataTable dataTable = new DataTable();
 			dataTable = bl.get_currences("sp_get_currency", "null");
 			DataTable dataTable2 = new DataTable();
@@ -189,7 +161,6 @@ namespace Station_System.PL
 			cmb_showType.DataSource = dataTable3;
 			cmb_showType.DisplayMember = "sho_diplay";
 			cmb_showType.ValueMember = "sho_type";
-			bl1.getBranches(cmb_branch);
 			bl1.getDocuments(cmb_Documents);
 		}
 
@@ -198,13 +169,11 @@ namespace Station_System.PL
 			btn_allAccounts.Checked = true;
 			if (btn_allAccounts.Checked)
 			{
-				dataAcess.Presentation.NativeInputState.Focus(cmb_branch);
 				btn_OneAccount.Checked = false;
 				cmb_Accounts.Enabled = false;
 				cmb_Accounts.Visible = false;
 				txt_accountID.Enabled = false;
 				txt_accountID.Visible = false;
-				cmb_branch.Enabled = true;
 				cmb_branch.Visible = true;
 			}
 		}
@@ -219,7 +188,6 @@ namespace Station_System.PL
 				cmb_Accounts.Visible = true;
 				txt_accountID.Enabled = true;
 				txt_accountID.Visible = true;
-				cmb_branch.Enabled = false;
 				cmb_branch.Visible = false;
 				dataAcess.Presentation.NativeInputState.Focus(txt_accountID);
 			}
@@ -242,13 +210,6 @@ namespace Station_System.PL
 			dtp_selected.CustomFormat = "dd/MM/yyyy";
 			get_accounts2();
 			cmb_Accounts.Text = "";
-			if (clsSettings.userGroupName.Contains("مدراء النظام"))
-			{
-				cmb_branch.Enabled = true;
-				return;
-			}
-			cmb_branch.Text = clsSettings.userGroupName;
-			cmb_branch.Enabled = false;
 		}
 
 		public void get_Doucment()
@@ -321,14 +282,7 @@ namespace Station_System.PL
 			string groupAccount = initialClass.getGroupAccount("account", withAnd: true, madenType: false, daenType: false, ShowAccounts: true);
 			if (btn_allAccounts.Checked)
 			{
-				if (cmb_branch.SelectedIndex > 0)
-				{
-					select_account = " accountid in(" + accounts + ") " + groupAccount + " and ";
-				}
-				else if (cmb_branch.SelectedIndex == 0)
-				{
-					select_account = "";
-				}
+				select_account = "1=1" + groupAccount + " and ";
 			}
 			else if (btn_OneAccount.Checked)
 			{
@@ -345,6 +299,7 @@ namespace Station_System.PL
 
 		public void sellsAndBuys_Reports()
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
 			try
 			{
 				string groupAccount = initialClass.getGroupAccount("tblaccounts.", withAnd: true, madenType: false, daenType: false, ShowAccounts: true);
@@ -426,6 +381,7 @@ namespace Station_System.PL
 
 		public void Details()
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
 			dt2 = new DataTable();
 			try
 			{
@@ -785,44 +741,6 @@ namespace Station_System.PL
 			}
 		}
 
-		private void cmb_accountsGroup_SelectedIndexChanged(object sender, EventArgs e)
-		{
-			getUsers();
-			get_selected_accounts2();
-		}
-
-		private void getUsers()
-		{
-			accounts = "";
-			users = "";
-			if (cmb_branch.SelectedIndex >= 0)
-			{
-				if (cmb_branch.Enabled)
-				{
-					if (cmb_branch.SelectedIndex == 0)
-					{
-						users = "";
-					}
-					else
-					{
-						users = bl1.getsList_OFAcc(cmb_branch.SelectedValue.ToString());
-					}
-				}
-				else if (cmb_branch.SelectedIndex > 0)
-				{
-					users = bl1.getsList_OFAcc(Program.groupUser_id.ToString());
-				}
-			}
-			else
-			{
-				users = "775288883";
-			}
-			if (users != "" && users != string.Empty)
-			{
-				accounts = users;
-			}
-		}
-
 		private void frm_Daily_Shown(object sender, EventArgs e)
 		{
 			getDetails();
@@ -1070,12 +988,11 @@ namespace Station_System.PL
 			this.cmb_branch.ItemHeight = 19;
 			this.cmb_branch.Location = new System.Drawing.Point(179, 24);
 			this.cmb_branch.Margin = new System.Windows.Forms.Padding(3, 4, 3, 4);
+			this.cmb_branch.Enabled = false;
 			this.cmb_branch.Name = "cmb_branch";
 			this.cmb_branch.Size = new System.Drawing.Size(322, 25);
 			this.cmb_branch.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
 			this.cmb_branch.TabIndex = 1014;
-			this.cmb_branch.SelectedIndexChanged += new System.EventHandler(cmb_accountsGroup_SelectedIndexChanged);
-			this.cmb_branch.KeyDown += new System.Windows.Forms.KeyEventHandler(cmb_accountsGroup_KeyDown);
 			this.cmb_showType.DrawMode = System.Windows.Forms.DrawMode.OwnerDrawFixed;
 			this.cmb_showType.Font = new System.Drawing.Font("Tahoma", 8.25f, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, 0);
 			this.cmb_showType.FormattingEnabled = true;

@@ -10,7 +10,7 @@ namespace dataAcess
         public const string Message = "الحساب موقف ولا يمكن التعامل معه.";
 
         internal static string Exclusion(string accountIdColumn) =>
-            "NOT EXISTS (SELECT 1 FROM dbo.tblAccountsGroups AS suspendedGroup " +
+            "NOT EXISTS (SELECT 1 FROM dbo.tblAccountsGroups AS suspendedGroup WITH (HOLDLOCK) " +
             "CROSS APPLY dbo.fn_split(CONVERT(nvarchar(max), suspendedGroup.AccountsList), ',') AS suspendedId " +
             "WHERE suspendedGroup.ID = 5 AND LTRIM(RTRIM(suspendedId.value)) = CONVERT(nvarchar(25), " + accountIdColumn + "))";
 
@@ -32,6 +32,25 @@ namespace dataAcess
             }
             catch (InvalidOperationException ex) { msg.errorMsg(ex.Message); }
             return false;
+        }
+
+        internal static void EnsureAllowed(SqlConnection connection, SqlTransaction transaction, params long[] accounts)
+        {
+            using var command = new SqlCommand("SELECT 1 WHERE NOT " + Exclusion("@account"), connection, transaction);
+            var id = command.Parameters.Add("@account", SqlDbType.BigInt);
+            foreach (long account in accounts)
+            {
+                id.Value = account;
+                if (command.ExecuteScalar() != null) throw new InvalidOperationException(Message);
+            }
+        }
+
+        internal static void EnsureDocumentAllowed(SqlConnection connection, SqlTransaction transaction, long entry)
+        {
+            using var command = new SqlCommand("SELECT TOP (1) 1 FROM dbo.tblEntriesDetails d WHERE d.ParentID = @entry AND NOT " +
+                Exclusion("d.AccountID"), connection, transaction);
+            command.Parameters.Add("@entry", SqlDbType.BigInt).Value = entry;
+            if (command.ExecuteScalar() != null) throw new InvalidOperationException(Message);
         }
     }
 }

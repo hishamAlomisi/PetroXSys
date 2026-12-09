@@ -14,6 +14,8 @@
     <DesktopMigration Include="..\database\Install-SalesReturnTankAllocation.sql" MigrationKey="Station/005-station-return-allocation.sql" />
     <DesktopMigration Include="..\database\Install-DashboardConfiguration.sql" MigrationKey="System/002-dashboard-configuration.sql" />
     <DesktopMigration Include="..\database\Install-AccountNotifications.sql" MigrationKey="System/003-account-notifications.sql" />
+    <DesktopMigration Include="..\database\Upgrade-AccountNotifications-Update.sql" MigrationKey="System/011-account-notifications-update.sql" />
+    <DesktopMigration Include="..\database\Install-BasicSystemSettings.sql" MigrationKey="System/012-basic-settings-installer.sql" />
     <!-- Historical receipts use the API script bytes when both sources are installed. -->
     <ApiMigration Condition="'$(LiveMigrations)' == 'true'" Include="$(ApiSource)\Database\**\*.sql"
                   Exclude="$(ApiSource)\Database\System\005-print-identity.sql;$(ApiSource)\Database\System\007-print-identity.sql"

@@ -84,11 +84,13 @@ BEGIN
             if (CurrentUserId <= 0 || Program.groupUser_id <= 0) throw new UnauthorizedAccessException("يجب تسجيل الدخول أولاً.");
             var connection = ConnectionFactory == null ? TankRepository.OpenConnection() : ConnectionFactory();
             if (connection == null) throw new InvalidOperationException("لم يتم الاتصال بقاعدة البيانات.");
-            if (connection.State != ConnectionState.Open) connection.Open();
+            dataAcess.BranchDatabase.Open(connection);
             try { RequireUser(connection, null); return connection; } catch { connection.Dispose(); throw; }
         }
         private static SqlCommand Command(SqlConnection connection, SqlTransaction transaction, string sql)
-        { return new SqlCommand(sql, connection, transaction) { CommandTimeout = 40 }; }
+        { var command = dataAcess.BranchDatabase.ReadCommand(sql, connection, transaction);
+            command.CommandTimeout = 40;
+            return command; }
         private static void RequireUser(SqlConnection connection, SqlTransaction transaction)
         {
             using (var command = Command(connection, transaction, "SELECT COUNT_BIG(*) FROM dbo.tblUsers WHERE ID=@user AND UserGroupID=@branch AND UserState=N'ممكن'"))
@@ -155,7 +157,7 @@ BEGIN
         public static DataTable GetAccounts()
         {
             using (var connection = Open()) { RequireAdministrator(connection, null); return Read(connection, null,
-                "SELECT ID,accountNumber AS AccountNumber,accountName AS AccountName,fatherNumber AS FatherNumber,accountType AS AccountType FROM dbo.tblAccounts ORDER BY accountNumber,ID"); }
+                "SELECT ID,accountNumber AS AccountNumber,accountName AS AccountName,fatherNumber AS FatherNumber,accountType AS AccountType FROM dbo.tblAccounts WHERE 1=1" + AccountVisibility.And("ID") + " ORDER BY accountNumber,ID"); }
         }
         public static DataTable GetUsers()
         { using (var connection = Open()) { RequireAdministrator(connection, null); return Read(connection, null, "SELECT ID,UserName,UserState,UserGroupID FROM dbo.tblUsers ORDER BY UserName,ID"); } }

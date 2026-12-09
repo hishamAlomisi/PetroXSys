@@ -107,11 +107,11 @@ namespace dataAcess.forms
 		public frmAccounts()
 		{
 			InitializeComponent();
+			dataAcess.Presentation.BranchRecordScreen.Configure(this, referesh, dgv);
 			layoutSettings.checkTableLay(this);
 			treeClass = new accountsTreeViewClass(ref treeView1);
 			events.addFocus(cmbParentAccount);
 			events.addFocus(cmbAccountType);
-			events.addFocus(cmbBranch);
 			events.addFocus(cmbReferences);
 			events.addFocus(txtAccountName);
 			events.addFocus(txtAccountNumber);
@@ -139,21 +139,18 @@ namespace dataAcess.forms
 			cmbReferences.DataSource = dataTable2;
 			cmbReferences.DisplayMember = "theText";
 			cmbReferences.ValueMember = "theValue";
-			cmbBranch.DataSource = ReferenceData.Read(ReferenceKind.Branches, "select * from tblBranches");
-			cmbBranch.DisplayMember = "branchName";
-			cmbBranch.ValueMember = "id";
 			parentAccount = "";
 		}
 
 		private void refereshParentsAccount()
 		{
-			cmbParentAccount.DataSource = myData.cloneDataTable(initialClass.dtGeneralAccounts, "accountType='رئيسي' and accountNumber<>0");
+			cmbParentAccount.DataSource = ReferenceData.Accounts("accountType='رئيسي' and accountNumber<>0");
 			cmbParentAccount.DisplayMember = "accountName";
 			cmbParentAccount.ValueMember = "accountNumber";
 			cmbParentAccount.Text = parentAccount;
 			if (treeClass != null)
 			{
-				treeClass.getTreeNode((cmbBranch.SelectedIndex >= 0) ? cmbBranch.SelectedValue.ToString() : "0");
+				treeClass.getTreeNode();
 			}
 			getAccountNumber();
 		}
@@ -232,10 +229,6 @@ namespace dataAcess.forms
 			{
 				return false;
 			}
-			if (!events.checkComboboxEX(ref cmbBranch, "الفرع"))
-			{
-				return false;
-			}
 			if (!isEdit)
 			{
 				getAccountNumber();
@@ -245,7 +238,6 @@ namespace dataAcess.forms
 				accountName = txtAccountName.Text.Trim(),
 				accountNumber = txtAccountNumber.Text.Trim(),
 				accountType = cmbAccountType.SelectedValue.ToString(),
-				branchID = cmbBranch.SelectedValue.ToString(),
 				fatherNumber = cmbParentAccount.SelectedValue.ToString(),
 				note = txtNote.Text.Trim(),
 				phone = txtPhone.Text.Trim(),
@@ -263,7 +255,8 @@ namespace dataAcess.forms
 		{
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			refereshParentsAccount();
-			dtGridData = initialClass.AccountDirectory();
+			using (dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true, includeReferenceRecords: true))
+				dtGridData = AccountVisibility.Filter(Requests.getData(accountModel.DirectoryQuery), "رقم");
 			dgv.DataSource = dtGridData;
 			if (dgv.Columns.Count > 1)
 			{
@@ -306,7 +299,6 @@ namespace dataAcess.forms
 				txtAccountNumber.Text = dgv.Rows[rowIndex].Cells["رقم الحساب"].FormattedValue.ToString();
 				cmbReferences.Text = dgv.Rows[rowIndex].Cells["الحساب الختامي"].FormattedValue.ToString();
 				txtPhone.Text = dgv.Rows[rowIndex].Cells["التلفون"].FormattedValue.ToString();
-				cmbBranch.Text = dgv.Rows[rowIndex].Cells["الفرع"].FormattedValue.ToString();
 				txtNote.Text = dgv.Rows[rowIndex].Cells["ملاحظات"].FormattedValue.ToString();
 				theType = dgv.Rows[rowIndex].Cells["النوع"].FormattedValue.ToString();
 				hasAccouts = dgv.Rows[rowIndex].Cells["hasAccouts"].FormattedValue.ToString();
@@ -441,7 +433,8 @@ namespace dataAcess.forms
 
 		private void btnSearch_Click(object sender, EventArgs e)
 		{
-			new frmSearch("select convert(varchar,a.id) as [رقم],father.accountName as [الحساب الاب],a.accountName as [اسم الحساب],a.accountNumber as [رقم الحساب],a.tradingName as [الاسم التجاري],a.phone as [التلفون],a.accountType as [نوع الحساب],a.AccountReference as[الحساب الختامي],a.note as [ملاحظات],branchName as[الفرع],case when a.isSystem=1 then 'system' else 'user' end as [النوع],userName as[المستخدم],a.enterTime as [وقت الادخال],(select count(b.id) from tblAccounts as b where b.fatherNumber=a.accountNumber) as hasAccouts from tblAccounts as a,tblAccounts as father ,tblBranches,tblUsers where a.fatherNumber=father.accountNumber and a.branchID=tblBranches.id and a.userID=tblUsers.id", ref dgv).Show();
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true, includeReferenceRecords: true);
+			new frmSearch(accountModel.DirectoryQuery.Replace("a.id as [رقم]", "convert(varchar,a.id) as [رقم]") + AccountVisibility.And("a.id"), ref dgv).Show();
 		}
 
 		private void cmbParentAccount_Leave(object sender, EventArgs e)
@@ -895,6 +888,7 @@ namespace dataAcess.forms
 			this.cmbBranch.ItemHeight = 16;
 			this.cmbBranch.Location = new System.Drawing.Point(147, 110);
 			this.cmbBranch.Margin = new System.Windows.Forms.Padding(0, 1, 2, 0);
+			this.cmbBranch.Enabled = false;
 			this.cmbBranch.Name = "cmbBranch";
 			this.cmbBranch.Size = new System.Drawing.Size(277, 22);
 			this.cmbBranch.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;

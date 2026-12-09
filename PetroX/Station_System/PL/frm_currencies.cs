@@ -107,6 +107,7 @@ namespace Station_System.PL
 		public frm_currencies()
 		{
 			InitializeComponent();
+			dataAcess.Presentation.BranchRecordScreen.Configure(this, get_info, dgv_currency);
 			layoutSettings.checkTableLay(this);
 			if (frms == null)
 			{
@@ -157,7 +158,7 @@ namespace Station_System.PL
 			{
 				DataTable dataTable = new DataTable();
 				dataTable = bl.get_currences("sp_get_currency", "null");
-				currency_id = dataTable.Rows[dataTable.Rows.Count - 1][0].ToString();
+				if (dataTable.Rows.Count > 0) currency_id = dataTable.Rows[dataTable.Rows.Count - 1][0].ToString();
 				for (int i = 0; i < dataTable.Rows.Count; i++)
 				{
 					for (int j = 2; j < 7; j++)
@@ -166,7 +167,12 @@ namespace Station_System.PL
 						dataTable.Rows[i][j] = Math.Round(a);
 					}
 				}
-				dgv_currency.DataSource = bl.get_currences("sp_get_currency", "null");
+				using (dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true, includeReferenceRecords: true))
+					dgv_currency.DataSource = Requests.getData(@"SELECT c.ID, c.CurrencyName AS [اسم العملة], c.ExchangePrice AS [سعر التحويل],
+    c.BuyPrice AS [سعر الشراء], c.SellPrice AS [سعر البيع], c.MinPrice AS [أدنى سعر], c.MaxPrice AS [أعلى سعر],
+    c.ArabicCode AS [الرمز العربي], c.EnglishCode AS [الرمز الأجنبي], editor.UserName AS المستخدم,
+    CONVERT(varchar(10), c.EnterTime, 111) AS [وقت الإدخال]
+FROM dbo.tblCurrencies AS c LEFT JOIN dbo.tblUsers AS editor ON c.UserID = editor.ID");
 				dgv_currency.EnableHeadersVisualStyles = false;
 				dgv_currency.Columns[0].Visible = false;
 				dgv_currency.ClearSelection();

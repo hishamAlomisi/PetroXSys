@@ -92,6 +92,7 @@ namespace Station_System.PL
 		public frmBuyReports()
 		{
 			InitializeComponent();
+			dataAcess.Presentation.BranchRecordScreen.ConfigureReport(this, getReport, dgvMaterials);
 			layoutSettings.checkTableLay(this);
 			DataTable dataSource = new DataTable
 			{
@@ -231,6 +232,7 @@ namespace Station_System.PL
 
 		private void getReport()
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
 			if (cmbSaleRptType.SelectedIndex < 0)
 			{
 				msg.warningMsg("يجب تحديد نوع التقرير");

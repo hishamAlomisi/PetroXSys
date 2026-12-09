@@ -142,7 +142,7 @@ namespace Station_System
             private bool pending,styling;
             internal GridPresentation(DataGridView g,Form owner)
             {
-                grid=g;this.owner=owner;report=RecordFormLayout.IsReport(owner) || g.ReadOnly || g.EditMode==DataGridViewEditMode.EditProgrammatically;statement=owner is dataAcess.forms.frmAccountsReports || owner is PL.frm_AccountingReport;
+                grid=g;this.owner=owner;report=RecordFormLayout.IsReport(owner) || g.ReadOnly || g.EditMode==DataGridViewEditMode.EditProgrammatically;statement=owner is dataAcess.forms.frmAccountsReports;
                 originalRowHeight=grid.RowTemplate.Height;
                 if (!(owner is PL.stationSystem.frmAddAjoor && grid.Name == "dataGridView1"))
                     commands=NativeGridCommands.Attach(g,owner);

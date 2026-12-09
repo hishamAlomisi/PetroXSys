@@ -272,6 +272,7 @@ namespace Station_System.PL
 			UpdateDateMode();
 			SetBusy(value: false);
 			PetroXMenuLayout.Install(this, tableLayoutPanel, gridReport, 940);
+			dataAcess.Presentation.BranchRecordScreen.ConfigureReport(this, LoadReportAsync, gridReport);
 		}
 
 		private static Label FieldLabel(string text)
@@ -573,6 +574,7 @@ namespace Station_System.PL
 
 		private async void LoadReportAsync()
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
 			if (busy || !ready)
 			{
 				return;

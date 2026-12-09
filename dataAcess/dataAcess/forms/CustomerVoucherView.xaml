@@ -38,7 +38,7 @@
         <ui:InputField Grid.Row="1" Caption="التاريخ" CaptionGroup="VoucherLeft">
             <ui:DateSelector x:Name="EntryDate" KeyboardNavigation.TabIndex="5" AutomationProperties.Name="تاريخ السند"/>
         </ui:InputField>
-        <ui:InputField Grid.Row="2" Caption="الفرع" CaptionGroup="VoucherLeft"><ComboBox x:Name="Branch" Style="{StaticResource Choice}" TabIndex="6"/></ui:InputField>
+        <ui:InputField Grid.Row="2" Caption="الفرع" CaptionGroup="VoucherLeft"><ComboBox x:Name="Branch" IsEnabled="False" IsTabStop="False" Style="{StaticResource Choice}" TabIndex="6"/></ui:InputField>
         <ui:InputField x:Name="HandlerField" Grid.Row="3" Caption="مناولة" CaptionGroup="VoucherLeft">
             <TextBox x:Name="Handler" Style="{StaticResource TextEntry}" FlowDirection="RightToLeft" TabIndex="7"/>
         </ui:InputField>

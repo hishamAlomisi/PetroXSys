@@ -66,7 +66,6 @@ namespace Station_System.PL
 			if (initializeData && !PetroXBrand.IsDesignMode(this))
 			{
 				layoutSettings.checkTableLay(this);
-				initialClass.initalData();
 			}
 		}
 
@@ -102,45 +101,16 @@ namespace Station_System.PL
 					FocusUsername();
 					return;
 				}
-				else if (!dataTable.Rows[0]["UserPassword"].ToString().Equals("0") || (!(txt_password.Text == "") && !(txt_password.Text == "0")))
+				LoginBranch loginBranch = UserBranchesRepository.ResolveLogin(Convert.ToInt64(dataTable.Rows[0]["ID"]), SelectedLoginBranch());
+				if (!dataTable.Rows[0]["UserPassword"].ToString().Equals("0") || (!(txt_password.Text == "") && !(txt_password.Text == "0")))
 				{
-					RememberLoginUser(userName);
-					cmb_username.Text = userName;
-					clsSettings.userID = dataTable.Rows[0][0].ToString();
-					clsSettings.userName = dataTable.Rows[0][1].ToString();
-					clsSettings.userGroupName = cmb_username.SelectedValue.ToString();
-					clsSettings.per_groupName = dataTable.Rows[0]["per_groupName"].ToString();
-					Program.groupUser_id = dataTypes.getInt(dataTable.Rows[0][2].ToString());
-					if (dataTable.Columns.Contains("gu_id"))
-					{
-						Program.Perm_groupID = dataTypes.getInt(dataTable.Rows[0]["gu_id"].ToString());
-					}
-					applayPermissions.getAllPermissions(Program.Perm_groupID.ToString());
-					Form form = new frm_container();
-					Hide();
-					form.ShowDialog();
-					Close();
+					ShowAuthenticatedForm(dataTable.Rows[0], userName, loginBranch, () => new frm_container());
 				}
 				else if (dataTable.Rows[0]["UserPassword"].ToString().Equals("0") && txt_password.Text.Trim() == "")
 				{
 					if (MessageBox.Show("?يجب عليك تعيين كلمة مرور.. هل تريد تعيين كلمة مرور", "تسجيل الدخول لأول مرة", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button1, MessageBoxOptions.RtlReading) == DialogResult.Yes)
 					{
-						RememberLoginUser(userName);
-						cmb_username.Text = userName;
-						clsSettings.userID = dataTable.Rows[0][0].ToString();
-						clsSettings.userName = dataTable.Rows[0][1].ToString();
-						clsSettings.userGroupName = cmb_username.SelectedValue.ToString();
-						clsSettings.per_groupName = dataTable.Rows[0]["per_groupName"].ToString();
-						Program.groupUser_id = dataTypes.getInt(dataTable.Rows[0][2].ToString());
-						if (dataTable.Columns.Contains("gu_id"))
-						{
-							Program.Perm_groupID = dataTypes.getInt(dataTable.Rows[0]["gu_id"].ToString());
-						}
-						applayPermissions.getAllPermissions(Program.Perm_groupID.ToString());
-						Form form2 = new newPassword(dataTypes.getInt(dataTable.Rows[0][0].ToString()), cmb_username.Text, dataTable.Rows[0][2].ToString(), cmb_username.SelectedValue.ToString());
-						Hide();
-						form2.ShowDialog();
-						Close();
+						ShowAuthenticatedForm(dataTable.Rows[0], userName, loginBranch, () => new newPassword());
 					}
 				}
 				else
@@ -159,6 +129,46 @@ namespace Station_System.PL
 		private void button2_Click(object sender, EventArgs e)
 		{
 			Close();
+		}
+
+		private long SelectedLoginBranch()
+		{
+			if (loginView?.cmb_branch.SelectedValue is long branchID) return branchID;
+			throw new InvalidOperationException("اختر الفرع لتسجيل الدخول. إن كانت القائمة فارغة، شغّل تحديث البيانات من شاشة الإعداد الأولي.");
+		}
+
+		private void ShowAuthenticatedForm(DataRow user, string userName, LoginBranch branch, Func<Form> createForm)
+		{
+			RememberLoginUser(userName);
+			cmb_username.Text = userName;
+			try
+			{
+				clsSettings.userID = user["ID"].ToString();
+				clsSettings.userName = user["UserName"].ToString();
+				clsSettings.userGroupName = cmb_username.SelectedValue.ToString();
+				clsSettings.per_groupName = user["per_groupName"].ToString();
+				Program.groupUser_id = dataTypes.getInt(user["UserGroupID"].ToString());
+				Program.Perm_groupID = user.Table.Columns.Contains("gu_id") ? dataTypes.getInt(user["gu_id"].ToString()) : 0;
+				clsSettings.SetLoginBranch(branch.ID, branch.Name, branch.AccountID);
+				initialClass.initalData();
+				applayPermissions.getAllPermissions(Program.Perm_groupID.ToString());
+				using Form form = createForm();
+				Hide();
+				form.ShowDialog();
+				Close();
+			}
+			finally
+			{
+				clsSettings.ClearLoginBranch();
+				clsSettings.userID = "0";
+				clsSettings.userName = "";
+				clsSettings.userGroupName = "";
+				clsSettings.per_groupName = "";
+				clsSettings.FoundName = "";
+				Program.FoundID = "";
+				Program.groupUser_id = 0;
+				Program.Perm_groupID = 0;
+			}
 		}
 
 		private static void RememberLoginUser(string name)
@@ -230,10 +240,19 @@ namespace Station_System.PL
 				lblDatabse.Text = "قاعدة البيانات: " + dataAcess.Properties.Settings.Default.database + " -> " + dataAcess.Properties.Settings.Default.server;
 				BL = new cls_login();
 				get_users();
+				LoadLoginBranches();
 			}
-			catch
+			catch (Exception error)
 			{
+				MessageBox.Show(error.Message, "تسجيل الدخول", MessageBoxButtons.OK, MessageBoxIcon.Warning);
 			}
+		}
+
+		private void LoadLoginBranches()
+		{
+			loginView.cmb_branch.ItemsSource = UserBranchesRepository.LoginChoices().DefaultView;
+			loginView.cmb_branch.SelectedIndex = 0;
+			loginView.cmb_branch.IsEnabled = true;
 		}
 
 		private void tableLayoutPanel2_Paint(object sender, PaintEventArgs e)

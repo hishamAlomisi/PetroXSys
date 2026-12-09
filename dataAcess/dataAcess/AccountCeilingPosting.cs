@@ -89,7 +89,7 @@ WHERE r.GroupID=gu.GroupID AND r.RolStatu=1 AND p.TheValues='tS_slating'))))) TH
         {
             using (var connection=(SqlConnection)((ICloneable)dataAccessLayer.con).Clone())
             {
-                connection.Open();
+                BranchDatabase.Open(connection);
                 return Execute(connection,entry,write,proposedDebits,Convert.ToInt64(clsSettings.userID),Confirm);
             }
         }
@@ -175,7 +175,7 @@ WHERE r.GroupID=gu.GroupID AND r.RolStatu=1 AND p.TheValues='tS_slating'))))) TH
         {
             try
             {
-                return Execute(entry,(db,tx)=>{using(var cmd=new SqlCommand(sql,db,tx)) cmd.ExecuteNonQuery();return "ok";},plan);
+                return Execute(entry,(db,tx)=>{using(var cmd=BranchDatabase.WriteCommand(sql,db,tx)) cmd.ExecuteNonQuery();return "ok";},plan);
             }
             catch(Exception ex){return ex.Message;}
         }
@@ -196,10 +196,10 @@ WHERE r.GroupID=gu.GroupID AND r.RolStatu=1 AND p.TheValues='tS_slating'))))) TH
         {
             using (var db=(SqlConnection)((ICloneable)dataAccessLayer.con).Clone())
             {
-                db.Open();
+                BranchDatabase.Open(db);
                 Execute(db,entry,(connection,tx) =>
                 {
-                    using (var cmd=new SqlCommand(sql,connection,tx))
+                    using (var cmd=BranchDatabase.WriteCommand(sql,connection,tx))
                     {
                         cmd.Parameters.Add("@entry",SqlDbType.BigInt).Value=entry;
                         cmd.Parameters.AddRange(parameters);
@@ -213,7 +213,7 @@ WHERE r.GroupID=gu.GroupID AND r.RolStatu=1 AND p.TheValues='tS_slating'))))) TH
         {
             using (var db=(SqlConnection)((ICloneable)dataAccessLayer.con).Clone())
             {
-                db.Open();
+                BranchDatabase.Open(db);
                 return Execute(db,entry,(connection,tx)=>CallProcedure(tx,name,parameters),plan,
                     Convert.ToInt64(clsSettings.userID),Confirm,parameters);
             }

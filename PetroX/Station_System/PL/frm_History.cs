@@ -82,6 +82,7 @@ namespace Station_System.PL
 		public frm_History()
 		{
 			InitializeComponent();
+			dataAcess.Presentation.BranchRecordScreen.Configure(this, get_Histories, dgv_history);
 			layoutSettings.checkTableLay(this);
 		}
 
@@ -345,6 +346,7 @@ namespace Station_System.PL
 
 		public void get_Histories()
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true);
 			try
 			{
 				checkItems();

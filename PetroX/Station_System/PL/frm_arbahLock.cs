@@ -27,14 +27,6 @@ namespace Station_System.PL
 
 			internal string DateFilter;
 
-			internal string GroupId;
-
-			internal string CustomersFather;
-
-			internal string SuppliersFather;
-
-			internal bool FilterGroup;
-
 			internal bool IncludeValues;
 
 		}
@@ -298,10 +290,6 @@ namespace Station_System.PL
 
 		private bool isBusy;
 
-		private bool dataInitialized;
-
-		private bool bindingBranches;
-
 		private bool profitResourcesDisposed;
 
 		private bool profitIsClosing;
@@ -393,6 +381,7 @@ namespace Station_System.PL
 			InitializeComponent();
 			layoutSettings.checkTableLay(this);
 			InitializeProfitLoadingUI();
+			dataAcess.Presentation.BranchRecordScreen.ConfigureReport(this, () => _ = BeginProfitLoad(includeValues: true), dgv_currency);
 			FinancialReportLayout.Install(tableLayoutPanel1, panelEx2, dgv_currency, profitLoadStatus,
 				new[] { new Control[] { label16, cmb_branch }, new Control[] { label11, cmb_showType, dtp_selected, dtp_selected2 }, new Control[] { label7, cmb_level } },
 				new Control[] { button6, button1, button2, button3, button4 }, new Control[] { label1, label2, label3, label4 });
@@ -643,13 +632,6 @@ namespace Station_System.PL
 		{
 		}
 
-		private void cmb_branch_SelectedIndexChanged(object sender, EventArgs e)
-		{
-			if (!bindingBranches && !isBusy)
-			{
-			}
-		}
-
 		private void button3_Click_2(object sender, EventArgs e)
 		{
 			frm_container.get_container.فوارقصرفالعملاتToolStripMenuItem_Click(frm_container.get_container.فوارقصرفالعملاتToolStripMenuItem, e);
@@ -801,7 +783,7 @@ namespace Station_System.PL
 				{
 					profitHideStatusAtFinish = false;
 					busyControls.Clear();
-					Control[] array = new Control[10] { cmb_branch, cmb_showType, cmb_level, dtp_selected, dtp_selected2, button2, button6, button3, button4, dgv_currency };
+					Control[] array = new Control[] { cmb_showType, cmb_level, dtp_selected, dtp_selected2, button2, button6, button3, button4, dgv_currency };
 					foreach (Control control in array)
 					{
 						busyControls.Add(control, control.Enabled);
@@ -857,99 +839,20 @@ namespace Station_System.PL
 			}
 		}
 
-		private async Task InitializeDataAsync(CancellationToken token, IProgress<FinancialReportLoadProgress> progress)
-		{
-			if (dataInitialized)
-			{
-				return;
-			}
-			DataTable branches = await FinancialReportDataLoader.RunAsync("فروع الأرباح والخسائر", delegate(FinancialReportReadSession session)
-			{
-				using (DataSet dataSet = session.GetDataSet("select convert(varchar,id) as sho_type,case when userGroupName='مدراء النظام' then 'المركز الرئيسي' else userGroupName end as sho_diplay from tblUserGroup where userGroupName='مدراء النظام';select convert(varchar,id) as sho_type,case when userGroupName='مدراء النظام' then 'المركز الرئيسي' else userGroupName end as sho_diplay from tblUserGroup where userGroupName<>'مدراء النظام';"))
-				{
-					DataTable dataTable = new DataTable();
-					try
-					{
-						dataTable.Columns.Add("sho_type");
-						dataTable.Columns.Add("sho_diplay");
-						dataTable.Rows.Add("all", "<كافة الفروع>");
-						dataTable.Merge(dataSet.Tables[0]);
-						if (dataTable.Rows.Count >= 2)
-						{
-							dataTable.Rows[0][0] = dataTable.Rows[1][0];
-						}
-						dataTable.Merge(dataSet.Tables[1]);
-						return dataTable;
-					}
-					catch
-					{
-						dataTable.Dispose();
-						throw;
-					}
-				}
-			}, token, progress);
-			if (base.IsDisposed || base.Disposing || profitIsClosing || token.IsCancellationRequested)
-			{
-				branches.Dispose();
-				token.ThrowIfCancellationRequested();
-				return;
-			}
-			object previous = cmb_branch.DataSource;
-			string oldDisplay = cmb_branch.DisplayMember;
-			string oldValue = cmb_branch.ValueMember;
-			bindingBranches = true;
-			try
-			{
-				cmb_branch.DataSource = branches;
-				cmb_branch.DisplayMember = "sho_diplay";
-				cmb_branch.ValueMember = "sho_type";
-				bool allowed = clsSettings.userGroupName.Contains("مدراء النظام");
-				if (!allowed)
-				{
-					cmb_branch.Text = clsSettings.userGroupName;
-				}
-				busyControls[cmb_branch] = allowed;
-				cmb_branch.Enabled = false;
-				dataInitialized = true;
-				DataTable oldTable = previous as DataTable;
-				if (oldTable != null && oldTable != branches)
-				{
-					oldTable.Dispose();
-				}
-			}
-			catch
-			{
-				cmb_branch.DataSource = previous;
-				cmb_branch.DisplayMember = oldDisplay;
-				cmb_branch.ValueMember = oldValue;
-				branches.Dispose();
-				throw;
-			}
-			finally
-			{
-				bindingBranches = false;
-			}
-		}
-
 		private ProfitRequest CaptureRequest(bool includeValues)
 		{
 			get_showType();
-			bool flag = ((isBusy && busyControls.ContainsKey(cmb_branch)) ? busyControls[cmb_branch] : cmb_branch.Enabled);
-			bool filterGroup = cmb_branch.SelectedIndex >= 0 && (flag ? (cmb_branch.SelectedIndex != 0) : (cmb_branch.SelectedIndex > 0));
 			return new ProfitRequest
 			{
 				Level = Convert.ToString(cmb_level.SelectedValue),
 				DateFilter = date_type,
-				GroupId = (flag ? Convert.ToString(cmb_branch.SelectedValue) : Program.groupUser_id.ToString()),
-				FilterGroup = filterGroup,
 				IncludeValues = includeValues,
-				CustomersFather = Station_System.Properties.Settings.Default.cusomersFather,
-				SuppliersFather = Station_System.Properties.Settings.Default.mordenID
 			};
 		}
 
 		private async Task RefreshReportAsync(bool includeValues)
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
 			if (isBusy || base.IsDisposed || base.Disposing || profitIsClosing || loadCancellation.IsCancellationRequested)
 			{
 				return;
@@ -961,17 +864,13 @@ namespace Station_System.PL
 			try
 			{
 				profitOperationCancellation = operation;
-				SetBusy(value: true, dataInitialized ? "جار\u064d إعداد التقرير..." : "جار\u064d تحميل الفروع...");
+				SetBusy(value: true, "جارٍ إعداد التقرير...");
 				try
 				{
 					Progress<FinancialReportLoadProgress> progress = new Progress<FinancialReportLoadProgress>(delegate(FinancialReportLoadProgress value)
 					{
 						UpdateProfitProgress(operation, value);
 					});
-					if (!dataInitialized)
-					{
-						await InitializeDataAsync(operation.Token, progress);
-					}
 					if (base.IsDisposed || base.Disposing || profitIsClosing)
 					{
 						return;
@@ -1051,9 +950,9 @@ namespace Station_System.PL
 			return decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out result) ? result.ToString("G29", CultureInfo.InvariantCulture) : text;
 		}
 
-		private static DataRow RootAccount(FinancialReportReadSession session, string name, string excluded)
+		private static DataRow RootAccount(FinancialReportReadSession session, string name)
 		{
-			DataTable table = session.GetTable("select tblAccounts.id,tblAccounts.accountnumber,accountname,fathernumber,accountreference from tblAccounts where tblAccounts.accountname like '%" + name + "%' and id not in(" + excluded + ")");
+			DataTable table = session.GetTable("select tblAccounts.id,tblAccounts.accountnumber,accountname,fathernumber,accountreference from tblAccounts where tblAccounts.accountname like '%" + name + "%'");
 			if (table.Rows.Count == 0)
 			{
 				throw new InvalidOperationException("لم يوجد الحساب الرئيسي المطلوب للتقرير.");
@@ -1061,67 +960,7 @@ namespace Station_System.PL
 			return table.Rows[0];
 		}
 
-		private static string GroupFilter(FinancialReportReadSession session, ProfitRequest request)
-		{
-			if (!request.FilterGroup)
-			{
-				return " ";
-			}
-			string groupId = request.GroupId;
-			string text = "";
-			DataTable table = session.GetTable("select accountgroupID from tbl_users_accounts where usergroupID=" + groupId);
-			if (table.Rows.Count == 0)
-			{
-				text = "77528883";
-			}
-			else
-			{
-				DataTable table2 = session.GetTable("select accountslist from tblAccountsGroups where id=" + table.Rows[0][0]);
-				text = ((table2.Rows.Count == 0 || table2.Rows[0][0].ToString() == "" || table2.Rows[0][0].ToString() == " ") ? "77528883" : table2.Rows[0][0].ToString());
-			}
-			DataTable table3 = session.GetTable("select accountID from tbl_Accounts_permessions where groupID=" + groupId);
-			if (table3.Rows.Count > 0)
-			{
-				if (text == "")
-				{
-					text = "775288883";
-				}
-				foreach (DataRow row in table3.Rows)
-				{
-					text = text + "," + row[0];
-				}
-			}
-			DataTable table4 = session.GetTable("select DISTINCT tblAccounts.id,accountName from tblAccounts,tbl_Accounts_permessions where tblAccounts.id=tbl_Accounts_permessions.accountId and tbl_Accounts_permessions.groupId=" + groupId + " ");
-			string[] array = new string[2] { request.CustomersFather, request.SuppliersFather };
-			for (int i = 0; i < array.Length; i++)
-			{
-				string text2 = array[i];
-				DataTable table5 = session.GetTable("select DISTINCT tblAccounts.accountNumber,accountName from tblAccounts,tbl_Accounts_permessions where tblAccounts.id=tbl_Accounts_permessions.accountId and tbl_Accounts_permessions.groupId=" + groupId + " and accountnumber like '" + text2 + "%' and accountnumber<>" + text2);
-				if (table5.Rows.Count > 0)
-				{
-					table4.Merge(session.GetTable("select " + ((i == 1) ? "DISTINCT " : " ") + "tblAccounts.id,accountName from tblAccounts where tblAccounts.accountNumber like '" + table5.Rows[0][0]?.ToString() + "%'  and accountnumber<>" + table5.Rows[0][0]));
-				}
-			}
-			string text3 = " and accountID in(";
-			if (table4.Rows.Count > 0)
-			{
-				List<string> list = new List<string>();
-				foreach (DataRow row2 in table4.Rows)
-				{
-					if (row2[0].ToString() != "" && row2[0].ToString() != " ")
-					{
-						list.Add(row2[0].ToString());
-					}
-				}
-				text3 = text3 + string.Join(",", list) + ((text == "") ? "" : ("," + text)) + ") ";
-			}
-			else
-			{
-				text3 = text3 + ((text == "") ? "556633,7744555" : text) + ") ";
-			}
-			return text3.Replace(", ", ",").Replace(" ,", ",").Replace(",,", ",")
-				.Replace(",)", ")");
-		}
+
 
 		private static List<DataRow> FindChildren(DataTable accounts, string number)
 		{
@@ -1168,12 +1007,11 @@ namespace Station_System.PL
 		private static ProfitResult BuildProfitReport(FinancialReportReadSession session, ProfitRequest request)
 		{
 			ProfitResult profitResult = new ProfitResult();
-			profitResult.UserFilter = GroupFilter(session, request);
-			DataTable table = session.GetTable("select accountslist from tblAccountsGroups where id=5");
-			string excluded = ((table.Rows.Count == 0 || table.Rows[0][0].ToString() == "" || table.Rows[0][0].ToString() == " ") ? "0" : table.Rows[0][0].ToString());
-			DataRow dataRow = RootAccount(session, "المصروفات", excluded);
-			DataRow dataRow2 = RootAccount(session, "الإيرادات", excluded);
-			DataTable table2 = session.GetTable("select * from tblaccounts");
+			profitResult.UserFilter = AccountVisibility.And("view1.accountid");
+			DataRow dataRow = RootAccount(session, "المصروفات");
+			DataRow dataRow2 = RootAccount(session, "الإيرادات");
+			string visibleAccounts = AccountVisibility.And("id");
+			DataTable table2 = session.GetTable("select * from tblaccounts where 1=1" + visibleAccounts);
 			int num = Depth(request.Level);
 			List<string> list = new List<string>();
 			HashSet<string> hashSet = new HashSet<string>();
@@ -1225,7 +1063,7 @@ namespace Station_System.PL
 				StringBuilder stringBuilder = new StringBuilder("SET NOCOUNT ON;");
 				foreach (string item4 in list)
 				{
-					stringBuilder.Append("select * from tblaccounts where fathernumber=").Append(item4).Append(" ;");
+					stringBuilder.Append("select * from tblaccounts where fathernumber=").Append(item4).Append(visibleAccounts).Append(" ;");
 				}
 				DataSet dataSet = session.GetDataSet(stringBuilder.ToString());
 				for (int j = 0; j < list.Count; j++)
@@ -1628,7 +1466,6 @@ namespace Station_System.PL
 			this.cmb_branch.Size = new System.Drawing.Size(218, 25);
 			this.cmb_branch.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
 			this.cmb_branch.TabIndex = 1024;
-			this.cmb_branch.SelectedIndexChanged += new System.EventHandler(cmb_branch_SelectedIndexChanged);
 			this.label16.AutoSize = true;
 			this.label16.Font = new System.Drawing.Font("Tahoma", 8f, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);
 			this.label16.ForeColor = System.Drawing.Color.Black;

@@ -109,6 +109,7 @@ namespace Station_System.PL
 		public frmSettlement()
 		{
 			InitializeComponent();
+			dataAcess.Presentation.BranchRecordScreen.Configure(this, referesh, dgvPumps);
 			layoutSettings.checkTableLay(this);
 			events.addFocus(cmbMaterial);
 			events.addFocus(txtSystemQuantity, autoComplate: false);
@@ -131,7 +132,7 @@ namespace Station_System.PL
 		private void initalData()
 		{
 			dataClass.ComboboxAccounts(ref cmbPaidAccount, "accountNumber like '3%' or accountNumber like '4%' or accountName like '%عجز%' or accountName like '%تبخر%'");
-			DataRow[] array = dataClass.dtAllAccounts.Select("accountName like '%عجز%' or accountName like '%تبخر%'");
+			DataRow[] array = ReferenceData.Accounts("accounttype='فرعي'").Select("accountName like '%عجز%' or accountName like '%تبخر%'");
 			if (array.Length != 0)
 			{
 				cmbPaidAccount.Text = array.CopyToDataTable().Rows[0]["accountName"].ToString();
@@ -225,6 +226,7 @@ namespace Station_System.PL
 
 		private void referesh()
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true);
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			dgvPumps.DataSource = Requests.getData("select sett.id as [رقم],materialName as [المادة],CONVERT(varchar(64), (CAST(sysQuantity AS decimal(38,18)))) as [الكمية في النظام],CONVERT(varchar(64), (CAST(currentQuantity AS decimal(38,18)))) as[الكمية في الخزان],CONVERT(varchar(64), (CAST(abs(deffQuantity) AS decimal(38,18)))) as[فارق الكمية],'لتر' as[الوحدة],case when deffQuantity<0 then 'عجز' else case when deffQuantity>0 then 'زيادة' else 'مستاوي' end end as [الحالة],accountName as [حساب الفارق],convert(varchar,ed.thedate,103) as[التاريخ],ed.notes as [ملاحظات],userName as[المستخدم],ed.enterTime as [وقت الادخال],sett.EntryID,sett.deffQuantity\r\nfrom tblSettlement as sett,tblEntries as ed,tblusers as u,tblAccounts,tblMaterials\r\nwhere sett.deffAccountID=tblAccounts.id and ed.userID=u.id and sett.materialID=tblMaterials.id and sett.entryID=ed.id " + (dtp_show.Enabled ? (" and ed.thedate=" + dataTypes.dataBaseDateFormat(dtp_show.Value)) : ""));
 			if (dgvPumps.Columns.Count > 2)
@@ -380,11 +382,11 @@ namespace Station_System.PL
 			{
 				allQuery.AppendLine(insertQuery.q1_declareAll());
 				allQuery.AppendLine(insertQuery.q2_insertEntries("تسوية المخزون", dtp.Value.Date, txtNote.Text));
-				allQuery.AppendLine(insertQuery.q3_insertDoc("tblSettlement", string.Concat("insert into tblSettlement values(@EntryID,", cmbMaterial.SelectedValue, ",convert(float,", dataTypes.getDouble(txtSystemQuantity.Text), "),convert(float,", dataTypes.getDouble(txtQuantity.Text), "),convert(float,", dataTypes.getDouble(txtDeffQuantity.Text), "),", cmbPaidAccount.SelectedValue, ");")));
+				allQuery.AppendLine(insertQuery.q3_insertDoc("tblSettlement", string.Concat("insert into tblSettlement (EntryID,materialID,sysQuantity,currentQuantity,deffQuantity,deffAccountID) values(@EntryID,", cmbMaterial.SelectedValue, ",convert(float,", dataTypes.getDouble(txtSystemQuantity.Text), "),convert(float,", dataTypes.getDouble(txtQuantity.Text), "),convert(float,", dataTypes.getDouble(txtDeffQuantity.Text), "),", cmbPaidAccount.SelectedValue, ");")));
 				allQuery.AppendLine(insertQuery.q4_updateEntries());
 				if (txtDeffQuantity.Text.Trim() != "" && txtDeffQuantity.Text.Trim() != "0")
 				{
-					allQuery.AppendLine(insertQuery.q6_insertOther(string.Concat("insert into tblStation_EntriesDetails values(", cmbMaterial.SelectedValue, ",", dtMaterials.Rows[cmbMaterial.SelectedIndex]["storageID"].ToString(), ",convert(float,", dataTypes.getDouble(txtDeffQuantity.Text), "),convert(float,", dataTypes.getDouble(dtMaterials.Rows[cmbMaterial.SelectedIndex]["lastPrice"].ToString()), "),@EntryID);")));
+					allQuery.AppendLine(insertQuery.q6_insertOther(string.Concat("insert into tblStation_EntriesDetails (materialID,storageID,quitity,price,EntryID) values(", cmbMaterial.SelectedValue, ",", dtMaterials.Rows[cmbMaterial.SelectedIndex]["storageID"].ToString(), ",convert(float,", dataTypes.getDouble(txtDeffQuantity.Text), "),convert(float,", dataTypes.getDouble(dtMaterials.Rows[cmbMaterial.SelectedIndex]["lastPrice"].ToString()), "),@EntryID);")));
 					getEntriesAmounts();
 				}
 				allQuery.AppendLine(insertQuery.q7_end());
@@ -410,7 +412,7 @@ namespace Station_System.PL
 			{
 				allQuery.AppendLine(updateQuery.q4_updateOther("if not exists(select * from tblEntriesDetails where parentID=@EntryID) begin "));
 				getEntriesAmounts();
-				allQuery.AppendLine(string.Concat(" insert into tblStation_EntriesDetails values(", cmbMaterial.SelectedValue, ",", dtMaterials.Rows[cmbMaterial.SelectedIndex]["storageID"].ToString(), ",convert(float,", dataTypes.getDouble(txtDeffQuantity.Text), "),convert(float,", dataTypes.getDouble(dtMaterials.Rows[cmbMaterial.SelectedIndex]["lastPrice"].ToString()), "),@EntryID);"));
+				allQuery.AppendLine(string.Concat(" insert into tblStation_EntriesDetails (materialID,storageID,quitity,price,EntryID) values(", cmbMaterial.SelectedValue, ",", dtMaterials.Rows[cmbMaterial.SelectedIndex]["storageID"].ToString(), ",convert(float,", dataTypes.getDouble(txtDeffQuantity.Text), "),convert(float,", dataTypes.getDouble(dtMaterials.Rows[cmbMaterial.SelectedIndex]["lastPrice"].ToString()), "),@EntryID);"));
 				allQuery.AppendLine(" end");
 				allQuery.AppendLine(" else begin");
 				getUpdateEntriesAmounts();

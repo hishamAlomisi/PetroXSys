@@ -34,7 +34,7 @@
 
                     <ui:InputField Caption="رقم السند" CaptionGroup="ReceiptLeft"><ui:NumberBox x:Name="Number" IsReadOnly="True" IsTabStop="False"/></ui:InputField>
                     <ui:InputField Grid.Row="1" Caption="التاريخ" CaptionGroup="ReceiptLeft"><ui:DateSelector x:Name="EntryDate" KeyboardNavigation.TabIndex="5" AutomationProperties.Name="تاريخ السند"/></ui:InputField>
-                    <ui:InputField Grid.Row="2" Caption="الفرع" CaptionGroup="ReceiptLeft"><ComboBox x:Name="Branch" Style="{StaticResource Choice}" TabIndex="6"/></ui:InputField>
+                    <ui:InputField Grid.Row="2" Caption="الفرع" CaptionGroup="ReceiptLeft"><ComboBox x:Name="Branch" IsEnabled="False" IsTabStop="False" Style="{StaticResource Choice}" TabIndex="6"/></ui:InputField>
                     <ui:InputField Grid.Row="3" Caption="مناولة" CaptionGroup="ReceiptLeft"><TextBox x:Name="Handler" Style="{StaticResource TextEntry}" FlowDirection="RightToLeft" TabIndex="7"/></ui:InputField>
                     <StackPanel Grid.Row="4" Orientation="Horizontal" FlowDirection="RightToLeft" HorizontalAlignment="Right">
                         <ui:RecordFilter x:Name="Filter" Orientation="Horizontal"/>

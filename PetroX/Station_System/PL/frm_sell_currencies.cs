@@ -94,10 +94,6 @@ namespace Station_System.PL
 
 		private int columns = 77528;
 
-		private string users;
-
-		private string accounts;
-
 		private IContainer components;
 
 		private DataGridView dgv_currency;
@@ -401,52 +397,25 @@ namespace Station_System.PL
 
 		private void getaccounts()
 		{
-			DataTable dataTable = new DataTable();
-			if (!cmb_branch.Enabled)
-			{
-				string lst = bl1.get_accountsList(Program.groupUser_id.ToString());
-				dataTable = bl.getselect_Accounts("", lst);
-			}
-			else if (cmb_branch.SelectedIndex == 0)
-			{
-				string lst2 = "";
-				dataTable = bl.getselect_Accounts("", lst2);
-			}
-			else
-			{
-				dataTable = Requests.getData("select * from tblAccounts where accountType<>'رئيسي' " + accounts);
-				DataTable dataTable2 = new DataTable();
-				dataTable2 = Requests.getData("select DISTINCT tblAccounts.id,tbl_Accounts_permessions.fathernumber,accountName from tblAccounts,tbl_Accounts_permessions where tblAccounts.id=tbl_Accounts_permessions.accountId and tbl_Accounts_permessions.groupId=" + cmb_branch.SelectedValue?.ToString() + " and tbl_Accounts_permessions.fatherNumber='4124' ");
-				if (dataTable2.Rows.Count > 0)
-				{
-					Deffaccount = dataTable2.Rows[0][0].ToString();
-				}
-				else
-				{
-					Deffaccount = "";
-				}
-			}
+			DataTable dataTable = bl.GetLeafAccounts("", AccountVisibility.Debit, AccountVisibility.Credit);
 			cmb_accounts.DataSource = dataTable;
 			cmb_accounts.DisplayMember = dataTable.Columns[2].ToString();
 			cmb_accounts.ValueMember = dataTable.Columns[0].ToString();
 			txt_acco_id.Text = "";
-			cmb_accounts.Text = clsSettings.FoundName;
+			dataClass.SelectDefaultFund(cmb_accounts);
 		}
 
 		private bool getDeffAccount()
 		{
 			def = false;
-			if (!cmb_branch.Enabled || cmb_branch.SelectedIndex == 0)
-			{
-				Deffaccount = Station_System.Properties.Settings.Default.SellCurrDeff;
-			}
+			Deffaccount = Station_System.Properties.Settings.Default.SellCurrDeff;
 			if (Deffaccount != "" && Deffaccount != string.Empty && Deffaccount != " ")
 			{
 				def = true;
 			}
 			else
 			{
-				MessageBox.Show("يجب عليك تعيين حسابات الفوارق لهذا الفرع", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Exclamation, MessageBoxDefaultButton.Button1, MessageBoxOptions.RightAlign);
+				MessageBox.Show("يجب عليك تعيين حسابات الفوارق لمجموعة المستخدم", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Exclamation, MessageBoxDefaultButton.Button1, MessageBoxOptions.RightAlign);
 				def = false;
 			}
 			return def;
@@ -477,7 +446,6 @@ namespace Station_System.PL
 			cmb_show.DataSource = dataTable2;
 			cmb_show.DisplayMember = "sho_diplay";
 			cmb_show.ValueMember = "sho_type";
-			bl1.getBranches(cmb_branch);
 		}
 
 		private void frm_buy_currencies_Load(object sender, EventArgs e)
@@ -490,15 +458,6 @@ namespace Station_System.PL
 			dtp2.CustomFormat = "dd/MM/yyyy";
 			get_currency_accounts();
 			s = "not";
-			if (clsSettings.userGroupName.Contains("مدراء النظام"))
-			{
-				cmb_branch.Enabled = true;
-			}
-			else
-			{
-				cmb_branch.Text = clsSettings.userGroupName;
-				cmb_branch.Enabled = false;
-			}
 			getaccounts();
 			if (Station_System.Properties.Settings.Default.SellCurrDeff == string.Empty)
 			{
@@ -698,7 +657,7 @@ namespace Station_System.PL
 			try
 			{
 				showType();
-				dgv_currency.DataSource = Requests.getData("SELECT dbo.tblSellcurrencies.ID, dbo.tblSellcurrencies.TheNumber AS الرقم,Round(dbo.tblSellcurrencies.SourceAmount,3) AS المبلغ,   dbo.tblCurrencies.CurrencyName AS العملة, dbo.tblAccounts.AccountName AS [حساب المبلغ],Round( dbo.tblSellcurrencies.TargetAmount,3) AS القيمة,\r\n tblCurrencies_1.CurrencyName AS [عملة القيمة], dbo.tblSellcurrencies.TheDate AS التاريخ, dbo.tblSellcurrencies.Notes AS ملاحظات,                   \r\n    dbo.tblSellcurrencies.CashCustomerName AS [اسم زبون النقد],round( dbo.tblSellcurrencies.price,3) AS السعر, dbo.tblUsers.UserName AS المستخدم,\r\n dbo.tblSellcurrencies.Prints AS الطبعات, dbo.tblSellcurrencies.EnterTime AS [وقت الإدخال],\r\n dbo.tblSellcurrencies.Purpose AS الغرض, dbo.tblSellcurrencies.Source AS المصدر ,dbo.tblSellcurrencies.entryid AS [رقم السند]  \r\nFROM  dbo.tblSellcurrencies INNER JOIN  dbo.tblAccounts ON dbo.tblSellcurrencies.accountnumber = dbo.tblAccounts.ID INNER JOIN dbo.tblCurrencies ON dbo.tblSellcurrencies.SourceCurrencyID = dbo.tblCurrencies.ID INNER JOIN  dbo.tblCurrencies tblCurrencies_1 ON dbo.tblSellcurrencies.TargetCurrencyID = tblCurrencies_1.ID INNER JOIN dbo.tblUsers ON dbo.tblSellcurrencies.UserID = dbo.tblUsers.ID where  dbo.tblSellcurrencies.ID<>0 " + dateType + usersType + users + " order by  dbo.tblSellcurrencies.ID");
+				dgv_currency.DataSource = Requests.getData("SELECT dbo.tblSellcurrencies.ID, dbo.tblSellcurrencies.TheNumber AS الرقم,Round(dbo.tblSellcurrencies.SourceAmount,3) AS المبلغ,   dbo.tblCurrencies.CurrencyName AS العملة, dbo.tblAccounts.AccountName AS [حساب المبلغ],Round( dbo.tblSellcurrencies.TargetAmount,3) AS القيمة,\r\n tblCurrencies_1.CurrencyName AS [عملة القيمة], dbo.tblSellcurrencies.TheDate AS التاريخ, dbo.tblSellcurrencies.Notes AS ملاحظات,                   \r\n    dbo.tblSellcurrencies.CashCustomerName AS [اسم زبون النقد],round( dbo.tblSellcurrencies.price,3) AS السعر, dbo.tblUsers.UserName AS المستخدم,\r\n dbo.tblSellcurrencies.Prints AS الطبعات, dbo.tblSellcurrencies.EnterTime AS [وقت الإدخال],\r\n dbo.tblSellcurrencies.Purpose AS الغرض, dbo.tblSellcurrencies.Source AS المصدر ,dbo.tblSellcurrencies.entryid AS [رقم السند]  \r\nFROM  dbo.tblSellcurrencies INNER JOIN  dbo.tblAccounts ON dbo.tblSellcurrencies.accountnumber = dbo.tblAccounts.ID INNER JOIN dbo.tblCurrencies ON dbo.tblSellcurrencies.SourceCurrencyID = dbo.tblCurrencies.ID INNER JOIN  dbo.tblCurrencies tblCurrencies_1 ON dbo.tblSellcurrencies.TargetCurrencyID = tblCurrencies_1.ID INNER JOIN dbo.tblUsers ON dbo.tblSellcurrencies.UserID = dbo.tblUsers.ID where  dbo.tblSellcurrencies.ID<>0 " + dateType + usersType + AccountVisibility.DocumentAnd("dbo.tblSellcurrencies.EntryID") + " order by  dbo.tblSellcurrencies.ID");
 				dgv_currency.Columns[0].Visible = false;
 				txt_amount.Text = "";
 				txt_becos.Text = "";
@@ -706,7 +665,7 @@ namespace Station_System.PL
 				txt_number.Text = "";
 				txt_notes.Text = "";
 				txt_totalAmount.Text = "";
-				cmb_accounts.Text = clsSettings.FoundName;
+				dataClass.SelectDefaultFund(cmb_accounts);
 				txt_acco_id.Text = "";
 				dataAcess.Presentation.NativeInputState.Focus(txt_amount);
 				s = cmb_show.SelectedValue.ToString();
@@ -830,7 +789,7 @@ namespace Station_System.PL
 						txt_number.Text = "";
 						txt_amount.Text = "";
 						cmb_currency.Text = "";
-						cmb_accounts.Text = clsSettings.FoundName;
+						dataClass.SelectDefaultFund(cmb_accounts);
 						txt_totalAmount.Text = "";
 						cmb_currency2.SelectedIndex = 0;
 						txt_notes.Text = "";
@@ -849,7 +808,7 @@ namespace Station_System.PL
 					txt_number.Text = "";
 					txt_amount.Text = "";
 					cmb_currency.Text = "";
-					cmb_accounts.Text = clsSettings.FoundName;
+					dataClass.SelectDefaultFund(cmb_accounts);
 					txt_totalAmount.Text = "";
 					cmb_currency2.SelectedIndex = 0;
 					txt_notes.Text = "";
@@ -925,7 +884,7 @@ namespace Station_System.PL
 						txt_number.Text = "";
 						txt_amount.Text = "";
 						cmb_currency.Text = "";
-						cmb_accounts.Text = clsSettings.FoundName;
+						dataClass.SelectDefaultFund(cmb_accounts);
 						txt_totalAmount.Text = "";
 						cmb_currency2.SelectedIndex = 0;
 						txt_notes.Text = "";
@@ -961,7 +920,7 @@ namespace Station_System.PL
 						txt_number.Text = "";
 						txt_amount.Text = "";
 						cmb_currency.Text = "";
-						cmb_accounts.Text = clsSettings.FoundName;
+						dataClass.SelectDefaultFund(cmb_accounts);
 						txt_totalAmount.Text = "";
 						cmb_currency2.SelectedIndex = 0;
 						txt_notes.Text = "";
@@ -1434,47 +1393,7 @@ namespace Station_System.PL
 			}
 		}
 
-		private void getUsers()
-		{
-			users = "";
-			accounts = "";
-			if (cmb_branch.SelectedIndex >= 0)
-			{
-				if (cmb_branch.Enabled)
-				{
-					if (cmb_branch.SelectedIndex == 0)
-					{
-						users = "";
-					}
-					else
-					{
-						users = bl1.getsList_OFAcc(cmb_branch.SelectedValue.ToString());
-					}
-				}
-				else if (cmb_branch.SelectedIndex > 0)
-				{
-					users = bl1.getsList_OFAcc(Program.groupUser_id.ToString());
-				}
-			}
-			else
-			{
-				users = "775288883";
-			}
-			if (users != "" && users != string.Empty)
-			{
-				accounts = " and id in(" + users + ") ";
-				users = " and tblAccounts.ID in(" + users + ") ";
-			}
-		}
 
-		private void cmb_branch_SelectedIndexChanged(object sender, EventArgs e)
-		{
-			getUsers();
-			if (cmb_branch.SelectedIndex >= 0 && cmb_branch.Enabled)
-			{
-				getaccounts();
-			}
-		}
 
 		private void dgv_currency_MouseClick(object sender, MouseEventArgs e)
 		{
@@ -1566,7 +1485,7 @@ namespace Station_System.PL
 				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
 				return;
 			}
-			Ser = "SELECT     dbo.tblSellcurrencies.ID, dbo.tblSellcurrencies.TheNumber AS الرقم,Round(dbo.tblSellcurrencies.SourceAmount,3) AS المبلغ,                 \r\n      dbo.tblCurrencies.CurrencyName AS العملة, dbo.tblAccounts.AccountName AS [حساب المبلغ],Round( dbo.tblSellcurrencies.TargetAmount,3) AS القيمة,\r\n tblCurrencies_1.CurrencyName AS [عملة القيمة], dbo.tblSellcurrencies.TheDate AS التاريخ, dbo.tblSellcurrencies.Notes AS ملاحظات,                   \r\n    dbo.tblSellcurrencies.CashCustomerName AS [اسم زبون النقد],round( dbo.tblSellcurrencies.price,3) AS السعر, dbo.tblUsers.UserName AS المستخدم,\r\n dbo.tblSellcurrencies.Prints AS الطبعات, dbo.tblSellcurrencies.EnterTime AS [وقت الإدخال],\r\n dbo.tblSellcurrencies.Purpose AS الغرض, dbo.tblSellcurrencies.Source AS المصدر ,dbo.tblSellcurrencies.entryid AS [رقم السند]  \r\nFROM         dbo.tblSellcurrencies INNER JOIN                       dbo.tblAccounts ON dbo.tblSellcurrencies.accountnumber = dbo.tblAccounts.ID INNER JOIN                                 dbo.tblCurrencies ON dbo.tblSellcurrencies.SourceCurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblCurrencies tblCurrencies_1 ON dbo.tblSellcurrencies.TargetCurrencyID = tblCurrencies_1.ID INNER JOIN                 \r\n      dbo.tblUsers ON dbo.tblSellcurrencies.UserID = dbo.tblUsers.ID                                                                \r\n\r\n where  dbo.tblSellcurrencies.ID<>0 " + users + " order by  dbo.tblSellcurrencies.ID";
+			Ser = "SELECT     dbo.tblSellcurrencies.ID, dbo.tblSellcurrencies.TheNumber AS الرقم,Round(dbo.tblSellcurrencies.SourceAmount,3) AS المبلغ,                 \r\n      dbo.tblCurrencies.CurrencyName AS العملة, dbo.tblAccounts.AccountName AS [حساب المبلغ],Round( dbo.tblSellcurrencies.TargetAmount,3) AS القيمة,\r\n tblCurrencies_1.CurrencyName AS [عملة القيمة], dbo.tblSellcurrencies.TheDate AS التاريخ, dbo.tblSellcurrencies.Notes AS ملاحظات,                   \r\n    dbo.tblSellcurrencies.CashCustomerName AS [اسم زبون النقد],round( dbo.tblSellcurrencies.price,3) AS السعر, dbo.tblUsers.UserName AS المستخدم,\r\n dbo.tblSellcurrencies.Prints AS الطبعات, dbo.tblSellcurrencies.EnterTime AS [وقت الإدخال],\r\n dbo.tblSellcurrencies.Purpose AS الغرض, dbo.tblSellcurrencies.Source AS المصدر ,dbo.tblSellcurrencies.entryid AS [رقم السند]  \r\nFROM         dbo.tblSellcurrencies INNER JOIN                       dbo.tblAccounts ON dbo.tblSellcurrencies.accountnumber = dbo.tblAccounts.ID INNER JOIN                                 dbo.tblCurrencies ON dbo.tblSellcurrencies.SourceCurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblCurrencies tblCurrencies_1 ON dbo.tblSellcurrencies.TargetCurrencyID = tblCurrencies_1.ID INNER JOIN                 \r\n      dbo.tblUsers ON dbo.tblSellcurrencies.UserID = dbo.tblUsers.ID                                                                \r\n\r\n where  dbo.tblSellcurrencies.ID<>0 " + AccountVisibility.DocumentAnd("dbo.tblSellcurrencies.EntryID") + " order by  dbo.tblSellcurrencies.ID";
 			new frm_Searsh(dgv_currency, Ser, Text).ShowDialog();
 		}
 
@@ -1683,7 +1602,6 @@ namespace Station_System.PL
 			this.cmb_branch.Size = new System.Drawing.Size(145, 28);
 			this.cmb_branch.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
 			this.cmb_branch.TabIndex = 1018;
-			this.cmb_branch.SelectedIndexChanged += new System.EventHandler(cmb_branch_SelectedIndexChanged);
 			this.label16.AutoSize = true;
 			this.label16.Font = new System.Drawing.Font("Tahoma", 8f, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);
 			this.label16.ForeColor = System.Drawing.Color.White;

@@ -70,17 +70,13 @@ namespace Station_System
                 case "frmBuyCurrencies":
                 case "frmSellCurrencies":
                     return editor.Name == "txtAmount" || editor.Name == "txtValueAmount";
-                case "frm_DeliveringTransfers":
-                    return editor.Name == "txt_amount" || editor.Name == "txt_agent_comm";
                 case "frm_RecivingFound":
                 case "frm_SpeandingFound":
                 case "frm_SimpleTies":
                 case "frm_MixesTies":
                 case "frm_StartsAmount":
                 case "frm_buy_currencies":
-                case "frm_buy_currenciesCash":
                 case "frm_sell_currencies":
-                case "frm_Sell_currenciesCash":
                     return editor.Name == "txt_amount";
                 default:
                     return false;

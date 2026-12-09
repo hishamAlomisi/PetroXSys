@@ -11,7 +11,7 @@ namespace dataAcess.queries
 
 		public static string q2_insertEntries(string docName, DateTime thedate, string note)
 		{
-			return "\r\ninsert into tblEntries values(0,0,'" + docName + "',0," + dataTypes.dataBaseDateFormat(thedate) + ",'" + note + "'," + clsSettings.userID + ",1,0,'" + DateTime.Now.ToString() + "'," + thedate.Date.Year + ");\r\nset @EntryID=CONVERT(bigint,SCOPE_IDENTITY());\r\n";
+			return "\r\ninsert into tblEntries (EntryNumber,DocNumber,DocType,DocID,TheDate,Notes,UserID,Debited,Prints,EnterTime,TheYear) values(0,0,'" + docName + "',0," + dataTypes.dataBaseDateFormat(thedate) + ",'" + note + "'," + clsSettings.userID + ",1,0,'" + DateTime.Now.ToString() + "'," + thedate.Date.Year + ");\r\nset @EntryID=CONVERT(bigint,SCOPE_IDENTITY());\r\n";
 		}
 
 		public static string q3_insertDoc(string tblName, string insertQuery, string whareColumnName = "EntryID")
@@ -27,13 +27,13 @@ namespace dataAcess.queries
 		public static string q5_insertDaeenEntriesDetails(string amount, string currencyID, string currencyPrice, string accountID, string notes, System.Text.StringBuilder proposed = null)
 		{
 			proposed?.Append(AccountCeilingPosting.CurrencyLine(accountID,amount,currencyPrice,1));
-			return "\r\ninsert into tblEntriesDetails values(@EntryID,convert(float," + dataTypes.getDouble(amount.Trim()) + ")," + currencyID + ",convert(float," + dataTypes.getDouble(amount.Trim()) + ")*convert(float," + currencyPrice + ")," + accountID + ",'" + notes + "',0," + clsSettings.userID + ",'" + DateTime.Now.ToString() + "'); ";
+			return "\r\ninsert into tblEntriesDetails (ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime) values(@EntryID,convert(float," + dataTypes.getDouble(amount.Trim()) + ")," + currencyID + ",convert(float," + dataTypes.getDouble(amount.Trim()) + ")*convert(float," + currencyPrice + ")," + accountID + ",'" + notes + "',0," + clsSettings.userID + ",'" + DateTime.Now.ToString() + "'); ";
 		}
 
 		public static string q5_insertMadeenEntriesDetails(string amount, string currencyID, string currencyPrice, string accountID, string notes, System.Text.StringBuilder proposed = null)
 		{
 			proposed?.Append(AccountCeilingPosting.CurrencyLine(accountID,amount,currencyPrice,-1));
-			return "\r\ninsert into tblEntriesDetails values(@EntryID,-1*convert(float," + dataTypes.getDouble(amount.Trim()) + ")," + currencyID + ",-1*(convert(float," + dataTypes.getDouble(amount.Trim()) + ")*convert(float," + currencyPrice + "))," + accountID + ",'" + notes + "',0," + clsSettings.userID + ",'" + DateTime.Now.ToString() + "'); ";
+			return "\r\ninsert into tblEntriesDetails (ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime) values(@EntryID,-1*convert(float," + dataTypes.getDouble(amount.Trim()) + ")," + currencyID + ",-1*(convert(float," + dataTypes.getDouble(amount.Trim()) + ")*convert(float," + currencyPrice + "))," + accountID + ",'" + notes + "',0," + clsSettings.userID + ",'" + DateTime.Now.ToString() + "'); ";
 		}
 
 		public static string q6_insertOther(string insertQuery)

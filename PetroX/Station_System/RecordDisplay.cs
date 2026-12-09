@@ -154,18 +154,21 @@ namespace Station_System
 
             double icon=Math.Round(19 * Dips(p.Button) / 13);
             page.Resources["ActionIconSize"]=icon;
+            foreach (var rows in Descendants<dataAcess.forms.StatementActionRows>(page.Fields, statement))
+                rows.Gap = Math.Max(1, Math.Max(p.Button.MarginLeft + p.Button.MarginRight, p.Button.MarginTop + p.Button.MarginBottom));
             foreach(var button in page.Buttons.Children.OfType<Button>().Concat(Descendants<Button>(page.Fields, statement).Where(b=>b.Style!=null && b.Tag is Geometry)))
             {
                 FontFor(button,p.Button);
-                bool compact = statement && button.Parent is dataAcess.forms.StatementActionRow row && row.CompactActions;
+                bool compact = statement && button.Parent is dataAcess.forms.StatementActionRows;
                 double buttonIcon = compact ? Math.Round(icon * .8) : icon;
                 if (compact) button.Resources["ActionIconSize"] = buttonIcon;
-                button.Margin=compact ? new Thickness(1,0,1,0) : MarginOf(p.Button);
+                button.Margin=compact ? new Thickness(0) : MarginOf(p.Button);
                 button.Padding=compact ? new Thickness(2,0,2,0) : PaddingOf(p.Button);
                 button.Height=compact ? Math.Max(30, Math.Ceiling(Dips(p.Button) * 1.6 + 4)) : ActionHeight(p.Button);
                 button.MinWidth=button.Parent==page.Buttons && p.ButtonFillAvailableSpace ? 0 :
                     Math.Ceiling(Measure(Convert.ToString(button.Content),button.FontFamily,button.FontSize,true)+buttonIcon+button.Padding.Left+button.Padding.Right+(compact ? 10 : 20));
             }
+            if (page.Fields is dataAcess.forms.AccountStatementView view) view.MeasureActionColumns();
             page.Buttons.HorizontalAlignment=p.ButtonFillAvailableSpace ? HorizontalAlignment.Stretch : HorizontalAlignment.Right;
             foreach(var col in page.Buttons.ColumnDefinitions) {
                 if(col.ReadLocalValue(WeightProperty)==DependencyProperty.UnsetValue) col.SetValue(WeightProperty,col.Width.Value);

@@ -24,7 +24,8 @@ namespace Station_System.PL
         public frmIncomMaterials()
         {
             InitializeComponent();
-            DataTable table=myData.cloneDataTable(dataClass.dtAllAccounts,"accountNumber not like '1211%' and system=0");
+            BranchRecordScreen.Configure(this, RefreshLedger, view.Ledger, nameof(IncomeRecord.BranchName));
+            DataTable table=ReferenceData.Accounts("accounttype='فرعي'");
             accounts=table.Rows.Count==0 ? new List<DailySalesPaymentAccount>() : DailySalesPaymentAccountCatalog.FromDataTable(table);
             view.Account.SetAccounts(accounts);
             view.FilterMode.ItemsSource=dataClass.dtShowTypes.Rows.Cast<DataRow>().Select(r=>Convert.ToString(r["theText"])).ToArray();
@@ -114,13 +115,14 @@ namespace Station_System.PL
 
         private void RefreshLedger()
         {
+            using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true);
             using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
-            const string query=@"select a.id as [الرقم], ac.accountName as [حساب الامانات], m.materialName as [المادة],
+            string query=@"select a.id as [الرقم], ac.accountName as [حساب الامانات], m.materialName as [المادة],
                     s.quantity as [الكمية], a.percents as [نسبة الفائدة], s.thedate as [التاريخ],
                     a.notes as [ملاحظات], u.userName as [المستخدم], s.EnterTime as [وقت الادخال],
                     a.storeEntryID, s.accountID, s.materialID
                 from tblIncomAmanat a join tblAmanatStore s on a.storeEntryID=s.id
-                join tblMaterials m on s.materialID=m.id join tblAccounts ac on s.accountID=ac.id
+                join tblMaterials m on s.materialID=m.id join " + AccountVisibility.ReportSource("dbo.tblAccounts","ac","ID") + @" on s.accountID=ac.id
                 join tblUsers u on s.userID=u.id";
             var table=Requests.getData(query+(ByDate ? " where s.thedate="+dataTypes.dataBaseDateFormat(view.FilterDate.Value) : ""));
             if(HasError(table)) return;
@@ -206,9 +208,9 @@ namespace Station_System.PL
                   thedate={date},userID={clsSettings.userID} where id={record.StoreId};
                   update tblIncomAmanat set notes=N'{note}',percents={percent} where storeEntryID={record.StoreId};")
                 : FormattableString.Invariant($@"declare @storeEntryID bigint;
-                  insert into tblAmanatStore values({materialId},{quantity},{accountId},{date},{clsSettings.userID},'{DateTime.Now.ToString(CultureInfo.CurrentCulture).Replace("'","''")}');
+                  insert into tblAmanatStore (materialID,quantity,accountID,thedate,userID,EnterTime) values({materialId},{quantity},{accountId},{date},{clsSettings.userID},'{DateTime.Now.ToString(CultureInfo.CurrentCulture).Replace("'","''")}');
                   set @storeEntryID=scope_identity();
-                  insert into tblIncomAmanat values(@storeEntryID,{percent},N'{note}');");
+                  insert into tblIncomAmanat (storeEntryID,percents,notes) values(@storeEntryID,{percent},N'{note}');");
             var result=Requests.setDataWithTransaction(query);
             if(!string.Equals(result,"ok",StringComparison.OrdinalIgnoreCase)) { msg.errorMsg(result); return; }
             if(editing) msg.infMsg();

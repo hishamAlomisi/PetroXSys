@@ -8,7 +8,7 @@ namespace dataAcess.classes
 			UAE,
 			SaudiArabia,
 			Tunisia,
-			Gold,
+			Silver,
 			USA,
 			SaudiArabia2,
 			USA2,
@@ -130,7 +130,7 @@ namespace dataAcess.classes
 				PartPrecision = 3;
 				IsCurrencyPartNameFeminine = false;
 				break;
-			case Currencies.Gold:
+			case Currencies.Silver:
 				CurrencyID = 4;
 				CurrencyCode = "XAU";
 				IsCurrencyNameFeminine = false;

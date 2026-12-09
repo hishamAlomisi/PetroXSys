@@ -76,6 +76,7 @@ namespace Station_System.PL
 			InitializeComponent();
 			layoutSettings.checkTableLay(this);
 			ApplyPermissionsSplitLayout();
+			dataAcess.Presentation.BranchRecordScreen.Configure(this, () => txt_searsh_TextChanged(txt_searsh, EventArgs.Empty), dgv_groups);
 		}
 
 		private void ApplyPermissionsSplitLayout()
@@ -219,6 +220,19 @@ namespace Station_System.PL
 		private void frm_permissions_Load(object sender, EventArgs e)
 		{
 			btn_lock.Enabled = false;
+			Action chooseBranches = dataAcess.Presentation.BranchRecordScreen.SelectorFor(this);
+			if (chooseBranches == null) return;
+			const string caption = "اختيار الفروع";
+			var selector = new ButtonX
+			{
+				Name = "selectRecordBranches", AccessibleName = caption, Tooltip = caption,
+				Anchor = AnchorStyles.Top | AnchorStyles.Left, Symbol = "\uf0e8", SymbolSize = 14,
+				Location = new Point(6, Math.Max(0, (panelEx3.ClientSize.Height - 27) / 2)),
+				Size = new Size(29, 27)
+			};
+			selector.Click += (source, args) => chooseBranches();
+			panelEx3.Controls.Add(selector);
+			selector.BringToFront();
 		}
 
 		public TreeNode addNode(string nodeName, string nodid, string[] nodevalue, string[] nodes, int[] images)
@@ -297,6 +311,7 @@ namespace Station_System.PL
 
 		public void getInit(string where)
 		{
+			using var scope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true, includeReferenceRecords: true);
 			try
 			{
 				DataTable dataTable = new DataTable();
@@ -461,12 +476,12 @@ namespace Station_System.PL
 		public void getSelect()
 		{
 			int cellCount = dgv_groups.GetCellCount(DataGridViewElementStates.Selected);
-			if (!dgv_groups.CurrentRow.Index.Equals(dgv_groups.Rows.Count - 1) && dgv_groups.Rows.Count > 1 && cellCount > 0)
+			if (dgv_groups.CurrentRow != null && !dgv_groups.CurrentRow.Index.Equals(dgv_groups.Rows.Count - 1) && dgv_groups.Rows.Count > 1 && cellCount > 0)
 			{
 				try
 				{
 					DataTable dataTable = new DataTable();
-					dataTable = Requests.getData("select us.username as [المستخدمين الموجودين في المجموعة],us.id,case when UserGroupName='مدراء النظام' then 'المركز الرئيسي' else UserGroupName end as [الفرع] from tblUserGroup,tblusers us,tbl_PermissionsGroup_users gu\r\n where us.UserGroupID=tblUserGroup.ID and gu.userID = us.ID and gu.groupID = " + dgv_groups.CurrentRow.Cells[1].Value);
+					dataTable = Requests.getData("select us.username as [المستخدمين الموجودين في المجموعة],us.id,UserGroupName as [مجموعة المستخدمين] from tblUserGroup,tblusers us,tbl_PermissionsGroup_users gu\r\n where us.UserGroupID=tblUserGroup.ID and gu.userID = us.ID and gu.groupID = " + dgv_groups.CurrentRow.Cells[1].Value);
 					dgv_users.DataSource = dataTable;
 					dgv_users.DefaultCellStyle.Font = new Font("Tahoma", 8.5f, FontStyle.Bold);
 					dgv_users.Columns[0].Width = 450;

@@ -56,7 +56,7 @@ CREATE TABLE dbo.tblDailySalesPaymentDetails (
 			{
 				string value2 = Number(accountingPosting.Amount);
 				string lineNote = (accountingPosting.Note ?? string.Empty).Trim();
-				stringBuilder.Append("insert into tblEntriesDetails values(@EntryID,convert(float,").Append(value2).Append("),")
+				stringBuilder.Append("insert into tblEntriesDetails (ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime) values(@EntryID,convert(float,").Append(value2).Append("),")
 					.Append(currencyId.ToString(CultureInfo.InvariantCulture))
 					.Append(",convert(float,")
 					.Append(value2)
@@ -85,7 +85,7 @@ CREATE TABLE dbo.tblDailySalesPaymentDetails (
 			string rate = Number(exchangeRate);
 			string time = entryTime.ToString("yyyy-MM-ddTHH:mm:ss.fff", CultureInfo.InvariantCulture);
 			string Insert(string amount, string account) => FormattableString.Invariant(
-				$"insert into tblEntriesDetails values(@EntryID,{amount},{currencyId},({amount})*{rate},{account},N'{note}',0,{userId},N'{time}');\r\n");
+				$"insert into tblEntriesDetails (ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime) values(@EntryID,{amount},{currencyId},({amount})*{rate},{account},N'{note}',0,{userId},N'{time}');\r\n");
 
 			return "\r\nif(@buyPrice<>0)\r\nbegin\r\n" + Insert("@buyPrice", "194") + Insert("-@buyPrice", "179")
 				+ "end\r\n" + Insert("convert(float," + Number(total) + ")", "@saleAccountID");

@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Data;
+using System.Data.SqlClient;
 using System.Linq;
+using System.Threading.Tasks;
 using dataAcess.classes;
 using dataAcess.models;
 using dataAcess.Presentation;
@@ -13,9 +15,11 @@ using W=System.Windows.Controls;
 
 namespace dataAcess.forms
 {
-    public sealed class frmMultiReceipt : BaseForm,IHostedFormPermissions,IRecordPageHost
+    public class frmMultiReceipt : BaseForm,IHostedFormPermissionOwner,IRecordPageHost
     {
         private readonly MultiReceiptView view;
+        private readonly MultiVoucherStore store;
+        private readonly OpeningRecords history;
         private readonly ObservableCollection<MultiReceiptLine> lines=new ObservableCollection<MultiReceiptLine>();
         private readonly HashSet<string> restricted=new HashSet<string>(StringComparer.Ordinal);
         private MultiReceiptHeader header;
@@ -23,18 +27,29 @@ namespace dataAcess.forms
         private DateTime filterDate=DateTime.Today;
         private int filterMode;
         private bool filterUser;
+        private long historySelection;
         public RecordPage Page => view.Page;
+        public RecordPage HistoryPage => view.HistoryPage;
         private bool ByDate => view.Filter.Mode.SelectedIndex==0;
         private bool UserOnly => !canViewOtherUsers || view.UserOnly.IsChecked==true;
         private bool Editable => ready && (creating || header!=null && !header.Posted);
         private bool PendingRows => lines.Any(line=>line.ID==0?line.HasInput:line.Dirty);
         public static void PrepareDatabase() => MultiReceiptStore.EnsureSchema();
-        public frmMultiReceipt()
+        public frmMultiReceipt() : this(MultiVoucherStore.Receipt) { }
+
+        internal frmMultiReceipt(MultiVoucherStore store)
         {
-            Name="frmMultiReceipt";Text=MultiReceiptStore.DocumentType;
+            this.store=store;
+            Name=GetType().Name;Text=store.DocumentType;
             AutoScaleMode=Forms.AutoScaleMode.None;FormBorderStyle=Forms.FormBorderStyle.None;
             ClientSize=new System.Drawing.Size(1200,650);
-            view=new MultiReceiptView();Controls.Add(RecordTemplates.Host(view,"multiReceiptScreen"));
+            view=new MultiReceiptView(store.DocumentType);
+            Controls.Add(RecordTemplates.Host(view, store==MultiVoucherStore.Receipt ? "multiReceiptScreen" : "multiSpendingScreen"));
+            history=new OpeningRecords(view.Dispatcher);
+            view.HistoryOpened+=(sender,args)=>RefreshHistory();
+            view.HistoryRefreshRequested+=(sender,args)=>RefreshHistory();
+            view.HistoryDocumentRequested+=OpenFromHistory;
+            Disposed+=(sender,args)=>history.Cancel();
             view.Page.Records.ItemsSource=lines;
             view.New.Click+=(sender,args)=>BeginNew();
             view.Add.Click+=(sender,args)=>SaveHeader(false);
@@ -48,7 +63,6 @@ namespace dataAcess.forms
             view.Number.SelectionChanged+=(sender,args)=>ChooseDocument();
             view.Fund.SelectionChanged+=(sender,args)=>HeaderChanged();
             view.EntryDate.ValueChanged+=(sender,args)=>HeaderChanged();
-            view.Branch.SelectionChanged+=(sender,args)=>HeaderChanged();
             view.Notes.TextChanged+=(sender,args)=>HeaderChanged();
             view.Filter.Mode.SelectionChanged+=(sender,args)=>FilterChanged();
             view.Filter.Date.ValueChanged+=(sender,args)=>FilterChanged();
@@ -70,14 +84,12 @@ namespace dataAcess.forms
             try
             {
                 canViewOtherUsers=initialClass.CanViewOtherUsers();view.UserOnly.IsChecked=!canViewOtherUsers;
-                view.Accounts=Accounts(dataClass.dtAllAccounts,initialClass.getGroupAccount("",false,false,true).Trim());
-                bool assigned=clsSettings.per_groupName!="" && clsSettings.per_groupName!="مدراء النظام";
-                var funds=Accounts(dataClass.dtFunds,"").Where(fund=>!assigned || fund.Name==clsSettings.FoundName).ToList();
+                view.Accounts=Accounts(AccountVisibility.Filter(dataClass.dtAllAccounts,"id",store.AccountPermission),"");
+                var funds=Accounts(AccountVisibility.Filter(dataClass.dtFunds,"id",store.FundPermission),"");
                 view.Fund.SetAccounts(funds);
+                ShowBranch(clsSettings.BranchName);
                 view.Currencies=dataClass.dtCurrencies.Rows.Cast<DataRow>().Select(row=>new ReceiptCurrency {
                     ID=Convert.ToInt64(row["id"]),Name=Convert.ToString(row["currencyName"]),Rate=Convert.ToDecimal(row["ExchangePrice"])}).ToList();
-                view.Branch.DisplayMemberPath="branchName";view.Branch.SelectedValuePath="id";view.Branch.ItemsSource=dataClass.dtBranches.DefaultView;
-                view.Branch.SelectedIndex=view.Branch.Items.Count>0?0:-1;
                 view.Filter.Mode.DisplayMemberPath="theText";view.Filter.Mode.SelectedValuePath="thevalue";view.Filter.Mode.ItemsSource=dataClass.dtShowTypes.DefaultView;
                 view.Filter.Mode.SelectedIndex=0;view.Filter.Date.Value=DateTime.Today;ready=true;
                 filterDate=view.Filter.Date.Value;filterMode=view.Filter.Mode.SelectedIndex;filterUser=view.UserOnly.IsChecked==true;
@@ -96,7 +108,7 @@ namespace dataAcess.forms
             }
             try
             {
-                var table=MultiReceiptStore.List(ByDate?(DateTime?)view.Filter.Date.Value:null,UserOnly);
+                var table=store.List(ByDate?(DateTime?)view.Filter.Date.Value:null,UserOnly);
                 filterDate=view.Filter.Date.Value;filterMode=view.Filter.Mode.SelectedIndex;filterUser=view.UserOnly.IsChecked==true;
                 BindHeaders(table,0);
                 if(table.Rows.Count>0)OpenDocument(Convert.ToInt64(table.Rows[0]["EntryID"]));else Clear();
@@ -112,14 +124,20 @@ namespace dataAcess.forms
         }
         private void ReloadHeaders(long entry)
         {
-            BindHeaders(MultiReceiptStore.List(ByDate?(DateTime?)view.Filter.Date.Value:null,UserOnly),entry);
+            BindHeaders(store.List(ByDate?(DateTime?)view.Filter.Date.Value:null,UserOnly),entry);
         }
         private void Clear()
         {
             restoring=true;
             try {header=null;creating=false;headerDirty=false;lines.Clear();view.Number.SelectedIndex=-1;view.Notes.Clear();
-                view.Fund.Choose(null);view.EntryDate.Value=ByDate?view.Filter.Date.Value:DateTime.Today;view.EntryDate.ResetText();}
+                view.Fund.Choose(null);ShowBranch(clsSettings.BranchName);
+                view.EntryDate.Value=ByDate?view.Filter.Date.Value:DateTime.Today;view.EntryDate.ResetText();}
             finally {restoring=false;}ApplyAvailability();
+        }
+        private void ShowBranch(string name)
+        {
+            view.Branch.ItemsSource=string.IsNullOrWhiteSpace(name)?Array.Empty<string>():new[]{name};
+            view.Branch.SelectedIndex=view.Branch.Items.Count>0?0:-1;
         }
         private void ChooseDocument()
         {
@@ -131,33 +149,135 @@ namespace dataAcess.forms
         }
         private void OpenDocument(long entry)
         {
-            var loaded=MultiReceiptStore.Load(entry);
-            var details=MultiReceiptStore.Lines(entry);
+            BindDocument(store.Load(entry),store.Lines(entry));
+        }
+        private void BindDocument(MultiReceiptHeader loaded,IEnumerable<MultiReceiptLine> details)
+        {
             restoring=true;
             try
             {
                 header=loaded;creating=false;headerDirty=false;
-                view.Number.SelectedValue=entry;view.Fund.SelectId(header.FundID);
-                if(view.Fund.SelectedAccount==null)view.Feedback.Text="صندوق السند غير متاح ضمن صلاحيات المستخدم الحالية.";
+                view.Number.SelectedValue=header.EntryID;view.Fund.SelectId(header.FundID);
+                ShowBranch(header.BranchName);
                 view.EntryDate.Value=header.Date;view.EntryDate.ResetText();view.Notes.Text=header.Notes;
-                view.Branch.SelectedValue=header.BranchID.ToString();
                 lines.Clear();foreach(var line in details)Attach(line);
                 if(!header.Posted)AppendBlank();
-                view.Feedback.Text=header.Posted?"السند مرحل؛ ألغ الترحيل لإتاحة التعديل.":"";
+                view.Feedback.Text=view.Fund.SelectedAccount==null ? "صندوق السند غير متاح ضمن صلاحيات المستخدم الحالية."
+                    : header.Posted ? "السند مرحل؛ ألغ الترحيل لإتاحة التعديل." : "";
             }
             finally {restoring=false;}ApplyAvailability();
         }
+
+        private bool CanUseHistory => ready && !IsDisposed && !Disposing && Allowed("dgv") && view.HistorySelected;
+        private static (SqlConnection Connection,string User,long Branch) Session =>
+            (dataAccessLayer.con,clsSettings.userID,clsSettings.BranchID);
+
+        private static DateTime? NextDay(DateTime date) =>
+            date.Date==DateTime.MaxValue.Date ? (DateTime?)null : date.Date.AddDays(1);
+
+        private bool TryHistoryRange(out DateTime? from,out DateTime? before)
+        {
+            from=null;
+            before=null;
+            if(!view.TryReadHistoryFilter(out string mode,out DateTime date,out DateTime through))return false;
+            switch(mode)
+            {
+                case "OneDay":
+                    from=date.Date;
+                    before=NextDay(date);
+                    break;
+                case "toDay":
+                    before=NextDay(date);
+                    break;
+                case "between":
+                    from=date.Date;
+                    before=NextDay(through);
+                    break;
+                case "OneMounth":
+                    var month=new DateTime(date.Year,date.Month,1);
+                    from=month;
+                    if(date.Year<9999 || date.Month<12)before=month.AddMonths(1);
+                    break;
+                case "Oneyear":
+                    from=new DateTime(date.Year,1,1);
+                    if(date.Year<9999)before=new DateTime(date.Year+1,1,1);
+                    break;
+                case "All":
+                    break;
+                default:
+                    return false;
+            }
+            return true;
+        }
+
+        private async void RefreshHistory()
+        {
+            if(!CanUseHistory || !TryHistoryRange(out DateTime? from,out DateTime? before))return;
+            long request=++historySelection;
+            var session=Session;
+            bool userOnly=UserOnly;
+            bool IsCurrent()=>CanUseHistory && request==historySelection && session==Session && userOnly==UserOnly;
+            view.HistoryFeedback="جارٍ تحميل السندات المحفوظة...";
+            try
+            {
+                await history.LoadAsync(token=>store.ListHistoryAsync(from,before,userOnly,token),table=>
+                {
+                    if(!IsCurrent()){table.Dispose();return;}
+                    view.BindHistory(table);
+                    view.HistoryFeedback=table.Rows.Count==0?"لا توجد سندات مطابقة.":"";
+                });
+            }
+            catch(Exception exception){if(IsCurrent())view.HistoryFeedback=exception.Message;}
+        }
+
+        private async void OpenFromHistory(long entry)
+        {
+            if(!CanUseHistory || entry<=0 || !CanLeave())return;
+            long request=++historySelection;
+            var session=Session;
+            bool userOnly=UserOnly;
+            bool IsCurrent()=>CanUseHistory && request==historySelection && session==Session && userOnly==UserOnly;
+            history.Cancel();
+            view.HistoryFeedback="جارٍ تحميل السند...";
+            try
+            {
+                var document=await Task.Run(()=>
+                {
+                    var numbers=store.List(null,userOnly,entry);
+                    try
+                    {
+                        if(numbers.Rows.Count==0)throw new InvalidOperationException("السند غير موجود أو ليس لديك صلاحية عرضه.");
+                        return (Numbers:numbers,Header:store.Load(entry),Lines:store.Lines(entry));
+                    }
+                    catch {numbers.Dispose();throw;}
+                });
+                if(!IsCurrent()){document.Numbers.Dispose();return;}
+                if(ByDate)
+                {
+                    restoring=true;
+                    try {view.Filter.Date.Value=document.Header.Date;}
+                    finally {restoring=false;}
+                    filterDate=document.Header.Date;
+                }
+                BindHeaders(document.Numbers,entry);
+                BindDocument(document.Header,document.Lines);
+                view.HistoryFeedback="";
+                view.ShowEntry();
+            }
+            catch(Exception exception){if(IsCurrent())view.HistoryFeedback=exception.Message;}
+        }
+
         public override bool OpenStatementDocument(StatementDocument document)
         {
-            if(!ready || document==null || document.Type!=MultiReceiptStore.DocumentType || !CanLeave())return false;
+            if(!ready || document==null || document.Type!=store.DocumentType || !CanLeave())return false;
             try
             {
                 restoring=true;
                 try {view.Filter.Mode.SelectedIndex=1;}
                 finally {restoring=false;}
-                DataTable matches=MultiReceiptStore.List(null,UserOnly,document.EntryId);
+                DataTable matches=store.List(null,UserOnly,document.EntryId);
                 if(matches.Rows.Count==0)return false;
-                BindHeaders(matches,document.EntryId);OpenDocument(document.EntryId);return true;
+                BindHeaders(matches,document.EntryId);OpenDocument(document.EntryId);view.ShowEntry();return true;
             }
             catch(Exception exception){Error(exception);return false;}
         }
@@ -180,17 +300,16 @@ namespace dataAcess.forms
             if(view.Fund.SelectedAccount==null){view.Feedback.Text="اختر الصندوق من نتائج البحث.";view.Fund.Editor.Focus();return;}
             try
             {
-                long branch=view.Branch.SelectedValue==null?0:Convert.ToInt64(view.Branch.SelectedValue);
                 long entry;
-                if(editing){MultiReceiptStore.Update(header,view.Fund.SelectedAccount.Id,branch,view.EntryDate.Value,view.Notes.Text);entry=header.EntryID;}
-                else entry=MultiReceiptStore.Create(view.Fund.SelectedAccount.Id,branch,view.EntryDate.Value,view.Notes.Text);
+                if(editing){store.Update(header,view.Fund.SelectedAccount.Id,view.EntryDate.Value,view.Notes.Text);entry=header.EntryID;}
+                else entry=store.Create(view.Fund.SelectedAccount.Id,view.EntryDate.Value,view.Notes.Text);
                 headerDirty=false;creating=false;
                 restoring=true;try {if(ByDate)view.Filter.Date.Value=view.EntryDate.Value;}finally {restoring=false;}
                 filterDate=view.Filter.Date.Value;
                 ReloadHeaders(entry);
                 if(editing)
                 {
-                    header=MultiReceiptStore.Load(entry);view.Feedback.Text="تم تعديل بيانات السند.";
+                    header=store.Load(entry);view.Feedback.Text="تم تعديل بيانات السند.";
                 }
                 else {OpenDocument(entry);view.Feedback.Text="تم إنشاء السند. أدخل تفاصيل الصف واضغط Enter لحفظه.";}
                 ApplyAvailability();
@@ -218,7 +337,7 @@ namespace dataAcess.forms
             if(!view.Accounts.Any(account=>account.Id==line.AccountID)){view.Feedback.Text="اختر حساباً متاحاً من نتائج البحث.";return;}
             try
             {
-                var saved=MultiReceiptStore.SaveLine(header,line);
+                var saved=store.SaveLine(header,line);
                 line.ID=saved.ID;line.EntryID=saved.EntryID;line.DebitDetailID=saved.DebitDetailID;line.CreditDetailID=saved.CreditDetailID;
                 line.Version=saved.Version;line.EnterTime=saved.EnterTime;line.UserID=saved.UserID;line.MarkSaved();
                 AppendBlank();ApplyAvailability();
@@ -233,7 +352,7 @@ namespace dataAcess.forms
             if(header==null || header.Posted || !Allowed("dgv") || !Allowed("btnDeleteDetail"))return;
             if(line.ID==0){if(line.HasInput && msg.questionMsg("هل تريد مسح بيانات الصف غير المحفوظ؟")){lines.Remove(line);AppendBlank();}return;}
             if(!msg.questionMsg("هل تريد حذف الصف وطرفيه المحاسبيين؟"))return;
-            try {MultiReceiptStore.DeleteLine(header,line);lines.Remove(line);AppendBlank();ApplyAvailability();view.Feedback.Text="تم حذف الصف.";}
+            try {store.DeleteLine(header,line);lines.Remove(line);AppendBlank();ApplyAvailability();view.Feedback.Text="تم حذف الصف.";}
             catch(Exception exception){Error(exception);}
         }
         private void SetPosted(bool posted)
@@ -241,20 +360,20 @@ namespace dataAcess.forms
             if(header==null || !Allowed(posted?"btnPost":"btnUnpost"))return;
             if(headerDirty || PendingRows){view.Feedback.Text="احفظ التعديلات والصف الحالي قبل تغيير حالة الترحيل.";return;}
             if(!msg.questionMsg(posted?"هل تريد ترحيل السند وإيقاف التعديل عليه؟":"هل تريد إلغاء ترحيل السند؟"))return;
-            try {long entry=header.EntryID;MultiReceiptStore.Post(header,posted);OpenDocument(entry);view.Feedback.Text=posted?"تم الترحيل.":"تم إلغاء الترحيل؛ يمكنك تعديل السند.";}
+            try {long entry=header.EntryID;store.Post(header,posted);OpenDocument(entry);view.Feedback.Text=posted?"تم الترحيل.":"تم إلغاء الترحيل؛ يمكنك تعديل السند.";}
             catch(Exception exception){Error(exception);}
         }
         private void DeleteDocument()
         {
             if(header==null || header.Posted || !Allowed("btnDelete") || !msg.questionMsg("هل تريد حذف السند بكافة صفوفه وطرفي كل صف؟"))return;
-            try {MultiReceiptStore.Delete(header);Clear();ReloadHeaders(0);view.Feedback.Text="تم حذف السند.";}
+            try {store.Delete(header);Clear();ReloadHeaders(0);view.Feedback.Text="تم حذف السند.";}
             catch(Exception exception){Error(exception);}
         }
         private void PrintDocument()
         {
             if(header==null || !Allowed("btnPrint"))return;
             if(headerDirty || PendingRows){view.Feedback.Text="احفظ التعديلات قبل طباعة السند.";return;}
-            try {MultiReceiptPrint.Show(MultiReceiptStore.Load(header.EntryID),MultiReceiptStore.Lines(header.EntryID),view.Currencies,view.Accounts);}
+            try {MultiReceiptPrint.Show(store.Load(header.EntryID),store.Lines(header.EntryID),view.Currencies,view.Accounts,store);}
             catch(Exception exception){Error(exception);}
         }
         void IHostedFormPermissions.ApplyRestrictedControls(ICollection<string> names)
@@ -270,13 +389,20 @@ namespace dataAcess.forms
             view.Post.IsEnabled=edit && hasRows && Allowed("btnPost");view.Unpost.IsEnabled=saved && header.Posted && Allowed("btnUnpost");
             view.Print.IsEnabled=saved && hasRows && Allowed("btnPrint");view.Exit.IsEnabled=Allowed("btnClose");
             view.Fund.IsEnabled=Editable && Allowed("cmbFund");view.Notes.IsEnabled=Editable && Allowed("txtNote");
-            view.EntryDate.IsEnabled=Editable && Allowed("dtpDate");view.Branch.IsEnabled=Editable && Allowed("cmbBranch");
+            view.EntryDate.IsEnabled=Editable && Allowed("dtpDate");
             view.Number.IsEnabled=ready && !creating;
             view.Page.Records.IsEnabled=saved && Allowed("dgv");
             view.Page.Records.IsReadOnly=!edit;
             view.Filter.Mode.IsEnabled=ready && !creating && Allowed("cmbShowType");
             view.Filter.Date.IsEnabled=ready && !creating && ByDate && Allowed("dtpShow");
             view.UserOnly.IsEnabled=ready && !creating && canViewOtherUsers && Allowed("chkUser");
+            view.SetHistoryAvailability(ready && Allowed("dgv"), ready && Allowed("cmbShowType"),
+                ready && Allowed("dtpShow"), ready && Allowed("dgv"));
         }
+    }
+
+    public sealed class frmMultiSpending : frmMultiReceipt
+    {
+        public frmMultiSpending() : base(MultiVoucherStore.Spending) { }
     }
 }

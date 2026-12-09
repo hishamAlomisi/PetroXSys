@@ -1,6 +1,5 @@
 using System;
 using System.Data;
-using System.Data.Common;
 using System.Data.SqlClient;
 using System.Globalization;
 using System.Reflection;
@@ -34,9 +33,12 @@ namespace dataAcess
 			DataTable dataTable = new DataTable();
 			try
 			{
-				using (var adapter = new SqlDataAdapter(query, dataAccessLayer.con))
+				using (var connection = dataAccessLayer.CreateConnection())
+				using (var command = BranchDatabase.ReadCommand(query, connection))
+				using (var adapter = new SqlDataAdapter(command))
 				{
 					if (parameters.Length > 0) adapter.SelectCommand.Parameters.AddRange(parameters);
+					BranchDatabase.Open(connection);
 					adapter.Fill(dataTable);
 				}
 			}
@@ -53,9 +55,10 @@ namespace dataAcess
 			try
 			{
 				using var connection = dataAccessLayer.CreateConnection();
-				using var adapter = new SqlDataAdapter(query, connection);
+				using var command = BranchDatabase.ReadCommand(query, connection);
+				using var adapter = new SqlDataAdapter(command);
 				if (parameters.Length > 0) adapter.SelectCommand.Parameters.AddRange(parameters);
-				await connection.OpenAsync(token).ConfigureAwait(false);
+				await BranchDatabase.OpenAsync(connection, token).ConfigureAwait(false);
 				var table = new DataTable();
 				await Task.Run(() =>
 				{
@@ -85,17 +88,20 @@ namespace dataAcess
 			DataTable dataTable = new DataTable();
 			try
 			{
-				SqlCommand sqlCommand = new SqlCommand
+				using var connection = dataAccessLayer.CreateConnection();
+				using var sqlCommand = new SqlCommand
 				{
 					CommandType = CommandType.StoredProcedure,
 					CommandText = storage_procedure,
-					Connection = dataAccessLayer.con
+					Connection = connection
 				};
 				if (param != null)
 				{
 					sqlCommand.Parameters.AddRange(param);
 				}
-				new SqlDataAdapter(sqlCommand).Fill(dataTable);
+				BranchDatabase.Open(connection);
+				using var adapter = new SqlDataAdapter(sqlCommand);
+				adapter.Fill(dataTable);
 			}
 			catch (Exception ex)
 			{
@@ -116,10 +122,10 @@ namespace dataAcess
 			string text;
 			try
 			{
-				DbCommand dbCommand = new SqlCommand(query, dataAccessLayer.con);
-				dataAccessLayer.openConnection();
+				using var connection = dataAccessLayer.CreateConnection();
+				using var dbCommand = BranchDatabase.WriteCommand(query, connection);
+				BranchDatabase.Open(connection);
 				text = dbCommand.ExecuteNonQuery().ToString();
-				dataAccessLayer.closeConnection();
 			}
 			catch (Exception ex)
 			{
@@ -137,19 +143,19 @@ namespace dataAcess
 			string text;
 			try
 			{
-				SqlCommand sqlCommand = new SqlCommand
+				using var connection = dataAccessLayer.CreateConnection();
+				using var sqlCommand = new SqlCommand
 				{
 					CommandType = CommandType.StoredProcedure,
 					CommandText = storage_procedure,
-					Connection = dataAccessLayer.con
+					Connection = connection
 				};
 				if (param != null)
 				{
 					sqlCommand.Parameters.AddRange(param);
 				}
-				dataAccessLayer.openConnection();
+				BranchDatabase.Open(connection);
 				text = sqlCommand.ExecuteNonQuery().ToString();
-				dataAccessLayer.closeConnection();
 			}
 			catch (Exception ex)
 			{
@@ -164,14 +170,15 @@ namespace dataAcess
 
 		public static string setDataWithTransaction(string Query)
 		{
-			string cmdText = "declare @result varchar(max), @tran varchar(50)='MyTransaction' BEGIN TRY    BEGIN TRAN @tran     BEGIN TRY      EXECUTE(' " + Query.Replace("'", "''") + "  ');  set @result='ok'  commit TRAN @tran  END TRY  BEGIN CATCH    set @result= ERROR_MESSAGE()   rollback TRAN @tran  END CATCH        END TRY           BEGIN CATCH  IF EXISTS(SELECT [name] FROM sys.dm_tran_active_transactions WHERE name = @tran) begin rollback TRAN @tran end  set @result= ERROR_MESSAGE()   END CATCH IF EXISTS(SELECT [name] FROM sys.dm_tran_active_transactions WHERE name = @tran) begin rollback TRAN @tran end if(@result='ok') begin select @result as result end else begin select @result as result,'' as docID end";
 			string text;
 			try
 			{
-				DbCommand dbCommand = new SqlCommand(cmdText, dataAccessLayer.con);
-				dataAccessLayer.openConnection();
+				string sql = BranchDatabase.ScopeWrite(Query);
+				string cmdText = "declare @result varchar(max), @tran varchar(50)='MyTransaction' BEGIN TRY    BEGIN TRAN @tran     BEGIN TRY      EXECUTE(' " + sql.Replace("'", "''") + "  ');  set @result='ok'  commit TRAN @tran  END TRY  BEGIN CATCH    set @result= ERROR_MESSAGE()   rollback TRAN @tran  END CATCH        END TRY           BEGIN CATCH  IF EXISTS(SELECT [name] FROM sys.dm_tran_active_transactions WHERE name = @tran) begin rollback TRAN @tran end  set @result= ERROR_MESSAGE()   END CATCH IF EXISTS(SELECT [name] FROM sys.dm_tran_active_transactions WHERE name = @tran) begin rollback TRAN @tran end if(@result='ok') begin select @result as result end else begin select @result as result,'' as docID end";
+				using var connection = dataAccessLayer.CreateConnection();
+				using var dbCommand = new SqlCommand(cmdText, connection);
+				BranchDatabase.Open(connection);
 				text = dbCommand.ExecuteScalar().ToString();
-				dataAccessLayer.closeConnection();
 			}
 			catch (Exception ex)
 			{
@@ -187,13 +194,15 @@ namespace dataAcess
 		public static DataTable setDataWithTransactionWithReturn(string Query, string queryGET)
 		{
 			DataTable dataTable = new DataTable();
-			string cmdText = "declare @result varchar(max), @tran varchar(50)='MyTransaction' BEGIN TRY       BEGIN TRAN @tran     BEGIN TRY      EXECUTE(' " + Query.Replace("'", "''") + "  ');  set @result='ok'  commit TRAN @tran  END TRY  BEGIN CATCH    set @result= ERROR_MESSAGE()   rollback TRAN @tran  END CATCH        END TRY           BEGIN CATCH  IF EXISTS(SELECT [name] FROM sys.dm_tran_active_transactions WHERE name = @tran) begin rollback TRAN @tran end  set @result= ERROR_MESSAGE()   END CATCH IF EXISTS(SELECT [name] FROM sys.dm_tran_active_transactions WHERE name = @tran) begin rollback TRAN @tran end if(@result='ok') begin select @result as result," + queryGET + " as docID end else begin select @result as result,'' as docID end ";
 			try
 			{
-				SqlCommand selectCommand = new SqlCommand(cmdText, dataAccessLayer.con);
-				dataAccessLayer.openConnection();
-				new SqlDataAdapter(selectCommand).Fill(dataTable);
-				dataAccessLayer.closeConnection();
+				string sql = BranchDatabase.ScopeWrite(Query);
+				string cmdText = "declare @result varchar(max), @tran varchar(50)='MyTransaction' BEGIN TRY       BEGIN TRAN @tran     BEGIN TRY      EXECUTE(' " + sql.Replace("'", "''") + "  ');  set @result='ok'  commit TRAN @tran  END TRY  BEGIN CATCH    set @result= ERROR_MESSAGE()   rollback TRAN @tran  END CATCH        END TRY           BEGIN CATCH  IF EXISTS(SELECT [name] FROM sys.dm_tran_active_transactions WHERE name = @tran) begin rollback TRAN @tran end  set @result= ERROR_MESSAGE()   END CATCH IF EXISTS(SELECT [name] FROM sys.dm_tran_active_transactions WHERE name = @tran) begin rollback TRAN @tran end if(@result='ok') begin select @result as result," + queryGET + " as docID end else begin select @result as result,'' as docID end ";
+				using var connection = dataAccessLayer.CreateConnection();
+				using var selectCommand = BranchDatabase.ReadCommand(cmdText, connection);
+				using var adapter = new SqlDataAdapter(selectCommand);
+				BranchDatabase.Open(connection);
+				adapter.Fill(dataTable);
 				if (dataTable.Columns.Count <= 0)
 				{
 					dataTable.Columns.Add("result");
@@ -515,8 +524,37 @@ namespace dataAcess
 		{
 			getColumnsName(dgv);
 			btnName = getButtonName(btn);
-			return setDataWithTransaction("insert into tblhistory values('" + docid + "','" + getButtonName(btn) + "','" + doctype + "','" + columnsName + "','" + (btnName.Contains("تعديل") ? cellValues : description) + "','" + (btnName.Contains("تعديل") ? descriptionNew : "") + "'," + dataTypes.dataBaseDateFormat(thedate) + ",'" + clsSettings.userID.ToString() + "','" + DateTime.Now.ToString() + "')");
+			return AddHistory(docid, btnName, doctype, columnsName, btnName.Contains("تعديل") ? cellValues : description,
+				btnName.Contains("تعديل") ? descriptionNew : "", thedate, clsSettings.userID, DateTime.Now.ToString());
 		}
+
+		public static string AddHistory(string docId, string opType, string docType, string columnNames,
+			string oldDescription, string newDescription, DateTime date, string userId, string entryTime)
+		{
+			try
+			{
+				using var connection = dataAccessLayer.CreateConnection();
+				using var command = new SqlCommand(HistorySql, connection);
+				command.Parameters.Add("@docId", SqlDbType.BigInt).Value = long.Parse(docId, CultureInfo.InvariantCulture);
+				command.Parameters.Add("@action", SqlDbType.VarChar, 50).Value = opType ?? "";
+				command.Parameters.Add("@docType", SqlDbType.VarChar, 50).Value = docType ?? "";
+				command.Parameters.Add("@cols", SqlDbType.VarChar, 3000).Value = columnNames ?? "";
+				command.Parameters.Add("@old", SqlDbType.VarChar, 3000).Value = oldDescription ?? "";
+				command.Parameters.Add("@new", SqlDbType.VarChar, 3000).Value = newDescription ?? "";
+				command.Parameters.Add("@historyDate", SqlDbType.DateTime).Value = date;
+				command.Parameters.Add("@user", SqlDbType.BigInt).Value = long.Parse(userId, CultureInfo.InvariantCulture);
+				command.Parameters.Add("@time", SqlDbType.VarChar, 30).Value = entryTime ?? "";
+				BranchDatabase.Open(connection);
+				command.ExecuteNonQuery();
+				return "ok";
+			}
+			catch (Exception ex) { return ex.Message; }
+		}
+
+		internal static string HistorySql => BranchDatabase.IsInstalled
+			? "EXEC dbo.PetroXAddHistory @docId,@action,@docType,@cols,@old,@new,@historyDate,@user,@time;"
+			: @"INSERT dbo.tblHistory (DocID,OpType,DocType,columnsname,Description,DescriptionNew,TheDate,UserID,EnterTime)
+                VALUES (@docId,@action,@docType,@cols,@old,@new,@historyDate,@user,@time);";
 
 		public static bool editDataCustom(string tableName, string[] columnsNames, string[] columnsValues, string[] whereColumnsNames, string[] whereColumnsValues, bool infoMsg = true, bool questionMsg = true)
 		{

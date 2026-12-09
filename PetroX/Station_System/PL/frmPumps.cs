@@ -225,6 +225,7 @@ namespace Station_System.PL
 		public frmPumps()
 		{
 			InitializeComponent();
+			dataAcess.Presentation.BranchRecordScreen.Configure(this, ReloadRecords, dgvMaterials, dgvPumps, dgvWorkers, dgvLinks);
 			layoutSettings.checkTableLay(this);
 			events.addFocus(txtMaterialName, autoComplate: false);
 			events.addFocus(txtPrice, autoComplate: false);
@@ -601,10 +602,19 @@ namespace Station_System.PL
 			}
 		}
 
+		private void ReloadRecords()
+		{
+			materilaReferesh();
+			pumpsReferesh();
+			workersReferesh();
+			workersLinksReferesh();
+		}
+
 		private void materilaReferesh()
 		{
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
-			dgvMaterials.DataSource = materilaModel.getData();
+			using (dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true, includeReferenceRecords: true))
+				dgvMaterials.DataSource = materilaModel.getData();
 			getMaterilas();
 			MaterilaClear();
 		}
@@ -635,7 +645,8 @@ namespace Station_System.PL
 		private void pumpsReferesh()
 		{
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
-			dgvPumps.DataSource = pumpsModel.getData();
+			using (dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true, includeReferenceRecords: true))
+				dgvPumps.DataSource = pumpsModel.getData();
 			getPumps();
 			pumpsClear();
 		}
@@ -643,14 +654,16 @@ namespace Station_System.PL
 		private void workersReferesh()
 		{
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
-			dgvWorkers.DataSource = Requests.getData("SELECT     dbo.tblWorkers.id AS [رقم], dbo.tblWorkers.workerName AS[اسم العامل], dbo.tblWorkers.phone AS[التلفون], dbo.tblWorkTimes.workTime AS[فترة العمل], dbo.tblWorkers.accountID AS[رقم الحساب]\r\n, dbo.tblWorkers.note AS[ملاحظات], dbo.tblUsers.UserName AS[المستخدم],\r\n                      dbo.tblWorkers.EnterTime AS[وقت الادخال]\r\nFROM         dbo.tblWorkers, tblWorkTimes, tblUsers\r\nwhere dbo.tblWorkers.workTime = dbo.tblWorkTimes.id AND dbo.tblWorkers.userID = dbo.tblUsers.ID");
+			using (dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true, includeReferenceRecords: true))
+				dgvWorkers.DataSource = Requests.getData("SELECT     dbo.tblWorkers.id AS [رقم], dbo.tblWorkers.workerName AS[اسم العامل], dbo.tblWorkers.phone AS[التلفون], dbo.tblWorkTimes.workTime AS[فترة العمل], dbo.tblWorkers.accountID AS[رقم الحساب]\r\n, dbo.tblWorkers.note AS[ملاحظات], dbo.tblUsers.UserName AS[المستخدم],\r\n                      dbo.tblWorkers.EnterTime AS[وقت الادخال]\r\nFROM         dbo.tblWorkers, tblWorkTimes, tblUsers\r\nwhere dbo.tblWorkers.workTime = dbo.tblWorkTimes.id AND dbo.tblWorkers.userID = dbo.tblUsers.ID");
 			workersClear();
 			getWorkers();
 		}
 
 		private void workersLinksReferesh()
 		{
-			dgvLinks.DataSource = workerLinksModel.getData();
+			using (dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true, includeReferenceRecords: true))
+				dgvLinks.DataSource = workerLinksModel.getData();
 			workerLinkClear();
 		}
 
@@ -777,7 +790,7 @@ namespace Station_System.PL
 				workerQuery = string.Concat("\r\nupdate tblaccounts set accountName='", txtWorkerName.Text.Trim(), "' where id=", accountID, ";\r\nupdate tblWorkers set workerName='", txtWorkerName.Text.Trim(), "',phone='", txtPhone.Text.Trim(), "',workTime=", cmbWorkTime.SelectedValue, ",note='", txtWorkerNote.Text.Trim(), "',userID=", clsSettings.userID, ",EnterTime='", DateTime.Now.ToString(), "' where id=", workerID, ";\r\n");
 				return true;
 			}
-			workerQuery = string.Concat("\r\ndeclare @accountID as varchar(20)\r\nbegin\r\nif not exists (select * from tblaccounts where accountName='", txtWorkerName.Text.Trim(), "')\r\nbegin\r\ninsert into tblaccounts values('12331','", txtWorkerName.Text.Trim(), "',(select case when count(accountNumber)>0 then convert(varchar,max(accountNumber)+1) else '123311' end as accountn from tblaccounts where FatherNumber='12331'),'فرعي','الميزانية العمومية',1,0,0,'", DateTime.Now.ToString(), "',", clsSettings.userID, ");\r\nend\r\nset @accountID=(select id from tblaccounts where accountName='", txtWorkerName.Text.Trim(), "' );\r\n\r\ninsert into tblWorkers values('", txtWorkerName.Text.Trim(), "','", txtPhone.Text.Trim(), "',", cmbWorkTime.SelectedValue, ",@accountID,'", txtWorkerNote.Text.Trim(), "',", clsSettings.userID, ",'", DateTime.Now.ToString(), "');\r\nend\r\n");
+			workerQuery = string.Concat("\r\ndeclare @accountID as varchar(20)\r\nbegin\r\nif not exists (select * from tblaccounts where accountName='", txtWorkerName.Text.Trim(), "')\r\nbegin\r\ninsert into tblaccounts (FatherNumber,AccountName,AccountNumber,AccountType,AccountReference,GroupID,[System],FatherID,EnterTime,UserID) values('12331','", txtWorkerName.Text.Trim(), "',(select case when count(accountNumber)>0 then convert(varchar,max(accountNumber)+1) else '123311' end as accountn from tblaccounts where FatherNumber='12331'),'فرعي','الميزانية العمومية',1,0,0,'", DateTime.Now.ToString(), "',", clsSettings.userID, ");\r\nend\r\nset @accountID=(select id from tblaccounts where accountName='", txtWorkerName.Text.Trim(), "' );\r\n\r\ninsert into tblWorkers (workerName,phone,workTime,accountID,note,userID,EnterTime) values('", txtWorkerName.Text.Trim(), "','", txtPhone.Text.Trim(), "',", cmbWorkTime.SelectedValue, ",@accountID,'", txtWorkerNote.Text.Trim(), "',", clsSettings.userID, ",'", DateTime.Now.ToString(), "');\r\nend\r\n");
 			return true;
 		}
 

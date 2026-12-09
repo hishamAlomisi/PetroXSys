@@ -81,7 +81,7 @@ namespace Station_System.PL
 				dataTable = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + dtp_date.Value.Date.ToString("M/d/yyyy") + "' ORDER BY tblLockProsesses. id DESC");
 				if (dataTable.Rows.Count <= 0)
 				{
-					Program.dal.ExecuteCommandCustom("insert into tblLockProsesses values('" + dtp_date.Value.Date.ToString("M/d/yyyy") + "','" + txt_notes.Text + "'," + clsSettings.userID + ",'" + DateTime.Now.ToString() + "')");
+					Program.dal.ExecuteCommandCustom("insert into tblLockProsesses (LockDate,Notes,UserID,EnterTime) values('" + dtp_date.Value.Date.ToString("M/d/yyyy") + "','" + txt_notes.Text + "'," + clsSettings.userID + ",'" + DateTime.Now.ToString() + "')");
 					getP();
 					txt_notes.Text = "";
 				}

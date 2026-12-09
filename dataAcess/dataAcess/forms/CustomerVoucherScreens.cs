@@ -19,7 +19,6 @@ namespace dataAcess.forms
             voucherBindings.Text(txtNote, view.Notes);
             voucherBindings.Text(txtMnawlat, view.Handler);
             voucherBindings.Choice(cmbCurrencies, view.Currency);
-            voucherBindings.Choice(cmbBranch, view.Branch);
             voucherBindings.Account(cmbFund, view.FirstAccount);
             voucherBindings.Account(cmbAccount, view.SecondAccount);
             voucherBindings.Date(dtpDate, view.EntryDate);
@@ -53,7 +52,6 @@ namespace dataAcess.forms
             voucherBindings.Text(txtAmount, view.Amount);
             voucherBindings.Text(txtNote, view.Notes);
             voucherBindings.Choice(cmbCurrencies, view.Currency);
-            voucherBindings.Choice(cmbBranch, view.Branch);
             voucherBindings.Account(cmbFromAccount, view.FirstAccount);
             voucherBindings.Account(cmbToAccount, view.SecondAccount);
             voucherBindings.Date(dtpDate, view.EntryDate);

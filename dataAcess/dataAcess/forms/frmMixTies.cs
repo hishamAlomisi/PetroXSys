@@ -201,8 +201,7 @@ namespace dataAcess.forms
 		private void initalData()
 		{
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
-			string groupAccount = initialClass.getGroupAccount("", withAnd: true, madenType: true, daenType: true);
-			dtAllAccounts = ReferenceData.Accounts("accountType='فرعي' " + groupAccount);
+			dtAllAccounts = ReferenceData.Accounts("accountType='فرعي'", AccountVisibility.Debit, AccountVisibility.Credit);
 			dataClass.ComboboxShowType(ref cmbShow, ref dtp_show);
 			dtCurrencies = ReferenceData.Read(ReferenceKind.Currencies, "select * from tblCurrencies");
 			cmbCurrencies.DataSource = dtCurrencies;
@@ -643,11 +642,11 @@ namespace dataAcess.forms
 			{
 				bool isNew = txtBillNumber.Text == "0";
 				string entryNumber = isNew ? "@newEntry" : txtBillNumber.Text;
-				allQuery = isNew ? "DECLARE @newEntry bigint; INSERT dbo.tblEntries VALUES(0,0,N'قيد مزدوج',0," +
+				allQuery = isNew ? "DECLARE @newEntry bigint; INSERT dbo.tblEntries (EntryNumber,DocNumber,DocType,DocID,TheDate,Notes,UserID,Debited,Prints,EnterTime,TheYear) VALUES(0,0,N'قيد مزدوج',0," +
 					dataTypes.dataBaseDateFormat(dtp.Value) + ",N'" + txtAllNote.Text.Replace("'","''") + "'," + clsSettings.userID +
 					",0,0,''," + dtp.Value.Year + "); SET @newEntry=SCOPE_IDENTITY();" : "";
 				allQuery += " update tblEntries set EntryNumber=" + entryNumber + ",DocNumber=" + entryNumber + ",DocID=" + entryNumber + ",TheDate=" + dataTypes.dataBaseDateFormat(dtp.Value) + ",Notes=N'" + txtAllNote.Text.Replace("'", "''") + "' where id=" + entryNumber + "; ";
-				allQuery = string.Concat(allQuery, " insert into tblEntriesDetails values(", entryNumber, ",", signedAmount, ",", cmbCurrencies.SelectedValue, ",", signedValue, ",", txtAccount.SelectedValue, ",'", txtnotes.Text, "',0,", clsSettings.userID, ",'", DateTime.Now.ToString(), "'); ");
+				allQuery = string.Concat(allQuery, " insert into tblEntriesDetails (ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime) values(", entryNumber, ",", signedAmount, ",", cmbCurrencies.SelectedValue, ",", signedValue, ",", txtAccount.SelectedValue, ",'", txtnotes.Text, "',0,", clsSettings.userID, ",'", DateTime.Now.ToString(), "'); ");
 				if (isNew) allQuery += " SELECT @newEntry;";
 				currentBillID = txtBillNumber.Text;
 				return true;

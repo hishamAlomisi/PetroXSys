@@ -36,10 +36,6 @@ namespace Station_System.PL
 
 		private int z;
 
-		private string accountsList = "";
-
-		private cls_login bl1 = new cls_login();
-
 		private string result;
 
 		private cls_getAccounts bl = new cls_getAccounts();
@@ -131,7 +127,6 @@ namespace Station_System.PL
 
 		public void reff()
 		{
-			getDeffAcounts();
 			get_infotest();
 			getContaintAccounts();
 			treeView1.Nodes[0].Expand();
@@ -144,7 +139,6 @@ namespace Station_System.PL
 
 		private void frm_AddAccountsToGroups_Shown(object sender, EventArgs e)
 		{
-			getDeffAcounts();
 			reff();
 			RowsCount = dgv_accounts.Rows.Count;
 		}
@@ -382,21 +376,6 @@ namespace Station_System.PL
 			while (dgv_accounts.Rows.Count > 1);
 		}
 
-		private void getDeffAcounts()
-		{
-			accountsList = "";
-			AccountsDetails = new DataTable();
-			AccountsDetails = Requests.getData("select usergroupID from tbl_users_accounts where accountgroupID=" + groupID);
-			if (AccountsDetails.Rows.Count > 0)
-			{
-				accountsList = bl1.get_deffrentAccount(AccountsDetails.Rows[0][0].ToString());
-			}
-			else
-			{
-				accountsList = bl1.get_deffrentAccount("77528888");
-			}
-		}
-
 		public void getContaintAccounts()
 		{
 			try
@@ -503,13 +482,9 @@ namespace Station_System.PL
 
 		public void get_infotest()
 		{
-			if (accountsList != "" && accountsList != string.Empty && accountsList != " ")
-			{
-				accountsList = " where id not in(" + accountsList + ") ";
-			}
 			DataTable dataTable = new DataTable();
-			dataTable = Requests.getData("select * from tblaccounts " + accountsList);
-			dtRows = Requests.getData("select * from tblaccounts " + accountsList);
+			dataTable = Requests.getData("select * from tblaccounts");
+			dtRows = Requests.getData("select * from tblaccounts");
 			treeView1.Nodes.Clear();
 			TreeNode treeNode = new TreeNode("شجرة الحسابات");
 			treeNode.Name = "0";

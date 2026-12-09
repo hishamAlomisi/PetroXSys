@@ -124,6 +124,7 @@ namespace Station_System.PL
 		public frm_ConstLocks()
 		{
 			InitializeComponent();
+			dataAcess.Presentation.BranchRecordScreen.ConfigureReport(this, gets, dgv_ExchangeDefferent);
 			layoutSettings.checkTableLay(this);
 		}
 
@@ -291,11 +292,6 @@ namespace Station_System.PL
 			}
 		}
 
-		private void cmb_branch_SelectedIndexChanged(object sender, EventArgs e)
-		{
-			get_info();
-		}
-
 		private void cmb_level_SelectedIndexChanged(object sender, EventArgs e)
 		{
 		}
@@ -388,15 +384,6 @@ namespace Station_System.PL
 			send_dtp.Format = DateTimePickerFormat.Custom;
 			send_dtp.CustomFormat = "dd/MM/yyyy";
 			get_first();
-			if (!clsSettings.userGroupName.Contains("مدراء النظام"))
-			{
-				cmb_branch.Text = clsSettings.userGroupName;
-				cmb_branch.Enabled = false;
-			}
-			else
-			{
-				cmb_branch.Enabled = true;
-			}
 			get_info();
 		}
 
@@ -421,11 +408,10 @@ namespace Station_System.PL
 			cmb_showType.DisplayMember = "sho_diplay";
 			cmb_showType.ValueMember = "sho_type";
 			DataTable dataTable2 = new DataTable();
-			dataTable2 = Requests.getData("select * from tblaccounts where accountname='حساب الأرباح والخسائر'");
+			dataTable2 = ReferenceData.Accounts("accountname='حساب الأرباح والخسائر'");
 			cmbAccounts.DataSource = dataTable2;
 			cmbAccounts.DisplayMember = "accountname";
 			cmbAccounts.ValueMember = "id";
-			bl1.getBranches(cmb_branch);
 		}
 
 		public void get_info()
@@ -434,8 +420,8 @@ namespace Station_System.PL
 			{
 				gets();
 				DataTable dataTable = new DataTable();
-				dataTable = bl.get_accounts("sp_getaccount");
-				dtRows = bl.get_accounts("sp_getaccount");
+				dataTable = ReferenceData.VisibleAccountTree(bl.get_accounts("sp_getaccount"));
+				dtRows = ReferenceData.VisibleAccountTree(bl.get_accounts("sp_getaccount"));
 				treeView1.Nodes.Clear();
 				TreeNode treeNode = new TreeNode("شجرة الحسابات")
 				{
@@ -518,93 +504,12 @@ namespace Station_System.PL
 
 		private void gets()
 		{
-			try
-			{
-				getUsers3();
-				if (cmb_branch.SelectedIndex == 1)
-				{
-					accounts = getBranchesAccounts();
-				}
-				dtRows = new DataTable();
-				if (!(accounts != "") || !(accounts != " "))
-				{
-					dtRows = Requests.getData("select id from tblAccounts where accounttype<>'رئيسي'");
-				}
-				else
-				{
-					dtRows = Requests.getData("select value as [القيمة] from fn_split('" + accounts + "',',')");
-				}
-				if (dtRows.Rows.Count > 0)
-				{
-					accos = new string[dtRows.Rows.Count];
-					for (int i = 0; i < dtRows.Rows.Count; i++)
-					{
-						accos[i] = dtRows.Rows[i][0].ToString();
-					}
-				}
-			}
-			catch
-			{
-			}
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
+			accos = ReferenceData.Accounts("accounttype='فرعي'").Rows.Cast<DataRow>()
+				.Select(row => Convert.ToString(row["id"])).ToArray();
 		}
 
-		private void getUsers3()
-		{
-			accounts = " ";
-			if (cmb_branch.SelectedIndex < 0)
-			{
-				accounts = " ";
-			}
-			else if (cmb_branch.Enabled)
-			{
-				if (cmb_branch.SelectedIndex == 0)
-				{
-					accounts = " ";
-				}
-				else
-				{
-					accounts = bl1.getsList_OFAcc(cmb_branch.SelectedValue.ToString());
-				}
-			}
-			else if (cmb_branch.SelectedIndex > 0)
-			{
-				accounts = bl1.getsList_OFAcc(Program.groupUser_id.ToString());
-			}
-		}
 
-		private string getBranchesAccounts()
-		{
-			try
-			{
-				DataTable dataTable = new DataTable();
-				dataTable = Requests.getData("select convert(varchar,id) as sho_type from tblUserGroup where userGroupName<>'مدراء النظام'");
-				string text = "0";
-				if (dataTable.Rows.Count > 0)
-				{
-					for (int i = 0; i < dataTable.Rows.Count; i++)
-					{
-						text = text + "," + dataTable.Rows[i][0].ToString();
-					}
-				}
-				string text2 = bl1.get_Spacial_DeffrentAccount(text);
-				string query = "select id from tblaccounts where id not in(" + text2 + ") and accounttype<>'رئيسي'";
-				dataTable = new DataTable();
-				dataTable = Requests.getData(query);
-				query = "775288883";
-				if (dataTable.Rows.Count > 0)
-				{
-					for (int j = 0; j < dataTable.Rows.Count; j++)
-					{
-						query = query + "," + dataTable.Rows[j][0].ToString();
-					}
-				}
-				return query;
-			}
-			catch
-			{
-				return "";
-			}
-		}
 
 		public int getValues()
 		{
@@ -683,12 +588,12 @@ namespace Station_System.PL
 					if (dgv_ExchangeDefferent.Rows[i].Cells["Coltypes"].FormattedValue.ToString() == "1")
 					{
 						plan.Append(AccountCeilingPosting.Line(Convert.ToInt64(dgv_ExchangeDefferent.Rows[i].Cells["accountID"].Value), Convert.ToDecimal(dataTypes.getDouble(dgv_ExchangeDefferent.Rows[i].Cells["amount"].FormattedValue.ToString())), Convert.ToDecimal(dataTypes.getDouble(dgv_ExchangeDefferent.Rows[i].Cells["MCamount"].FormattedValue.ToString()))));
-						allQuery.AppendLine("insert into tblEntriesDetails values(@EntryID,convert(float," + dataTypes.getDouble(dgv_ExchangeDefferent.Rows[i].Cells["amount"].FormattedValue.ToString()) + ")," + dgv_ExchangeDefferent.Rows[i].Cells["currencyid"].FormattedValue.ToString() + ",convert(float," + dataTypes.getDouble(dgv_ExchangeDefferent.Rows[i].Cells["MCamount"].FormattedValue.ToString()) + ")," + dgv_ExchangeDefferent.Rows[i].Cells["accountID"].FormattedValue.ToString() + ",'قيد اقفال الى حساب " + cmbAccounts.Text + "',0," + clsSettings.userID + ",'" + DateTime.Now.ToString() + "');");
+						allQuery.AppendLine("insert into tblEntriesDetails (ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime) values(@EntryID,convert(float," + dataTypes.getDouble(dgv_ExchangeDefferent.Rows[i].Cells["amount"].FormattedValue.ToString()) + ")," + dgv_ExchangeDefferent.Rows[i].Cells["currencyid"].FormattedValue.ToString() + ",convert(float," + dataTypes.getDouble(dgv_ExchangeDefferent.Rows[i].Cells["MCamount"].FormattedValue.ToString()) + ")," + dgv_ExchangeDefferent.Rows[i].Cells["accountID"].FormattedValue.ToString() + ",'قيد اقفال الى حساب " + cmbAccounts.Text + "',0," + clsSettings.userID + ",'" + DateTime.Now.ToString() + "');");
 					}
 					else if (dgv_ExchangeDefferent.Rows[i].Cells["Coltypes"].FormattedValue.ToString() == "2" && dataTypes.getDouble(dgv_ExchangeDefferent.Rows[i].Cells["MCamount"].FormattedValue.ToString()) != 0.0)
 					{
 						plan.Append(AccountCeilingPosting.Line(Convert.ToInt64(cmbAccounts.SelectedValue), Convert.ToDecimal(dataTypes.getDouble(dgv_ExchangeDefferent.Rows[i].Cells["MCamount"].FormattedValue.ToString())), Convert.ToDecimal(dataTypes.getDouble(dgv_ExchangeDefferent.Rows[i].Cells["MCamount"].FormattedValue.ToString()))));
-						allQuery.AppendLine(string.Concat("insert into tblEntriesDetails values(@EntryID,convert(float,", dataTypes.getDouble(dgv_ExchangeDefferent.Rows[i].Cells["MCamount"].FormattedValue.ToString()), "),1,convert(float,", dataTypes.getDouble(dgv_ExchangeDefferent.Rows[i].Cells["MCamount"].FormattedValue.ToString()), "),", cmbAccounts.SelectedValue, ",'قيد اقفال الحسابات',0,", clsSettings.userID, ",'", DateTime.Now.ToString(), "');"));
+						allQuery.AppendLine(string.Concat("insert into tblEntriesDetails (ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime) values(@EntryID,convert(float,", dataTypes.getDouble(dgv_ExchangeDefferent.Rows[i].Cells["MCamount"].FormattedValue.ToString()), "),1,convert(float,", dataTypes.getDouble(dgv_ExchangeDefferent.Rows[i].Cells["MCamount"].FormattedValue.ToString()), "),", cmbAccounts.SelectedValue, ",'قيد اقفال الحسابات',0,", clsSettings.userID, ",'", DateTime.Now.ToString(), "');"));
 					}
 				}
 			}
@@ -714,7 +619,7 @@ namespace Station_System.PL
 					MessageBox.Show("تمت العملية بنجاح", "اقفال الحسابات", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 					if (MessageBox.Show(" هل ترغب في اقفال كافة العمليات التي تمت قبل تاريخ :" + dtp_selected.Text + "م", "الاقفالات", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
 					{
-						object[] array = new object[9] { "insert into tblLockProsesses values('", null, null, null, null, null, null, null, null };
+						object[] array = new object[9] { "insert into tblLockProsesses (LockDate,Notes,UserID,EnterTime) values('", null, null, null, null, null, null, null, null };
 						array[1] = send_dtp.Value.Date.ToString("M/d/yyyy");
 						array[2] = "','قيد اقفال الى حساب ";
 						array[3] = cmbAccounts.Text;
@@ -883,7 +788,7 @@ namespace Station_System.PL
 				MessageBox.Show("يجب تحديد الحساب بشكل صحيح", "ترحيل الارباح والخسائر", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 				dataAcess.Presentation.NativeInputState.Focus(cmbAccounts);
 			}
-			else if (bl.checkAccountProteced(cmbAccounts) && MessageBox.Show(" هل ترغب في اقفال حسابات " + cmb_branch.Text + " الى حساب " + cmbAccounts.Text, "الاقفالات", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+			else if (bl.checkAccountProteced(cmbAccounts) && MessageBox.Show("هل ترغب في إقفال الحسابات إلى حساب " + cmbAccounts.Text, "الاقفالات", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
 			{
 				insertlock();
 			}
@@ -910,7 +815,7 @@ namespace Station_System.PL
 				};
 				DateTime now = DateTime.Now;
 				array[1] = send_dtp.Value.Date.ToString("M/d/yyyy");
-				array[2] = "قيد اقفال ارباح وخسائر " + cmb_branch.Text;
+				array[2] = "قيد اقفال ارباح وخسائر";
 				array[3] = enID;
 				array[4] = DateTime.Now.ToString();
 				array[5] = DateTime.Now.Year.ToString();
@@ -1195,7 +1100,6 @@ namespace Station_System.PL
 			this.cmb_branch.Size = new System.Drawing.Size(249, 25);
 			this.cmb_branch.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
 			this.cmb_branch.TabIndex = 1026;
-			this.cmb_branch.SelectedIndexChanged += new System.EventHandler(cmb_branch_SelectedIndexChanged);
 			this.label16.AutoSize = true;
 			this.label16.Font = new System.Drawing.Font("Tahoma", 8f, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);
 			this.label16.ForeColor = System.Drawing.Color.Black;

@@ -72,6 +72,33 @@ namespace Station_System
             return true;
         }
 
+        private static Rectangle ScreenBounds(Control control)
+        {
+            if (!control.IsHandleCreated && control is ComboBox combo && combo.DisplayMember == "accountName" && IsVoucherSource(combo))
+            {
+                // Hidden WinForms siblings can be parked in the same native window before their parent has a handle.
+                var peer = combo.Parent?.Controls.OfType<ComboBox>().FirstOrDefault(candidate => candidate.IsHandleCreated &&
+                    candidate.GetType() == combo.GetType() && candidate.DropDownStyle == combo.DropDownStyle &&
+                    candidate.DrawMode == combo.DrawMode && candidate.FlatStyle == combo.FlatStyle && candidate.RightToLeft == combo.RightToLeft);
+                if (peer != null)
+                {
+                    var bounds = peer.ClientRectangle;
+                    bounds.Offset(combo.Left - peer.Left, combo.Top - peer.Top);
+                    bounds.Width += combo.Width - peer.Width;
+                    bounds.Height += combo.Height - peer.Height;
+                    return peer.RectangleToScreen(bounds);
+                }
+            }
+            return control.RectangleToScreen(control.ClientRectangle);
+        }
+
+        private static bool IsVoucherSource(Control control)
+        {
+            for (Control ancestor = control; ancestor != null; ancestor = ancestor.Parent)
+                if (ancestor.Name == "voucherDataSources") return true;
+            return false;
+        }
+
         private static void Collect(Control parent, List<Target> targets, PetroXLabeledField field, bool includeUnavailable = false)
         {
             foreach (Control c in parent.Controls)
@@ -90,7 +117,7 @@ namespace Station_System
                     int priority = auxiliary ? 2 : action ? 1 : 0;
                     Control anchor = field ?? c;
                     if (RecordFieldBoard.IsSingleEditorHost(anchor.Parent)) anchor = anchor.Parent;
-                    var bounds = anchor.RectangleToScreen(anchor.ClientRectangle);
+                    var bounds = ScreenBounds(anchor);
                     int column = bounds.Right;
                     if (anchor.Parent is RecordFieldBoard board) column = board.TabColumnRight(anchor);
                     else
@@ -98,9 +125,9 @@ namespace Station_System
                         for (var child = anchor; child.Parent != null && !(child.Parent is Form); child = child.Parent)
                             if (child.Parent is TableLayoutPanel table && table.ColumnCount > 1 &&
                                 table.GetColumnSpan(child) < table.ColumnCount)
-                                column = child.RectangleToScreen(child.ClientRectangle).Right;
+                                column = ScreenBounds(child).Right;
                     }
-                    var editorBounds = c.RectangleToScreen(c.ClientRectangle);
+                    var editorBounds = ScreenBounds(c);
                     targets.Add(new Target { Editor = c, Field = input && !action, Priority = priority, Column = priority == 0 ? column : 0,
                         Row = field != null && field.StackInputs ? editorBounds.Top : bounds.Top, Right = editorBounds.Right });
                 }

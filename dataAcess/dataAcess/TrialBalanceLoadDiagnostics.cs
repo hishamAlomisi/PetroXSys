@@ -82,7 +82,7 @@ namespace dataAcess
 			ReferenceId = DateTime.UtcNow.ToString("yyyyMMdd-HHmmssfff", CultureInfo.InvariantCulture) + "-" + Guid.NewGuid().ToString("N").Substring(0, 8);
 			server = Safe(serverName);
 			database = Safe(databaseName);
-			Operation = operation ?? ((query.IndexOf("tblEntriesDetails", StringComparison.OrdinalIgnoreCase) >= 0) ? "ميزان المراجعة" : ((query.IndexOf("tblbranches2", StringComparison.OrdinalIgnoreCase) >= 0) ? "الفروع" : "الحسابات"));
+			Operation = operation ?? ((query.IndexOf("tblEntriesDetails", StringComparison.OrdinalIgnoreCase) >= 0) ? "ميزان المراجعة" : "الحسابات");
 			logPrefix = ((operation == null) ? "trial-balance-" : "financial-reports-");
 			using (SHA256 sHA = SHA256.Create())
 			{

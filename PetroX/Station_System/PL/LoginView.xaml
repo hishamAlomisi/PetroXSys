@@ -31,7 +31,7 @@
             <Setter Property="FontSize" Value="24"/><Setter Property="Padding" Value="12,8"/>
             <Setter Property="HorizontalContentAlignment" Value="Right"/><Setter Property="FlowDirection" Value="RightToLeft"/>
             <Setter Property="ContentTemplate"><Setter.Value><DataTemplate>
-                <TextBlock Text="{Binding DisplayName}" FlowDirection="RightToLeft"/>
+                <TextBlock Text="{Binding BranchCaption}" FlowDirection="RightToLeft"/>
             </DataTemplate></Setter.Value></Setter>
         </Style>
         <Style x:Key="BranchChoice" TargetType="ComboBox">
@@ -44,7 +44,7 @@
                         <Grid.ColumnDefinitions><ColumnDefinition Width="72"/><ColumnDefinition Width="*"/><ColumnDefinition Width="52"/></Grid.ColumnDefinitions>
                         <Path Width="40" Height="40" Stretch="Uniform" Fill="#092C82" VerticalAlignment="Center" HorizontalAlignment="Center"
                               Data="M2,10 L20,0 38,10 V14 H34 V35 H24 V21 H16 V35 H6 V14 H2 Z M11,12 V18 H17 V12 Z M23,12 V18 H29 V12 Z"/>
-                        <TextBlock x:Name="BranchSelectionText" Grid.Column="1" Margin="18,0" Text="{Binding SelectedItem.DisplayName, RelativeSource={RelativeSource TemplatedParent}}"
+                        <TextBlock x:Name="BranchSelectionText" Grid.Column="1" Margin="18,0" Text="{Binding SelectedItem.BranchCaption, RelativeSource={RelativeSource TemplatedParent}}"
                                    VerticalAlignment="Center" HorizontalAlignment="Right" IsHitTestVisible="False" FlowDirection="RightToLeft"/>
                         <ToggleButton Grid.ColumnSpan="3" Focusable="False" Background="Transparent" BorderThickness="0" Cursor="Hand"
                                       IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
@@ -176,7 +176,7 @@
                 </Grid>
             </Border>
             <ComboBox x:Name="cmb_branch" Canvas.Left="639" Canvas.Top="488" Width="477" Height="70" Style="{StaticResource BranchChoice}"
-                      SelectedValuePath="GroupName" TabIndex="0" AutomationProperties.Name="الفرع" AutomationProperties.AutomationId="cmb_branch"/>
+                      IsEnabled="False" DisplayMemberPath="BranchCaption" SelectedValuePath="BranchID" AutomationProperties.Name="الفرع" AutomationProperties.AutomationId="cmb_branch"/>
             <ComboBox x:Name="cmb_username" Canvas.Left="639" Canvas.Top="569" Width="477" Height="70" Style="{StaticResource LoginChoice}"
                       TabIndex="1" AutomationProperties.Name="اسم المستخدم" AutomationProperties.AutomationId="cmb_username"/>
             <Border x:Name="PasswordFrame" Canvas.Left="639" Canvas.Top="650" Width="477" Height="70" CornerRadius="25" BorderBrush="#A7C5EC" BorderThickness="2" Background="#EFFFFFFF">

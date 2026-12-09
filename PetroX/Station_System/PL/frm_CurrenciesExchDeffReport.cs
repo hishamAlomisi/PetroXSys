@@ -19,8 +19,6 @@ namespace Station_System.PL
 {
 	public class frm_CurrenciesExchDeffReport : dataAcess.BaseForm
 	{
-		private SqlDataAdapter DataAdapter;
-
 		private cls_getAccounts bl = new cls_getAccounts();
 
 		private ReportDataSource rs = new ReportDataSource();
@@ -58,8 +56,6 @@ namespace Station_System.PL
 		private double totals;
 
 		private DataTable ta = new DataTable();
-
-		private string users;
 
 		private IContainer components;
 
@@ -106,6 +102,7 @@ namespace Station_System.PL
 		public frm_CurrenciesExchDeffReport()
 		{
 			InitializeComponent();
+			dataAcess.Presentation.BranchRecordScreen.ConfigureReport(this, () => button1_Click(button1, EventArgs.Empty), dgv_currency);
 			layoutSettings.checkTableLay(this);
 		}
 
@@ -214,9 +211,8 @@ namespace Station_System.PL
 		{
 			try
 			{
-				getUsers();
 				dtAccounts = new DataTable();
-				dtAccounts = Requests.getData("select * from tblaccounts where accountnumber like '412%'  and accountnumber <>'412' " + users);
+				dtAccounts = ReferenceData.Accounts("accountnumber like '412%' and accountnumber<>'412'");
 				lb_accounts.Items.Clear();
 				lb_accounts.DisplayMember = "Text";
 				lb_accounts.ValueMember = "Value";
@@ -284,6 +280,7 @@ namespace Station_System.PL
 
 		public void select_OneByCurrencyReports()
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
 			try
 			{
 				totals = 0.0;
@@ -409,10 +406,20 @@ namespace Station_System.PL
 			}
 		}
 
+		private static void FillReportTable(SqlConnection connection, DataTable table, string query)
+		{
+			using var command = BranchDatabase.ReadCommand(query, connection, filterReferenceSources: false);
+			using var adapter = new SqlDataAdapter(command);
+			adapter.Fill(table);
+		}
+
 		public void NoPrevAmount_OneByCurrencyReports()
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
 			try
 			{
+				using var connection = dataAccessLayer.CreateConnection();
+				BranchDatabase.Open(connection);
 				totals = 0.0;
 				totales = "";
 				daen = 0.0;
@@ -440,30 +447,23 @@ namespace Station_System.PL
 				int num;
 				if (cmb_OneShowType.SelectedValue.ToString() == "OneMounth")
 				{
-					DataAdapter = new SqlDataAdapter("select Case When sum(MCAmount)<0 then CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18))))  else ' ' end as مدين,Case When sum(MCAmount)>0 then CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18))))  else ' ' end as دائن,CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18)))) as الرصيد,Case When sum(Amount)>0 then 'لــه' else ' عليه ' end as حالته,currency as العملة,'' as التاريخ,'' as المستند,'' as رقمه ,'رصيـــــد سابــــق' as البيان from vewMain where  " + accounts + "   month(thed)<'" + dtp_OneSelected.Value.Date.Month + "' group by currency ", dataAccessLayer.con);
-					DataAdapter.Fill(dataTable);
+					FillReportTable(connection, dataTable, "select Case When sum(MCAmount)<0 then CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18))))  else ' ' end as مدين,Case When sum(MCAmount)>0 then CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18))))  else ' ' end as دائن,CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18)))) as الرصيد,Case When sum(Amount)>0 then 'لــه' else ' عليه ' end as حالته,currency as العملة,'' as التاريخ,'' as المستند,'' as رقمه ,'رصيـــــد سابــــق' as البيان from vewMain where  " + accounts + "   month(thed)<'" + dtp_OneSelected.Value.Date.Month + "' group by currency ");
 					totales = "select Case When MCAmount < 0 then abs(Amount) else 0 end as مدين,Case When MCAmount > 0 then abs(Amount) else 0 end as دائن  from vewMain where " + accounts + "   month(thed)<='" + dtp_OneSelected.Value.Date.Month + "' ";
-					DataAdapter = new SqlDataAdapter("select sum(amount) as amount,currency as العملة," + dat + " as التاريخ,'' as المستند,'' as رقمه ,'' as البيان from vewMain where  " + accounts + "   month(thed)<'" + dtp_OneSelected.Value.Date.Month + "' " + group + " ", dataAccessLayer.con);
-					DataAdapter.Fill(dataTable3);
-					DataAdapter = new SqlDataAdapter("select " + amount + " , currency as العملة," + dat + " as التاريخ,'' as المستند,'' as رقمه ,'' as البيان from vewMain where  " + accounts + "   month(thed)='" + dtp_OneSelected.Value.Date.Month + "' " + group2, dataAccessLayer.con);
-					DataAdapter.Fill(dataTable3);
+					FillReportTable(connection, dataTable3, "select sum(amount) as amount,currency as العملة," + dat + " as التاريخ,'' as المستند,'' as رقمه ,'' as البيان from vewMain where  " + accounts + "   month(thed)<'" + dtp_OneSelected.Value.Date.Month + "' " + group + " ");
+					FillReportTable(connection, dataTable3, "select " + amount + " , currency as العملة," + dat + " as التاريخ,'' as المستند,'' as رقمه ,'' as البيان from vewMain where  " + accounts + "   month(thed)='" + dtp_OneSelected.Value.Date.Month + "' " + group2);
 					num = ((dataTable.Rows.Count > 0) ? 1 : 0);
 				}
 				else if (cmb_OneShowType.SelectedValue.ToString() == "Oneyear")
 				{
-					DataAdapter = new SqlDataAdapter("select Case When sum(MCAmount)<0 then CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18))))  else ' ' end as مدين,Case When sum(MCAmount)>0 then CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18))))  else ' ' end as دائن,CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18)))) as الرصيد,Case When sum(Amount)>0 then 'لــه' else ' عليه ' end as حالته,curreny as العملة,'' as التاريخ,' ' as المستند,' ' as رقمه ,'رصيـــــد سابــــق' as البيان from vewMain where  " + accounts + "  year(thed)<'" + dtp_OneSelected.Value.Date.Year + "' group by currency ", dataAccessLayer.con);
-					DataAdapter.Fill(dataTable);
+					FillReportTable(connection, dataTable, "select Case When sum(MCAmount)<0 then CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18))))  else ' ' end as مدين,Case When sum(MCAmount)>0 then CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18))))  else ' ' end as دائن,CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18)))) as الرصيد,Case When sum(Amount)>0 then 'لــه' else ' عليه ' end as حالته,currency as العملة,'' as التاريخ,' ' as المستند,' ' as رقمه ,'رصيـــــد سابــــق' as البيان from vewMain where  " + accounts + "  year(thed)<'" + dtp_OneSelected.Value.Date.Year + "' group by currency ");
 					totales = "select Case When MCAmount < 0 then abs(Amount) else 0 end as مدين,Case When MCAmount > 0 then abs(Amount) else 0 end as دائن  from vewMain where " + accounts + "    year(thed)<='" + dtp_OneSelected.Value.Date.Year + "' ";
-					DataAdapter = new SqlDataAdapter("select sum(amount) as amount ,currency as العملة," + dat + " as التاريخ,'' as المستند,'' as رقمه ,'' as البيان from vewMain where " + accounts + "   year(thed)<'" + dtp_OneSelected.Value.Date.Year + "' " + group, dataAccessLayer.con);
-					DataAdapter.Fill(dataTable3);
-					DataAdapter = new SqlDataAdapter("select " + amount + " , currency as العملة," + dat + " as التاريخ,'' as المستند,'' as رقمه ,'' as البيان from vewMain where " + accounts + "   year(thed)='" + dtp_OneSelected.Value.Date.Year + "' " + group2, dataAccessLayer.con);
-					DataAdapter.Fill(dataTable3);
+					FillReportTable(connection, dataTable3, "select sum(amount) as amount ,currency as العملة," + dat + " as التاريخ,'' as المستند,'' as رقمه ,'' as البيان from vewMain where " + accounts + "   year(thed)<'" + dtp_OneSelected.Value.Date.Year + "' " + group);
+					FillReportTable(connection, dataTable3, "select " + amount + " , currency as العملة," + dat + " as التاريخ,'' as المستند,'' as رقمه ,'' as البيان from vewMain where " + accounts + "   year(thed)='" + dtp_OneSelected.Value.Date.Year + "' " + group2);
 					num = ((dataTable.Rows.Count > 0) ? 1 : 0);
 				}
 				else
 				{
-					DataAdapter = new SqlDataAdapter("select Case When sum(MCAmount)<0 then CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18))))  else ' ' end as مدين,Case When sum(MCAmount)>0 then CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18))))  else ' ' end as دائن,CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18)))) as الرصيد,Case When sum(Amount)>0 then 'لــه' else ' عليه ' end as حالته,currency as العملة,'' as التاريخ,' ' as المستند,' ' as رقمه ,'رصيـــــد سابــــق' as البيان from vewMain where  " + accounts + "   thed<'" + dtp_OneSelected.Value.Date.ToString("M/d/yyyy") + "' group by currency ", dataAccessLayer.con);
-					DataAdapter.Fill(dataTable);
+					FillReportTable(connection, dataTable, "select Case When sum(MCAmount)<0 then CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18))))  else ' ' end as مدين,Case When sum(MCAmount)>0 then CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18))))  else ' ' end as دائن,CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18)))) as الرصيد,Case When sum(Amount)>0 then 'لــه' else ' عليه ' end as حالته,currency as العملة,'' as التاريخ,' ' as المستند,' ' as رقمه ,'رصيـــــد سابــــق' as البيان from vewMain where  " + accounts + "   thed<'" + dtp_OneSelected.Value.Date.ToString("M/d/yyyy") + "' group by currency ");
 					if (cmb_OneShowType.SelectedValue.ToString().Equals("between"))
 					{
 						totales = "select Case When MCAmount < 0 then abs(Amount) else 0 end as مدين,Case When MCAmount > 0 then abs(Amount) else 0 end as دائن  from vewMain where " + accounts + "   thed <='" + dtp_OneSelected2.Value.Date.ToString("M/d/yyyy") + "' ";
@@ -472,21 +472,17 @@ namespace Station_System.PL
 					{
 						totales = "select Case When MCAmount < 0 then abs(Amount) else 0 end as مدين,Case When MCAmount > 0 then abs(Amount) else 0 end as دائن  from vewMain where " + accounts + "   thed<='" + dtp_OneSelected.Value.Date.ToString("M/d/yyyy") + "' ";
 					}
-					DataAdapter = new SqlDataAdapter("select sum(amount) as amount ,currency as العملة," + dat + " as التاريخ,'' as المستند,'' as رقمه ,'' as البيان from vewMain where  " + accounts + "   thed<'" + dtp_OneSelected.Value.Date.ToString("M/d/yyyy") + "' " + group, dataAccessLayer.con);
-					DataAdapter.Fill(dataTable3);
-					DataAdapter = new SqlDataAdapter("select " + amount + " , currency as العملة," + dat + " as التاريخ,'' as المستند,'' as رقمه ,'' as البيان from vewMain where  " + accounts + "   " + date_type + " " + group2, dataAccessLayer.con);
-					DataAdapter.Fill(dataTable3);
+					FillReportTable(connection, dataTable3, "select sum(amount) as amount ,currency as العملة," + dat + " as التاريخ,'' as المستند,'' as رقمه ,'' as البيان from vewMain where  " + accounts + "   thed<'" + dtp_OneSelected.Value.Date.ToString("M/d/yyyy") + "' " + group);
+					FillReportTable(connection, dataTable3, "select " + amount + " , currency as العملة," + dat + " as التاريخ,'' as المستند,'' as رقمه ,'' as البيان from vewMain where  " + accounts + "   " + date_type + " " + group2);
 					num = ((dataTable.Rows.Count > 0) ? 1 : 0);
 				}
 				if (Chk_totalbyDay.Checked)
 				{
-					DataAdapter = new SqlDataAdapter("select Case When sum(MCAmount)<0 then CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18))))  else ' ' end as مدين,Case When sum(MCAmount)>0 then CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18))))  else ' ' end as دائن,' 'as الرصيد,' 'as حالته,' ' as العملة,thed as التاريخ,' ' as المستند,' ' as رقمه ,' ' as البيان from vewMain where  " + accounts + "   " + date_type + " group by thed", dataAccessLayer.con);
-					DataAdapter.Fill(dataTable);
+					FillReportTable(connection, dataTable, "select Case When sum(MCAmount)<0 then CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18))))  else ' ' end as مدين,Case When sum(MCAmount)>0 then CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18))))  else ' ' end as دائن,' 'as الرصيد,' 'as حالته,' ' as العملة,thed as التاريخ,' ' as المستند,' ' as رقمه ,' ' as البيان from vewMain where  " + accounts + "   " + date_type + " group by thed");
 				}
 				else
 				{
-					DataAdapter = new SqlDataAdapter("select Case When MCAmount<0 then CONVERT(varchar(64), (CAST(abs(amount) AS decimal(38,18))))  else ' ' end as مدين,Case When MCAmount>0 then CONVERT(varchar(64), (CAST(abs(amount) AS decimal(38,18))))  else ' ' end as دائن,' 'as الرصيد,' 'as حالته,' ' as العملة,thed as التاريخ,doctype as المستند,docid as رقمه ,notes as البيان from vewMain where  " + accounts + "   " + date_type, dataAccessLayer.con);
-					DataAdapter.Fill(dataTable);
+					FillReportTable(connection, dataTable, "select Case When MCAmount<0 then CONVERT(varchar(64), (CAST(abs(amount) AS decimal(38,18))))  else ' ' end as مدين,Case When MCAmount>0 then CONVERT(varchar(64), (CAST(abs(amount) AS decimal(38,18))))  else ' ' end as دائن,' 'as الرصيد,' 'as حالته,' ' as العملة,thed as التاريخ,doctype as المستند,docid as رقمه ,notes as البيان from vewMain where  " + accounts + "   " + date_type);
 				}
 				totals = 0.0;
 				if (dataTable3.Rows.Count > 0 && dataTable.Rows.Count > 0)
@@ -706,16 +702,6 @@ namespace Station_System.PL
 			dtp_OneSelected2.CustomFormat = "dd/MM/yyyy";
 			dtp_OneSelected.Format = DateTimePickerFormat.Custom;
 			dtp_OneSelected.CustomFormat = "dd/MM/yyyy";
-			bl1.getBranches(cmb_branch);
-			if (clsSettings.userGroupName.Contains("مدراء النظام"))
-			{
-				cmb_branch.Enabled = true;
-			}
-			else
-			{
-				cmb_branch.Text = clsSettings.userGroupName;
-				cmb_branch.Enabled = false;
-			}
 			get_accounts2();
 			cmb_statue.Text = "تقرير فوارق صرف العملات";
 		}
@@ -1025,31 +1011,7 @@ namespace Station_System.PL
 			}
 		}
 
-		private void cmb_branch_SelectedIndexChanged(object sender, EventArgs e)
-		{
-			get_accounts2();
-		}
 
-		private void getUsers()
-		{
-			users = " ";
-			if (cmb_branch.SelectedIndex < 0)
-			{
-				users = " ";
-			}
-			else if (!cmb_branch.Enabled)
-			{
-				users = bl1.getsList_OFAccount(Program.groupUser_id.ToString(), "id");
-			}
-			else if (cmb_branch.SelectedIndex == 0)
-			{
-				users = " ";
-			}
-			else
-			{
-				users = bl1.getsList_OFAccount(cmb_branch.SelectedValue.ToString(), "id");
-			}
-		}
 
 		private void cmb_OneCurrency_Leave(object sender, EventArgs e)
 		{
@@ -1192,7 +1154,6 @@ namespace Station_System.PL
 			this.cmb_branch.Size = new System.Drawing.Size(279, 25);
 			this.cmb_branch.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
 			this.cmb_branch.TabIndex = 1028;
-			this.cmb_branch.SelectedIndexChanged += new System.EventHandler(cmb_branch_SelectedIndexChanged);
 			this.label16.AutoSize = true;
 			this.label16.Font = new System.Drawing.Font("Tahoma", 8f, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);
 			this.label16.ForeColor = System.Drawing.Color.Black;

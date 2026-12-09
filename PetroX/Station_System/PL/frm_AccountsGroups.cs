@@ -83,6 +83,7 @@ namespace Station_System.PL
 		public frm_AccountsGroups()
 		{
 			InitializeComponent();
+			dataAcess.Presentation.BranchRecordScreen.Configure(this, refresh, dgv_currency);
 			layoutSettings.checkTableLay(this);
 			frms = this;
 		}
@@ -104,7 +105,7 @@ namespace Station_System.PL
 				}
 				string query = string.Concat(new object[9]
 				{
-					"insert into tblAccountsGroups values('",
+					"insert into tblAccountsGroups (AccountsGroupName,Notes,AccountsList,TheType,UserID,EnterTime) values('",
 					txt_Group.Text,
 					"','",
 					txt_notes.Text,
@@ -383,6 +384,7 @@ namespace Station_System.PL
 
 		public void refresh()
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true, includeReferenceRecords: true);
 			try
 			{
 				dgv_currency.DataSource = Requests.getData("select * from vewAccountsGroups order by id ");

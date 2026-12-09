@@ -4,7 +4,6 @@ using System.ComponentModel;
 using System.Data;
 using System.Drawing;
 using System.Globalization;
-using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -23,19 +22,7 @@ namespace Station_System.PL
 		{
 			internal string DateFilter;
 
-			internal string BranchValue;
-
-			internal string GroupId;
-
-			internal string CustomersFather;
-
-			internal string SuppliersFather;
-
-			internal string ExistingAccounts;
-
-			internal int BranchIndex;
-
-			internal bool BranchEnabled;
+			internal string AccountFilter;
 
 			internal bool PreparePermissions;
 
@@ -58,15 +45,7 @@ namespace Station_System.PL
 
 			internal bool SendEnabled;
 
-			internal bool HasPostingAccount;
-
 			internal bool HasPostableDetails;
-
-			internal string Accounts;
-
-			internal string GeneralAccounts;
-
-			internal string PostingAccount;
 
 			public void Dispose()
 			{
@@ -74,255 +53,6 @@ namespace Station_System.PL
 				{
 					Table.Dispose();
 				}
-			}
-		}
-
-		private sealed class ExchangeReadBuilder : IDisposable
-		{
-			private readonly FinancialReportReadSession session;
-
-			private readonly ExchangeRequest input;
-
-			private readonly List<DataTable> tables = new List<DataTable>();
-
-			private string list;
-
-			private string acco;
-
-			private string accountsList;
-
-			private string accounts;
-
-			private DataTable dtx;
-
-			private DataTable dtsd;
-
-			internal ExchangeReadBuilder(FinancialReportReadSession session, ExchangeRequest input)
-			{
-				this.session = session;
-				this.input = input;
-			}
-
-			private DataTable GetTable(string query)
-			{
-				DataTable table = session.GetTable(query);
-				tables.Add(table);
-				return table;
-			}
-
-			public void Dispose()
-			{
-				foreach (DataTable table in tables)
-				{
-					table.Dispose();
-				}
-			}
-
-			internal string HeadquartersFilter()
-			{
-				DataTable table = GetTable("select convert(varchar,id) as sho_type from tblUserGroup where userGroupName<>'مدراء النظام'");
-				StringBuilder stringBuilder = new StringBuilder("0");
-				foreach (DataRow row in table.Rows)
-				{
-					stringBuilder.Append(',').Append(row[0].ToString());
-				}
-				string text = get_Spacial_DeffrentAccount(stringBuilder.ToString());
-				return " and vewEx_Deff.parentID in(select parentID from vewMain where AccountID not in(" + text + ") union all select CAST(775288883 AS bigint)) ";
-			}
-
-			public string get_accountsList(string gID)
-			{
-				list = "";
-				DataTable dataTable = new DataTable();
-				dataTable = GetTable("select accountgroupID from tbl_users_accounts where usergroupID=" + gID);
-				if (dataTable.Rows.Count <= 0)
-				{
-					list = "77528883";
-				}
-				else
-				{
-					string text = dataTable.Rows[0][0].ToString();
-					dataTable = new DataTable();
-					dataTable = GetTable("select accountslist from tblAccountsGroups where id=" + text);
-					if (dataTable.Rows.Count <= 0)
-					{
-						list = "77528883";
-					}
-					else if (!(dataTable.Rows[0]["accountslist"].ToString() != "") || !(dataTable.Rows[0]["accountslist"].ToString() != " "))
-					{
-						list = "77528883";
-					}
-					else
-					{
-						list = dataTable.Rows[0][0].ToString();
-					}
-				}
-				dtx = new DataTable();
-				dtx = GetTable("select accountID from tbl_Accounts_permessions where groupID=" + gID);
-				if (dtx.Rows.Count > 0)
-				{
-					if (list == "")
-					{
-						list = "775288883";
-					}
-					for (int i = 0; i < dtx.Rows.Count; i++)
-					{
-						list = list + "," + dtx.Rows[i][0].ToString();
-					}
-				}
-				return list;
-			}
-
-			public string getsList_OFAccount(string branchID, string where)
-			{
-				acco = "";
-				acco = get_accountsList(branchID);
-				if (acco == "")
-				{
-					accountsList = "";
-				}
-				else
-				{
-					accountsList = "," + acco;
-				}
-				DataTable dataTable = new DataTable();
-				dataTable = GetTable("select DISTINCT tblAccounts.id,accountName from tblAccounts,tbl_Accounts_permessions where tblAccounts.id=tbl_Accounts_permessions.accountId and tbl_Accounts_permessions.groupId=" + branchID + " ");
-				DataTable dataTable2 = new DataTable();
-				dataTable2 = GetTable("select DISTINCT tblAccounts.accountNumber,accountName from tblAccounts,tbl_Accounts_permessions where tblAccounts.id=tbl_Accounts_permessions.accountId and tbl_Accounts_permessions.groupId=" + branchID + " and accountnumber like '" + input.CustomersFather + "%' and accountnumber<>" + input.CustomersFather);
-				if (dataTable2.Rows.Count > 0)
-				{
-					dataTable.Merge(GetTable("select  tblAccounts.id,accountName from tblAccounts where tblAccounts.accountNumber like '" + dataTable2.Rows[0][0].ToString() + "%'  and accountnumber<>" + dataTable2.Rows[0][0].ToString()));
-				}
-				dataTable2 = new DataTable();
-				dataTable2 = GetTable("select DISTINCT tblAccounts.accountNumber,accountName from tblAccounts,tbl_Accounts_permessions where tblAccounts.id=tbl_Accounts_permessions.accountId and tbl_Accounts_permessions.groupId=" + branchID + " and accountnumber like '" + input.SuppliersFather + "%' and accountnumber<>" + input.SuppliersFather);
-				if (dataTable2.Rows.Count > 0)
-				{
-					dataTable.Merge(GetTable("select DISTINCT tblAccounts.id,accountName from tblAccounts where tblAccounts.accountNumber like '" + dataTable2.Rows[0][0].ToString() + "%'  and accountnumber<>" + dataTable2.Rows[0][0].ToString()));
-				}
-				accounts = " and " + where + " in(";
-				if (dataTable.Rows.Count > 0)
-				{
-					for (int i = 0; i < dataTable.Rows.Count; i++)
-					{
-						if (dataTable.Rows[i][0].ToString() != "" && dataTable.Rows[i][0].ToString() != " ")
-						{
-							accounts += dataTable.Rows[i][0].ToString();
-							if (i + 1 < dataTable.Rows.Count)
-							{
-								accounts += ",";
-							}
-						}
-					}
-					accounts = accounts + accountsList + ") ";
-				}
-				else if (accountsList == "")
-				{
-					accounts = " and " + where + " in(556633,7744555) ";
-				}
-				else
-				{
-					accounts = " and " + where + " in(" + acco + ") ";
-				}
-				accounts = accounts.Replace(", ", ",");
-				accounts = accounts.Replace(" ,", ",");
-				accounts = accounts.Replace(",,", ",");
-				accounts = accounts.Replace(",)", ")");
-				return accounts;
-			}
-
-			public string get_Spacial_Deffrent_accountsList(string gID)
-			{
-				list = "";
-				DataTable dataTable = new DataTable();
-				dataTable = GetTable("select accountgroupID from tbl_users_accounts where usergroupID in(" + gID + ")");
-				if (dataTable.Rows.Count <= 0)
-				{
-					list = "77528883";
-				}
-				else
-				{
-					list = "77528883";
-					for (int i = 0; i < dataTable.Rows.Count; i++)
-					{
-						string text = dataTable.Rows[i][0].ToString();
-						dtsd = new DataTable();
-						dtsd = GetTable("select accountslist from tblAccountsGroups where id=" + text);
-						if (dtsd.Rows.Count > 0 && dtsd.Rows[0]["accountslist"].ToString() != "" && dtsd.Rows[0]["accountslist"].ToString() != " " && dtsd.Rows[0]["accountslist"].ToString() != "0" && dtsd.Rows[0]["accountslist"].ToString() != "775288883")
-						{
-							list = list + "," + dtsd.Rows[0][0].ToString();
-						}
-					}
-				}
-				dtx = new DataTable();
-				dtx = GetTable("select tbl_Accounts_permessions.accountID from tbl_Accounts_permessions,tblAccounts where tblAccounts.id=tbl_Accounts_permessions.accountId and tblAccounts.accounttype<>'رئيسي' and tbl_Accounts_permessions.groupID in(" + gID + ")");
-				if (dtx.Rows.Count > 0)
-				{
-					if (list == "")
-					{
-						list = "775288883";
-					}
-					for (int j = 0; j < dtx.Rows.Count; j++)
-					{
-						list = list + "," + dtx.Rows[j][0].ToString();
-					}
-				}
-				return list;
-			}
-
-			public string get_Spacial_DeffrentAccount(string branchID)
-			{
-				acco = "";
-				acco = get_Spacial_Deffrent_accountsList(branchID);
-				if (acco == "")
-				{
-					accountsList = "";
-				}
-				else
-				{
-					accountsList = "," + acco;
-				}
-				DataTable dataTable = new DataTable();
-				dataTable = GetTable("select DISTINCT tblAccounts.id,accountName from tblAccounts,tbl_Accounts_permessions where tblAccounts.id=tbl_Accounts_permessions.accountId and tblAccounts.accounttype<>'رئيسي' and tbl_Accounts_permessions.groupId in(" + branchID + ") ");
-				DataTable dataTable2 = new DataTable();
-				dataTable2 = GetTable("select DISTINCT tblAccounts.accountNumber,accountName from tblAccounts,tbl_Accounts_permessions where tblAccounts.id=tbl_Accounts_permessions.accountId and tbl_Accounts_permessions.groupId in(" + branchID + ") and accountnumber like '" + input.CustomersFather + "%' and accountnumber<>" + input.CustomersFather);
-				if (dataTable2.Rows.Count > 0)
-				{
-					for (int i = 0; i < dataTable2.Rows.Count; i++)
-					{
-						dataTable.Merge(GetTable("select  tblAccounts.id,accountName from tblAccounts where tblAccounts.accountNumber like '" + dataTable2.Rows[i][0].ToString() + "%' and tblAccounts.accounttype<>'رئيسي' and accountnumber<>" + dataTable2.Rows[i][0].ToString()));
-					}
-				}
-				dataTable2 = new DataTable();
-				dataTable2 = GetTable("select DISTINCT tblAccounts.accountNumber,accountName from tblAccounts,tbl_Accounts_permessions where tblAccounts.id=tbl_Accounts_permessions.accountId and tbl_Accounts_permessions.groupId in(" + branchID + ") and accountnumber like '" + input.SuppliersFather + "%' and accountnumber<>" + input.SuppliersFather);
-				if (dataTable2.Rows.Count > 0)
-				{
-					for (int j = 0; j < dataTable2.Rows.Count; j++)
-					{
-						dataTable.Merge(GetTable("select DISTINCT tblAccounts.id,accountName from tblAccounts where tblAccounts.accountNumber like '" + dataTable2.Rows[j][0].ToString() + "%' and tblAccounts.accounttype<>'رئيسي' and accountnumber<>" + dataTable2.Rows[j][0].ToString()));
-					}
-				}
-				accounts = "";
-				if (dataTable.Rows.Count > 0)
-				{
-					for (int k = 0; k < dataTable.Rows.Count; k++)
-					{
-						accounts += dataTable.Rows[k][0].ToString();
-						if (k + 1 < dataTable.Rows.Count)
-						{
-							accounts += ",";
-						}
-					}
-					accounts += accountsList;
-				}
-				else if (accountsList == "")
-				{
-					accounts = "556633,7744555";
-				}
-				else
-				{
-					accounts = acco;
-				}
-				return accounts;
 			}
 		}
 
@@ -334,13 +64,7 @@ namespace Station_System.PL
 
 		private bool isExchangeLoading;
 
-		private bool exchangeBranchesInitialized;
-
-		private bool bindingExchangeBranches;
-
 		private bool exchangeReportValid;
-
-		private bool branchSelectionAllowed;
 
 		private bool exchangeSendEnabled;
 
@@ -374,8 +98,6 @@ namespace Station_System.PL
 
 		private double daenD;
 
-		private string accounts;
-
 		private cls_login bl1 = new cls_login();
 
 		private DataTable dtg = new DataTable();
@@ -383,13 +105,9 @@ namespace Station_System.PL
 		private Cls_Permissions per = new Cls_Permissions();
 
 
-		private string GeneralAccounts;
-
 		private string acco_List;
 
 		private string Quiery;
-
-		private DataTable dtBranches = new DataTable();
 
 		private int checkSend = 1;
 
@@ -444,6 +162,7 @@ namespace Station_System.PL
 			InitializeComponent();
 			layoutSettings.checkTableLay(this);
 			InitializeExchangeLoadingUI();
+			dataAcess.Presentation.BranchRecordScreen.ConfigureReport(this, () => _ = RefreshExchangeAsync(), dgv_ExchangeDefferent);
 		}
 
 		public frm_ExchangeDefrent(int count)
@@ -514,14 +233,6 @@ namespace Station_System.PL
 
 		private void button7_Click(object sender, EventArgs e)
 		{
-		}
-
-		private void cmb_branch_SelectedIndexChanged(object sender, EventArgs e)
-		{
-			if (!bindingExchangeBranches)
-			{
-				MarkExchangeDirty();
-			}
 		}
 
 		private void cmb_showType_SelectedIndexChanged(object sender, EventArgs e)
@@ -609,8 +320,6 @@ namespace Station_System.PL
 			send_dtp.Format = DateTimePickerFormat.Custom;
 			send_dtp.CustomFormat = "dd/MM/yyyy";
 			InitializeShowTypes();
-			branchSelectionAllowed = clsSettings.userGroupName.Contains("مدراء النظام");
-			cmb_branches_Deff.Enabled = branchSelectionAllowed;
 		}
 
 		private async void frm_ExchangeDefrent_Shown(object sender, EventArgs e)
@@ -621,16 +330,6 @@ namespace Station_System.PL
 				insertDeff();
 				Program.DeffRef = 10;
 				Close();
-			}
-		}
-
-		public void get_first()
-		{
-			if (!exchangeClosing && !isExchangeLoading && !base.IsDisposed && !base.Disposing)
-			{
-				InitializeShowTypes();
-				DataTable branches = FinancialReportDataLoader.RunAsync("فروع فروق العملة", ReadExchangeBranches, exchangeLifetimeCancellation.Token).GetAwaiter().GetResult();
-				BindExchangeBranches(branches);
 			}
 		}
 
@@ -666,16 +365,7 @@ namespace Station_System.PL
 				MessageBox.Show("لاتوجد اي فوارق لترحيلها", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 				return;
 			}
-			if (checkSend > 0)
-			{
-				MessageBox.Show("هناك تغيير في اختيار الفرع\n\nاضغط على زر عرض قبل الضغط على رز ترحيل الفوارق", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				return;
-			}
-			if (cmb_branches_Deff.SelectedIndex > 0)
-			{
-				MessageBox.Show("يرجى التأكد اذا كانت هناك فوارق في فرع المركز الرئيسي وترحيلها\n قبل ترحيل فوارق اي فرع", "يرجى الانتباه", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-			}
-			if (MessageBox.Show("هل ترغب في ترحيل قيد الفوارق لـ" + cmb_branches_Deff.Text, "تحذير", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.No)
+			if (MessageBox.Show("هل ترغب في ترحيل قيد الفوارق؟", "تحذير", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.No)
 			{
 				try
                 {
@@ -802,78 +492,6 @@ namespace Station_System.PL
 			cmb_showType.ValueMember = "sho_type";
 		}
 
-		private static DataTable ReadExchangeBranches(FinancialReportReadSession session)
-		{
-			DataTable dataTable = new DataTable();
-			try
-			{
-				dataTable.Columns.Add("sho_type");
-				dataTable.Columns.Add("sho_diplay");
-				dataTable.Rows.Add("all", "<كافة الفروع>");
-				using (DataTable table = session.GetTable("select convert(varchar,id) as sho_type,case when userGroupName='مدراء النظام' then 'المركز الرئيسي' else userGroupName end as sho_diplay from tblUserGroup where userGroupName='مدراء النظام'"))
-				{
-					dataTable.Merge(table);
-				}
-				if (dataTable.Rows.Count >= 2)
-				{
-					dataTable.Rows[0][0] = dataTable.Rows[1][0];
-				}
-				using (DataTable table2 = session.GetTable("select convert(varchar,id) as sho_type,case when userGroupName='مدراء النظام' then 'المركز الرئيسي' else userGroupName end as sho_diplay from tblUserGroup where userGroupName<>'مدراء النظام'"))
-				{
-					dataTable.Merge(table2);
-				}
-				dataTable.Rows.RemoveAt(0);
-				return dataTable;
-			}
-			catch
-			{
-				dataTable.Dispose();
-				throw;
-			}
-		}
-
-		private void BindExchangeBranches(DataTable branches)
-		{
-			if (exchangeClosing || base.IsDisposed || base.Disposing)
-			{
-				branches.Dispose();
-				return;
-			}
-			bindingExchangeBranches = true;
-			try
-			{
-				DataTable dataTable = cmb_branches_Deff.DataSource as DataTable;
-				cmb_branches_Deff.DataSource = branches;
-				if (exchangeClosing || base.IsDisposed || base.Disposing)
-				{
-					branches.Dispose();
-					return;
-				}
-				cmb_branches_Deff.DisplayMember = "sho_diplay";
-				cmb_branches_Deff.ValueMember = "sho_type";
-				branchSelectionAllowed = clsSettings.userGroupName.Contains("مدراء النظام");
-				if (!branchSelectionAllowed)
-				{
-					cmb_branches_Deff.Text = clsSettings.userGroupName;
-				}
-				cmb_branches_Deff.Enabled = !isExchangeLoading && branchSelectionAllowed;
-				if (isExchangeLoading)
-				{
-					exchangeBusyControls[cmb_branches_Deff] = branchSelectionAllowed;
-				}
-				exchangeBranchesInitialized = true;
-				if (dataTable != null && dataTable != branches)
-				{
-					dataTable.Dispose();
-				}
-			}
-			finally
-			{
-				bindingExchangeBranches = false;
-			}
-			MarkExchangeDirty();
-		}
-
 		private void MarkExchangeDirty()
 		{
 			checkSend = Math.Max(1, checkSend);
@@ -886,17 +504,10 @@ namespace Station_System.PL
 
 		private ExchangeRequest CaptureExchangeRequest(bool preparePermissions)
 		{
-			bool flag = (isExchangeLoading ? branchSelectionAllowed : cmb_branches_Deff.Enabled);
 			return new ExchangeRequest
 			{
 				DateFilter = "thedate<='" + dtp_selected.Value.Date.ToString("M/d/yyyy") + "'",
-				BranchIndex = cmb_branches_Deff.SelectedIndex,
-				BranchValue = Convert.ToString(cmb_branches_Deff.SelectedValue),
-				BranchEnabled = flag,
-				GroupId = (flag ? Convert.ToString(cmb_branches_Deff.SelectedValue) : Program.groupUser_id.ToString()),
-				CustomersFather = Station_System.Properties.Settings.Default.cusomersFather,
-				SuppliersFather = Station_System.Properties.Settings.Default.mordenID,
-				ExistingAccounts = accounts,
+				AccountFilter = AccountVisibility.And("vewEx_Deff.accountid"),
 				PreparePermissions = preparePermissions,
 				PreviousTotalD = totalD,
 				PreviousTotalTies = totalTies
@@ -910,7 +521,7 @@ namespace Station_System.PL
 
 		private static string ExchangePermissionIdentity(ExchangeRequest request)
 		{
-			return request.BranchIndex + "|" + request.BranchValue + "|" + request.BranchEnabled + "|" + request.GroupId + "|" + request.CustomersFather + "|" + request.SuppliersFather;
+			return request.AccountFilter;
 		}
 
 		private bool EnsurePostingReady()
@@ -933,7 +544,7 @@ namespace Station_System.PL
 			if (busy)
 			{
 				exchangeBusyControls.Clear();
-				Control[] array = new Control[5] { cmb_branches_Deff, cmb_showType, dtp_selected, send_dtp, btn_sendDef };
+				Control[] array = new Control[] { cmb_showType, dtp_selected, send_dtp, btn_sendDef };
 				foreach (Control control in array)
 				{
 					exchangeBusyControls.Add(control, control.Enabled);
@@ -966,7 +577,8 @@ namespace Station_System.PL
 
 		private async Task<bool> RefreshExchangeAsync(bool loadRecords = true)
 		{
-			if (exchangeClosing || isExchangeLoading || base.IsDisposed || base.Disposing || exchangeLifetimeCancellation.IsCancellationRequested)
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
+			if (!loadRecords || exchangeClosing || isExchangeLoading || base.IsDisposed || base.Disposing || exchangeLifetimeCancellation.IsCancellationRequested)
 			{
 				return false;
 			}
@@ -981,7 +593,7 @@ namespace Station_System.PL
 			try
 			{
 				exchangeOperationCancellation = operation;
-				SetExchangeBusy(busy: true, loadRecords ? "جار\u064d تحميل فروق العملة..." : "جار\u064d تحميل الفروع...");
+				SetExchangeBusy(busy: true, "جارٍ تحميل فروق العملة...");
 				try
 				{
 					Progress<FinancialReportLoadProgress> progress = new Progress<FinancialReportLoadProgress>(delegate(FinancialReportLoadProgress value)
@@ -991,25 +603,6 @@ namespace Station_System.PL
 							exchangeLoadStatus.Text = value.Message + " (" + value.ElapsedSeconds + " ثانية)";
 						}
 					});
-					if (!exchangeBranchesInitialized)
-					{
-						DataTable branches = await (Task<DataTable>)(exchangeActiveLoad = FinancialReportDataLoader.RunAsync("فروع فروق العملة", ReadExchangeBranches, operation.Token, progress));
-						if (exchangeClosing || base.IsDisposed || base.Disposing || operation.IsCancellationRequested)
-						{
-							branches.Dispose();
-							return false;
-						}
-						BindExchangeBranches(branches);
-						if (exchangeClosing || base.IsDisposed || base.Disposing)
-						{
-							return false;
-						}
-					}
-					if (!loadRecords)
-					{
-						exchangeLoadStatus.Visible = false;
-						return false;
-					}
 					ExchangeRequest request = CaptureExchangeRequest(preparePermissions: true);
 					using (ExchangeSnapshot snapshot = await (Task<ExchangeSnapshot>)(exchangeActiveLoad = FinancialReportDataLoader.RunAsync("فروق صرف العملات", (FinancialReportReadSession session) => BuildExchangeSnapshot(session, request), operation.Token, progress)))
 					{
@@ -1081,6 +674,7 @@ namespace Station_System.PL
 
 		private void LoadExchangeSynchronously(bool preparePermissions)
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
 			if (exchangeClosing || isExchangeLoading || base.IsDisposed || base.Disposing || exchangeLifetimeCancellation.IsCancellationRequested)
 			{
 				return;
@@ -1088,10 +682,6 @@ namespace Station_System.PL
 			MarkExchangeDirty();
 			try
 			{
-				if (!exchangeBranchesInitialized && preparePermissions)
-				{
-					get_first();
-				}
 				ExchangeRequest request = CaptureExchangeRequest(preparePermissions);
 				using (ExchangeSnapshot snapshot = ((Task<ExchangeSnapshot>)(exchangeActiveLoad = FinancialReportDataLoader.RunAsync("فروق صرف العملات", (FinancialReportReadSession session) => BuildExchangeSnapshot(session, request), exchangeLifetimeCancellation.Token))).GetAwaiter().GetResult())
 				{
@@ -1121,41 +711,9 @@ namespace Station_System.PL
 
 		private static ExchangeSnapshot BuildExchangeSnapshot(FinancialReportReadSession session, ExchangeRequest input)
 		{
-			using (ExchangeReadBuilder exchangeReadBuilder = new ExchangeReadBuilder(session, input))
-			{
-				string text = input.ExistingAccounts;
-				string text2 = "";
-				string postingAccount = null;
-				bool hasPostingAccount = false;
-				if (input.PreparePermissions)
-				{
-					text = " ";
-					if (input.BranchIndex >= 0)
-					{
-						using (DataTable dataTable = session.GetTable("select DISTINCT tblAccounts.id,tbl_Accounts_permessions.fathernumber,accountName from tblAccounts,tbl_Accounts_permessions where tblAccounts.id=tbl_Accounts_permessions.accountId and tbl_Accounts_permessions.groupId=" + input.GroupId + " and tbl_Accounts_permessions.fatherNumber='4126' "))
-						{
-							postingAccount = ((dataTable.Rows.Count == 0) ? "" : dataTable.Rows[0][0].ToString());
-						}
-						hasPostingAccount = true;
-						text = exchangeReadBuilder.getsList_OFAccount(input.GroupId, "accountid");
-					}
-					if (input.BranchIndex == 0)
-					{
-						text2 = exchangeReadBuilder.HeadquartersFilter();
-						text = text2;
-					}
-				}
-				string query = " select currencyname as [العملة], case when sum(amount)<0 then round(abs(sum(amount)),2) else 0 end as maden, case when sum(amount)>0 then round(sum(amount),2) else 0 end as daen, case when sum(mcamount)<0 then round(abs(sum(mcamount)),2) else 0 end as mcmaden, case when sum(mcamount)>0 then round(sum(mcamount),2) else 0 end as mcdaen, case when sum(exchangeamount)<0 then round(abs(sum(exchangeamount)),2) else 0 end as Exmaden, case when sum(exchangeamount)>0 then round(sum(exchangeamount),2) else 0 end as Exdaen, case when sum(defferent)<0 then round(abs(sum(defferent)),2) else 0 end as defmaden, case when sum(defferent)>0 then round(sum(defferent),2) else 0 end as defdaen, accountid as [رقم الحساب], accountname as [اسم الحساب],vewEx_Deff.currencyid from vewEx_Deff,tblaccounts,tblcurrencies where tblaccounts.id=vewEx_Deff.accountid and tblcurrencies.id=vewEx_Deff.currencyid and mcamount<>amount  and " + input.DateFilter + text + " group by accountid,accountname,currencyname,vewEx_Deff.currencyid";
-				using (DataTable dataTable2 = session.GetTable(query))
-				{
-					ExchangeSnapshot exchangeSnapshot = ProjectExchangeRows(dataTable2, input.PreviousTotalD, input.PreviousTotalTies, session.CancellationToken);
-					exchangeSnapshot.Accounts = text;
-					exchangeSnapshot.GeneralAccounts = text2;
-					exchangeSnapshot.PostingAccount = postingAccount;
-					exchangeSnapshot.HasPostingAccount = hasPostingAccount;
-					return exchangeSnapshot;
-				}
-			}
+			string query = " select currencyname as [العملة], case when sum(amount)<0 then round(abs(sum(amount)),2) else 0 end as maden, case when sum(amount)>0 then round(sum(amount),2) else 0 end as daen, case when sum(mcamount)<0 then round(abs(sum(mcamount)),2) else 0 end as mcmaden, case when sum(mcamount)>0 then round(sum(mcamount),2) else 0 end as mcdaen, case when sum(exchangeamount)<0 then round(abs(sum(exchangeamount)),2) else 0 end as Exmaden, case when sum(exchangeamount)>0 then round(sum(exchangeamount),2) else 0 end as Exdaen, case when sum(defferent)<0 then round(abs(sum(defferent)),2) else 0 end as defmaden, case when sum(defferent)>0 then round(sum(defferent),2) else 0 end as defdaen, accountid as [رقم الحساب], accountname as [اسم الحساب],vewEx_Deff.currencyid from vewEx_Deff,tblaccounts,tblcurrencies where tblaccounts.id=vewEx_Deff.accountid and tblcurrencies.id=vewEx_Deff.currencyid and mcamount<>amount  and " + input.DateFilter + input.AccountFilter + " group by accountid,accountname,currencyname,vewEx_Deff.currencyid";
+			using (DataTable result = session.GetTable(query))
+				return ProjectExchangeRows(result, input.PreviousTotalD, input.PreviousTotalTies, session.CancellationToken);
 		}
 
 		private static string FormatExchangeNumber<T>(T number, int maxDecimals = 4)
@@ -1298,17 +856,10 @@ namespace Station_System.PL
 					dtg = dataTable;
 					return;
 				}
-				if (snapshot.HasPostingAccount)
-				{
-					Station_System.Properties.Settings.Default.CurrencyDeffAccountID = snapshot.PostingAccount;
-					Station_System.Properties.Settings.Default.Save();
-				}
 				madenD = snapshot.MadenD;
 				daenD = snapshot.DaenD;
 				totalD = snapshot.TotalD;
 				totalTies = snapshot.TotalTies;
-				accounts = snapshot.Accounts;
-				GeneralAccounts = snapshot.GeneralAccounts;
 				date_type = request.DateFilter;
 				exchangeSendEnabled = snapshot.SendEnabled;
 				exchangeHasPostableDetails = snapshot.HasPostableDetails;
@@ -1590,7 +1141,6 @@ namespace Station_System.PL
 			this.cmb_branches_Deff.Size = new System.Drawing.Size(171, 25);
 			this.cmb_branches_Deff.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
 			this.cmb_branches_Deff.TabIndex = 1018;
-			this.cmb_branches_Deff.SelectedIndexChanged += new System.EventHandler(cmb_branch_SelectedIndexChanged);
 			this.label1.AutoSize = true;
 			this.label1.Font = new System.Drawing.Font("Tahoma", 8f, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);
 			this.label1.ForeColor = System.Drawing.Color.Black;

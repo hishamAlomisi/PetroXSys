@@ -16,8 +16,6 @@ namespace Station_System.PL
 {
 	public class frm_PersonalInfo : dataAcess.BaseForm
 	{
-		private cls_getAccounts bl = new cls_getAccounts();
-
 		private DataTable dt = new DataTable();
 
 		private Cls_Permissions per = new Cls_Permissions();
@@ -156,6 +154,7 @@ namespace Station_System.PL
 		public frm_PersonalInfo()
 		{
 			InitializeComponent();
+			dataAcess.Presentation.BranchRecordScreen.Configure(this, refresh, dgv_currency);
 		}
 
 		private void button5_Click(object sender, EventArgs e)
@@ -225,29 +224,6 @@ namespace Station_System.PL
 			try
 			{
 				refresh();
-			}
-			catch
-			{
-			}
-		}
-
-		public void add_new()
-		{
-			try
-			{
-				if (txt_name.Text != "" && txt_Tell.Text != "" && cmb_type.Text != "")
-				{
-					string[] parameters = new string[17];
-					result = bl.AddSellBuy(parameters);
-					if (Convert.ToInt32(result) <= 0)
-					{
-						MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b", "المعلومات الشخصية", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					}
-				}
-				else
-				{
-					MessageBox.Show("يجب تعبئة كافة الحقول", "عملية الشراء ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				}
 			}
 			catch
 			{
@@ -328,7 +304,7 @@ namespace Station_System.PL
 				if (txt_name.Text != "" && txt_cardID.Text != "" && cmb_cardtype.Text != "" && cmb_styeType.Text != "" && cmb_type.Text != "")
 				{
 					string text = ",'" + txt_cardID.Text + "','" + cmb_cardtype.Text + "','" + cmb_ProduceTarget.Text + "','" + dtp_product.Value.Date.ToString("M/d/yyyy") + "','" + cmb_nationality.Text + "','" + txt_identfy.Text + "','" + txt_notes.Text + "','" + clsSettings.userID + "','" + DateTime.Now.ToString() + "','" + cmb_styeType.Text + "','" + cmb_country.Text + "'";
-					if (Program.dal.ExecuteCommandCustom("insert into tblPersonalInformation values('" + cmb_type.Text + "','" + txt_name.Text + "','" + txt_Tell.Text + "','" + txt_phone.Text + "','" + txt_fax.Text + "','" + txt_Address.Text + "','" + txt_Email.Text + "'" + text + ")") != "0")
+					if (Program.dal.ExecuteCommandCustom("insert into tblPersonalInformation (TheType,TheName,Mobile,Phone,Fax,Address,Email,CardNumber,CardType,CardSource,CardDate,Nationality,Identifier,Notes,UserID,EnterTime,Resident,Country) values('" + cmb_type.Text + "','" + txt_name.Text + "','" + txt_Tell.Text + "','" + txt_phone.Text + "','" + txt_fax.Text + "','" + txt_Address.Text + "','" + txt_Email.Text + "'" + text + ")") != "0")
 					{
 						MessageBox.Show("تمت العملية بنجاح");
 						refresh();
@@ -364,6 +340,7 @@ namespace Station_System.PL
 
 		public void refresh()
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true, includeReferenceRecords: true);
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			try
 			{

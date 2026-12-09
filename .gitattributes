@@ -1,0 +1,5 @@
+database/versioned/Accounting/006-branch-directory.sql text eol=lf
+database/versioned/Accounting/007-user-branches.sql text eol=lf
+database/versioned/Accounting/008-branch-directory-permissions.sql text eol=lf
+database/versioned/Accounting/009-branch-directory-integrity.sql text eol=lf
+database/versioned/Maintenance/*.sql text eol=lf

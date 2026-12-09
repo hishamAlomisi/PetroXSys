@@ -24,10 +24,6 @@ namespace Station_System
 
 		public static int TestConnection = 0;
 
-		public static string accountsList;
-
-		public static string accountgroupID;
-
 		public static string q;
 
 		public static DataAccessLayer dal;

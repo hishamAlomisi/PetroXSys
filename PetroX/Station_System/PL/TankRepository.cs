@@ -53,6 +53,7 @@ namespace Station_System.PL
 				{
 					sqlCommand.CommandTimeout = 30;
 					sqlCommand.CommandText = "\nSELECT CAST(COALESCE(s.Liters,0)+COALESCE(a.Liters,0) AS decimal(18,3)) AS availableLiters\nFROM dbo.tblMaterials m\nOUTER APPLY\n(\n    SELECT SUM(ed.quitity) AS Liters\n    FROM dbo.tblStation_EntriesDetails ed\n    INNER JOIN dbo.tblEntries en ON en.id=ed.entryID\n    WHERE ed.materialID=m.id AND en.theDate<=@asOfDate\n) s\nOUTER APPLY\n(\n    SELECT SUM(inS.quantity) AS Liters\n    FROM dbo.tblAmanatStore inS\n    INNER JOIN dbo.tblAccounts ac ON ac.id=inS.accountID\n    WHERE inS.materialID=m.id AND inS.theDate<=@asOfDate\n) a\nWHERE m.id=@materialId";
+					sqlCommand.CommandText = dataAcess.BranchDatabase.ScopeRead(sqlCommand.CommandText);
 					sqlCommand.Parameters.Add("@materialId", SqlDbType.BigInt).Value = materialId;
 					sqlCommand.Parameters.Add("@asOfDate", SqlDbType.DateTime).Value = DateTime.Today;
 					object obj = sqlCommand.ExecuteScalar();
@@ -140,7 +141,8 @@ namespace Station_System.PL
 						{
 							sqlCommand.Transaction = sqlTransaction;
 							sqlCommand.CommandTimeout = 30;
-							sqlCommand.CommandText = ((id == 0L) ? "SET XACT_ABORT ON;\n                                    INSERT INTO dbo.tblStation_Tanks (tankName,materialID,capacityLiters,availableLiters)\n                                    OUTPUT INSERTED.id VALUES (@tankName,@materialID,@capacityLiters,@availableLiters)" : "SET XACT_ABORT ON;\n                                    UPDATE dbo.tblStation_Tanks SET tankName=@tankName,materialID=@materialID,\n                                    capacityLiters=@capacityLiters,availableLiters=@availableLiters,UpdatedAt=GETDATE()\n                                    OUTPUT INSERTED.id WHERE id=@id");
+							sqlCommand.CommandText = ((id == 0L) ? "SET XACT_ABORT ON; DECLARE @saved TABLE(id bigint);\n                                    INSERT INTO dbo.tblStation_Tanks (tankName,materialID,capacityLiters,availableLiters)\n                                    OUTPUT INSERTED.id INTO @saved VALUES (@tankName,@materialID,@capacityLiters,@availableLiters); SELECT id FROM @saved;" : "SET XACT_ABORT ON; DECLARE @saved TABLE(id bigint);\n                                    UPDATE dbo.tblStation_Tanks SET tankName=@tankName,materialID=@materialID,\n                                    capacityLiters=@capacityLiters,availableLiters=@availableLiters,UpdatedAt=GETDATE()\n                                    OUTPUT INSERTED.id INTO @saved WHERE id=@id; SELECT id FROM @saved;");
+							sqlCommand.CommandText = dataAcess.BranchDatabase.ScopeWrite(sqlCommand.CommandText);
 							sqlCommand.Parameters.Add("@tankName", SqlDbType.NVarChar, 150).Value = tankName;
 							sqlCommand.Parameters.Add("@materialID", SqlDbType.BigInt).Value = materialId;
 							AddLiters(sqlCommand, "@capacityLiters", capacityLiters);
@@ -208,6 +210,7 @@ namespace Station_System.PL
 					BEGIN RAISERROR(N'لا يمكن حذف خزان استُخدم في حركات المخزون.',16,1); RETURN; END;
 					DELETE FROM dbo.tblStation_TankMovements WHERE tankID=@id AND movementMethod=N'رصيد افتتاحي';
 					DELETE FROM dbo.tblStation_Tanks WHERE id=@id;";
+				command.CommandText = dataAcess.BranchDatabase.ScopeWrite(command.CommandText);
 				command.Parameters.Add("@id",SqlDbType.BigInt).Value=original["id"];
 				command.Parameters.Add("@name",SqlDbType.NVarChar,150).Value=original["tankName"];
 				command.Parameters.Add("@material",SqlDbType.BigInt).Value=original["materialID"];
@@ -228,7 +231,7 @@ namespace Station_System.PL
 		{
 			using (var connection = OpenConnection())
 			using (var transaction = connection.BeginTransaction())
-			using (var command = new SqlCommand(PetroX.Inventory.TankTransferSql.Change, connection, transaction))
+			using (var command = dataAcess.BranchDatabase.ReadCommand(PetroX.Inventory.TankTransferSql.Change, connection, transaction))
 			{
 				command.Parameters.Add("@id", SqlDbType.BigInt).Value = record["id"];
 				command.Parameters.Add("@expectedSource", SqlDbType.BigInt).Value = record["sourceTankId"];
@@ -307,6 +310,7 @@ namespace Station_System.PL
 							sqlCommand.Transaction = sqlTransaction;
 							sqlCommand.CommandTimeout = 30;
 							sqlCommand.CommandText = "SET XACT_ABORT ON;\n                                SET NOCOUNT ON;\n                                UPDATE dbo.tblStation_Tanks\n                                SET availableLiters=CASE WHEN id=@sourceId THEN @sourceBalance ELSE @targetBalance END,\n                                    UpdatedAt=GETDATE()\n                                WHERE id IN (@sourceId,@targetId);\n                                IF @@ROWCOUNT <> 2\n                                    RAISERROR(N'تعذر تحديث الخزانين؛ لم يتم حفظ عملية التفريغ.',16,1);";
+							sqlCommand.CommandText = dataAcess.BranchDatabase.ScopeWrite(sqlCommand.CommandText);
 							sqlCommand.Parameters.Add("@sourceId", SqlDbType.BigInt).Value = sourceTankId;
 							sqlCommand.Parameters.Add("@targetId", SqlDbType.BigInt).Value = targetTankId;
 							AddLiters(sqlCommand, "@sourceBalance", transferTank3.AvailableLiters - quantityLiters);
@@ -382,6 +386,7 @@ namespace Station_System.PL
 				sqlCommand.Transaction = transaction;
 				sqlCommand.CommandTimeout = 30;
 				sqlCommand.CommandText = "INSERT INTO dbo.tblStation_TankMovements\n                    (tankID,materialID,direction,quantityLiters,movementDate,movementMethod,relatedTankID,operationID,userID,notes)\n                    VALUES(@tank,@material,@direction,@quantity,@date,@method,@related,@operation,@user,@notes)";
+				sqlCommand.CommandText = dataAcess.BranchDatabase.ScopeWrite(sqlCommand.CommandText);
 				sqlCommand.Parameters.Add("@tank", SqlDbType.BigInt).Value = tankId;
 				sqlCommand.Parameters.Add("@material", SqlDbType.BigInt).Value = materialId;
 				sqlCommand.Parameters.Add("@direction", SqlDbType.SmallInt).Value = direction;
@@ -414,7 +419,7 @@ namespace Station_System.PL
 			SqlConnection sqlConnection = dataAccessLayer.CreateConnection();
 			try
 			{
-				sqlConnection.Open();
+				dataAcess.BranchDatabase.Open(sqlConnection);
 				using (SqlCommand sqlCommand = sqlConnection.CreateCommand())
 				{
 					sqlCommand.CommandTimeout = 30;
@@ -479,7 +484,7 @@ namespace Station_System.PL
 			using (SqlCommand sqlCommand = connection.CreateCommand())
 			{
 				sqlCommand.CommandTimeout = 30;
-				sqlCommand.CommandText = sql;
+				sqlCommand.CommandText = dataAcess.BranchDatabase.ScopeRead(sql);
 				using (SqlDataAdapter sqlDataAdapter = new SqlDataAdapter(sqlCommand))
 				{
 					DataTable dataTable = new DataTable();

@@ -103,7 +103,7 @@ namespace Station_System.PL
 			{
 				if (txt_searsh.Text != "")
 				{
-					dgv_accounts.DataSource = Requests.getData("select accountnumber as [رقم الحساب],accountname as [اسم الحساب] ,id from tblaccounts where accountname like '%" + txt_searsh.Text + "%'");
+					dgv_accounts.DataSource = Requests.GetDataWithParameters("select accountnumber as [رقم الحساب],accountname as [اسم الحساب] ,id from tblaccounts where accountname like @name" + AccountVisibility.And("id"), new System.Data.SqlClient.SqlParameter("@name", "%" + txt_searsh.Text + "%"));
 					dgv_accounts.Columns[2].Visible = false;
 					if (dgv_accounts.Rows.Count > 1)
 					{
@@ -122,7 +122,7 @@ namespace Station_System.PL
 				}
 				else
 				{
-					dgv_accounts.DataSource = Requests.getData("select accountnumber as [رقم الحساب],accountname as [اسم الحساب] ,id from tblaccounts where accountname='000'");
+					dgv_accounts.DataSource = Requests.getData("select accountnumber as [رقم الحساب],accountname as [اسم الحساب] ,id from tblaccounts where accountname='000'" + AccountVisibility.And("id"));
 					dgv_accounts.Columns[2].Visible = false;
 					accountid = "775288883";
 					label3.Text = "تفاصيل حساب : ";
@@ -199,8 +199,8 @@ namespace Station_System.PL
 				DataTable dataTable = new DataTable();
 				new DataTable();
 				new DataTable();
-				select_report = "select Case When sum(MCAmount)<0 then CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18))))  else ' ' end as مدين,Case When sum(MCAmount)>0 then CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18))))  else ' ' end as دائن,currency as العملة,'h' as [اسم الحساب],Case When sum(MCAmount)<0 then CONVERT(varchar(64), (CAST(abs(sum(MCamount)) AS decimal(38,18))))  else ' ' end as [المقابل مدين],Case When sum(MCAmount)>0 then CONVERT(varchar(64), (CAST(abs(sum(MCamount)) AS decimal(38,18))))  else ' ' end as [المقابل دائن] from vewMain where accountid=" + accountid + "   group by currency,accountid";
-				totales = "select Case When sum(MCAmount) < 0 then round(abs(sum(MCAmount)),3) else 0 end as مدين,Case When sum(MCAmount) > 0 then round(sum(MCAmount),3) else 0 end as دائن  from vewMain where accountid=" + accountid + "   group by currency,accountid ";
+				select_report = "select Case When sum(MCAmount)<0 then CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18))))  else ' ' end as مدين,Case When sum(MCAmount)>0 then CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18))))  else ' ' end as دائن,currency as العملة,'h' as [اسم الحساب],Case When sum(MCAmount)<0 then CONVERT(varchar(64), (CAST(abs(sum(MCamount)) AS decimal(38,18))))  else ' ' end as [المقابل مدين],Case When sum(MCAmount)>0 then CONVERT(varchar(64), (CAST(abs(sum(MCamount)) AS decimal(38,18))))  else ' ' end as [المقابل دائن] from vewMain where accountid=" + accountid + AccountVisibility.And("accountid") + "   group by currency,accountid";
+				totales = "select Case When sum(MCAmount) < 0 then round(abs(sum(MCAmount)),3) else 0 end as مدين,Case When sum(MCAmount) > 0 then round(sum(MCAmount),3) else 0 end as دائن  from vewMain where accountid=" + accountid + AccountVisibility.And("accountid") + "   group by currency,accountid ";
 				dgv_Accountinfo.DataSource = Requests.getData("select * from vewPersonalInformation where الاسم like '%" + txt_searsh.Text + "%'");
 				dgv_Accountinfo.Columns[0].Visible = false;
 				dataTable = Requests.getData(select_report);

@@ -43,6 +43,11 @@ namespace Station_System.PL
 
         internal bool HandleDialogKey(bool accept)
         {
+            if (cmb_branch.IsDropDownOpen)
+            {
+                cmb_branch.IsDropDownOpen = false;
+                return true;
+            }
             if (cmb_username.IsDropDownOpen)
             {
                 cmb_username.IsDropDownOpen = false;

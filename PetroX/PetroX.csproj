@@ -79,8 +79,6 @@
     <None Remove="Station_System.Report.salsePoints_reports.storages_Rpt5.rdlc" />
     <None Remove="Station_System.Report.salsePoints_reports.storages_Rpt6.rdlc" />
     <None Remove="Station_System.Report.salsePoints_reports.storages_Rpt7.rdlc" />
-    <None Remove="Station_System.Report.SelseBillRpt.rdlc" />
-    <None Remove="Station_System.Report.SelseBillRptWithDesc.rdlc" />
     <None Remove="Station_System.Report.SpindingRpt.rdlc" />
     <None Remove="Station_System.Report.SpindingRpt_Small.rdlc" />
     <None Remove="Station_System.Report_withoutClish.AccountReport.rdlc" />
@@ -173,8 +171,6 @@
     <EmbeddedResource Include="Station_System.Report.salsePoints_reports.storages_Rpt5.rdlc" LogicalName="Station_System.Report.salsePoints_reports.storages_Rpt5.rdlc" />
     <EmbeddedResource Include="Station_System.Report.salsePoints_reports.storages_Rpt6.rdlc" LogicalName="Station_System.Report.salsePoints_reports.storages_Rpt6.rdlc" />
     <EmbeddedResource Include="Station_System.Report.salsePoints_reports.storages_Rpt7.rdlc" LogicalName="Station_System.Report.salsePoints_reports.storages_Rpt7.rdlc" />
-    <EmbeddedResource Include="Station_System.Report.SelseBillRpt.rdlc" LogicalName="Station_System.Report.SelseBillRpt.rdlc" />
-    <EmbeddedResource Include="Station_System.Report.SelseBillRptWithDesc.rdlc" LogicalName="Station_System.Report.SelseBillRptWithDesc.rdlc" />
     <EmbeddedResource Include="Station_System.Report.SpindingRpt.rdlc" LogicalName="Station_System.Report.SpindingRpt.rdlc" />
     <EmbeddedResource Include="Station_System.Report.SpindingRpt_Small.rdlc" LogicalName="Station_System.Report.SpindingRpt_Small.rdlc" />
     <EmbeddedResource Include="Station_System.Report_withoutClish.AccountReport.rdlc" LogicalName="Station_System.Report_withoutClish.AccountReport.rdlc" />
@@ -255,10 +251,6 @@
       <LogicalName>BL.xDialog.MsgBox.resources</LogicalName>
       <DependentUpon>MsgBox.cs</DependentUpon>
     </EmbeddedResource>
-    <EmbeddedResource Update="Station_System\PL\frm_AccountingReport.resx">
-      <LogicalName>Station_System.PL.frm_AccountingReport.resources</LogicalName>
-      <DependentUpon>frm_AccountingReport.cs</DependentUpon>
-    </EmbeddedResource>
     <EmbeddedResource Update="Station_System\PL\frm_accounts.resx">
       <LogicalName>Station_System.PL.frm_accounts.resources</LogicalName>
       <DependentUpon>frm_accounts.cs</DependentUpon>
@@ -287,10 +279,6 @@
       <LogicalName>Station_System.PL.frm_arbahLock.resources</LogicalName>
       <DependentUpon>frm_arbahLock.cs</DependentUpon>
     </EmbeddedResource>
-    <EmbeddedResource Update="Station_System\PL\frm_BranchesAccountingReport.resx">
-      <LogicalName>Station_System.PL.frm_BranchesAccountingReport.resources</LogicalName>
-      <DependentUpon>frm_BranchesAccountingReport.cs</DependentUpon>
-    </EmbeddedResource>
     <EmbeddedResource Update="Station_System\PL\frm_BranchesGroups.resx">
       <LogicalName>Station_System.PL.frm_BranchesGroups.resources</LogicalName>
       <DependentUpon>frm_BranchesGroups.cs</DependentUpon>
@@ -302,10 +290,6 @@
     <EmbeddedResource Update="Station_System\PL\frm_buy_currencies.resx">
       <LogicalName>Station_System.PL.frm_buy_currencies.resources</LogicalName>
       <DependentUpon>frm_buy_currencies.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Update="Station_System\PL\frm_buy_currenciesCash.resx">
-      <LogicalName>Station_System.PL.frm_buy_currenciesCash.resources</LogicalName>
-      <DependentUpon>frm_buy_currenciesCash.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Update="Station_System\PL\frm_categoriesConfi.resx">
       <LogicalName>Station_System.PL.frm_categoriesConfi.resources</LogicalName>
@@ -346,10 +330,6 @@
     <EmbeddedResource Update="Station_System\PL\frm_databaseBackUp.resx">
       <LogicalName>Station_System.PL.frm_databaseBackUp.resources</LogicalName>
       <DependentUpon>frm_databaseBackUp.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Update="Station_System\PL\frm_DeliveringTransfers.resx">
-      <LogicalName>Station_System.PL.frm_DeliveringTransfers.resources</LogicalName>
-      <DependentUpon>frm_DeliveringTransfers.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Update="Station_System\PL\frm_Document_inventory.resx">
       <LogicalName>Station_System.PL.frm_Document_inventory.resources</LogicalName>
@@ -426,14 +406,6 @@
     <EmbeddedResource Update="Station_System\PL\frm_sell_currencies.resx">
       <LogicalName>Station_System.PL.frm_sell_currencies.resources</LogicalName>
       <DependentUpon>frm_sell_currencies.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Update="Station_System\PL\frm_Sell_currenciesCash.resx">
-      <LogicalName>Station_System.PL.frm_Sell_currenciesCash.resources</LogicalName>
-      <DependentUpon>frm_Sell_currenciesCash.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Update="Station_System\PL\frm_SellsAndBuyCashReports.resx">
-      <LogicalName>Station_System.PL.frm_SellsAndBuyCashReports.resources</LogicalName>
-      <DependentUpon>frm_SellsAndBuyCashReports.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Update="Station_System\PL\frm_SellsAndBuyReports.resx">
       <LogicalName>Station_System.PL.frm_SellsAndBuyReports.resources</LogicalName>

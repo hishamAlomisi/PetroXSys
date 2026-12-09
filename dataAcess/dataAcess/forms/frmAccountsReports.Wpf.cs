@@ -24,7 +24,6 @@ namespace dataAcess.forms
 
         private DataGrid dgv => Page.Records;
         private TabControl superTabControl1 => view.superTabControl1;
-        private ComboBox cmbBranch1 => view.Branch;
         private ComboBox cmbRptType1 => view.cmbRptType1;
         private ComboBox cmbShowType1 => view.cmbShowType1;
         private ComboBox cmbShowType2 => view.cmbShowType2;
@@ -57,7 +56,6 @@ namespace dataAcess.forms
         private StatementAccountNode accountTree = StatementAccountNode.Build(new DataTable());
         private DataTable ledgerTable;
         private DataRow lastSelectedRow;
-        private int branchRequest;
         private bool singleBalanceManuallyDisabled;
         private readonly HashSet<string> restrictedControls = new HashSet<string>(StringComparer.Ordinal);
         private bool Allowed(Control control) => !restrictedControls.Contains(control.Name);
@@ -71,6 +69,7 @@ namespace dataAcess.forms
             layoutSettingsPath = settingsPath;
             using var timing = FormOpeningTiming.Measure("Account statement form");
             InitializeComponent();
+            BranchRecordScreen.ConfigureReport(this, () => { if (superTabControl1.SelectedIndex == 1) buttonX2_Click(btnRefresh2, EventArgs.Empty); else btnRefersh_Click(btnRefersh, EventArgs.Empty); }, dgv);
             bool includeTree = AccountStatementLayoutSettings.Load(layoutSettingsPath);
             view.SetIncludeAccountTree(includeTree);
             PositionAccountTree(includeTree);
@@ -88,8 +87,7 @@ namespace dataAcess.forms
             if (loadLookups)
             {
                 Load += (sender, args) => applayPermissions.getFormPermission(this);
-                Shown += async (sender, args) => await LoadBranchAsync(loadDocumentTypes: true);
-                cmbBranch1.SelectionChanged += cmbBranch1_SelectedIndexChanged;
+                Shown += async (sender, args) => await LoadLookupsAsync();
             }
         }
 
@@ -194,7 +192,7 @@ namespace dataAcess.forms
             restrictedControls.UnionWith(controlNames);
             foreach (Control control in new Control[] {
                 btnRefersh, btnRefresh2, btnPrintAll1, btnPrintAll2, btnPrintOne1, btnPrintOne2, btnEditDoc, btnEditDoc2,
-                view.btnClose, view.buttonX6, cmbBranch1, cmbRptType1, cmbShowType1, cmbShowType2, cmbAccountType,
+                view.btnClose, view.buttonX6, cmbRptType1, cmbShowType1, cmbShowType2, cmbAccountType,
                 cmbCurrency1, cmbCurrency2, cmbDoc, txtAccountName, lbxAccounts, dtp_1, dtp_2, dtpTo_1, dtpTo_2,
                 chkHideZero, chkHideEradat, chkShowEradatDetails, chkWithDetials, chkWithoutBackAmount, chkInvoiceDetails,
                 view.treeVew, superTabControl1, dgv })
@@ -221,26 +219,23 @@ namespace dataAcess.forms
             lbxAccounts.ItemsSource = accounts.DefaultView;
         }
 
-        private async Task LoadBranchAsync(bool loadDocumentTypes = false)
+        private async Task LoadLookupsAsync()
         {
-            int request = ++branchRequest;
-            string branch = Convert.ToString(cmbBranch1.SelectedValue);
             var dispatcher = view.Dispatcher;
             btnRefersh.IsEnabled = btnRefresh2.IsEnabled = false;
             try
             {
                 var lookups = await Task.Run(() =>
                 {
-                    var tree = StatementAccountNode.Build(ReferenceData.TreeAccounts(branch));
-                    var accounts = ReferenceData.TreeAccounts(branch, filterAccount: true);
+                    var tree = StatementAccountNode.Build(ReferenceData.TreeAccounts());
+                    var accounts = ReferenceData.TreeAccounts(filterAccount: true);
                     return (Tree: tree, Accounts: ReferenceData.Filter(accounts, "accountType='فرعي'"));
                 }).ConfigureAwait(false);
                 await dispatcher.InvokeAsync(() =>
                 {
-                    if (IsDisposed || Disposing || request != branchRequest) return;
-                    PublishBranch(lookups.Tree, lookups.Accounts);
+                    if (IsDisposed || Disposing) return;
+                    PublishAccountLookups(lookups.Tree, lookups.Accounts);
                 });
-                if (!loadDocumentTypes) return;
                 var documents = await Task.Run(() => Requests.getData(
                     "SELECT DISTINCT e.DocType FROM dbo.tblFundsInventory f INNER JOIN dbo.tblEntries e ON e.ID = f.EntryID " +
                     "WHERE e.DocType IS NOT NULL ORDER BY e.DocType")).ConfigureAwait(false);
@@ -256,19 +251,20 @@ namespace dataAcess.forms
             {
                 await dispatcher.InvokeAsync(() =>
                 {
-                    if (!IsDisposed && !Disposing && request == branchRequest) msg.errorMsg(exception.Message);
+                    if (!IsDisposed && !Disposing) msg.errorMsg(exception.Message);
                 });
             }
         }
 
-        private void PublishBranch(StatementAccountNode tree, DataTable accounts)
+        private void PublishAccountLookups(StatementAccountNode tree, DataTable accounts)
         {
             accountTree = tree;
             view.treeVew.ItemsSource = new[] { accountTree };
             dtLbxAccounts = accounts;
             selectedAccounts = null;
             getLstAccounts();
-            btnRefersh.IsEnabled = btnRefresh2.IsEnabled = true;
+            btnRefersh.IsEnabled = Allowed(btnRefersh);
+            btnRefresh2.IsEnabled = Allowed(btnRefresh2);
         }
 
         private static readonly HashSet<string> ledgerMetadata = new HashSet<string>(StringComparer.OrdinalIgnoreCase)

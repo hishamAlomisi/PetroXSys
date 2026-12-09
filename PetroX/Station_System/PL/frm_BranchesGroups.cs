@@ -31,7 +31,7 @@ namespace Station_System.PL
 
 		private DataTable AccountsDetails = new DataTable();
 
-		private string branchName;
+		private string groupName;
 
 		private IContainer components;
 
@@ -83,6 +83,7 @@ namespace Station_System.PL
 		public frm_BranchesGroups()
 		{
 			InitializeComponent();
+			dataAcess.Presentation.BranchRecordScreen.Configure(this, refresh, dgv_currency);
 			layoutSettings.checkTableLay(this);
 			frms = this;
 		}
@@ -107,22 +108,18 @@ namespace Station_System.PL
 				{
 					return;
 				}
-				branchName = txt_Group.Text;
-				if (txt_Group.Text.Contains("المركز الرئيسي"))
-				{
-					branchName = "مدراء النظام";
-				}
+				groupName = txt_Group.Text;
 				AccountsDetails = new DataTable();
-				AccountsDetails = Requests.getData("select * from tbluserGroup where userGroupName='" + branchName + "'");
+				AccountsDetails = Requests.getData("select * from tbluserGroup where userGroupName='" + groupName + "'");
 				if (AccountsDetails.Rows.Count > 0)
 				{
-					MessageBox.Show("لايمكنك اضافة فرع باسم موجود مسبقا\u064b", "اضافة", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+					MessageBox.Show("لايمكنك إضافة مجموعة باسم موجود مسبقا\u064b", "اضافة", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 					return;
 				}
 				string query = string.Concat(new object[9]
 				{
-					"insert into tbluserGroup values('",
-					branchName,
+					"insert into tbluserGroup (UserGroupName,Notes,UserID,EnterTime) values('",
+					groupName,
 					"','",
 					txt_notes.Text,
 					"',",
@@ -131,7 +128,7 @@ namespace Station_System.PL
 					DateTime.Now.ToString(),
 					"')"
 				});
-				result = Program.dal.ExecuteCommandCustom(query, dataAcess.ReferenceKind.Branches);
+				result = Program.dal.ExecuteCommandCustom(query, dataAcess.ReferenceKind.Permissions);
 				if (result.Length > 2)
 				{
 					MessageBox.Show("خطأ في القيود المفروضة", "اضافة", MessageBoxButtons.OK, MessageBoxIcon.Hand);
@@ -179,15 +176,15 @@ namespace Station_System.PL
 				}
 				if (proc_id.Equals("1"))
 				{
-					MessageBox.Show("لايمكن حذف فرع خاص بالنظام ...\n تاكد من المدخلات وحاول مجددا\u064b", " حذف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+					MessageBox.Show("لايمكن حذف مجموعة خاصة بالنظام ...\n تاكد من المدخلات وحاول مجددا\u064b", " حذف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 					return;
 				}
 				if (Requests.getData("select * from tblusers where usergroupid=" + proc_id).Rows.Count > 0)
 				{
-					MessageBox.Show("خطأ في القيود المفروضة ...\n لايمكن حذف فرع يحتوي على مستخدمين", " حذف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+					MessageBox.Show("خطأ في القيود المفروضة ...\n لايمكن حذف مجموعة تحتوي على مستخدمين", " حذف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 					return;
 				}
-				result = Program.dal.ExecuteCommandCustom(string.Concat(new string[3] { "delete from tbluserGroup where id=", proc_id, " and id<>1 ; " }), dataAcess.ReferenceKind.Branches);
+				result = Program.dal.ExecuteCommandCustom(string.Concat(new string[3] { "delete from tbluserGroup where id=", proc_id, " and id<>1 ; " }), dataAcess.ReferenceKind.Permissions);
 				if (result.Length > 2)
 				{
 					MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b", " حذف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
@@ -327,26 +324,22 @@ namespace Station_System.PL
 					}
 					if (txt_Group.Text == "")
 					{
-						MessageBox.Show("يجب كتابة اسم الفرع", "تعديل", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+						MessageBox.Show("يجب كتابة اسم المجموعة", "تعديل", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 					}
 					else if (!proc_id.Equals("1"))
 					{
-						branchName = txt_Group.Text;
-						if (txt_Group.Text.Contains("المركز الرئيسي"))
-						{
-							branchName = "مدراء النظام";
-						}
+						groupName = txt_Group.Text;
 						AccountsDetails = new DataTable();
-						AccountsDetails = Requests.getData("select * from tbluserGroup where userGroupName='" + branchName + "' and id<>" + proc_id);
+						AccountsDetails = Requests.getData("select * from tbluserGroup where userGroupName='" + groupName + "' and id<>" + proc_id);
 						if (AccountsDetails.Rows.Count > 0)
 						{
-							MessageBox.Show("لايمكنك اضافة فرع باسم موجود مسبقا\u064b", "تعديل", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+							MessageBox.Show("لايمكنك إضافة مجموعة باسم موجود مسبقا\u064b", "تعديل", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 							return;
 						}
 						result = Program.dal.ExecuteCommandCustom(string.Concat(new object[9]
 						{
 							"update tbluserGroup set usergroupname='",
-							branchName,
+							groupName,
 							"',notes='",
 							txt_notes.Text,
 							"',userid=",
@@ -354,7 +347,7 @@ namespace Station_System.PL
 							" where id=",
 							proc_id,
 							" and id<>1"
-						}), dataAcess.ReferenceKind.Branches);
+						}), dataAcess.ReferenceKind.Permissions);
 						if (result.Length > 2)
 						{
 							MessageBox.Show("خطأ في القيود المفروضة", "تعديل", MessageBoxButtons.OK, MessageBoxIcon.Hand);
@@ -409,9 +402,10 @@ namespace Station_System.PL
 
 		public void refresh()
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true, includeReferenceRecords: true);
 			try
 			{
-				dgv_currency.DataSource = Requests.getData("SELECT dbo.tblUserGroup.ID,case when dbo.tblUserGroup.UserGroupName='مدراء النظام' then 'المركز الرئيسي' else dbo.tblUserGroup.UserGroupName end AS [اسم الفرع], dbo.tblUserGroup.Notes AS [تفاصيل اخرى], '' AS المستخدم, \r\n               dbo.tblUserGroup.EnterTime AS [وقت الإدخال]\r\nFROM  dbo.tblUserGroup");
+				dgv_currency.DataSource = Requests.getData("SELECT dbo.tblUserGroup.ID,dbo.tblUserGroup.UserGroupName AS [اسم المجموعة], dbo.tblUserGroup.Notes AS [تفاصيل اخرى], '' AS المستخدم, \r\n               dbo.tblUserGroup.EnterTime AS [وقت الإدخال]\r\nFROM  dbo.tblUserGroup");
 				dgv_currency.Columns[0].Visible = false;
 				txt_notes.Text = "";
 				txt_Group.Text = "";
@@ -762,7 +756,7 @@ namespace Station_System.PL
 			this.label5.Name = "label5";
 			this.label5.Size = new System.Drawing.Size(58, 14);
 			this.label5.TabIndex = 112;
-			this.label5.Text = "اسم الفرع";
+			this.label5.Text = "اسم المجموعة";
 			this.pnl_header.CanvasColor = System.Drawing.SystemColors.Control;
 			this.pnl_header.ColorSchemeStyle = DevComponents.DotNetBar.eDotNetBarStyle.Office2000;
 			this.pnl_header.DisabledBackColor = System.Drawing.Color.Empty;
@@ -785,7 +779,7 @@ namespace Station_System.PL
 			this.pnl_header.Style.GradientAngle = 255;
 			this.pnl_header.Style.UseMnemonic = false;
 			this.pnl_header.TabIndex = 237;
-			this.pnl_header.Text = "ادارة الفروع";
+			this.pnl_header.Text = "مجموعات الوصول للحسابات";
 			this.tableLayoutPanel1.ColumnCount = 1;
 			this.tableLayoutPanel1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100f));
 			this.tableLayoutPanel1.Controls.Add(this.dgv_currency, 0, 1);
@@ -811,7 +805,7 @@ namespace Station_System.PL
 			this.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
 			this.RightToLeftLayout = true;
 			base.StartPosition = System.Windows.Forms.FormStartPosition.CenterParent;
-			this.Text = "ادارة مجموعات الفروع";
+			this.Text = "مجموعات الوصول للحسابات";
 			base.WindowState = System.Windows.Forms.FormWindowState.Maximized;
 			base.FormClosing += new System.Windows.Forms.FormClosingEventHandler(frm_SimpleTies_FormClosing);
 			base.Load += new System.EventHandler(frm_SimpleTies_Load);

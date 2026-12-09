@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Linq;
 using System.Reflection;
 using System.Windows.Forms;
+using dataAcess.Presentation;
 using DevComponents.DotNetBar;
 using TabControl = System.Windows.Forms.TabControl;
 using Padding = System.Windows.Forms.Padding;
@@ -63,20 +64,22 @@ namespace Station_System
                 if (reportLayout && input is PetroXPeriodField period)
                 {
                     reportPeriod = period;
-                    reportPeriod.SizeChanged += changed;
+                    reportPeriod.SizeChanged += MetricsChanged;
                 }
                 if (stationReport && (materialEditor = ReportMaterialEditor(input)) != null)
                 {
-                    materialEditor.TextChanged += changed;
-                    materialEditor.SelectedIndexChanged += changed;
+                    materialEditor.TextChanged += MetricsChanged;
+                    materialEditor.SelectedIndexChanged += MetricsChanged;
                 }
                 Sync();
             }
 
             private void CaptionChanged(object sender,EventArgs e)
             {
-                if (Item.Control is Label || Item.Control is LabelX || Item.Control is PanelEx || RecordFormLayout.IsAction(Item.Control)) Sync();
+                if (Item.Control is Label || Item.Control is LabelX || Item.Control is PanelEx || RecordFormLayout.IsAction(Item.Control)) Sync(true);
             }
+
+            private void MetricsChanged(object sender, EventArgs e) => Sync(true);
 
             internal Padding Insets => RecordFormLayout.IsAction(Item.Control) ? PetroXDisplay.Current.Button.GetMargin(PetroXDisplay.DesignScaleFactor(Item.Control)) :
                 Item.Control is PetroXLabeledField ? Item.Control.Margin :
@@ -84,11 +87,16 @@ namespace Station_System
                 Item.Control is DateTimePicker ? PetroXDisplay.Current.DateTime.GetMargin(PetroXDisplay.DesignScaleFactor(Item.Control)) :
                 Item.Control is TextBoxBase || Item.Control is NumericUpDown ? PetroXDisplay.Current.TextBox.GetMargin(PetroXDisplay.DesignScaleFactor(Item.Control)) : Padding.Empty;
             internal bool Included => !FiltersHidden && RecordFormLayout.LocalVisible(Item.Control) && gates.All(RecordFormLayout.LocalVisible);
-            internal void Sync()
+            internal void Sync(bool metricsChanged = false)
             {
                 if (IsDisposed || Disposing) return;
-                Enabled = gates.All(p => RecordFormLayout.LocalEnabled(p));
-                Visible = Included;
+                bool enabled = gates.All(RecordFormLayout.LocalEnabled);
+                if (RecordFormLayout.LocalEnabled(this) != enabled) Enabled = enabled;
+                bool included = Included;
+                // Showing the form raises inherited visibility events without changing which slots belong in the board.
+                bool inclusionChanged = RecordFormLayout.LocalVisible(this) != included;
+                if (inclusionChanged) Visible = included;
+                if (!inclusionChanged && !metricsChanged) return;
                 if (Parent != null)
                 {
                     bool boardUpdated=false;
@@ -133,11 +141,11 @@ namespace Station_System
                     foreach (var gate in gates) {gate.VisibleChanged -= changed; gate.EnabledChanged -= changed;}
                     Item.Control.VisibleChanged -= changed;
                     Item.Control.TextChanged -= CaptionChanged;
-                    if (reportPeriod != null) reportPeriod.SizeChanged -= changed;
+                    if (reportPeriod != null) reportPeriod.SizeChanged -= MetricsChanged;
                     if (materialEditor != null)
                     {
-                        materialEditor.TextChanged -= changed;
-                        materialEditor.SelectedIndexChanged -= changed;
+                        materialEditor.TextChanged -= MetricsChanged;
+                        materialEditor.SelectedIndexChanged -= MetricsChanged;
                     }
                 }
                 base.Dispose(disposing);
@@ -278,6 +286,71 @@ namespace Station_System
             .Sum(s=>WidthOf(s)+S(5)+(page.UsesReportLayout?s.Insets.Horizontal:0))).DefaultIfEmpty(0).Max();
         internal int DialogWidth => lines.Select(row => row.Where(s => s.Included)
             .Select(s => WidthOf(s) + s.Insets.Horizontal + S(5)).Sum() - S(5)).DefaultIfEmpty(0).Max();
+
+        private List<Slot>[] VisibleRows() => lines.Select(row => row.Where(slot => slot.Included).ToList())
+            .Where(row => row.Count > 0).ToArray();
+
+        private static bool IsActionRow(List<Slot> row) => row.All(slot => RecordFormLayout.IsAction(slot.Item.Control));
+
+        private static bool HasActionPair(List<Slot>[] rows, int index) => index + 1 < rows.Length &&
+            IsActionRow(rows[index]) && IsActionRow(rows[index + 1]) &&
+            (index == 0 || !IsActionRow(rows[index - 1])) && (index + 2 == rows.Length || !IsActionRow(rows[index + 2]));
+
+        internal int ActionRowsWidth()
+        {
+            if (stationEntryRight != null || informationRows != null || IsVoucher || journal || compactStatement && statementList != null) return 0;
+            var rows = VisibleRows();
+            int width = 0;
+            for (int row = 0; row < rows.Length; row++)
+                if (HasActionPair(rows, row)) width = Math.Max(width, MeasureActionPair(rows[row], rows[row + 1]).Width);
+            return width;
+        }
+
+        private sealed class ActionPair
+        {
+            internal double[][] MinimumWidths;
+            internal Padding Insets;
+            internal int Gap, ButtonHeight;
+            internal int Width => (int)MinimumWidths.Max(row => ActionColumns.Width(row, Gap)) + Insets.Horizontal;
+            internal int Height => 2 * ButtonHeight + Gap + Insets.Vertical;
+        }
+
+        private ActionPair MeasureActionPair(List<Slot> first, List<Slot> second)
+        {
+            Slot[] buttons = first.Concat(second).ToArray();
+            Padding[] margins = buttons.Select(button => button.Insets).ToArray();
+            var insets = new Padding(margins.Max(margin => margin.Left), margins.Max(margin => margin.Top),
+                margins.Max(margin => margin.Right), margins.Max(margin => margin.Bottom));
+            return new ActionPair
+            {
+                MinimumWidths = ActionColumns.Match(new[] { first, second }.Select(row => row.Select(slot => (double)WidthOf(slot)).ToArray()).ToArray()),
+                ButtonHeight = buttons.Max(slot => HeightOf(slot, 0)),
+                Gap = Math.Max(RowGap(5), Math.Max(insets.Horizontal, insets.Vertical)),
+                Insets = insets
+            };
+        }
+
+        private static void ArrangeActionPair(List<Slot>[] rows, int first, ActionPair pair, int right, int top, int width)
+        {
+            int span = (PetroXDisplay.Current.ButtonFillAvailableSpace ? width : pair.Width) - pair.Insets.Horizontal;
+            bool balance = rows[first].Count != rows[first + 1].Count;
+            for (int row = 0; row < 2; row++)
+            {
+                double[] widths = ActionColumns.Distribute(pair.MinimumWidths[row], span, pair.Gap, balance);
+                double edge = right - pair.Insets.Right;
+                int y = top + pair.Insets.Top + row * (pair.ButtonHeight + pair.Gap);
+                for (int index = 0; index < widths.Length; index++)
+                {
+                    var slot = rows[first + row][index];
+                    int end = (int)Math.Round(edge, MidpointRounding.AwayFromZero);
+                    edge -= widths[index];
+                    int start = (int)Math.Round(edge, MidpointRounding.AwayFromZero);
+                    var insets = slot.Insets;
+                    slot.SetBounds(start - insets.Left, y - insets.Top, end - start + insets.Horizontal, pair.ButtonHeight + insets.Vertical);
+                    edge -= pair.Gap;
+                }
+            }
+        }
 
         internal void ResetDialogColumns()
         {
@@ -464,9 +537,28 @@ namespace Station_System
                 int right = width, maxBottom = 0;
                 if (dialogColumnWidth > 0) width = Math.Min(width, dialogColumnWidth);
                 int y=0,gap=S(5), rowGap=RowGap(singlePumpInvoice ? 2 : 5);
-                foreach(var line in lines)
+                var rows = VisibleRows();
+                for (int row = 0; row < rows.Length; row++)
                 {
-                    var visible=line.Where(s=>s.Included).ToList();
+                    if (HasActionPair(rows, row))
+                    {
+                        var pair = MeasureActionPair(rows[row], rows[row + 1]);
+                        if (pair.Width <= width && (dialogColumnHeight == 0 || pair.Height <= dialogColumnHeight))
+                        {
+                            if (dialogColumnHeight > 0 && y > 0 && y + pair.Height > dialogColumnHeight)
+                            {
+                                usedColumns++;
+                                right -= width + S(10);
+                                y = 0;
+                            }
+                            if (apply) ArrangeActionPair(rows, row, pair, right, y, width);
+                            y += pair.Height + rowGap;
+                            maxBottom = Math.Max(maxBottom, y - rowGap);
+                            row++;
+                            continue;
+                        }
+                    }
+                    var visible = rows[row];
                     bool actionRow = stationReport && visible.Count > 0 && visible.All(s => RecordFormLayout.IsAction(s.Item.Control));
                     int index=0;
                     while(index<visible.Count)

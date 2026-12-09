@@ -71,7 +71,7 @@ namespace Station_System.PL
         {
             SqlConnection connection = ConnectionFactory == null ? TankRepository.OpenConnection() : ConnectionFactory();
             if (connection == null) throw new InvalidOperationException("لم يتم الاتصال بقاعدة البيانات.");
-            if (connection.State != ConnectionState.Open) connection.Open();
+            dataAcess.BranchDatabase.Open(connection);
             return connection;
         }
 
@@ -121,7 +121,9 @@ BEGIN
         }
 
         private static SqlCommand Command(SqlConnection connection, SqlTransaction transaction, string sql)
-        { return new SqlCommand(sql, connection, transaction) { CommandTimeout = 40 }; }
+        { var command = dataAcess.BranchDatabase.ReadCommand(sql, connection, transaction);
+            command.CommandTimeout = 40;
+            return command; }
 
         private static void EnsureSchema(SqlConnection connection)
         {

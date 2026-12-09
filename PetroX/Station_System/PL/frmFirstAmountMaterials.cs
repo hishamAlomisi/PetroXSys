@@ -100,6 +100,7 @@ namespace Station_System.PL
 		public frmFirstAmountMaterials()
 		{
 			InitializeComponent();
+			dataAcess.Presentation.BranchRecordScreen.Configure(this, referesh, dgvPumps);
 			events.addFocus(cmbMaterial);
 			events.addFocus(txtQuantity, autoComplate: false);
 			events.addFocus(cmbFirstAccountId);
@@ -121,7 +122,7 @@ namespace Station_System.PL
 		private void initalData()
 		{
 			dataClass.ComboboxAccounts(ref cmbFirstAccountId, "accountNumber like '2%' or accountName like '%رأس%' or accountName like '%افتتاحي%' or accountName like '%اول المدة%'");
-			DataRow[] array = dataClass.dtAllAccounts.Select("accountName like '%افتتاحي%' or accountName like '%اول المدة%' or accountName like '%رأس%'");
+			DataRow[] array = ReferenceData.Accounts("accounttype='فرعي'").Select("accountName like '%افتتاحي%' or accountName like '%اول المدة%' or accountName like '%رأس%'");
 			if (array.Length != 0)
 			{
 				cmbFirstAccountId.Text = array.CopyToDataTable().Rows[0]["accountName"].ToString();
@@ -194,6 +195,7 @@ namespace Station_System.PL
 
 		private void referesh()
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true);
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			dgvPumps.DataSource = Requests.getData("select sett.id as [رقم],materialName as [المادة],CONVERT(varchar(64), (CAST(quantity AS decimal(38,18)))) as [الكمية],CONVERT(varchar(64), (CAST(buyPrice AS decimal(38,18)))) as[سعر شراء اللتر],CONVERT(varchar(64), (CAST(abs(amount) AS decimal(38,18)))) as[القيمة],'لتر' as[الوحدة],accountName as [حساب الرصيد الافتتاحي],convert(varchar,ed.thedate,103) as[التاريخ],ed.notes as [ملاحظات],userName as[المستخدم],ed.enterTime as [وقت الادخال],sett.EntryID,sett.quantity as tankInvoiceQuantity\r\nfrom tblFirstAmountMaterials as sett,tblEntries as ed,tblusers as u,tblAccounts,tblMaterials\r\nwhere sett.firstAccountID=tblAccounts.id and ed.userID=u.id and sett.materialID=tblMaterials.id and sett.entryID=ed.id " + (dtp_show.Enabled ? (" and ed.thedate=" + dataTypes.dataBaseDateFormat(dtp_show.Value)) : ""));
 			if (dgvPumps.Columns.Count > 2)
@@ -330,9 +332,9 @@ namespace Station_System.PL
 			{
 				allQuery.AppendLine(insertQuery.q1_declareAll());
 				allQuery.AppendLine(insertQuery.q2_insertEntries("رصيد افتتاحي مشتقات نفطية", dtp.Value.Date, txtNote.Text));
-				allQuery.AppendLine(insertQuery.q3_insertDoc("tblFirstAmountMaterials", string.Concat("insert into tblFirstAmountMaterials values(@EntryID,", cmbMaterial.SelectedValue, ",convert(float,", dataTypes.getDouble(txtQuantity.Text), "),convert(float,", dataTypes.getDouble(txtBuyPrice.Text), "),convert(float,", dataTypes.getDouble(txtAmount.Text), "),", cmbFirstAccountId.SelectedValue, ");")));
+				allQuery.AppendLine(insertQuery.q3_insertDoc("tblFirstAmountMaterials", string.Concat("insert into tblFirstAmountMaterials (EntryID,materialID,quantity,buyPrice,amount,firstAccountID) values(@EntryID,", cmbMaterial.SelectedValue, ",convert(float,", dataTypes.getDouble(txtQuantity.Text), "),convert(float,", dataTypes.getDouble(txtBuyPrice.Text), "),convert(float,", dataTypes.getDouble(txtAmount.Text), "),", cmbFirstAccountId.SelectedValue, ");")));
 				allQuery.AppendLine(insertQuery.q4_updateEntries());
-				allQuery.AppendLine(insertQuery.q6_insertOther(string.Concat("insert into tblStation_EntriesDetails values(", cmbMaterial.SelectedValue, ",", dtMaterials.Rows[cmbMaterial.SelectedIndex]["storageID"].ToString(), ",convert(float,", dataTypes.getDouble(txtQuantity.Text), "),convert(float,", dataTypes.getDouble(txtBuyPrice.Text), "),@EntryID);")));
+				allQuery.AppendLine(insertQuery.q6_insertOther(string.Concat("insert into tblStation_EntriesDetails (materialID,storageID,quitity,price,EntryID) values(", cmbMaterial.SelectedValue, ",", dtMaterials.Rows[cmbMaterial.SelectedIndex]["storageID"].ToString(), ",convert(float,", dataTypes.getDouble(txtQuantity.Text), "),convert(float,", dataTypes.getDouble(txtBuyPrice.Text), "),@EntryID);")));
 				getEntriesAmounts();
 				allQuery.AppendLine(insertQuery.q7_end());
 				return true;

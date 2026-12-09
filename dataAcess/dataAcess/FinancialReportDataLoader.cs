@@ -61,7 +61,7 @@ namespace dataAcess
 							{
 								cancellationToken.ThrowIfCancellationRequested();
 								diagnostics.SetStage("Connecting");
-								await connection.OpenAsync(cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
+								await BranchDatabase.OpenAsync(connection, cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
 								cancellationToken.ThrowIfCancellationRequested();
 								try
 								{

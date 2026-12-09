@@ -32,7 +32,7 @@ namespace dataAcess
 				{
 					using (template)
 					{
-						SqlCommand command = new SqlCommand(query, connection);
+						SqlCommand command = BranchDatabase.ReadCommand(query, connection, filterReferenceSources: false);
 						try
 						{
 							using (SqlDataAdapter adapter = new SqlDataAdapter(command))
@@ -61,7 +61,7 @@ namespace dataAcess
 										}))
 										{
 											diagnostics.SetStage("Connecting");
-											await connection.OpenAsync(cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
+											await BranchDatabase.OpenAsync(connection, cancellationToken).ConfigureAwait(continueOnCapturedContext: false);
 											cancellationToken.ThrowIfCancellationRequested();
 											try
 											{

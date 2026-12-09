@@ -70,6 +70,7 @@ namespace Station_System.PL
 		public frm_ProtectedAccountException()
 		{
 			InitializeComponent();
+			dataAcess.Presentation.BranchRecordScreen.Configure(this, refresh, dgv_currency);
 			layoutSettings.checkTableLay(this);
 		}
 
@@ -108,6 +109,7 @@ namespace Station_System.PL
 
 		public void refresh()
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true, includeReferenceRecords: true);
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			try
 			{
@@ -384,7 +386,7 @@ namespace Station_System.PL
 			{
 				if (cmb_users.SelectedIndex > -1 && cmb_UserGroup.SelectedIndex > -1 && cmb_UserStatu.SelectedIndex > -1)
 				{
-					string query = string.Concat("insert into tblProtectedAccountsExceptions values(", cmb_users.SelectedValue, ",'", cmb_UserStatu.SelectedValue.ToString(), "','", cmb_UserGroup.SelectedValue.ToString(), "','", txt_notes.Text, "','", clsSettings.userID, "','", DateTime.Now.ToString(), "')");
+					string query = string.Concat("insert into tblProtectedAccountsExceptions (AuthUserid,pername,AccountsGroupID,Notes,UserID,EnterTime) values(", cmb_users.SelectedValue, ",'", cmb_UserStatu.SelectedValue.ToString(), "','", cmb_UserGroup.SelectedValue.ToString(), "','", txt_notes.Text, "','", clsSettings.userID, "','", DateTime.Now.ToString(), "')");
 					result = Program.dal.ExecuteCommandCustom(query, dataAcess.ReferenceKind.Permissions);
 					if (Convert.ToInt16(result) > 0)
 					{

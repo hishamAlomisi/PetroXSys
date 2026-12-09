@@ -59,9 +59,7 @@ namespace Station_System.PL
         {
             object catalog = null;
             string display = null, value = null;
-            string selectedGroup = null;
             int count = -1;
-            bool updatingBranch = false;
             System.Windows.Data.ListCollectionView suggestions = null;
             Action applyFilter = () =>
             {
@@ -71,8 +69,6 @@ namespace Station_System.PL
                 {
                     if (item is System.Data.DataRowView row)
                     {
-                        if (!string.IsNullOrWhiteSpace(selectedGroup) && !string.IsNullOrWhiteSpace(value) && row.Row.Table.Columns.Contains(value) &&
-                            !string.Equals(Convert.ToString(row[value]), selectedGroup, StringComparison.OrdinalIgnoreCase)) return false;
                         if (typed.Length == 0) return true;
                         return row.Row.Table.Columns.Contains(display) && Convert.ToString(row[display]).IndexOf(typed, StringComparison.CurrentCultureIgnoreCase) >= 0 ||
                             row.Row.Table.Columns.Contains("id") && Convert.ToString(row["id"]).StartsWith(dataAcess.Presentation.NumberBox.Normalize(typed), StringComparison.Ordinal);
@@ -100,21 +96,6 @@ namespace Station_System.PL
                         var entries = catalog is IListSource list ? list.GetList() : catalog as IEnumerable ?? cmb_username.Items.Cast<object>().ToArray();
                         suggestions = new System.Windows.Data.ListCollectionView(entries.Cast<object>().ToList());
                         editor.ItemsSource = suggestions;
-                        var userTable = catalog as System.Data.DataTable ?? (catalog as System.Data.DataView)?.Table;
-                        var branches = LoginUserCatalog.GetBranches(userTable);
-                        string preferredGroup = selectedGroup;
-                        if (string.IsNullOrWhiteSpace(preferredGroup) && cmb_username.SelectedItem is System.Data.DataRowView selectedRow &&
-                            !string.IsNullOrWhiteSpace(value) && selectedRow.Row.Table.Columns.Contains(value))
-                            preferredGroup = Convert.ToString(selectedRow[value]);
-                        updatingBranch = true;
-                        try
-                        {
-                            loginView.cmb_branch.ItemsSource = branches;
-                            selectedGroup = branches.Any(branch => string.Equals(branch.GroupName, preferredGroup, StringComparison.OrdinalIgnoreCase))
-                                ? preferredGroup : branches.FirstOrDefault()?.GroupName;
-                            loginView.cmb_branch.SelectedIndex = branches.FindIndex(branch => string.Equals(branch.GroupName, selectedGroup, StringComparison.OrdinalIgnoreCase));
-                        }
-                        finally { updatingBranch = false; }
                     }
                     if (editor.Text != cmb_username.Text && suggestions != null)
                     { editor.IsDropDownOpen = false; }
@@ -133,35 +114,10 @@ namespace Station_System.PL
             cmb_username.SelectedValueChanged += changed;
             cmb_username.TextChanged += changed;
             cmb_username.EnabledChanged += changed;
-            loginView.cmb_branch.SelectionChanged += (sender, args) =>
-            {
-                if (updatingBranch) return;
-                selectedGroup = Convert.ToString(loginView.cmb_branch.SelectedValue);
-                if (loginView.cmb_username.SelectedItem is System.Data.DataRowView selectedRow && !string.IsNullOrWhiteSpace(value) &&
-                    selectedRow.Row.Table.Columns.Contains(value) && !string.Equals(Convert.ToString(selectedRow[value]), selectedGroup, StringComparison.OrdinalIgnoreCase))
-                {
-                    updatingLoginUser = true;
-                    try { cmb_username.SelectedIndex = -1; cmb_username.Text = ""; loginView.cmb_username.SelectedItem = null; loginView.cmb_username.Text = ""; }
-                    finally { updatingLoginUser = false; }
-                }
-                applyFilter();
-                loginView.cmb_username.IsDropDownOpen = false;
-            };
             loginView.cmb_username.DropDownOpened += changed;
             loginView.cmb_username.SelectionChanged += (sender, args) =>
             {
                 if (updatingLoginUser) return;
-                if (loginView.cmb_username.SelectedItem is System.Data.DataRowView selectedRow && !string.IsNullOrWhiteSpace(value) &&
-                    selectedRow.Row.Table.Columns.Contains(value))
-                {
-                    selectedGroup = Convert.ToString(selectedRow[value]);
-                    updatingBranch = true;
-                    try { loginView.cmb_branch.SelectedIndex = loginView.cmb_branch.Items.Cast<LoginBranchOption>()
-                        .Select((branch, index) => new { branch, index }).Where(item => string.Equals(item.branch.GroupName, selectedGroup, StringComparison.OrdinalIgnoreCase))
-                        .Select(item => item.index).DefaultIfEmpty(-1).First(); }
-                    finally { updatingBranch = false; }
-                    applyFilter();
-                }
                 updatingLoginUser = true;
                 try { cmb_username.SelectedIndex = cmb_username.Items.IndexOf(loginView.cmb_username.SelectedItem); }
                 finally { updatingLoginUser = false; }

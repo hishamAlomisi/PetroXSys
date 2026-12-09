@@ -233,6 +233,7 @@ namespace Station_System.PL
 			AddColumn("capacityLiters", "السعة (لتر)", 150f, hidden: false, quantity: true);
 			AddColumn("availableLiters", "المتوفر (لتر)", 150f, hidden: false, quantity: true);
 			gridTanks.SelectionChanged += Grid_SelectionChanged;
+			dataAcess.Presentation.BranchRecordScreen.Configure(this, RefreshAsync, gridTanks);
 			numAvailable.Width = 250;
 			RecordFormLayout.AddEntryField(this, txtTankName, FieldLabel("اسم الخزان"));
 			RecordFormLayout.AddEntryField(this, cmbMaterial, FieldLabel("نوع المادة"));
@@ -412,6 +413,12 @@ namespace Station_System.PL
 			return false;
 		}
 
+		private DataTable LoadTankRecords()
+		{
+			using var scope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true, includeReferenceRecords: true);
+			return TankRepository.LoadTanks();
+		}
+
 		private async void RefreshAsync()
 		{
 			if (busy)
@@ -429,7 +436,7 @@ namespace Station_System.PL
 					DataTable dataTable2 = TankRepository.LoadMaterials();
 					try
 					{
-						return Tuple.Create(dataTable2, TankRepository.LoadTanks());
+						return Tuple.Create(dataTable2, LoadTankRecords());
 					}
 					catch
 					{
@@ -612,7 +619,7 @@ namespace Station_System.PL
 				{
 					selectedTankId = num;
 					UpdateEditorButtons();
-					DataTable dataTable = await Task.Run(() => TankRepository.LoadTanks());
+					DataTable dataTable = await Task.Run(LoadTankRecords);
 					if (!IsCurrent(version))
 					{
 						dataTable.Dispose();

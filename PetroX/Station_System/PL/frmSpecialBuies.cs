@@ -220,6 +220,7 @@ namespace Station_System.PL
 		{
 			this.readOpeningTable = readOpeningTable;
 			InitializeComponent();
+			dataAcess.Presentation.BranchRecordScreen.Configure(this, () => referesh(reloadEntryLists: false), dgvPumps);
 			layoutSettings.checkTableLay(this);
 			dgvPumps.DataBindingComplete += delegate
 			{
@@ -358,6 +359,7 @@ namespace Station_System.PL
 
 		private bool referesh(bool reloadEntryLists = true, bool rebindAccounts = false)
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true);
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			DataTable materials = null, fees = null;
 			if (reloadEntryLists)
@@ -379,7 +381,8 @@ namespace Station_System.PL
 FROM tblBuyMaterials b JOIN tblEntries e ON e.id=b.entryID JOIN tblMaterials m ON m.id=b.materialID
 JOIN tblCurrencies c ON c.id=b.currencyID JOIN tblAccounts supplier ON supplier.id=b.moredAccountID
 LEFT JOIN tblAccounts payment ON payment.id=b.invoicePushAccountID LEFT JOIN tblAccounts fees ON fees.id=b.ajoorPushAccountID"
-				+ (dtp_show.Enabled ? " WHERE e.TheDate=" + dataTypes.dataBaseDateFormat(dtp_show.Value) : ""));
+				+ " WHERE 1=1" + AccountVisibility.DocumentAnd("e.ID") +
+				(dtp_show.Enabled ? " AND e.TheDate=" + dataTypes.dataBaseDateFormat(dtp_show.Value) : ""));
 			if (!invoices.Columns.Contains("EntryID"))
 			{
 				msg.errorMsg(ReadError(invoices, "تعذر تحميل فواتير المشتريات."));
@@ -391,7 +394,7 @@ LEFT JOIN tblAccounts payment ON payment.id=b.invoicePushAccountID LEFT JOIN tbl
 			isSelect = false;
 			if (reloadEntryLists)
 			{
-				if (rebindAccounts) BindAccountLists(ReadAccountLists(dataClass.dtAllAccounts, dataClass.dtCurrencies));
+				if (rebindAccounts) BindAccountLists(ReadAccountLists(ReferenceData.Accounts("accounttype='فرعي'"), dataClass.dtCurrencies));
 				BindMaterials(materials);
 				SetFeeAccounts(fees);
 				SetEntryListsReady(true);
@@ -744,10 +747,10 @@ LEFT JOIN tblAccounts payment ON payment.id=b.invoicePushAccountID LEFT JOIN tbl
 			else
 			{
 				query = insertQuery.q1_declareAll() +
-					$"insert into tblEntries values(0,0,N'{IncomingDocumentType}',0,'{date}',N'{note}',{clsSettings.userID},1,0,getdate(),{dtp.Value.Year}); set @EntryID=scope_identity(); ";
-				query += insertQuery.q3_insertDoc("tblBuyMaterials", $"insert into tblBuyMaterials values(@EntryID,{supplier},{material},{payment},{feesAccount},{payment},{currency},{qty},{amount},{total},{paid},{balance},{fees},{cost},{sale},N'{feeMode}',{previousQty},{previousSale})");
+					$"insert into tblEntries (EntryNumber,DocNumber,DocType,DocID,TheDate,Notes,UserID,Debited,Prints,EnterTime,TheYear) values(0,0,N'{IncomingDocumentType}',0,'{date}',N'{note}',{clsSettings.userID},1,0,getdate(),{dtp.Value.Year}); set @EntryID=scope_identity(); ";
+				query += insertQuery.q3_insertDoc("tblBuyMaterials", $"insert into tblBuyMaterials (EntryID,moredAccountID,materialID,invoicePushAccountID,ajoorPushAccountID,paidAccountID,currencyID,quantity,materialAmount,invoiceTotalAmount,payAmount,paidAmount,ajoorTotal,buyPrice,salePrice,ajoorPushType,perQuantity,perSalePrice) values(@EntryID,{supplier},{material},{payment},{feesAccount},{payment},{currency},{qty},{amount},{total},{paid},{balance},{fees},{cost},{sale},N'{feeMode}',{previousQty},{previousSale})");
 				query += insertQuery.q4_updateEntries();
-				query += insertQuery.q6_insertOther($"insert into tblStation_EntriesDetails values({material},{warehouse},{qty},{cost},@EntryID);");
+				query += insertQuery.q6_insertOther($"insert into tblStation_EntriesDetails (materialID,storageID,quitity,price,EntryID) values({material},{warehouse},{qty},{cost},@EntryID);");
 			}
 			query += $" update tblMaterials set materialPrice={sale} where id={material}; ";
 			return query + BuildPostings(supplier, feesAccount, payment, currency) + (isEdit ? updateQuery.q6_end() : insertQuery.q7_end());
@@ -769,7 +772,7 @@ LEFT JOIN tblAccounts payment ON payment.id=b.invoicePushAccountID LEFT JOIN tbl
 			void Post(decimal signed, string account, string description)
 			{
 				proposedDebits += AccountCeilingPosting.Line(long.Parse(account,CultureInfo.InvariantCulture),signed,signed * rate);
-				entries.Append($" insert into tblEntriesDetails values(@EntryID,{SqlNumber(signed)},{currency},{SqlNumber(signed * rate)},{account},N'{SqlText(description + txtNote.Text)}',0,{clsSettings.userID},getdate()); ");
+				entries.Append($" insert into tblEntriesDetails (ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime) values(@EntryID,{SqlNumber(signed)},{currency},{SqlNumber(signed * rate)},{account},N'{SqlText(description + txtNote.Text)}',0,{clsSettings.userID},getdate()); ");
 			}
 			Post(-(capitalize ? total : amount), "194", "مقابل شراء " + liters + unitPrice +
 				(capitalize && fees != 0 ? "مضاف الاجور والتكاليف الى قيمة البضاعة " + txtAjoor.Text + " " : ""));
@@ -778,7 +781,7 @@ LEFT JOIN tblAccounts payment ON payment.id=b.invoicePushAccountID LEFT JOIN tbl
 				{
 					decimal fee = StoredAmount(row["amount"]) ?? 0m;
 					if (fee == 0) continue;
-					entries.Append($" insert into tblAjoor values(@EntryID,{row["accountID"]},{SqlNumber(fee)},{currency},N'{SqlText(Convert.ToString(row["notes"]))}'); ");
+					entries.Append($" insert into tblAjoor (EntryID,accountID,amount,currencyID,notes) values(@EntryID,{row["accountID"]},{SqlNumber(fee)},{currency},N'{SqlText(Convert.ToString(row["notes"]))}'); ");
 					if (!capitalize) Post(-fee, Convert.ToString(row["accountID"]), "مقابل اجور " + row["accountName"] +
 						" في فاتورة شراء " + cmbMaterial.Text + " " + unitPrice + row["notes"] + " ");
 				}
@@ -909,7 +912,7 @@ LEFT JOIN tblAccounts payment ON payment.id=b.invoicePushAccountID LEFT JOIN tbl
 			{
 				await Dispatcher.Yield(DispatcherPriority.Background);
 				if (request.IsCancellationRequested || IsDisposed || Disposing || !ReferenceEquals(session, dataAccessLayer.con)) return false;
-				var accounts = dataClass.dtAllAccounts;
+				var accounts = ReferenceData.Accounts("accounttype='فرعي'");
 				var currencies = dataClass.dtCurrencies;
 				var listsTask = Task.Run(() => ReadAccountLists(accounts, currencies), request.Token);
 				var materialsTask = readOpeningTable(MaterialsSql, request.Token);

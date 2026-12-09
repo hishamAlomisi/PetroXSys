@@ -95,7 +95,7 @@ END;";
             SqlConnection connection = ConnectionFactory == null ? TankRepository.OpenConnection() : ConnectionFactory();
             try
             {
-                if (connection.State != ConnectionState.Open) connection.Open();
+                dataAcess.BranchDatabase.Open(connection);
                 return connection;
             }
             catch { connection.Dispose(); throw; }
@@ -471,7 +471,9 @@ INSERT dbo.tblStation_ReturnTankAllocation(entryID,tankID,movementID) VALUES(@en
 
         private static SqlCommand Command(SqlConnection connection, SqlTransaction transaction, string sql)
         {
-            return new SqlCommand(sql, connection, transaction) { CommandTimeout = Timeout };
+            var command = dataAcess.BranchDatabase.ReadCommand(sql, connection, transaction);
+            command.CommandTimeout = Timeout;
+            return command;
         }
 
         private static void Rollback(SqlTransaction transaction)

@@ -15,30 +15,29 @@ namespace dataAcess
 
 		public static DataTable dtReportsShowType = new DataTable();
 
-		public static DataTable dtBranches = new DataTable();
-
 		public static DataTable dtCurrencies = new DataTable();
 		public static Func<ComboBox, bool> PrepareAccountSuggestions;
 
 		public static void ComboboxFunds(ref ComboBoxEx cmb, bool autoCompale = true)
 		{
-			BindAccountList(cmb, (clsSettings.per_groupName != "" && clsSettings.per_groupName != "مدراء النظام")
-				? myData.cloneDataTable(dtFunds, "accountName='" + clsSettings.FoundName + "'") : myData.cloneDataTable(dtFunds), autoCompale);
+			BindAccountList(cmb, AccountVisibility.Filter(dtFunds, "id", AccountVisibility.Debit, AccountVisibility.Credit), autoCompale);
 			events.addFocus(cmb, autoComplate: false);
-			if (clsSettings.FoundName != "")
-			{
-				cmb.Text = clsSettings.FoundName;
-			}
+			SelectDefaultFund(cmb);
 		}
 
 		public static void ComboboxFunds(ref ComboBox cmb, bool autoCompale = true)
 		{
-			BindAccountList(cmb, (clsSettings.per_groupName != "" && clsSettings.per_groupName != "مدراء النظام")
-				? myData.cloneDataTable(dtFunds, "accountName='" + clsSettings.FoundName + "'") : myData.cloneDataTable(dtFunds), autoCompale);
+			BindAccountList(cmb, AccountVisibility.Filter(dtFunds, "id", AccountVisibility.Debit, AccountVisibility.Credit), autoCompale);
 			events.addFocus(cmb, autoComplate: false);
-			if (clsSettings.FoundName != "")
+			SelectDefaultFund(cmb);
+		}
+
+		public static void SelectDefaultFund(ComboBox editor)
+		{
+			if (!string.IsNullOrEmpty(clsSettings.FoundName))
 			{
-				cmb.Text = clsSettings.FoundName;
+				int index = editor.FindStringExact(clsSettings.FoundName);
+				if (index >= 0) editor.SelectedIndex = index;
 			}
 		}
 
@@ -96,53 +95,13 @@ namespace dataAcess
 			}
 		}
 
-		public static void ComboboxBranches(ref ComboBox cmb, string tableName, string whereColumns = "", bool autoCompale = true)
-		{
-			DataTable data = Requests.getData("select * from " + tableName + " " + whereColumns);
-			cmb.DataSource = data;
-			cmb.DisplayMember = data.Columns[1].ColumnName;
-			cmb.ValueMember = data.Columns[0].ColumnName;
-			events.addFocus(cmb, autoComplate: false);
-			if (autoCompale)
-			{
-				cmb.AutoCompleteMode = AutoCompleteMode.Append;
-				cmb.AutoCompleteSource = AutoCompleteSource.ListItems;
-			}
-		}
-
-		public static void ComboboxBranches(ref ComboBoxEx cmb, string whereColumns = "", bool autoCompale = true)
-		{
-			cmb.DataSource = myData.cloneDataTable(dtBranches, whereColumns);
-			cmb.DisplayMember = "branchName";
-			cmb.ValueMember = "id";
-			events.addFocus(cmb, autoComplate: false);
-			if (autoCompale)
-			{
-				cmb.AutoCompleteMode = AutoCompleteMode.Append;
-				cmb.AutoCompleteSource = AutoCompleteSource.ListItems;
-			}
-		}
-
-		public static void ComboboxBranches(ref ComboBox cmb, string whereColumns = "", bool autoCompale = true)
-		{
-			cmb.DataSource = myData.cloneDataTable(dtBranches, whereColumns);
-			cmb.DisplayMember = "branchName";
-			cmb.ValueMember = "id";
-			events.addFocus(cmb, autoComplate: false);
-			if (autoCompale)
-			{
-				cmb.AutoCompleteMode = AutoCompleteMode.Append;
-				cmb.AutoCompleteSource = AutoCompleteSource.ListItems;
-			}
-		}
-
-		public static void ComboboxAccounts(ref ComboBoxEx cmb, string whereColumns = "", bool autoCompale = true)
+		public static void ComboboxAccounts(ref ComboBoxEx cmb, string whereColumns = "", bool autoCompale = true, params string[] allowedPermissions)
 		{
 			try
 			{
 				DataTable accounts;
 				using (Presentation.FormOpeningTiming.Measure("Account table filtering and copying"))
-					accounts = myData.cloneDataTable(dtAllAccounts, whereColumns);
+					accounts = AccountVisibility.Filter(myData.cloneDataTable(dtAllAccounts, whereColumns), "id", allowedPermissions);
 				using (Presentation.FormOpeningTiming.Measure("Native account list binding"))
 				{
 					BindAccountList(cmb, accounts, autoCompale);
@@ -155,9 +114,9 @@ namespace dataAcess
 			}
 		}
 
-		public static void ComboboxAccounts(ref ComboBox cmb, string whereColumns = "", bool autoCompale = true)
+		public static void ComboboxAccounts(ref ComboBox cmb, string whereColumns = "", bool autoCompale = true, params string[] allowedPermissions)
 		{
-			BindAccountList(cmb, myData.cloneDataTable(dtAllAccounts, whereColumns), autoCompale);
+			BindAccountList(cmb, AccountVisibility.Filter(myData.cloneDataTable(dtAllAccounts, whereColumns), "id", allowedPermissions), autoCompale);
 			events.addFocus(cmb, autoComplate: false);
 		}
 

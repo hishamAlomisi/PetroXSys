@@ -16,6 +16,7 @@ namespace Station_System.PL
             {
                 case "قبض عملاء": formType = typeof(frmRecivingFound); return سندقبضعملاءToolStripMenuItem;
                 case "سند قبض متعدد": formType = typeof(frmMultiReceipt); return multiReceiptToolStripMenuItem;
+                case "سند صرف متعدد": formType = typeof(frmMultiSpending); return multiSpendingToolStripMenuItem;
                 case "صرف عملاء": formType = typeof(frmSpending); return سندصرفعملاءToolStripMenuItem;
                 case "قيد بسيط": formType = typeof(frmSimpleTies); return القيودالبسيطةToolStripMenuItem;
                 case "قيد مزدوج": formType = typeof(frmMixTies); return القيودالمزدوجةToolStripMenuItem;
@@ -48,13 +49,13 @@ namespace Station_System.PL
             if (document.EntryId <= 0 || !document.Date.HasValue)
             {
                 using (var connection = (SqlConnection)((ICloneable)dataAccessLayer.con).Clone())
-                using (var command = new SqlCommand("SELECT ID,DocID,DocType,TheDate FROM tblEntries WHERE " +
+                using (var command = BranchDatabase.ReadCommand("SELECT ID,DocID,DocType,TheDate FROM tblEntries WHERE " +
                     (document.EntryId > 0 ? "ID=@entry" : "DocType=@type AND DocID=@number"), connection))
                 {
                     command.Parameters.Add("@entry", SqlDbType.BigInt).Value = document.EntryId;
                     command.Parameters.Add("@type", SqlDbType.NVarChar, 50).Value = document.Type;
                     command.Parameters.Add("@number", SqlDbType.BigInt).Value = document.Number;
-                    connection.Open();
+                    BranchDatabase.Open(connection);
                     using (var reader = command.ExecuteReader())
                     {
                         if (!reader.Read()) return false;

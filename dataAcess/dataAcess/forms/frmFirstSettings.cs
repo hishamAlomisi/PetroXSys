@@ -183,12 +183,9 @@ namespace dataAcess.forms
 			var progress = new Progress<string>(key => { if (updating && !IsDisposed) status.Text = "جارٍ تطبيق " + key; });
 			try
 			{
-				var scripts = SchemaMigrationRunner.EmbeddedScripts();
 				using (var connection = new SqlConnection(target))
 				{
-					await connection.OpenAsync();
-					int count = await SchemaMigrationRunner.ApplyAsync(connection, scripts.Keys, key => scripts[key](), progress, CancellationToken.None);
-                    await Presentation.PresentationDefaults.SeedMissingAsync(connection);
+					int count = await DatabaseUpdate.ApplyAsync(connection, progress);
 					result = count == 0 ? "قاعدة البيانات محدّثة بالفعل." : "اكتمل تحديث قاعدة البيانات. عدد التحديثات المطبقة: " + count;
 				}
 			}

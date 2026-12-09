@@ -78,6 +78,7 @@ namespace Station_System.PL
 		public frm_Users()
 		{
 			InitializeComponent();
+			dataAcess.Presentation.BranchRecordScreen.Configure(this, refresh, dgv_currency);
 			layoutSettings.checkTableLay(this);
 		}
 
@@ -151,9 +152,13 @@ namespace Station_System.PL
 
 		public void refresh()
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true, includeReferenceRecords: true);
 			try
 			{
-				dgv_currency.DataSource = Requests.getData("select * from vewUsers");
+				dgv_currency.DataSource = Requests.getData(@"SELECT v.ID, v.[اسم المستخدم], g.UserGroupName AS [مجموعة المستخدمين], v.[مجموعة الصلاحيات],
+       v.[حالة المستخدم], v.[ملاحظات], v.[المستخدم], v.[وقت الإدخال], v.gu_id, u.UserGroupID
+FROM dbo.vewUsers v JOIN dbo.tblUsers u ON u.ID=v.ID JOIN dbo.tblUserGroup g ON g.ID=u.UserGroupID");
+				dgv_currency.Columns["UserGroupID"].Visible = false;
 				dgv_currency.Columns[0].Visible = false;
 				dgv_currency.Columns["gu_id"].Visible = false;
 				txt_notes.Text = "";
@@ -196,7 +201,7 @@ namespace Station_System.PL
 				{
 					proc_id = dgv_currency.CurrentRow.Cells[0].Value.ToString();
 					txt_UserName.Text = dgv_currency.CurrentRow.Cells[1].Value.ToString();
-					cmb_UserGroup.Text = dgv_currency.CurrentRow.Cells[2].Value.ToString();
+					cmb_UserGroup.SelectedValue = dgv_currency.CurrentRow.Cells["UserGroupID"].Value;
 					cmb_PermGroup.Text = dgv_currency.CurrentRow.Cells[3].Value.ToString();
 					cmb_UserStatu.Text = dgv_currency.CurrentRow.Cells[4].Value.ToString();
 					txt_notes.Text = dgv_currency.CurrentRow.Cells[5].Value.ToString();
@@ -388,7 +393,7 @@ namespace Station_System.PL
 		public void get_info()
 		{
 			DataTable dataTable = new DataTable();
-			dataTable = Requests.getData("select id,case when usergroupname='مدراء النظام' then 'المركز الرئيسي' else usergroupname end as usergroupname,notes,userid from tblusergroup");
+			dataTable = Requests.getData("select id,usergroupname from tblusergroup order by id");
 			cmb_UserGroup.DataSource = dataTable;
 			cmb_UserGroup.DisplayMember = "usergroupname";
 			cmb_UserGroup.ValueMember = "id";
@@ -485,7 +490,7 @@ namespace Station_System.PL
 						cls_Messages.Error_M("لايمكن تكرار اسم المستخدم لمستخدم آخر");
 						return;
 					}
-					string query = string.Concat("insert into tblusers values('", txt_UserName.Text, "',", cmb_UserGroup.SelectedValue.ToString(), ",'", cmb_UserStatu.Text, "','", txt_notes.Text, "','0',' ',", clsSettings.userID, ",'", DateTime.Now.ToString(), "');\r\ninsert into tbl_PermissionsGroup_users values(", cmb_PermGroup.SelectedValue, ",(select top 1 id from tblusers where UserName='", txt_UserName.Text, "' and UserGroupID=", cmb_UserGroup.SelectedValue.ToString(), " order by id desc));\r\n                        ");
+					string query = string.Concat("insert into tblusers (UserName,UserGroupID,UserState,Notes,UserPassword,UserID,EnterTime) values('", txt_UserName.Text, "',", cmb_UserGroup.SelectedValue.ToString(), ",'", cmb_UserStatu.Text, "','", txt_notes.Text, "','0',", clsSettings.userID, ",'", DateTime.Now.ToString(), "');\r\ninsert into tbl_PermissionsGroup_users (groupID,userID) values(", cmb_PermGroup.SelectedValue, ",(select top 1 id from tblusers where UserName='", txt_UserName.Text, "' and UserGroupID=", cmb_UserGroup.SelectedValue.ToString(), " order by id desc));\r\n                        ");
 					result = Program.dal.ExecuteCommandCustom(query, dataAcess.ReferenceKind.Permissions);
 					if (Convert.ToInt16(result) > 0)
 					{

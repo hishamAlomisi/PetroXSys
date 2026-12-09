@@ -209,29 +209,15 @@ namespace Station_System.PL
 		{
 			getP();
 			dgv_Searsh.DataSource = dtSearsh;
-			if (ser == "proc")
+			bool accountDirectory = ser == "proc";
+			Form screen = dgvR.FindForm();
+			bool includeBranch = dataAcess.Presentation.BranchRecordScreen.IsRecordGrid(screen, dgvR);
+			using (dataAcess.Presentation.BranchRecordScreen.Use(screen, includeBranch, includeReferenceRecords: accountDirectory))
+				dtSearshAll = accountDirectory ? frm_accounts.ReadDirectoryRecords() : Requests.getData(ser);
+			using (BranchDataScope.UseReferenceData())
 			{
-				dtSearshAll = bl.get_accounts("GetAllAccounts");
-				accounts = new DataTable();
-				accounts = bl.get_accounts("GetAllAccounts");
-				accounts2 = new DataTable();
-				accounts2 = bl.get_accounts("GetAllAccounts");
-			}
-			else if (ser == "products")
-			{
-				dtSearshAll = Requests.getDataWithStoredProcedure("sp_getProducts", null);
-				accounts = new DataTable();
-				accounts = bl.getAccounts();
-				accounts2 = new DataTable();
-				accounts2 = bl.getAccounts();
-			}
-			else
-			{
-				dtSearshAll = Requests.getData(ser);
-				accounts = new DataTable();
-				accounts = bl.getAccounts();
-				accounts2 = new DataTable();
-				accounts2 = bl.getAccounts();
+				accounts = accountDirectory ? frm_accounts.ReadDirectoryRecords() : bl.getAccounts();
+				accounts2 = accounts.Copy();
 			}
 			dgv_Searsh.Columns[0].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
 			dgv_Searsh.Columns[1].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
@@ -362,14 +348,18 @@ namespace Station_System.PL
 			RowCurrency3 = 100;
 			setShowType();
 			dtSearsh.Clear();
-			for (int i = 0; i < dgvR.Columns.Count; i++)
+			foreach (DataGridViewColumn column in dgvR.Columns)
 			{
-				dtSearsh.Rows.Add(dgvR.Columns[i].HeaderText, "", dgvR.Columns[i].ValueType.ToString(), showTypes.Rows[0][1].ToString());
-				if (dgvR.Columns[i].HeaderText.Contains("تاريخ"))
+				string name = column.HeaderText;
+				if (dataAcess.Presentation.BranchRecordScreen.IsMetadataColumn(name) ||
+					dataAcess.Presentation.BranchRecordScreen.IsMetadataColumn(column.DataPropertyName)) continue;
+				int i = dtSearsh.Rows.Count;
+				dtSearsh.Rows.Add(name, "", (column.ValueType ?? typeof(string)).ToString(), showTypes.Rows[0][1].ToString());
+				if (name.Contains("تاريخ"))
 				{
 					RowDate = i;
 				}
-				else if (dgvR.Columns[i].HeaderText.Contains("عملة"))
+				else if (name.Contains("عملة"))
 				{
 					if (RowCurrency == 100)
 					{
@@ -387,7 +377,7 @@ namespace Station_System.PL
 						dtCurrency3 = ReferenceData.Read(ReferenceKind.Currencies, "select * from tblCurrencies");
 					}
 				}
-				else if (dgvR.Columns[i].HeaderText.Contains("حساب") || dgvR.Columns[i].HeaderText.Contains("وكيل"))
+				else if (name.Contains("حساب") || name.Contains("وكيل"))
 				{
 					if (AccountIndedx == 100)
 					{
@@ -397,7 +387,7 @@ namespace Station_System.PL
 					{
 						AccountIndedx2 = i;
 					}
-					if (dgvR.Columns[i].HeaderText.Contains("الحساب الختامي"))
+					if (name.Contains("الحساب الختامي"))
 					{
 						FinalAccount = i;
 					}

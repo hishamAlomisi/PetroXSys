@@ -97,6 +97,7 @@ namespace Station_System.PL
 		public frm_FoundAmounts()
 		{
 			InitializeComponent();
+			dataAcess.Presentation.BranchRecordScreen.ConfigureReport(this, refresh, dgv_info);
 			layoutSettings.checkTableLay(this);
 		}
 
@@ -215,7 +216,7 @@ namespace Station_System.PL
 			cmb_Currency.DisplayMember = "اسم العملة";
 			cmb_Currency.ValueMember = "id";
 			DataTable dataTable4 = new DataTable();
-			dataTable4 = ReferenceData.Accounts("accountnumber like '1211%' and accountnumber<>1211");
+			dataTable4 = ReferenceData.Funds();
 			dataTable.Columns.Add("id");
 			dataTable.Columns.Add("accountname");
 			dataTable.Rows.Add();
@@ -350,17 +351,18 @@ namespace Station_System.PL
 
 		public void refresh()
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			try
 			{
 				get_OneShowType();
 				get_select();
 				DataTable dataTable = new DataTable();
-				dataTable = Requests.getData("select case when maden<>'0' then CONVERT(varchar(64), (CAST(abs(maden) AS decimal(38,18)))) else '' end as [وارد],case when daen<>'0' then CONVERT(varchar(64), (CAST(abs(daen) AS decimal(38,18)))) else '' end as [منصرف],\r\n               currencyname as [العملة],accountname as [الصندوق],doctype as [المستند],convert(varchar,docid) as [رقمه],convert(varchar,thedate,103) as [التاريخ],\r\nnotes as [ملاحظات] from vewFoundAmount where " + date_type + doc + found + curr + " and (maden+daen)<>0 ");
+				dataTable = Requests.getData("select case when maden<>'0' then CONVERT(varchar(64), (CAST(abs(maden) AS decimal(38,18)))) else '' end as [وارد],case when daen<>'0' then CONVERT(varchar(64), (CAST(abs(daen) AS decimal(38,18)))) else '' end as [منصرف],\r\n               currencyname as [العملة],accountname as [الصندوق],doctype as [المستند],convert(varchar,docid) as [رقمه],convert(varchar,thedate,103) as [التاريخ],\r\nnotes as [ملاحظات] from vewFoundAmount where " + date_type + doc + found + curr + AccountVisibility.And("vewFoundAmount.accountid") + " and (maden+daen)<>0 ");
 				DataTable dataTable2 = new DataTable();
-				dataTable2 = Requests.getData("select CONVERT(varchar(64), (CAST(abs(sum(maden)) AS decimal(38,18)))) as [وارد],CONVERT(varchar(64), (CAST(abs(sum(daen)) AS decimal(38,18)))) as [منصرف],\r\n               currencyname as [العملة],'اجمالي' as [الصندوق],'' as [المستند],'' as [رقمه],'' as [التاريخ],'الاجمالي بالـ'+\r\ncurrencyname as [ملاحظات] from vewFoundAmount where " + date_type + doc + found + curr + " group by currencyName having (sum(maden)+sum(daen))<>0 ");
+				dataTable2 = Requests.getData("select CONVERT(varchar(64), (CAST(abs(sum(maden)) AS decimal(38,18)))) as [وارد],CONVERT(varchar(64), (CAST(abs(sum(daen)) AS decimal(38,18)))) as [منصرف],\r\n               currencyname as [العملة],'اجمالي' as [الصندوق],'' as [المستند],'' as [رقمه],'' as [التاريخ],'الاجمالي بالـ'+\r\ncurrencyname as [ملاحظات] from vewFoundAmount where " + date_type + doc + found + curr + AccountVisibility.And("vewFoundAmount.accountid") + " group by currencyName having (sum(maden)+sum(daen))<>0 ");
 				DataTable dataTable3 = new DataTable();
-				dataTable3 = Requests.getData("select case when (sum(daen)-sum(maden))<0 then CONVERT(varchar(64), (CAST(abs((sum(daen)-sum(maden))) AS decimal(38,18)))) else '' end as [وارد],case when (sum(daen)-sum(maden))>0 then CONVERT(varchar(64), (CAST(abs((sum(daen)-sum(maden))) AS decimal(38,18))))else '' end as [منصرف],\r\n               currencyname as [العملة],'الرصيد' as [الصندوق],'' as [المستند],'' as [رقمه],'' as [التاريخ],'الرصيد بالـ'+\r\ncurrencyname as [ملاحظات] from vewFoundAmount where " + date_type + doc + found + curr + " group by currencyName having (sum(daen)-sum(maden))<>0 ");
+				dataTable3 = Requests.getData("select case when (sum(daen)-sum(maden))<0 then CONVERT(varchar(64), (CAST(abs((sum(daen)-sum(maden))) AS decimal(38,18)))) else '' end as [وارد],case when (sum(daen)-sum(maden))>0 then CONVERT(varchar(64), (CAST(abs((sum(daen)-sum(maden))) AS decimal(38,18))))else '' end as [منصرف],\r\n               currencyname as [العملة],'الرصيد' as [الصندوق],'' as [المستند],'' as [رقمه],'' as [التاريخ],'الرصيد بالـ'+\r\ncurrencyname as [ملاحظات] from vewFoundAmount where " + date_type + doc + found + curr + AccountVisibility.And("vewFoundAmount.accountid") + " group by currencyName having (sum(daen)-sum(maden))<>0 ");
 				if (dataTable.Rows.Count > 0)
 				{
 					dataAcess.Presentation.GridSummaryRows.MergeSummaries(dataTable,dataTable2);
@@ -407,7 +409,7 @@ namespace Station_System.PL
 				get_OneShowType();
 				get_select();
 				DataTable dataTable = new DataTable();
-				dataTable = Requests.getData("select case when sum(maden)<>0 then CONVERT(varchar(64), (CAST(abs(sum(maden)) AS decimal(38,18)))) else '' end as [وارد],case when sum(daen)<>0 then CONVERT(varchar(64), (CAST(abs(sum(daen)) AS decimal(38,18)))) else '' end as [منصرف],\r\n               currencyname as [العملة]" + colfound + coldoc + coldate + "\r\nfrom vewFoundAmount where " + date_type + doc + found + curr + " group by currencyname " + byfound + bydoc + bydate);
+				dataTable = Requests.getData("select case when sum(maden)<>0 then CONVERT(varchar(64), (CAST(abs(sum(maden)) AS decimal(38,18)))) else '' end as [وارد],case when sum(daen)<>0 then CONVERT(varchar(64), (CAST(abs(sum(daen)) AS decimal(38,18)))) else '' end as [منصرف],\r\n               currencyname as [العملة]" + colfound + coldoc + coldate + "\r\nfrom vewFoundAmount where " + date_type + doc + found + curr + AccountVisibility.And("vewFoundAmount.accountid") + " group by currencyname " + byfound + bydoc + bydate);
 				dgv_info.DataSource = dataTable;
 				dgv_info.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
 				dgv_info.ClearSelection();

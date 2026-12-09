@@ -11,89 +11,11 @@ namespace Station_System.BL
 {
 	internal class cls_getAccounts
 	{
-		public string[] AccountsProducts;
-
-		public string AccountsException;
-
-		private List<string> accountList = new List<string>();
-
-		private string accounts;
-
-		private string allAccountslist = "0";
-
-		private DataTable dtContent;
-
-		private DataTable dtException = new DataTable();
-
-		private DataTable dtEx = new DataTable();
-
-		private DataTable dtEx2 = new DataTable();
-
-		private string list_accounts;
-
-		private string accountsL;
-
-		private cls_login bl = new cls_login();
-
-		private bool checkAccount;
-
-		private int xco;
-
 		private string result;
 
-		public cls_getAccounts()
-		{
-			getAccountsList();
-			AccountsProtected();
-		}
 
-		public void AccountsProtected()
-		{
-			try
-			{
-				dtException = new DataTable();
-				dtEx.Columns.Add("pername");
-				dtEx.Columns.Add("values");
-				dtEx2.Columns.Add("pername");
-				dtEx2.Columns.Add("values");
-				DataTable dataTable = new DataTable();
-				dataTable = Requests.getData("select accountslist,pername from tblProtectedAccountsExceptions,tblAccountsGroups  where  tblAccountsGroups.id=tblProtectedAccountsExceptions.accountsgroupid and tblProtectedAccountsExceptions.authuserid=" + clsSettings.userID);
-				if (dataTable.Rows.Count > 0)
-				{
-					for (int i = 0; i < dataTable.Rows.Count; i++)
-					{
-						dtException = Requests.getData("select value from fn_split('" + dataTable.Rows[i][0].ToString() + "',',')");
-						if (dtException.Rows.Count > 0)
-						{
-							for (int j = 0; j < dtException.Rows.Count; j++)
-							{
-								dtEx.Rows.Add(dataTable.Rows[i][1].ToString(), dtException.Rows[j][0].ToString());
-								dtEx2.Rows.Add(dataTable.Rows[i][1].ToString(), dtException.Rows[j][0].ToString());
-							}
-						}
-					}
-				}
-				AccountsException = "0";
-				if (dtEx.Rows.Count > 0)
-				{
-					for (int k = 0; k < dtEx.Rows.Count; k++)
-					{
-						if ((dtEx.Rows[k][0].ToString().Equals("ShowAccounts") || dtEx.Rows[k][0].ToString().Equals("AllProcess")) && accountList.Contains(dtEx.Rows[k][1].ToString()))
-						{
-							accountList.Remove(dtEx.Rows[k][1].ToString());
-						}
-					}
-				}
-				for (int l = 0; l < accountList.Count; l++)
-				{
-					AccountsException = AccountsException + "," + accountList[l];
-				}
-			}
-			catch (Exception ex)
-			{
-				MessageBox.Show(ex.Message);
-			}
-		}
+
+
 
 		public string add_new_account(string[] paramin)
 		{
@@ -314,13 +236,19 @@ namespace Station_System.BL
 				};
 				array2[0].Value = process_type;
 				if (transaction == null)
-                    result = Requests.getDataWithStoredProcedure("sp_getMaxEntryID", array2).Rows[0][0].ToString();
-                else
-                    using (var cmd = new SqlCommand("SELECT MAX(ID) FROM dbo.tblEntries WITH(UPDLOCK,HOLDLOCK) WHERE DocType=@process_type", transaction.Connection, transaction))
-                    {
-                        cmd.Parameters.AddRange(array2);
-                        result = Convert.ToInt64(cmd.ExecuteScalar()).ToString();
-                    }
+				{
+					result = Requests.getDataWithStoredProcedure("sp_getMaxEntryID", array2).Rows[0][0].ToString();
+				}
+				else
+				{
+					const string sql = "SELECT MAX(ID) FROM dbo.tblEntries WITH(UPDLOCK,HOLDLOCK) WHERE DocType=@process_type";
+					long branchID = clsSettings.BranchID;
+					bool useBranch = BranchDatabase.IsInstalled && branchID > 0;
+					using var cmd = new SqlCommand(useBranch ? sql + " AND BranchID=@branch" : sql, transaction.Connection, transaction);
+					cmd.Parameters.AddRange(array2);
+					if (useBranch) cmd.Parameters.Add("@branch", SqlDbType.BigInt).Value = branchID;
+					result = Convert.ToInt64(cmd.ExecuteScalar()).ToString();
+				}
 			}
 			return result;
 		}
@@ -346,76 +274,6 @@ namespace Station_System.BL
 				array[i].Value = parameters[i];
 			}
 			result = AccountCeilingPosting.RunProcedure("sp_AddSimpleTise", array, Convert.ToInt64(parameters[12]), LegacyCeilingPlans.Voucher(false));
-			if (!(result.ToLower() == "ok"))
-			{
-				return result;
-			}
-			return "1";
-		}
-
-		public string AddEdite_Storageiventory(string[] parameters)
-		{
-			SqlParameter[] array = new SqlParameter[parameters.Length];
-			array[0] = new SqlParameter("@user_id", SqlDbType.BigInt);
-			array[1] = new SqlParameter("@thedate", SqlDbType.DateTime);
-			array[2] = new SqlParameter("@notes", SqlDbType.VarChar);
-			array[3] = new SqlParameter("@insert_type", SqlDbType.VarChar, 50);
-			array[4] = new SqlParameter("@entertime", SqlDbType.VarChar, 50);
-			array[5] = new SqlParameter("@theyear", SqlDbType.VarChar, 20);
-			array[6] = new SqlParameter("@amount", SqlDbType.VarChar, 50);
-			array[7] = new SqlParameter("@currency_id", SqlDbType.BigInt);
-			array[8] = new SqlParameter("@from_acco_id", SqlDbType.BigInt);
-			array[9] = new SqlParameter("@from_acco_name", SqlDbType.VarChar, 100);
-			array[10] = new SqlParameter("@to_acco_id", SqlDbType.BigInt);
-			array[11] = new SqlParameter("@to_acco_name", SqlDbType.VarChar, 100);
-			array[12] = new SqlParameter("@entry_id", SqlDbType.BigInt);
-			array[13] = new SqlParameter("@invent_Amount", SqlDbType.VarChar, 50);
-			array[14] = new SqlParameter("@deff", SqlDbType.VarChar, 50);
-			array[15] = new SqlParameter("@productID", SqlDbType.BigInt);
-			array[16] = new SqlParameter("@StorageQuintity", SqlDbType.VarChar, 50);
-			array[17] = new SqlParameter("@realQuintity", SqlDbType.VarChar, 50);
-			array[18] = new SqlParameter("@DeffQuintity", SqlDbType.VarChar, 50);
-			array[19] = new SqlParameter("@barcodes", SqlDbType.VarChar, 50);
-			array[20] = new SqlParameter("@productTypes", SqlDbType.VarChar, 250);
-			for (int i = 0; i < parameters.Length; i++)
-			{
-				array[i].Value = parameters[i];
-			}
-			result = AccountCeilingPosting.RunProcedure("sp_Add_EditeStorageiventory", array, Convert.ToInt64(parameters[12]), LegacyCeilingPlans.Voucher(true));
-			if (!(result.ToLower() == "ok"))
-			{
-				return result;
-			}
-			return "1";
-		}
-
-		public string AddSellBuy(string[] parameters)
-		{
-			SqlParameter[] array = new SqlParameter[parameters.Length];
-			array[0] = new SqlParameter("@user_id", SqlDbType.BigInt);
-			array[1] = new SqlParameter("@thedate", SqlDbType.DateTime);
-			array[2] = new SqlParameter("@notes", SqlDbType.VarChar);
-			array[3] = new SqlParameter("@deb", SqlDbType.BigInt);
-			array[4] = new SqlParameter("@entertime", SqlDbType.VarChar, 50);
-			array[5] = new SqlParameter("@theyear", SqlDbType.VarChar, 20);
-			array[6] = new SqlParameter("@amount", SqlDbType.Float);
-			array[7] = new SqlParameter("@cu_id1", SqlDbType.BigInt);
-			array[8] = new SqlParameter("@cu_id2", SqlDbType.BigInt);
-			array[9] = new SqlParameter("@total_amount", SqlDbType.Float);
-			array[10] = new SqlParameter("@cash_customer", SqlDbType.VarChar, 50);
-			array[11] = new SqlParameter("@price", SqlDbType.VarChar, 50);
-			array[12] = new SqlParameter("@prop", SqlDbType.VarChar, 50);
-			array[13] = new SqlParameter("@source", SqlDbType.VarChar, 50);
-			array[14] = new SqlParameter("@acco_id", SqlDbType.BigInt);
-			array[15] = new SqlParameter("@acco_name", SqlDbType.VarChar, 100);
-			array[16] = new SqlParameter("@insert_type", SqlDbType.VarChar, 50);
-			array[17] = new SqlParameter("@Notes2", SqlDbType.VarChar);
-			for (int i = 0; i < parameters.Length; i++)
-			{
-				array[i].Value = parameters[i];
-			}
-			string plan = LegacyCeilingPlans.CurrencyDocument(parameters[16],false,out long entry,parameters[10]);
-			result = AccountCeilingPosting.RunProcedure("sp_AddSellbuycurrency", array,entry,plan);
 			if (!(result.ToLower() == "ok"))
 			{
 				return result;
@@ -449,10 +307,9 @@ namespace Station_System.BL
 			{
 				array[i].Value = parameters[i];
 			}
-			string plan = LegacyCeilingPlans.CurrencyDocument(parameters[16],true,out long entry,parameters[10]);
-            string procedure = parameters[16] == "SellGold2" || parameters[16] == "updateSellGold2" ? "sp_Add_SellDeff" : "sp_AddSellbuycurrency2";
-            result = AccountCeilingPosting.RunProcedure(procedure, array,entry,plan);
-            if (!(result.ToLower() == "ok"))
+			string plan = LegacyCeilingPlans.Currency(parameters[16] == "buy", false);
+			result = AccountCeilingPosting.RunProcedure("sp_AddSellbuycurrency2", array, 0, plan);
+			if (!(result.ToLower() == "ok"))
 			{
 				return result;
 			}
@@ -461,74 +318,30 @@ namespace Station_System.BL
 
 		public bool checkAccountProteced(object item)
 		{
-			xco = 0;
-			ComboBox comboBox = (ComboBox)item;
-			checkAccount = false;
-			if (!SuspendedAccounts.CanUse(comboBox.SelectedValue)) return false;
-			if (!AccountsProducts.Contains(comboBox.SelectedValue.ToString()) || Program.Perm_groupID == 1)
+			var control = (ComboBox)item;
+			if (!SuspendedAccounts.CanUse(control.SelectedValue)) return false;
+			try
 			{
-				checkAccount = true;
+				if (AccountVisibility.IsVisible(control.SelectedValue, control.Name)) return true;
+				msg.errorMsg("ليس لديك صلاحية للتعامل مع هذا الحساب");
 			}
-			else
-			{
-				if (dtEx.Rows.Count > 0)
-				{
-					for (int i = 0; i < dtEx.Rows.Count; i++)
-					{
-						if (dtEx.Rows[i][1].ToString().Equals(comboBox.SelectedValue.ToString()) && (comboBox.Name.Equals(dtEx.Rows[i][0].ToString()) || dtEx.Rows[i][0].ToString().Equals("AllProcess")))
-						{
-							xco++;
-						}
-					}
-				}
-				if (xco <= 0)
-				{
-					MessageBox.Show("لايمكنك التعامل مع هذا الحساب", "خطأ ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					checkAccount = false;
-					comboBox.Focus();
-				}
-				else
-				{
-					checkAccount = true;
-				}
-			}
-			return checkAccount;
+			catch (InvalidOperationException error) { msg.errorMsg(error.Message); }
+			control.Focus();
+			return false;
 		}
 
 		public bool checkAccountProtecedReport(object item)
 		{
-			xco = 0;
-			ListBox listBox = (ListBox)item;
-			checkAccount = false;
-			if (!SuspendedAccounts.CanUse(listBox.SelectedValue)) return false;
-			if (!AccountsProducts.Contains(listBox.SelectedValue.ToString()) || Program.groupUser_id == 1)
+			var control = (ListBox)item;
+			if (!SuspendedAccounts.CanUse(control.SelectedValue)) return false;
+			try
 			{
-				checkAccount = true;
+				if (AccountVisibility.IsVisible(control.SelectedValue, AccountVisibility.Report)) return true;
+				msg.errorMsg("ليس لديك صلاحية للتعامل مع هذا الحساب");
 			}
-			else
-			{
-				if (dtEx.Rows.Count > 0)
-				{
-					for (int i = 0; i < dtEx.Rows.Count; i++)
-					{
-						if (dtEx.Rows[i][1].ToString().Equals(listBox.SelectedValue.ToString()) && (dtEx.Rows[i][0].ToString().Equals("ShowAccounts") || dtEx.Rows[i][0].ToString().Equals("AllProcess")))
-						{
-							xco++;
-						}
-					}
-				}
-				if (xco <= 0)
-				{
-					MessageBox.Show("ليس لديك صلاحية للتعامل مع هذا الحساب", "خطأ ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					checkAccount = false;
-					listBox.Focus();
-				}
-				else
-				{
-					checkAccount = true;
-				}
-			}
-			return checkAccount;
+			catch (InvalidOperationException error) { msg.errorMsg(error.Message); }
+			control.Focus();
+			return false;
 		}
 
 		public string deleted(string acco_id, string pro_type)
@@ -589,48 +402,6 @@ namespace Station_System.BL
 			return "1";
 		}
 
-		public string EditeTransfers(string[] parameters)
-		{
-			SqlParameter[] array = new SqlParameter[parameters.Length];
-			array[0] = new SqlParameter("@user_id", SqlDbType.BigInt);
-			array[1] = new SqlParameter("@thedate", SqlDbType.DateTime);
-			array[2] = new SqlParameter("@insert_type", SqlDbType.VarChar, 50);
-			array[3] = new SqlParameter("@process_type", SqlDbType.VarChar, 50);
-			array[4] = new SqlParameter("@entertime", SqlDbType.VarChar, 50);
-			array[5] = new SqlParameter("@theyear", SqlDbType.BigInt);
-			array[6] = new SqlParameter("@Transfer_type", SqlDbType.VarChar, 20);
-			array[7] = new SqlParameter("@Transfer_amount", SqlDbType.VarChar, 50);
-			array[8] = new SqlParameter("@target", SqlDbType.VarChar, 20);
-			array[9] = new SqlParameter("@Transfer_currencyID", SqlDbType.BigInt);
-			array[10] = new SqlParameter("@incommingAccoID", SqlDbType.BigInt);
-			array[11] = new SqlParameter("@incomming_comm", SqlDbType.VarChar, 20);
-			array[12] = new SqlParameter("@incommingComm_currencyID", SqlDbType.BigInt);
-			array[13] = new SqlParameter("@incomming_notes", SqlDbType.VarChar, 200);
-			array[14] = new SqlParameter("@OutAgen_id", SqlDbType.BigInt);
-			array[15] = new SqlParameter("@Outgoing_comm", SqlDbType.VarChar, 20);
-			array[16] = new SqlParameter("@OutgoingComm_currencyID", SqlDbType.BigInt);
-			array[17] = new SqlParameter("@Outgoing_notes", SqlDbType.VarChar, 200);
-			array[18] = new SqlParameter("@Source", SqlDbType.VarChar, 20);
-			array[19] = new SqlParameter("@enterWayID", SqlDbType.BigInt);
-			array[20] = new SqlParameter("@ReceiveName", SqlDbType.VarChar, 200);
-			array[21] = new SqlParameter("@reciveTell", SqlDbType.VarChar, 20);
-			array[22] = new SqlParameter("@SenderName", SqlDbType.VarChar, 200);
-			array[23] = new SqlParameter("@senderTell", SqlDbType.VarChar, 20);
-			array[24] = new SqlParameter("@incomming_id", SqlDbType.BigInt);
-			array[25] = new SqlParameter("@outgoing_id", SqlDbType.BigInt);
-			array[26] = new SqlParameter("@doc_id", SqlDbType.BigInt);
-			for (int i = 0; i < parameters.Length; i++)
-			{
-				array[i].Value = parameters[i];
-			}
-			result = AccountCeilingPosting.RunProcedure("sp_EditeTransfers", array, 0, LegacyCeilingPlans.Transfer(true));
-			if (!(result.ToLower() == "ok"))
-			{
-				return result;
-			}
-			return "1";
-		}
-
 		public DataTable get_accounts(string procedure_name)
 		{
 			new DataTable();
@@ -679,74 +450,9 @@ namespace Station_System.BL
 			return Requests.getDataWithStoredProcedure("sp_GetMixesTies", array);
 		}
 
-		public DataTable getAccounts()
-		{
-			new DataTable();
-			return ReferenceData.Accounts("accounttype<>'رئيسي' and id not in(" + accounts + ")");
-		}
+		public DataTable getAccounts() => GetLeafAccounts();
 
-		public void getAccountsList()
-		{
-			DataTable dataTable = new DataTable();
-			dataTable = ReferenceData.Read(ReferenceKind.Permissions, "select accountslist from tblAccountsGroups where id=5");
-			DataTable dataTable2 = new DataTable();
-			dataTable2 = ReferenceData.Read(ReferenceKind.Permissions, "select accountslist from tblAccountsGroups");
-			allAccountslist = "0";
-			if (dataTable.Rows.Count <= 0)
-			{
-				accounts = "0";
-			}
-			else if (!(dataTable.Rows[0]["accountslist"].ToString() != "") || !(dataTable.Rows[0]["accountslist"].ToString() != " "))
-			{
-				accounts = "0";
-			}
-			else
-			{
-				accounts = dataTable.Rows[0][0].ToString();
-			}
-			if (dataTable2.Rows.Count <= 0)
-			{
-				allAccountslist = "0";
-			}
-			else
-			{
-				for (int i = 0; i < dataTable2.Rows.Count; i++)
-				{
-					if (!dataTable2.Columns.Contains("error") && !dataTable2.Rows[i][0].ToString().Equals("0") && dataTable2.Rows[i][0].ToString() != "" && dataTable2.Rows[i][0].ToString() != " ")
-					{
-						allAccountslist = allAccountslist + "," + dataTable2.Rows[i][0].ToString();
-					}
-				}
-			}
-			if (allAccountslist.Equals("0"))
-			{
-				AccountsProducts = new string[1] { "0" };
-				return;
-			}
-			dtContent = new DataTable();
-			dtContent = ReferenceData.Read(ReferenceKind.Permissions, "select value from fn_split('" + allAccountslist + "',',')");
-			if (dtContent.Rows.Count <= 0)
-			{
-				return;
-			}
-			for (int j = 0; j < dtContent.Rows.Count; j++)
-			{
-				if (!dtContent.Rows[j][0].ToString().Equals("0"))
-				{
-					accountList.Add(dtContent.Rows[j][0].ToString());
-				}
-			}
-			if (accountList.Count <= 0)
-			{
-				AccountsProducts = new string[1] { "0" };
-				return;
-			}
-			AccountsProducts = new string[accountList.Count];
-			for (int k = 0; k < accountList.Count; k++)
-			{
-				AccountsProducts[k] = accountList[k].ToString();
-			}
-		}
+
 
 		public DataTable getbackUpPath(string path)
 		{
@@ -793,72 +499,21 @@ namespace Station_System.BL
 			return dataTable;
 		}
 
-		public DataTable getBranch_Accounts(string where)
+		public DataTable GetLeafAccounts(string where = "", params string[] allowedPermissions)
 		{
-			accountsL = "";
-			list_accounts = "";
-			if (!clsSettings.userGroupName.Contains("مدراء النظام"))
-			{
-				accountsL = bl.getsList_OFAcc(Program.groupUser_id.ToString());
-				if (accountsL != "" && accountsL != "0")
-				{
-					list_accounts = " and id in(" + accountsL + ")";
-				}
-			}
-			new DataTable();
-			return ReferenceData.Accounts("accounttype<>'رئيسي' " + where + " " + list_accounts);
+			return ReferenceData.Accounts("accounttype='فرعي' " + where, allowedPermissions);
 		}
 
-		public DataTable GetMyBranchAccounts(string where, string BranchID)
-		{
-			accountsL = "";
-			list_accounts = "";
-			if (BranchID != "" && BranchID != "0")
-			{
-				accountsL = bl.getsList_OFAcc(BranchID);
-				if (accountsL != "" && accountsL != "0")
-				{
-					list_accounts = " and id in(" + accountsL + ")";
-				}
-			}
-			new DataTable();
-			return ReferenceData.Accounts("accounttype<>'رئيسي' " + where + " " + list_accounts);
-		}
 
-		public DataTable getselect_Accounts(string where, string lst)
-		{
-			if (lst == "")
-			{
-				list_accounts = "";
-			}
-			else
-			{
-				list_accounts = " and id in(" + lst + ") ";
-			}
-			new DataTable();
-			return ReferenceData.Accounts("accounttype<>'رئيسي' " + where + " " + list_accounts);
-		}
 
-		public DataTable getselect_Accounts2(string where, string lst)
-		{
-			if (lst == "")
-			{
-				list_accounts = "";
-			}
-			else
-			{
-				list_accounts = " and id in(" + lst + ") ";
-			}
-			new DataTable();
-			return Requests.getData("select convert(varchar,id) as id,accountName from tblAccounts where accounttype<>'رئيسي' " + where + " " + list_accounts + " ");
-		}
+
 
 		public DataTable search_accounts(string acco_name)
 		{
 			DataTable dataTable = new DataTable();
 			try
 			{
-				dataTable = Requests.getData("select tblAccounts.id,tblAccounts.accountnumber,accountname,fathernumber,accountreference from tblAccounts where tblAccounts.accountname like '%" + acco_name + "%' and id not in(" + accounts + ")");
+				dataTable = Requests.getData("select tblAccounts.id,tblAccounts.accountnumber,accountname,fathernumber,accountreference from tblAccounts where tblAccounts.accountname like '%" + acco_name + "%'" + AccountVisibility.And("id"));
 			}
 			catch
 			{
@@ -885,102 +540,6 @@ namespace Station_System.BL
 			{
 			}
 			return dataTable;
-		}
-
-		public DataTable ShowTransfers(string insert_type, string date_time, string show_type, string value, string hidestate)
-		{
-			SqlParameter[] array = new SqlParameter[5]
-			{
-				new SqlParameter("@insert_type", SqlDbType.VarChar, 20),
-				null,
-				null,
-				null,
-				null
-			};
-			array[0].Value = insert_type;
-			array[1] = new SqlParameter("@date_time", SqlDbType.VarChar, 20);
-			array[1].Value = date_time;
-			array[2] = new SqlParameter("@show_type", SqlDbType.VarChar, 20);
-			array[2].Value = show_type;
-			array[3] = new SqlParameter("@value", SqlDbType.VarChar, 50);
-			array[3].Value = value;
-			array[4] = new SqlParameter("@hideAgree", SqlDbType.VarChar, 20);
-			array[4].Value = hidestate;
-			new DataTable();
-			return Requests.getDataWithStoredProcedure("sp_ShowTransfers", array);
-		}
-
-		public string Transfers(string[] parameters)
-		{
-			SqlParameter[] array = new SqlParameter[parameters.Length];
-			array[0] = new SqlParameter("@user_id", SqlDbType.BigInt);
-			array[1] = new SqlParameter("@thedate", SqlDbType.DateTime);
-			array[2] = new SqlParameter("@insert_type", SqlDbType.VarChar, 50);
-			array[3] = new SqlParameter("@process_type", SqlDbType.VarChar, 50);
-			array[4] = new SqlParameter("@entertime", SqlDbType.VarChar, 50);
-			array[5] = new SqlParameter("@theyear", SqlDbType.BigInt);
-			array[6] = new SqlParameter("@Transfer_type", SqlDbType.VarChar, 20);
-			array[7] = new SqlParameter("@Transfer_amount", SqlDbType.Float);
-			array[8] = new SqlParameter("@target", SqlDbType.VarChar, 20);
-			array[9] = new SqlParameter("@Transfer_currencyID", SqlDbType.BigInt);
-			array[10] = new SqlParameter("@incommingAccoID", SqlDbType.BigInt);
-			array[11] = new SqlParameter("@incomming_comm", SqlDbType.Float);
-			array[12] = new SqlParameter("@incommingComm_currencyID", SqlDbType.BigInt);
-			array[13] = new SqlParameter("@incomming_notes", SqlDbType.VarChar, 200);
-			array[14] = new SqlParameter("@OutAgen_id", SqlDbType.BigInt);
-			array[15] = new SqlParameter("@Outgoing_comm", SqlDbType.Float);
-			array[16] = new SqlParameter("@OutgoingComm_currencyID", SqlDbType.BigInt);
-			array[17] = new SqlParameter("@Outgoing_notes", SqlDbType.VarChar, 200);
-			array[18] = new SqlParameter("@Source", SqlDbType.VarChar, 20);
-			array[19] = new SqlParameter("@enterWayID", SqlDbType.BigInt);
-			array[20] = new SqlParameter("@ReceiveName", SqlDbType.VarChar, 200);
-			array[21] = new SqlParameter("@reciveTell", SqlDbType.VarChar, 20);
-			array[22] = new SqlParameter("@SenderName", SqlDbType.VarChar, 200);
-			array[23] = new SqlParameter("@senderTell", SqlDbType.VarChar, 20);
-			for (int i = 0; i < parameters.Length; i++)
-			{
-				array[i].Value = parameters[i];
-			}
-			result = AccountCeilingPosting.RunProcedure("sp_AddTransfers", array, 0, LegacyCeilingPlans.Transfer(false));
-			if (!(result.ToLower() == "ok"))
-			{
-				return result;
-			}
-			return "1";
-		}
-
-		public string update_SellBuycurrency(string[] parameters)
-		{
-			SqlParameter[] array = new SqlParameter[parameters.Length];
-			array[0] = new SqlParameter("@user_id", SqlDbType.BigInt);
-			array[1] = new SqlParameter("@thedate", SqlDbType.DateTime);
-			array[2] = new SqlParameter("@notes", SqlDbType.VarChar);
-			array[3] = new SqlParameter("@deb", SqlDbType.VarChar, 20);
-			array[4] = new SqlParameter("@entertime", SqlDbType.VarChar, 50);
-			array[5] = new SqlParameter("@theyear", SqlDbType.VarChar, 20);
-			array[6] = new SqlParameter("@amount", SqlDbType.VarChar, 50);
-			array[7] = new SqlParameter("@cu_id1", SqlDbType.BigInt);
-			array[8] = new SqlParameter("@cu_id2", SqlDbType.BigInt);
-			array[9] = new SqlParameter("@entry_id", SqlDbType.VarChar, 50);
-			array[10] = new SqlParameter("@cash_customer", SqlDbType.VarChar, 50);
-			array[11] = new SqlParameter("@price", SqlDbType.VarChar, 50);
-			array[12] = new SqlParameter("@prop", SqlDbType.VarChar, 50);
-			array[13] = new SqlParameter("@source", SqlDbType.VarChar, 50);
-			array[14] = new SqlParameter("@acco_id", SqlDbType.BigInt);
-			array[15] = new SqlParameter("@acco_name", SqlDbType.VarChar, 100);
-			array[16] = new SqlParameter("@total_amount", SqlDbType.VarChar, 50);
-			array[17] = new SqlParameter("@insert_type", SqlDbType.VarChar, 50);
-			array[18] = new SqlParameter("@notes2", SqlDbType.VarChar);
-			for (int i = 0; i < parameters.Length; i++)
-			{
-				array[i].Value = parameters[i];
-			}
-			result = AccountCeilingPosting.RunProcedure("sp_EditSellBuyCurrency", array, Convert.ToInt64(parameters[9]), LegacyCeilingPlans.Currency(parameters[17]=="buy",true,false));
-			if (!(result.ToLower() == "ok"))
-			{
-				return result;
-			}
-			return "1";
 		}
 
 		public string update_SellBuycurrency2(string[] parameters)

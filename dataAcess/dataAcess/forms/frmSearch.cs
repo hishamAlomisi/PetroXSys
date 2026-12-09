@@ -86,11 +86,12 @@ namespace dataAcess.forms
 				columnWhare.DisplayMember = "theText";
 				columnWhare.ValueMember = "theValue";
                 dtSearch=Requests.getData(searchQuery);
-                var searchFields = headers.ToArray();
+                var searchFields = headers.Where(name => !Presentation.BranchRecordScreen.IsMetadataColumn(name)).ToArray();
                 if (searchFields.Length == 0 && !dtSearch.Columns.Contains("error"))
                     searchFields = dtSearch.Columns.Cast<DataColumn>()
                         .Select(column => column.ColumnName)
-                        .Where(name => !name.Equals("EntryID", StringComparison.OrdinalIgnoreCase))
+                        .Where(name => !name.Equals("EntryID", StringComparison.OrdinalIgnoreCase) &&
+                            !Presentation.BranchRecordScreen.IsMetadataColumn(name))
                         .ToArray();
                 foreach(var header in searchFields) dgvSearch.Rows.Add(header);
             }

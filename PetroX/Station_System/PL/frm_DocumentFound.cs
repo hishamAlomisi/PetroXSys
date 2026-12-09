@@ -72,6 +72,7 @@ namespace Station_System.PL
 		public frm_DocumentFound()
 		{
 			InitializeComponent();
+			dataAcess.Presentation.BranchRecordScreen.Configure(this, refresh, dgv_info);
 			layoutSettings.checkTableLay(this);
 		}
 
@@ -96,7 +97,7 @@ namespace Station_System.PL
 			cmbUsers.DataSource = dt;
 			cmbUsers.DisplayMember = "username";
 			cmbUsers.ValueMember = "id";
-			dataTable = ReferenceData.Accounts("accountnumber like '1211%' and accountnumber<>1211");
+			dataTable = ReferenceData.Funds();
 			cmbFounds.DataSource = dataTable;
 			cmbFounds.DisplayMember = "accountname";
 			cmbFounds.ValueMember = "id";
@@ -205,6 +206,7 @@ namespace Station_System.PL
 
 		public void refresh()
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true, includeReferenceRecords: true);
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			try
 			{

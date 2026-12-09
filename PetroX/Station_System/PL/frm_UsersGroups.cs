@@ -81,6 +81,7 @@ namespace Station_System.PL
 		public frm_UsersGroups()
 		{
 			InitializeComponent();
+			dataAcess.Presentation.BranchRecordScreen.Configure(this, refresh, dgv_currency);
 			layoutSettings.checkTableLay(this);
 			frms = this;
 		}
@@ -98,7 +99,7 @@ namespace Station_System.PL
 			{
 				for (int i = 0; i < dataTable.Rows.Count; i++)
 				{
-					results = Program.dal.ExecuteCommandCustom("insert into tblRols values(" + dataTable.Rows[i][0].ToString() + "," + gr_id + ",1)", dataAcess.ReferenceKind.Permissions);
+					results = Program.dal.ExecuteCommandCustom("insert into tblRols (PermissionID,GroupID,RolStatu) values(" + dataTable.Rows[i][0].ToString() + "," + gr_id + ",1)", dataAcess.ReferenceKind.Permissions);
 				}
 			}
 			if (results.Length <= 4)
@@ -128,7 +129,7 @@ namespace Station_System.PL
 				}
 				string query = string.Concat(new object[9]
 				{
-					"insert into tbl_PermissionsGroup values('",
+					"insert into tbl_PermissionsGroup (groupName,Notes,UserID,EnterTime) values('",
 					txt_Group.Text,
 					"','",
 					txt_notes.Text,
@@ -415,6 +416,7 @@ namespace Station_System.PL
 
 		public void refresh()
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true, includeReferenceRecords: true);
 			try
 			{
 				dgv_currency.DataSource = Requests.getData("SELECT dbo.tbl_PermissionsGroup.ID, dbo.tbl_PermissionsGroup.groupName AS [اسم المجموعة], dbo.tbl_PermissionsGroup.Notes AS ملاحظات, tblUsers_UserID.UserName AS المستخدم, \r\n               dbo.tbl_PermissionsGroup.EnterTime AS [وقت الإدخال]\r\nFROM  dbo.tbl_PermissionsGroup INNER JOIN\r\n               dbo.tblUsers AS tblUsers_UserID ON dbo.tbl_PermissionsGroup.UserID = tblUsers_UserID.ID");

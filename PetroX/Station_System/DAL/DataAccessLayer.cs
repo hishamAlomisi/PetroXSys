@@ -137,9 +137,9 @@ namespace Station_System.DAL
 			{
 				s = new CurrencyInfo(CurrencyInfo.Currencies.yemen);
 			}
-			else if (currencysName.Contains("ذهب") || currencysName.Contains("فضة"))
+			else if (currencysName.Contains("فضة"))
 			{
-				s = new CurrencyInfo(CurrencyInfo.Currencies.Gold);
+				s = new CurrencyInfo(CurrencyInfo.Currencies.Silver);
 			}
 			else
 			{
@@ -155,7 +155,9 @@ namespace Station_System.DAL
 
 		public string insertAll_intoHistory(string docid, string optype, string doctype, string columnsName, string description, string descriptionNew, string thedate, string userid, string entryTime)
 		{
-			return Requests.setDataWithTransaction("insert into tblhistory values('" + docid + "','" + optype + "','" + doctype + "','" + columnsName + "','" + description + "','" + descriptionNew + "','" + thedate + "','" + userid + "','" + entryTime + "')");
+			if (!DateTime.TryParse(thedate, CultureInfo.GetCultureInfo("en-US"), DateTimeStyles.None, out DateTime date))
+				return "تاريخ سجل الحركة غير صالح.";
+			return Requests.AddHistory(docid, optype, doctype, columnsName, description, descriptionNew, date, userid, entryTime);
 		}
 
 		[DllImport("wininet.dll")]
@@ -346,7 +348,6 @@ namespace Station_System.DAL
 			{
 				return text;
 			}
-			if (updatedReference == ReferenceKind.Branches) dataAcess.classes.initialClass.RefreshBranches();
 			else if (updatedReference.HasValue) ReferenceData.Invalidate(updatedReference.Value);
 			return "1";
 		}

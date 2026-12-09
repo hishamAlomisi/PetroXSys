@@ -91,10 +91,6 @@ namespace Station_System.PL
 
 		private ReportDataSource rs = new ReportDataSource();
 
-		private string users;
-
-		private DataTable dtuers = new DataTable();
-
 		private int click = 1;
 
 		private int clickSecond;
@@ -189,6 +185,7 @@ namespace Station_System.PL
 		public frm_accounts()
 		{
 			InitializeComponent();
+			dataAcess.Presentation.BranchRecordScreen.Configure(this, LoadDirectoryRecords, dgv_accounts);
 			layoutSettings.checkTableLay(this);
 			frms = this;
 		}
@@ -651,21 +648,6 @@ namespace Station_System.PL
 		{
 		}
 
-		private void cmb_branch_SelectedIndexChanged(object sender, EventArgs e)
-		{
-			users = "";
-			if (cmb_branch.SelectedIndex < 0)
-			{
-				users = " and accountID=775288 ";
-				return;
-			}
-			if (cmb_branch.SelectedIndex > 0)
-			{
-				getUsers();
-			}
-			getBranshAccount();
-		}
-
 		private void cmb_g_accounts_Click(object sender, EventArgs e)
 		{
 			try
@@ -789,16 +771,6 @@ namespace Station_System.PL
 			cmb_acco_refrences.Text = cmb_acco_refrences.Items[0].ToString();
 			get_infotest();
 			arrayAccounts();
-			bl1.getBranches(cmb_branch);
-			if (!clsSettings.userGroupName.Contains("مدراء النظام"))
-			{
-				cmb_branch.Text = clsSettings.userGroupName;
-				cmb_branch.Enabled = false;
-			}
-			else
-			{
-				cmb_branch.Enabled = true;
-			}
 			x = 0;
 		}
 
@@ -819,26 +791,41 @@ namespace Station_System.PL
 			frms = null;
 		}
 
-		public void get_infotest()
+		internal static DataTable ReadDirectoryRecords()
 		{
-			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
-			txt_acco_id.Enabled = false;
-			DataTable dataTable = ReferenceData.ReadProcedure(ReferenceKind.Accounts, "sp_getaccount");
-			dtRows = dataTable.Copy();
-			dgv_accounts.DataSource = ReferenceData.ReadProcedure(ReferenceKind.Accounts, "GetAllAccounts");
+			DataTable directory = Requests.getData(@"SELECT a.ID, parent.AccountName AS [الحساب الأب], a.AccountName AS [اسم الحساب],
+    a.AccountNumber AS [رقم الحساب], a.AccountType AS [نوع الحساب], a.AccountReference AS [الحساب الختامي],
+    editor.UserName AS المستخدم, a.EnterTime AS [وقت الادخال], a.System
+FROM dbo.tblAccounts AS a
+LEFT JOIN dbo.tblUsers AS editor ON a.UserID = editor.ID
+LEFT JOIN dbo.tblAccounts AS parent ON a.FatherNumber = parent.AccountNumber
+WHERE a.FatherNumber IS NOT NULL ORDER BY a.FatherNumber");
+			return AccountVisibility.Filter(directory, "ID");
+		}
+
+		private void LoadDirectoryRecords()
+		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true, includeReferenceRecords: true);
+			dgv_accounts.DataSource = ReadDirectoryRecords();
+			if (dgv_accounts.Columns.Count < 9) return;
 			dgv_accounts.Columns[8].Visible = false;
 			dgv_accounts.Columns[0].HeaderText = "تسلسل";
 			dgv_accounts.Columns[1].Width = 160;
 			dgv_accounts.Columns[2].Width = 250;
 			dgv_accounts.Columns[5].Width = 180;
-			dt_generalaccounts.Clear();
-			if (cmb_branch.SelectedIndex == 0 || cmb_branch.Enabled)
-			{
-				dt_generalaccounts = ReferenceData.Accounts("accounttype='رئيسي' and accountnumber<>0");
-				cmb_g_accounts.DataSource = dt_generalaccounts;
-				cmb_g_accounts.DisplayMember = "accountname";
-				cmb_g_accounts.ValueMember = "accountnumber";
-			}
+		}
+
+		public void get_infotest()
+		{
+			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
+			txt_acco_id.Enabled = false;
+			DataTable dataTable = ReferenceData.VisibleAccountTree(ReferenceData.Read(ReferenceKind.Accounts, "SELECT * FROM dbo.tblAccounts ORDER BY FatherNumber"));
+			dtRows = dataTable.Copy();
+			LoadDirectoryRecords();
+			dt_generalaccounts = ReferenceData.Accounts("accounttype='رئيسي' and accountnumber<>0");
+			cmb_g_accounts.DataSource = dt_generalaccounts;
+			cmb_g_accounts.DisplayMember = "accountname";
+			cmb_g_accounts.ValueMember = "accountnumber";
 			treeView1.Nodes.Clear();
 			TreeNode treeNode = new TreeNode("شجرة الحسابات")
 			{
@@ -885,17 +872,6 @@ namespace Station_System.PL
 			}
 			tree = treeView1.Nodes[0];
 			treeView1.Nodes[0].Expand();
-		}
-
-		private void getBranshAccount()
-		{
-			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
-			cmb_g_accounts.DataSource = null;
-			dt_generalaccounts.Clear();
-			dt_generalaccounts = Requests.getData("select * from tblaccounts where accounttype='رئيسي' and accountnumber<>0 " + users);
-			cmb_g_accounts.DataSource = dt_generalaccounts;
-			cmb_g_accounts.DisplayMember = "accountname";
-			cmb_g_accounts.ValueMember = "accountnumber";
 		}
 
 		public void getColumnsName()
@@ -1079,55 +1055,7 @@ namespace Station_System.PL
 			}
 		}
 
-		private void getUsers()
-		{
-			if (cmb_branch.SelectedIndex < 0)
-			{
-				users = "775288883";
-			}
-			else
-			{
-				if (cmb_branch.Enabled)
-				{
-					if (cmb_branch.SelectedIndex != 0)
-					{
-						dtuers.Clear();
-						dtuers = Requests.getData("select accountID from tbl_Accounts_permessions where groupID=" + cmb_branch.SelectedValue.ToString());
-					}
-					else
-					{
-						users = "";
-					}
-				}
-				else if (cmb_branch.SelectedIndex > 0)
-				{
-					dtuers.Clear();
-					dtuers = Requests.getData("select accountID from tbl_Accounts_permessions where groupID=" + Program.groupUser_id);
-				}
-				if (dtuers.Rows.Count <= 0)
-				{
-					users = "775288883";
-				}
-				else
-				{
-					for (int i = 0; i < dtuers.Rows.Count; i++)
-					{
-						if (users != "")
-						{
-							users = users + "," + dtuers.Rows[i][0].ToString();
-						}
-						else
-						{
-							users = dtuers.Rows[i][0].ToString();
-						}
-					}
-				}
-			}
-			if (users != "" && users != string.Empty)
-			{
-				users = " and id in(" + users + ")";
-			}
-		}
+
 
 		public void insert()
 		{
@@ -1849,7 +1777,6 @@ namespace Station_System.PL
 			this.cmb_branch.Size = new System.Drawing.Size(127, 28);
 			this.cmb_branch.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
 			this.cmb_branch.TabIndex = 1014;
-			this.cmb_branch.SelectedIndexChanged += new System.EventHandler(cmb_branch_SelectedIndexChanged);
 			this.label23.AutoSize = true;
 			this.label23.Font = new System.Drawing.Font("Tahoma", 8f, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);
 			this.label23.ForeColor = System.Drawing.Color.White;

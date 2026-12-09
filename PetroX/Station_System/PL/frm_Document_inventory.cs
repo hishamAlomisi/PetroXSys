@@ -56,8 +56,6 @@ namespace Station_System.PL
 
 		private double realAmount;
 
-		private string users;
-
 		private int click = 1;
 
 		private int clickSecond;
@@ -147,6 +145,7 @@ namespace Station_System.PL
 		public frm_Document_inventory()
 		{
 			InitializeComponent();
+			dataAcess.Presentation.BranchRecordScreen.Configure(this, refresh, dgv_currency);
 			layoutSettings.checkTableLay(this);
 		}
 
@@ -214,7 +213,7 @@ namespace Station_System.PL
 				refresh();
 				txt_notes.Text = "";
 				txt_number.Text = "";
-				cmb_from_account.Text = clsSettings.FoundName;
+				dataClass.SelectDefaultFund(cmb_from_account);
 				cmb_to_account.Text = "";
 				txtFoundAmount.Text = "";
 				txt_invenAmount.Text = "";
@@ -343,16 +342,17 @@ namespace Station_System.PL
 
 		public void refresh()
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true, includeReferenceRecords: true);
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			try
 			{
 				if (cmb_show.SelectedIndex == 1)
 				{
-					dgv_currency.DataSource = Requests.getData(query + users + " order by dbo.tblFundsInventory.entryid");
+					dgv_currency.DataSource = Requests.getData(query + AccountVisibility.And("tblAccounts_FundAccountID.id") + AccountVisibility.And("tblAccounts_1.id") + " order by dbo.tblFundsInventory.entryid");
 				}
 				else
 				{
-					dgv_currency.DataSource = Requests.getData(query + users + " and dbo.tblFundsInventory.TheDate='" + dtp2.Value.Date.ToString("M/d/yyyy") + "' order by dbo.tblFundsInventory.entryid");
+					dgv_currency.DataSource = Requests.getData(query + AccountVisibility.And("tblAccounts_FundAccountID.id") + AccountVisibility.And("tblAccounts_1.id") + " and dbo.tblFundsInventory.TheDate='" + dtp2.Value.Date.ToString("M/d/yyyy") + "' order by dbo.tblFundsInventory.entryid");
 				}
 				txt_DeffAmount.Text = "0";
 				txt_number.Text = "";
@@ -380,45 +380,11 @@ namespace Station_System.PL
 			refresh();
 		}
 
-		public void get_SelectBranch_accounts()
-		{
-			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
-			try
-			{
-				DataTable dataTable = new DataTable();
-				DataTable dataTable2 = new DataTable();
-				if (cmb_branch.SelectedIndex == 0)
-				{
-					dataTable2 = bl.GetMyBranchAccounts("and accountnumber like '1211%' and accountnumber<>'1211'", "0");
-					dataTable = bl.GetMyBranchAccounts(" and accountNumber not like '412%' ", "0");
-				}
-				else
-				{
-					dataTable2 = bl.GetMyBranchAccounts("and accountnumber like '1211%' and accountnumber<>'1211'", cmb_branch.SelectedValue.ToString());
-					dataTable = bl.GetMyBranchAccounts(" and accountNumber not like '412%' ", cmb_branch.SelectedValue.ToString());
-				}
-				cmb_from_account.DataSource = null;
-				cmb_to_account.DataSource = null;
-				cmb_to_account.DataSource = dataTable;
-				cmb_to_account.DisplayMember = dataTable.Columns[2].ToString();
-				cmb_to_account.ValueMember = dataTable.Columns[0].ToString();
-				cmb_to_account.Text = "";
-				cmb_from_account.DataSource = dataTable2;
-				cmb_from_account.DisplayMember = dataTable2.Columns[2].ToString();
-				cmb_from_account.ValueMember = dataTable2.Columns[0].ToString();
-				cmb_from_account.Text = clsSettings.FoundName;
-			}
-			catch (Exception ex)
-			{
-				MessageBox.Show(ex.Message);
-			}
-		}
-
 		public void get_accounts()
 		{
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
-			DataTable dataTable2 = bl.getBranch_Accounts(" and accountNumber not like '412%' ");
-			DataTable dataTable = ReferenceData.Accounts("accountnumber like '1211%' and accountnumber<>'1211'");
+			DataTable dataTable2 = bl.GetLeafAccounts("", AccountVisibility.Credit);
+			DataTable dataTable = ReferenceData.Funds(AccountVisibility.Debit);
 			cmb_from_account.DataSource = dataTable;
 			cmb_from_account.DisplayMember = "accountname";
 			cmb_from_account.ValueMember = "id";
@@ -426,7 +392,7 @@ namespace Station_System.PL
 			cmb_to_account.DisplayMember = dataTable2.Columns[2].ToString();
 			cmb_to_account.ValueMember = dataTable2.Columns[0].ToString();
 			cmb_to_account.Text = "";
-			cmb_from_account.Text = clsSettings.FoundName;
+			dataClass.SelectDefaultFund(cmb_from_account);
 		}
 
 		private void cmb_show_SelectedIndexChanged(object sender, EventArgs e)
@@ -789,14 +755,6 @@ namespace Station_System.PL
 			dtp2.CustomFormat = "dd/MM/yyyy";
 			tbn_send.Enabled = false;
 			btn_unSend.Enabled = false;
-			bl1.getBranches(cmb_branch);
-			if (clsSettings.userGroupName.Contains("مدراء النظام"))
-			{
-				cmb_branch.Enabled = true;
-				return;
-			}
-			cmb_branch.Text = clsSettings.userGroupName;
-			cmb_branch.Enabled = false;
 		}
 
 		private void txt_amount_KeyPress(object sender, KeyPressEventArgs e)
@@ -979,45 +937,7 @@ namespace Station_System.PL
 		{
 		}
 
-		private void cmb_branch_SelectedIndexChanged(object sender, EventArgs e)
-		{
-			users = " and tblAccounts_FundAccountID.id in(775288) ";
-			getUsers();
-			if (cmb_branch.SelectedIndex >= 0)
-			{
-				get_SelectBranch_accounts();
-			}
-		}
 
-		private void getUsers()
-		{
-			if (cmb_branch.SelectedIndex >= 0)
-			{
-				if (cmb_branch.Enabled)
-				{
-					if (cmb_branch.SelectedIndex == 0)
-					{
-						users = "";
-					}
-					else
-					{
-						users = bl1.getsList_OFAcc(cmb_branch.SelectedValue.ToString());
-					}
-				}
-				else if (cmb_branch.SelectedIndex > 0)
-				{
-					users = bl1.getsList_OFAcc(Program.groupUser_id.ToString());
-				}
-			}
-			else
-			{
-				users = "775288883";
-			}
-			if (users != "" && users != string.Empty)
-			{
-				users = " and (tblAccounts_FundAccountID.id in(" + users + ") or tblAccounts_1.id in(" + users + ")) ";
-			}
-		}
 
 		private void cmb_to_account_MouseDoubleClick(object sender, MouseEventArgs e)
 		{
@@ -1510,7 +1430,6 @@ namespace Station_System.PL
 			this.cmb_branch.Size = new System.Drawing.Size(127, 28);
 			this.cmb_branch.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
 			this.cmb_branch.TabIndex = 1014;
-			this.cmb_branch.SelectedIndexChanged += new System.EventHandler(cmb_branch_SelectedIndexChanged);
 			this.label23.AutoSize = true;
 			this.label23.Font = new System.Drawing.Font("Tahoma", 8f, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);
 			this.label23.ForeColor = System.Drawing.Color.White;

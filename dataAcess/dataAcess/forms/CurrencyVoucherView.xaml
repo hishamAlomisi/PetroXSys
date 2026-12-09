@@ -54,7 +54,7 @@
             </ui:InputField>
         </Grid>
         <ui:InputField Grid.Row="1" Caption="الفرع" CaptionGroup="CurrencyDetails">
-            <ComboBox x:Name="Branch" Style="{StaticResource Choice}" TabIndex="8"/>
+            <ComboBox x:Name="Branch" IsEnabled="False" IsTabStop="False" Style="{StaticResource Choice}" TabIndex="8"/>
         </ui:InputField>
         <ui:InputField Grid.Row="2" Grid.RowSpan="2" Caption="ملاحظات" CaptionGroup="CurrencyDetails"
                        Height="Auto" MinHeight="27" VerticalContentAlignment="Top" FillAvailableHeight="True">

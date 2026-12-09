@@ -48,7 +48,7 @@ namespace Station_System.PL
                 FROM dbo.vewMain2 v INNER JOIN dbo.tblAccounts a ON a.ID=v.AccountID
                 WHERE (a.AccountNumber LIKE '121%' OR a.AccountNumber LIKE '123%' OR a.AccountNumber LIKE '3%' OR a.AccountNumber LIKE '4%'
                     OR (v.exchangeAmount<0 AND v.docType=N'فاتورة مرتجع مبيعات'))"
-                + context.PeriodFilter("v.theDate") + @"
+                + (context.PeriodFilter("v.theDate") + AccountVisibility.And("v.AccountID")) + @"
                 GROUP BY v.AccountID,LTRIM(RTRIM(a.AccountNumber)),
                 CASE WHEN DATEDIFF(day,v.theDate,@asOf)<=30 THEN 0 WHEN DATEDIFF(day,v.theDate,@asOf)<=60 THEN 1 ELSE 2 END");
             var rows = balances.Rows.Cast<DataRow>().ToList();
@@ -103,7 +103,7 @@ namespace Station_System.PL
                 + pair.Key.ToString(CultureInfo.InvariantCulture)))
                 + " FROM dbo.vewMain2 v INNER JOIN dbo.tblAccounts a ON a.ID=v.AccountID WHERE ("
                 + string.Join(" OR ", predicates.Values.Select(predicate => "(" + predicate + ")")) + ")"
-                + context.PeriodFilter("v.theDate");
+                + (context.PeriodFilter("v.theDate") + AccountVisibility.And("v.AccountID"));
             using (DataTable table = context.Read(sql))
                 foreach (int index in predicates.Keys)
                     amounts.Add(index, Number(table.Rows[0]["Metric" + index.ToString(CultureInfo.InvariantCulture)]));
@@ -130,7 +130,7 @@ namespace Station_System.PL
 
         private static void ReadLiquidity(QueryContext context, DashboardSnapshot result, List<DataRow> balances)
         {
-            DataTable table = context.Read("SELECT ID,FatherID,FatherNumber,AccountNumber,AccountName,AccountType FROM dbo.tblAccounts");
+            DataTable table = context.Read("SELECT ID,FatherID,FatherNumber,AccountNumber,AccountName,AccountType FROM dbo.tblAccounts WHERE 1=1" + AccountVisibility.And("ID"));
             var accounts = table.Rows.Cast<DataRow>().Select(r => new Account
             {
                 Id = Convert.ToInt64(r["ID"]), FatherId = r["FatherID"] == DBNull.Value ? 0 : Convert.ToInt64(r["FatherID"]),
@@ -296,7 +296,8 @@ namespace Station_System.PL
             public DataTable Read(string sql, params SqlParameter[] extra)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                using (var command = new SqlCommand(sql, connection))
+                using (var command = BranchDatabase.ReadCommand(sql, connection,
+                    filterReferenceSources: !sql.StartsWith("SELECT ID FROM dbo.tblUsers WHERE ID=@user", StringComparison.OrdinalIgnoreCase)))
                 {
                     command.CommandTimeout = QueryTimeout;
                     command.Parameters.Add("@start", SqlDbType.DateTime).Value = period.Start < new DateTime(1753, 1, 1) ? new DateTime(1753, 1, 1) : period.Start;

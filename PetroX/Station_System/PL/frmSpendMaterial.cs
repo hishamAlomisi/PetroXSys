@@ -123,6 +123,7 @@ namespace Station_System.PL
 		public frmSpendMaterial()
 		{
 			InitializeComponent();
+			dataAcess.Presentation.BranchRecordScreen.Configure(this, referesh, dgvPumps);
 			layoutSettings.checkTableLay(this);
 			events.addFocus(txtQuantity, autoComplate: false);
 			events.addFocus(txtTarget, autoComplate: false);
@@ -289,6 +290,7 @@ namespace Station_System.PL
 
 		private void referesh()
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true);
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			dgvPumps.DataSource = Requests.getData("select inSp.id as [الرقم],ac.accountName as [حساب الامانات],PumpName as [المضخة],workerName as [العامل]\r\n,m.materialName as [المادة],abs(inS.quantity) as [الكمية]\r\n,inSp.targetName as [الجهة],carType as [نوع المركبة],carNumber as [رقم المركبة],driverName as [السائق],\r\ninSp.phone as [تلفون السائق],spendNumber as [رقم امر الصرف],convert(varchar,inS.thedate,103) as [التاريخ],\r\ninSp.notes as [ملاحظات],u.userName as [المستخدم],inS.EnterTime as [وقت الادخال],inSp.storeEntryID,inSp.perviousRead,inSp.lastSellEntryID\r\nfrom tblAmanatSpend as inSp,tblAmanatStore as inS,tblMaterials as m\r\n,tblAccounts as ac,tblUsers as u,tblPumps,tblWorkers\r\nwhere inSp.pumpID=tblPumps.id and inSp.workerID=tblWorkers.id and inSp.storeEntryID=inS.id and inS.materialID=m.id and inS.accountID=ac.id\r\nand inS.userID=u.id " + (dtp_show.Enabled ? (" and inS.thedate=" + dataTypes.dataBaseDateFormat(dtp_show.Value)) : ""));
 			if (dgvPumps.Columns.Count > 2)
@@ -488,9 +490,9 @@ namespace Station_System.PL
 				}
 				lastSellEntryID = "0";
 				allQuery.AppendLine("Declare @storeEntryID as bigint,@DocID as bigint begin ");
-				allQuery.AppendLine(string.Concat(" insert into tblAmanatStore values(", cmbMaterial.SelectedValue, ",-1*convert(float,", dataTypes.getDouble(txtQuantity.Text), "),", cmbAccounts.SelectedValue, ",", dataTypes.dataBaseDateFormat(dtp.Value), ",", clsSettings.userID, ",'", DateTime.Now.ToString(), "');"));
+				allQuery.AppendLine(string.Concat(" insert into tblAmanatStore (materialID,quantity,accountID,thedate,userID,EnterTime) values(", cmbMaterial.SelectedValue, ",-1*convert(float,", dataTypes.getDouble(txtQuantity.Text), "),", cmbAccounts.SelectedValue, ",", dataTypes.dataBaseDateFormat(dtp.Value), ",", clsSettings.userID, ",'", DateTime.Now.ToString(), "');"));
 				allQuery.AppendLine(" set @storeEntryID=(select top 1 id from tblAmanatStore order by id desc); ");
-				allQuery.AppendLine(string.Concat(" insert into tblAmanatSpend values(@storeEntryID,", cmbPump.SelectedValue, ",convert(float,", dataTypes.getDouble(perviousRead), "),convert(float,", dataTypes.getDouble(currentRead), "),", cmbWorker.SelectedValue, ",'", txtTarget.Text.Trim(), "','", txtCartype.Text.Trim(), "','", txtCarNumber.Text.Trim(), "','", txtDriverName.Text.Trim(), "','", txtPhone.Text.Trim(), "','", txtSpendNumber.Text.Trim(), "','", txtNote.Text.Trim(), "',", lastSellEntryID, ");"));
+				allQuery.AppendLine(string.Concat(" insert into tblAmanatSpend (storeEntryID,pumpID,perviousRead,currentRead,workerID,targetName,carType,carNumber,driverName,phone,spendNumber,notes,lastSellEntryID) values(@storeEntryID,", cmbPump.SelectedValue, ",convert(float,", dataTypes.getDouble(perviousRead), "),convert(float,", dataTypes.getDouble(currentRead), "),", cmbWorker.SelectedValue, ",'", txtTarget.Text.Trim(), "','", txtCartype.Text.Trim(), "','", txtCarNumber.Text.Trim(), "','", txtDriverName.Text.Trim(), "','", txtPhone.Text.Trim(), "','", txtSpendNumber.Text.Trim(), "','", txtNote.Text.Trim(), "',", lastSellEntryID, ");"));
 				allQuery.AppendLine(" end ");
 				return true;
 			}

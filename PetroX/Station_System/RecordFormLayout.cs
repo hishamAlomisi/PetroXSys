@@ -133,7 +133,7 @@ namespace Station_System
             DoubleBuffered=true;
             BackColor=Color.FromArgb(237,243,253);
             var old=root.Controls.Cast<Control>().ToArray();
-            compactTreeReport = owner is dataAcess.forms.frmAccountsReports || owner is PL.frm_AccountingReport || owner is dataAcess.forms.frm_TrialBalance;
+            compactTreeReport = owner is dataAcess.forms.frmAccountsReports || owner is dataAcess.forms.frm_TrialBalance;
             settings=owner is PL.frm_DisplaySettings;
             var nodes=Descendants(root).ToArray();
             dialogContent = root == owner && !settings && !nodes.Any(c => c is DataGridView);
@@ -149,6 +149,8 @@ namespace Station_System
             titleHost.PropertyMap.Clear();titleHost.BackColor=Paper;
             heading.Background=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(237,243,253));titleHost.Child=heading;
             heading.Caption.Text=caption;
+            if (nodes.OfType<DataGridView>().Any(grid => BranchRecordScreen.IsRecordGrid(owner, grid)))
+                BranchRecordScreen.AttachHeading(owner, heading);
             if ((popupGrid || dialogContent || UsesStationEntryLayout) && owner.FormBorderStyle==FormBorderStyle.None)
                 heading.MouseLeftButtonDown += (s,e) => {
                     if (owner.TopLevel && owner.WindowState==FormWindowState.Normal) DragPopup(owner);
@@ -535,6 +537,13 @@ namespace Station_System
                 else if(form is PL.frm_BasicSystemSettings)cardW=Math.Min(free,w*90/100);
                 else if(results.Count==0 && ideal>S(760))cardW=free*90/100;
                 else cardW=Math.Min(free,Math.Max(S(180),Math.Min(S(1100),ideal+2*inset)));
+                int actionWidth = !fit && intact == null ? board?.ActionRowsWidth() ?? 0 : 0;
+                if (actionWidth > 0)
+                {
+                    int contentWidth = showTree ? (int)Math.Ceiling((actionWidth + gap + 1) / .65) : actionWidth;
+                    int availableWidth = sidePanel ? Math.Max(1, free * 65 / 100) : free;
+                    cardW = Math.Min(availableWidth, Math.Max(cardW, contentWidth + 2 * inset));
+                }
                 int tabsH = 0;
                 if (invoiceHistory != null)
                 {
@@ -550,7 +559,13 @@ namespace Station_System
                     cardW=Math.Min(free,Math.Max(cardW,expandedFilterCardWidth));
                 int inner=Math.Max(1,cardW-2*inset);
                 int x=sidePanel?w-gap-cardW:(w-cardW)/2;
-                int treeW=showTree?(int)Math.Round(inner*.35):0;
+                int TreeWidth(int contentWidth)
+                {
+                    if (!showTree) return 0;
+                    int width = (int)Math.Round(contentWidth * .35);
+                    return actionWidth == 0 ? width : Math.Min(width, Math.Max(Math.Min(width, S(150)), contentWidth - gap - actionWidth));
+                }
+                int treeW=TreeWidth(inner);
                 int inputW=Math.Max(1,inner-(showTree?treeW+gap:0));
                 int wanted=intact!=null?Math.Max(S(260),intact.GetPreferredSize(new Size(inner,0)).Height):board.HeightFor(inputW)+ArrangeReportMessages(inner,false);
                 if(settings && intact is TableLayoutPanel settingsTable)
@@ -576,7 +591,7 @@ namespace Station_System
                 if(wanted>viewport.Height && intact==null)
                 {
                     inner=Math.Max(1,inner-SystemInformation.VerticalScrollBarWidth);
-                    treeW=showTree?(int)Math.Round(inner*.35):0;
+                    treeW=TreeWidth(inner);
                     inputW=Math.Max(1,inner-(showTree?treeW+gap:0));
                     wanted=board.HeightFor(inputW)+ArrangeReportMessages(inner,false);
                 }

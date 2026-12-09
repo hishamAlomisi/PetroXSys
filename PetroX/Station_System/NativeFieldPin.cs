@@ -117,7 +117,7 @@ namespace Station_System
         private static ListBox AccountSearchList(Form form, Control editor)
         {
             string listName;
-            if (editor.Name == "cmb_accounts" && (form is PL.frm_AccountingReport || form is PL.frm_ProfessorNoteBook))
+            if (editor.Name == "cmb_accounts" && form is PL.frm_ProfessorNoteBook)
                 listName = "lb_accounts";
             else if (editor.Name == "txtAccountName" && form is dataAcess.forms.frmAccountsReports)
                 listName = "lbxAccounts";

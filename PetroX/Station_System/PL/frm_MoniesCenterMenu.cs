@@ -135,6 +135,7 @@ namespace Station_System.PL
 			InitializeComponent();
 			layoutSettings.checkTableLay(this);
 			InitializeReportState();
+			dataAcess.Presentation.BranchRecordScreen.ConfigureReport(this, () => _ = LoadReportAsync(null), dgv_currency);
 			FinancialReportLayout.Install(tableLayoutPanel1, panelEx2, dgv_currency, reportStatus,
 				new[] { new Control[] { label11, cmb_showType, dtp_selected }, new Control[] { label7, cmb_level } },
 				new Control[] { button2, button6, button1 }, new Control[] {  });
@@ -227,20 +228,14 @@ namespace Station_System.PL
 			return value.Copy();
 		}
 
-		private static DataTable SearchAccounts(FinancialReportReadSession session, Dictionary<string, DataTable> cache, string excludedAccounts, string accountName)
+		private static DataTable SearchAccounts(FinancialReportReadSession session, Dictionary<string, DataTable> cache, string accountName)
 		{
-			return ReadTable(session, cache, "select tblAccounts.id,tblAccounts.accountnumber,accountname,fathernumber,accountreference from tblAccounts where tblAccounts.accountname like '%" + accountName + "%' and id not in(" + excludedAccounts + ")");
+			return ReadTable(session, cache, "select tblAccounts.id,tblAccounts.accountnumber,accountname,fathernumber,accountreference from tblAccounts where tblAccounts.accountname like '%" + accountName.Replace("'", "''") + "%'" + AccountVisibility.And("tblAccounts.id"));
 		}
 
 		private static DataTable BuildReport(FinancialReportReadSession session, string level, string dateFilter)
 		{
 			Dictionary<string, DataTable> cache = new Dictionary<string, DataTable>(StringComparer.Ordinal);
-			DataTable dataTable = ReadTable(session, cache, "select accountslist from tblAccountsGroups where id=5");
-			string excludedAccounts = "0";
-			if (dataTable.Rows.Count > 0 && dataTable.Rows[0][0].ToString() != "" && dataTable.Rows[0][0].ToString() != " ")
-			{
-				excludedAccounts = dataTable.Rows[0][0].ToString();
-			}
 			string text = "";
 			string text2 = "";
 			int num = 0;
@@ -258,14 +253,14 @@ namespace Station_System.PL
 			new DataTable();
 			DataTable dataTable7 = new DataTable();
 			DataTable dataTable8 = new DataTable();
-			text2 = "SELECT accountname,accountnumber from tblaccounts where tblaccounts.fathernumber=0 ";
+			text2 = "SELECT accountname,accountnumber from tblaccounts where tblaccounts.fathernumber=0 " + AccountVisibility.And("id");
 			dataTable8 = ReadTable(session, cache, text2);
 			if (dataTable8.Rows.Count > 0)
 			{
 				for (int i = 0; i < dataTable8.Rows.Count; i++)
 				{
 					num = Convert.ToInt32(dataTable8.Rows[i]["accountnumber"].ToString());
-					dataTable4 = SearchAccounts(session, cache, excludedAccounts, dataTable8.Rows[i]["accountname"].ToString());
+					dataTable4 = SearchAccounts(session, cache, dataTable8.Rows[i]["accountname"].ToString());
 					if (dataTable4.Rows.Count <= 0)
 					{
 						continue;
@@ -274,7 +269,7 @@ namespace Station_System.PL
 					dataTable2.Rows[dataTable2.Rows.Count - 1][2] = dataTable4.Rows[0]["accountname"].ToString();
 					dataTable2.Rows[dataTable2.Rows.Count - 1][3] = dataTable4.Rows[0]["accountnumber"].ToString();
 					dataTable2.Rows[dataTable2.Rows.Count - 1][4] = "1";
-					dataTable3 = ReadTable(session, cache, "select * from tblaccounts where fathernumber=" + dataTable4.Rows[0]["accountnumber"]);
+					dataTable3 = ReadTable(session, cache, "select * from tblaccounts where fathernumber=" + dataTable4.Rows[0]["accountnumber"] + AccountVisibility.And("id"));
 					if (dataTable3.Rows.Count > 0)
 					{
 						switch (level)
@@ -296,7 +291,7 @@ namespace Station_System.PL
 								dataTable2.Rows[dataTable2.Rows.Count - 1][2] = dataTable3.Rows[j]["accountname"].ToString();
 								dataTable2.Rows[dataTable2.Rows.Count - 1][3] = dataTable3.Rows[j]["accountnumber"].ToString();
 								text = "accountnumber in(" + dataTable3.Rows[0]["accountnumber"].ToString();
-								dataTable5 = ReadTable(session, cache, "select * from tblaccounts where fathernumber=" + dataTable3.Rows[j]["accountnumber"]);
+								dataTable5 = ReadTable(session, cache, "select * from tblaccounts where fathernumber=" + dataTable3.Rows[j]["accountnumber"] + AccountVisibility.And("id"));
 								if (dataTable5.Rows.Count > 0)
 								{
 									switch (level)
@@ -318,7 +313,7 @@ namespace Station_System.PL
 											dataTable2.Rows[dataTable2.Rows.Count - 1][2] = "------ " + dataTable5.Rows[k]["accountname"].ToString();
 											dataTable2.Rows[dataTable2.Rows.Count - 1][3] = dataTable5.Rows[k]["accountnumber"].ToString();
 											text = text + "," + dataTable5.Rows[k]["accountnumber"].ToString();
-											dataTable6 = ReadTable(session, cache, "select * from tblaccounts where fathernumber=" + dataTable5.Rows[k]["accountnumber"]);
+											dataTable6 = ReadTable(session, cache, "select * from tblaccounts where fathernumber=" + dataTable5.Rows[k]["accountnumber"] + AccountVisibility.And("id"));
 											if (dataTable6.Rows.Count > 0)
 											{
 												if (level == "AllLevels" || level == "4th" || level == "5th")
@@ -330,7 +325,7 @@ namespace Station_System.PL
 														dataTable2.Rows[dataTable2.Rows.Count - 1][2] = "-------------------" + dataTable6.Rows[l]["accountname"].ToString();
 														dataTable2.Rows[dataTable2.Rows.Count - 1][3] = dataTable6.Rows[l]["accountnumber"].ToString();
 														text = text + "," + dataTable6.Rows[l]["accountnumber"].ToString();
-														dataTable7 = ReadTable(session, cache, "select * from tblaccounts where fathernumber=" + dataTable6.Rows[l]["accountnumber"]);
+														dataTable7 = ReadTable(session, cache, "select * from tblaccounts where fathernumber=" + dataTable6.Rows[l]["accountnumber"] + AccountVisibility.And("id"));
 														if (dataTable7.Rows.Count > 0)
 														{
 															if (level == "AllLevels" || level == "5th")
@@ -544,7 +539,7 @@ namespace Station_System.PL
 			}
 			if (flag)
 			{
-				using (session.GetDataSet("select accountnumber,father,exchangeAmount,thed into #FinancialCenterValues from vewmain where " + dateFilter + ";"))
+				using (session.GetDataSet("select accountnumber,father,exchangeAmount,thed into #FinancialCenterValues from vewmain where " + dateFilter + AccountVisibility.And("accountid") + ";"))
 				{
 				}
 				using (session.GetDataSet("select accountnumber,case when sum(exchangeAmount)=0 then 0 else sum(exchangeAmount) end as totales into #FinancialCenterAccountTotals from #FinancialCenterValues group by accountnumber;"))
@@ -837,6 +832,7 @@ namespace Station_System.PL
 
 		private async Task LoadReportAsync(DataTable suppliedTable)
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
 			if (reportClosing || base.IsDisposed || base.Disposing || formCancellation.IsCancellationRequested)
 			{
 				return;

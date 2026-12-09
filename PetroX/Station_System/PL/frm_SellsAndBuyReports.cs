@@ -92,6 +92,7 @@ namespace Station_System.PL
 		public frm_SellsAndBuyReports()
 		{
 			InitializeComponent();
+			dataAcess.Presentation.BranchRecordScreen.ConfigureReport(this, sellsAndBuys_Reports, dgv_currency);
 			layoutSettings.checkTableLay(this);
 		}
 
@@ -310,6 +311,7 @@ namespace Station_System.PL
 
 		public void sellsAndBuys_Reports()
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
 			try
 			{
 				dt.Clear();

@@ -72,8 +72,6 @@ namespace Station_System.PL
 
 		private string theDate;
 
-		private string MyBranch_mixesTiesId;
-
 		private double detail_id;
 
 		private CultureInfo culturez = new CultureInfo("en-US");
@@ -85,12 +83,6 @@ namespace Station_System.PL
 		private ReportDataSource rs = new ReportDataSource();
 
 		private DataTable dtxx = new DataTable();
-
-		private string deffAccounts;
-
-		private string users;
-
-		private string accounts;
 
 		private int click = 1;
 
@@ -362,7 +354,6 @@ namespace Station_System.PL
 				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
 				return;
 			}
-			get_branchMixes();
 			show(0);
 			btn_print.Enabled = false;
 			if (dgv_mixTises.Rows.Count > 1)
@@ -564,7 +555,6 @@ namespace Station_System.PL
 				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
 				return;
 			}
-			get_branchMixes();
 			show(1);
 			btn_print.Enabled = true;
 			clear();
@@ -622,15 +612,6 @@ namespace Station_System.PL
 			}
 			catch
 			{
-			}
-		}
-
-		private void cmb_branch_SelectedIndexChanged(object sender, EventArgs e)
-		{
-			getUsers();
-			if (cmb_branch.SelectedIndex >= 0)
-			{
-				get_SelectBranch_accounts();
 			}
 		}
 
@@ -737,15 +718,6 @@ namespace Station_System.PL
 			dtp2.Format = DateTimePickerFormat.Custom;
 			dtp2.CustomFormat = "dd/MM/yyyy";
 			get_currency_accounts();
-			if (!clsSettings.userGroupName.Contains("مدراء النظام"))
-			{
-				cmb_branch.Text = clsSettings.userGroupName;
-				cmb_branch.Enabled = false;
-			}
-			else
-			{
-				cmb_branch.Enabled = true;
-			}
 			btn_next.Enabled = false;
 			btn_priv.Enabled = false;
 		}
@@ -755,22 +727,7 @@ namespace Station_System.PL
 			referesh();
 		}
 
-		private void get_branchMixes()
-		{
-			MyBranch_mixesTiesId = " ";
-			if (cmb_branch.SelectedIndex <= 0)
-			{
-				if (cmb_branch.SelectedIndex == 0)
-				{
-					MyBranch_mixesTiesId = " ";
-				}
-			}
-			else
-			{
-				string text = "SELECT DISTINCT tblEntries.id from tblEntries,tblEntriesDetails Where tblEntries.id=tblEntriesDetails.parentID and dbo.tblEntries.DocType='قيد مزدوج' " + deffAccounts + " ";
-				MyBranch_mixesTiesId = " and tblEntries.id not in(" + text + ") ";
-			}
-		}
+
 
 		public void get_currency_accounts()
 		{
@@ -781,11 +738,10 @@ namespace Station_System.PL
 			cmb_currency.DataSource = dt;
 			cmb_currency.DisplayMember = dt.Columns[1].ToString();
 			cmb_currency.ValueMember = dt.Columns[0].ToString();
-			dataTable = bl.getBranch_Accounts("");
+			dataTable = bl.GetLeafAccounts("", AccountVisibility.Debit, AccountVisibility.Credit);
 			cmb_accounts.DataSource = dataTable;
 			cmb_accounts.DisplayMember = dataTable.Columns[2].ToString();
 			cmb_accounts.ValueMember = dataTable.Columns[0].ToString();
-			txt_acco_id.Text = dataTable.Rows[0][3].ToString();
 			cmb_accounts.Text = "";
 			txt_acco_id.Text = "";
 			DataTable dataTable2 = new DataTable();
@@ -826,7 +782,6 @@ namespace Station_System.PL
 			dgv_mixTises.Columns[8].Visible = false;
 			txt_changePrice.Text = "1";
 			dataAcess.Presentation.NativeInputState.Focus(txt_amount);
-			bl1.getBranches(cmb_branch);
 		}
 
 		public void get_select()
@@ -863,24 +818,6 @@ namespace Station_System.PL
 				MessageBox.Show(ex.Message);
 			}
 			dataAcess.Presentation.NativeInputState.Focus(txt_amount);
-		}
-
-		public void get_SelectBranch_accounts()
-		{
-			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
-			try
-			{
-				DataTable dataTable = new DataTable();
-				cmb_accounts.DataSource = null;
-				dataTable = ((cmb_branch.SelectedIndex != 0) ? bl.GetMyBranchAccounts("", cmb_branch.SelectedValue.ToString()) : bl.GetMyBranchAccounts("", "0"));
-				cmb_accounts.DataSource = dataTable;
-				cmb_accounts.DisplayMember = dataTable.Columns[2].ToString();
-				cmb_accounts.ValueMember = dataTable.Columns[0].ToString();
-			}
-			catch (Exception ex)
-			{
-				MessageBox.Show(ex.Message);
-			}
 		}
 
 		public void getColumnsName()
@@ -953,38 +890,7 @@ namespace Station_System.PL
 			}
 		}
 
-		private void getUsers()
-		{
-			accounts = "";
-			deffAccounts = "";
-			if (cmb_branch.SelectedIndex < 0)
-			{
-				users = "775288883";
-			}
-			else if (cmb_branch.Enabled)
-			{
-				if (cmb_branch.SelectedIndex != 0)
-				{
-					users = bl1.getsList_OFAcc(cmb_branch.SelectedValue.ToString());
-				}
-				else
-				{
-					users = "";
-					accounts = "";
-					deffAccounts = "";
-				}
-			}
-			else if (cmb_branch.SelectedIndex > 0)
-			{
-				users = bl1.getsList_OFAcc(Program.groupUser_id.ToString());
-			}
-			if (users != "" && users != string.Empty)
-			{
-				accounts = " and tblEntriesDetails.AccountID in(" + users + ") ";
-				deffAccounts = " and tblEntriesDetails.AccountID not in(" + users + ") ";
-				users = " and tblEntriesDetails.AccountID in(" + users + ")";
-			}
-		}
+
 
 		private void groupBox2_Enter(object sender, EventArgs e)
 		{
@@ -1198,7 +1104,7 @@ namespace Station_System.PL
 			{
 				theDate = " and tblEntries.thedate='" + dtp2.Value.Date.ToString("M/d/yyyy") + "'";
 			}
-			string query = "SELECT tblEntries.id from tblEntries Where  dbo.tblEntries.DocType='قيد مزدوج' and tblEntries.debited=" + types + " " + theDate + MyBranch_mixesTiesId + " order by tblEntries.id";
+			string query = "SELECT tblEntries.id from tblEntries Where  dbo.tblEntries.DocType='قيد مزدوج' and tblEntries.debited=" + types + " " + theDate + AccountVisibility.DocumentAnd("tblEntries.id") + " order by tblEntries.id";
 			DtMixesTies = Requests.getData(query);
 			counter = DtMixesTies.Rows.Count;
 			counts = 0;
@@ -2027,7 +1933,6 @@ namespace Station_System.PL
 			this.cmb_branch.Size = new System.Drawing.Size(127, 25);
 			this.cmb_branch.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
 			this.cmb_branch.TabIndex = 1020;
-			this.cmb_branch.SelectedIndexChanged += new System.EventHandler(cmb_branch_SelectedIndexChanged);
 			this.label5.AutoSize = true;
 			this.label5.Font = new System.Drawing.Font("Tahoma", 8f, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);
 			this.label5.ForeColor = System.Drawing.Color.White;

@@ -244,7 +244,7 @@ namespace Station_System.PL
 
 		private void button2_Click_1(object sender, EventArgs e)
 		{
-			dataGridView1.DataSource = Requests.getData("select id,accountname from tblaccounts");
+			dataGridView1.DataSource = ReferenceData.Accounts();
 		}
 
 		private void button3_Click(object sender, EventArgs e)
@@ -255,7 +255,7 @@ namespace Station_System.PL
 				{
 					result = Program.dal.ExecuteCommandCustom("update tblaccounts set id=" + textBox1.Text + " where id=" + account_id);
 					if (result == "1") dataAcess.classes.initialClass.RefreshAccounts();
-					dataGridView1.DataSource = Requests.getData("select id,accountname from tblaccounts");
+					dataGridView1.DataSource = ReferenceData.Accounts();
 				}
 			}
 			catch

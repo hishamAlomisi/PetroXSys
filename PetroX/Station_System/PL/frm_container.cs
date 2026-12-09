@@ -146,10 +146,6 @@ namespace Station_System.PL
 
 		private OpenFileDialog openFileDialog1;
 
-		private ToolStripStatusLabel lablDate;
-
-		private ToolStripStatusLabel lablTime;
-
 		private ToolStripStatusLabel lblServerName;
 
 		private ToolStripStatusLabel lblBranch;
@@ -194,15 +190,10 @@ namespace Station_System.PL
 
 		private ToolStripMenuItem تقاريرالبيعوالشراءToolStripMenuItem;
 
-		private ToolStripSeparator toolStripSeparator4;
 
-		private ToolStripMenuItem toolStripMenuItem13;
 
-		private ToolStripMenuItem بيعالعملاتالنقديةToolStripMenuItem;
 
-		private ToolStripMenuItem تقاريربيعوشراءالعملاتالنقديةToolStripMenuItem;
 
-		private ToolStripSeparator toolStripSeparator5;
 
 		private ToolStripMenuItem دليلالعملاتToolStripMenuItem;
 
@@ -213,6 +204,8 @@ namespace Station_System.PL
 		public ToolStripMenuItem سندصرفعملاءToolStripMenuItem;
 
 		public ToolStripMenuItem multiReceiptToolStripMenuItem;
+		public ToolStripMenuItem multiSpendingToolStripMenuItem;
+		private ToolStripSeparator multiSpendingSeparator;
 
 		private ToolStripSeparator toolStripSeparator6;
 
@@ -243,8 +236,6 @@ namespace Station_System.PL
 		private ToolStripMenuItem toolStripMenuItem2;
 
 		private ToolStripSeparator toolStripSeparator14;
-
-		private ToolStripMenuItem تقريركشفحسابتجميعحسبالفروعToolStripMenuItem;
 
 		private ToolStripMenuItem تقريرفوارقصرفالعملاتToolStripMenuItem;
 
@@ -650,6 +641,23 @@ namespace Station_System.PL
             ts9.DropDownItems.Insert(1, displaySettingsMenu);
 			ts9.DropDownItems.Insert(2, dashboardItemsToolStripMenuItem);
 			ts9.DropDownItems.Insert(3, dashboardPermissionsToolStripMenuItem);
+			if (clsSettings.IsAdministrationBranch)
+			{
+				var branchDirectoryMenu = new ToolStripMenuItem { Name = "branchDirectoryToolStripMenuItem", Text = "إدارة الفروع" };
+				branchDirectoryMenu.Click += delegate
+				{
+					if (branchDirectoryMenu.Enabled && branchDirectoryMenu.Available && ts5.Enabled && ts5.Available)
+						openForm(branchDirectoryMenu, typeof(frm_BranchDirectory));
+				};
+				ts5.DropDownItems.Insert(2, branchDirectoryMenu);
+				var userBranchesMenu = new ToolStripMenuItem { Name = "userBranchesToolStripMenuItem", Text = "ربط المستخدمين بالفروع" };
+				userBranchesMenu.Click += delegate
+				{
+					if (userBranchesMenu.Enabled && userBranchesMenu.Available && ts8.Enabled && ts8.Available)
+						openForm(userBranchesMenu, typeof(frm_UserBranches));
+				};
+				ts8.DropDownItems.Insert(3, userBranchesMenu);
+			}
 			accountNotificationsToolStripMenuItem = new ToolStripMenuItem
 			{
 				Name = "accountNotificationsToolStripMenuItem",
@@ -670,20 +678,13 @@ namespace Station_System.PL
 
 		public void openForm(object sender, Type frmType)
 		{
+			if (!clsSettings.IsAdministrationBranch && (frmType == typeof(frm_BranchDirectory) || frmType == typeof(frm_UserBranches)))
+				return;
+
 			bool dashboardConfiguration = frmType == typeof(frm_DashboardItems) || frmType == typeof(frm_DashboardPermissions) || frmType == typeof(frm_DashboardAccounts);
 			if (dashboardConfiguration && !DashboardConfigurationRepository.IsAdministrator())
 			{
 				msg.errorMsg("هذه الشاشة متاحة لمدير النظام وأعضاء مجموعة مدراء النظام فقط.");
-				return;
-			}
-			bool requiresBranchAccounts = !dashboardConfiguration && frmType != typeof(frm_BasicSystemSettings) && frmType != typeof(frm_AccountNotifications) && frmType != typeof(frm_DisplaySettings);
-			if (requiresBranchAccounts && Station_System.Properties.Settings.Default.firstAccount <= 0)
-			{
-				getInit();
-			}
-			if (requiresBranchAccounts && Station_System.Properties.Settings.Default.firstAccount <= 0)
-			{
-				MessageBox.Show("يجب تعيين حسابات الفوارق لهذا الفرع \n\nيرجى مراجعة الادارة لتعيين الحسابات ", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 				return;
 			}
 			string name = sender is Button button ? button.Text : ((ToolStripMenuItem)sender).Text;
@@ -692,6 +693,7 @@ namespace Station_System.PL
 			form.WindowState = FormWindowState.Normal;
 			applayPermissions.getFormPermission(form);
 			form.AccessibleName = name;
+			dataAcess.Presentation.BranchRecordScreen.MarkHosted(form);
 			PetroXDisplay.Apply(form);
 			customTabControl1.addNewTab(this, name, form);
 		}
@@ -729,17 +731,8 @@ namespace Station_System.PL
 				ts_Db.Enabled = false;
 			}
 			checkServer(Station_System.Properties.Settings.Default.ServerType);
-			bl.getBranchaccountsList(Program.groupUser_id.ToString());
 			lbl_database.Text = lbl_database.Text + " " + dataAcess.Properties.Settings.Default.database;
 			labl_user.Text = labl_user.Text + " " + clsSettings.userName;
-			if (clsSettings.userGroupName.Contains("مدراء النظام"))
-			{
-				lblBranch.Text += " المركز الرئيسي";
-			}
-			else
-			{
-				lblBranch.Text = lblBranch.Text + " " + clsSettings.userGroupName;
-			}
 			timer1.Start();
 			lblServerName.Text = "الخـــادم: " + dataAcess.Properties.Settings.Default.server;
 			get_container.timer1.Interval = 1000;
@@ -761,7 +754,6 @@ namespace Station_System.PL
 		private void getInit()
 		{
 			bl.getDeffAccounts(Program.groupUser_id.ToString());
-			bl.getBranchaccountsList(Program.groupUser_id.ToString());
 			Station_System.Properties.Settings.Default.SalseAccountID = "171";
 			Station_System.Properties.Settings.Default.theCostSalseAccountID = "172";
 			Station_System.Properties.Settings.Default.Save();
@@ -1069,18 +1061,6 @@ namespace Station_System.PL
 			new frm_LockProsesses().ShowDialog();
 		}
 
-		private void toolStripMenuItem13_Click(object sender, EventArgs e)
-		{
-		}
-
-		private void بيعالعملاتالنقديةToolStripMenuItem_Click(object sender, EventArgs e)
-		{
-		}
-
-		private void تقاريربيعوشراءالعملاتالنقديةToolStripMenuItem_Click(object sender, EventArgs e)
-		{
-		}
-
 		public void CloseEvent()
 		{
 			try
@@ -1124,7 +1104,7 @@ namespace Station_System.PL
 		{
 			if (!clsSettings.userGroupName.Contains("مدراء النظام"))
 			{
-				MessageBox.Show("ليس لديك الصلاحية للدخول الى هذه  الواجهة", "ادارة الفروع", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				MessageBox.Show("ليس لديك الصلاحية للدخول الى هذه  الواجهة", "حسابات مجموعات المستخدمين", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 			}
 			else
 			{
@@ -1172,11 +1152,6 @@ namespace Station_System.PL
 
 		private void الاصنافوالباركودToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-		}
-
-		private void تقريركشفحسابتجميعحسبالفروعToolStripMenuItem_Click(object sender, EventArgs e)
-		{
-			openForm(sender, typeof(frm_BranchesAccountingReport));
 		}
 
 		private void gr1_MouseHover(object sender, EventArgs e)
@@ -1259,8 +1234,15 @@ namespace Station_System.PL
 				}
 				applayPermissions.getAllPermissions(Program.Perm_groupID.ToString());
 				applayPermissions.getFormPermission(this);
+				ApplyMultiSpendingPermission();
 				ApplyDashboardPermissions(true);
 			}
+		}
+
+		private void ApplyMultiSpendingPermission()
+		{
+			bool granted = applayPermissions.IsGranted(nameof(frm_container), multiSpendingToolStripMenuItem.Name);
+			multiSpendingToolStripMenuItem.Available = multiSpendingSeparator.Available = granted;
 		}
 
 		private void OpenDashboard()
@@ -1379,18 +1361,46 @@ namespace Station_System.PL
 			new frm_sendToEmail("").ShowDialog();
 		}
 
-		private void تحديثالبياناتToolStripMenuItem_Click(object sender, EventArgs e)
+		private async void تحديثالبياناتToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			if (Program.groupUser_id.ToString() == "" || Program.groupUser_id <= 0 || Program.groupUser_id.ToString().Trim().Length <= 0)
+			if (!تحديثالبياناتToolStripMenuItem.Enabled) return;
+			if (Program.groupUser_id <= 0)
 			{
-				cls_Messages.Error_M("يجب اعادة تسجيل الدخول قبل عملية تحديث البيانات");
+				cls_Messages.Error_M("يجب إعادة تسجيل الدخول قبل تحديث البيانات");
 				return;
 			}
-			getInit();
-			dataBase.createAllTables(dataAcess.Properties.Settings.Default.database, showMassages: true);
-			if (Station_System.Properties.Settings.Default.firstAccount > 0)
+			تحديثالبياناتToolStripMenuItem.Enabled = false;
+			UseWaitCursor = true;
+			try
 			{
-				cls_Messages.Info_M("تمت العملية بنجاح", "تحديث");
+				bool branchSchemaWasInstalled = BranchDatabase.IsInstalled;
+				using var connection = dataAcess.dataAccessLayer.CreateConnection();
+				int count = await DatabaseUpdate.ApplyAsync(connection);
+				if (IsDisposed || Disposing) return;
+				if (count > 0)
+				{
+					dataAcess.classes.initialClass.RefreshAccounts();
+					dataAcess.classes.initialClass.RefreshCurrencies();
+				}
+				applayPermissions.getAllPermissions(Program.Perm_groupID.ToString());
+				ApplyMultiSpendingPermission();
+				getInit();
+				string message = count == 0 ? "قاعدة البيانات محدّثة بالفعل." : "اكتمل تحديث قاعدة البيانات. عدد التحديثات المطبقة: " + count;
+				if (!branchSchemaWasInstalled && BranchDatabase.IsInstalled)
+					message += "\nأعد تشغيل PetroX حتى تُفتح الشاشات بجلسة الفروع المحدّثة.";
+				cls_Messages.Info_M(message, "تحديث البيانات");
+			}
+			catch (Exception error)
+			{
+				if (!IsDisposed && !Disposing) cls_Messages.Error_M(error.Message);
+			}
+			finally
+			{
+				if (!IsDisposed && !Disposing)
+				{
+					تحديثالبياناتToolStripMenuItem.Enabled = true;
+					UseWaitCursor = false;
+				}
 			}
 		}
 
@@ -1528,9 +1538,6 @@ namespace Station_System.PL
 
 		private void timer1_Tick(object sender, EventArgs e)
 		{
-			lablDate.Text = "التاريــــخ: " + DateTime.Now.Date.ToString("dd/MM/yyyy");
-			ToolStripStatusLabel toolStripStatusLabel = lablTime;
-			lablTime.Text = "الوقـــــت : " + DateTime.Now.ToString("T");
 			petroxHeader.UpdateClock(DateTime.Now);
 		}
 
@@ -1561,8 +1568,6 @@ namespace Station_System.PL
 			this.lblServerName = new System.Windows.Forms.ToolStripStatusLabel();
 			this.lbl_database = new System.Windows.Forms.ToolStripStatusLabel();
 			this.labl_user = new System.Windows.Forms.ToolStripStatusLabel();
-			this.lablDate = new System.Windows.Forms.ToolStripStatusLabel();
-			this.lablTime = new System.Windows.Forms.ToolStripStatusLabel();
 			this.lblBranch = new System.Windows.Forms.ToolStripStatusLabel();
 			this.saveFileDialog1 = new System.Windows.Forms.SaveFileDialog();
 			this.openFileDialog1 = new System.Windows.Forms.OpenFileDialog();
@@ -1587,16 +1592,13 @@ namespace Station_System.PL
 			this.شراءالعملاتToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
 			this.بيعالعملاتToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
 			this.تقاريرالبيعوالشراءToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-			this.toolStripSeparator4 = new System.Windows.Forms.ToolStripSeparator();
-			this.toolStripMenuItem13 = new System.Windows.Forms.ToolStripMenuItem();
-			this.بيعالعملاتالنقديةToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-			this.تقاريربيعوشراءالعملاتالنقديةToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-			this.toolStripSeparator5 = new System.Windows.Forms.ToolStripSeparator();
 			this.دليلالعملاتToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
 			this.ts2 = new System.Windows.Forms.ToolStripMenuItem();
 			this.سندقبضعملاءToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
 			this.سندصرفعملاءToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
 			this.multiReceiptToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+			this.multiSpendingToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+			this.multiSpendingSeparator = new ToolStripSeparator { Name="multiSpendingSeparator", Available=false };
 			this.toolStripSeparator6 = new System.Windows.Forms.ToolStripSeparator();
 			this.القيودالبسيطةToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
 			this.القيودالمزدوجةToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
@@ -1611,7 +1613,6 @@ namespace Station_System.PL
 			this.toolStripSeparator13 = new System.Windows.Forms.ToolStripSeparator();
 			this.toolStripMenuItem2 = new System.Windows.Forms.ToolStripMenuItem();
 			this.toolStripSeparator14 = new System.Windows.Forms.ToolStripSeparator();
-			this.تقريركشفحسابتجميعحسبالفروعToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
 			this.تقريرفوارقصرفالعملاتToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
 			this.ts7 = new System.Windows.Forms.ToolStripMenuItem();
 			this.ميزانالمراجعةToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
@@ -1702,7 +1703,7 @@ namespace Station_System.PL
 			this.lbl_user_name.BackColor = System.Drawing.Color.GhostWhite;
 			this.lbl_user_name.Font = new System.Drawing.Font("Segoe UI", 9f);
 			this.lbl_user_name.ImageScalingSize = new System.Drawing.Size(22, 22);
-			this.lbl_user_name.Items.AddRange(new System.Windows.Forms.ToolStripItem[6] { this.lblServerName, this.lbl_database, this.labl_user, this.lablDate, this.lablTime, this.lblBranch });
+			this.lbl_user_name.Items.AddRange(new System.Windows.Forms.ToolStripItem[4] { this.lblServerName, this.lbl_database, this.labl_user, this.lblBranch });
 			this.lbl_user_name.Location = new System.Drawing.Point(0, 486);
 			this.lbl_user_name.Name = "lbl_user_name";
 			this.lbl_user_name.RenderMode = System.Windows.Forms.ToolStripRenderMode.ManagerRenderMode;
@@ -1727,26 +1728,12 @@ namespace Station_System.PL
 			this.labl_user.Name = "labl_user";
 			this.labl_user.Size = new System.Drawing.Size(85, 19);
 			this.labl_user.Text = "اسم المستخدم:";
-			this.lablDate.BorderSides = System.Windows.Forms.ToolStripStatusLabelBorderSides.All;
-			this.lablDate.Font = new System.Drawing.Font("Segoe UI", 9f, System.Drawing.FontStyle.Bold);
-			this.lablDate.Margin = new System.Windows.Forms.Padding(7, 3, 0, 2);
-			this.lablDate.Name = "lablDate";
-			this.lablDate.Size = new System.Drawing.Size(53, 19);
-			this.lablDate.Text = "التاريــــخ:";
-			this.lablTime.BorderSides = System.Windows.Forms.ToolStripStatusLabelBorderSides.All;
-			this.lablTime.Font = new System.Drawing.Font("Segoe UI", 9f, System.Drawing.FontStyle.Bold);
-			this.lablTime.Margin = new System.Windows.Forms.Padding(7, 3, 0, 2);
-			this.lablTime.Name = "lablTime";
-			this.lablTime.Padding = new System.Windows.Forms.Padding(0, 0, 5, 0);
-			this.lablTime.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
-			this.lablTime.Size = new System.Drawing.Size(62, 19);
-			this.lablTime.Text = "الوقـــــت :";
 			this.lblBranch.BorderSides = System.Windows.Forms.ToolStripStatusLabelBorderSides.All;
 			this.lblBranch.Font = new System.Drawing.Font("Segoe UI", 9f, System.Drawing.FontStyle.Bold);
 			this.lblBranch.Margin = new System.Windows.Forms.Padding(7, 3, 0, 2);
 			this.lblBranch.Name = "lblBranch";
 			this.lblBranch.Size = new System.Drawing.Size(39, 19);
-			this.lblBranch.Text = "الفرع:";
+			this.lblBranch.Text = "الفرع: " + clsSettings.BranchName;
 			this.saveFileDialog1.CheckPathExists = false;
 			this.saveFileDialog1.OverwritePrompt = false;
 			this.saveFileDialog1.RestoreDirectory = true;
@@ -1844,7 +1831,7 @@ namespace Station_System.PL
 			this.جردالصناديقToolStripMenuItem.Size = new System.Drawing.Size(256, 22);
 			this.جردالصناديقToolStripMenuItem.Text = "جرد الصناديق";
 			this.جردالصناديقToolStripMenuItem.Click += new System.EventHandler(جردالصناديقToolStripMenuItem_Click);
-			this.ts3.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[9] { this.شراءالعملاتToolStripMenuItem, this.بيعالعملاتToolStripMenuItem, this.تقاريرالبيعوالشراءToolStripMenuItem, this.toolStripSeparator4, this.toolStripMenuItem13, this.بيعالعملاتالنقديةToolStripMenuItem, this.تقاريربيعوشراءالعملاتالنقديةToolStripMenuItem, this.toolStripSeparator5, this.دليلالعملاتToolStripMenuItem });
+			this.ts3.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[4] { this.شراءالعملاتToolStripMenuItem, this.بيعالعملاتToolStripMenuItem, this.تقاريرالبيعوالشراءToolStripMenuItem, this.دليلالعملاتToolStripMenuItem });
 			this.ts3.Font = new System.Drawing.Font("Microsoft Sans Serif", 11f);
 			this.ts3.Image = Station_System.Properties.Resources.new_money64;
 			this.ts3.Margin = new System.Windows.Forms.Padding(2, 0, 0, 0);
@@ -1864,35 +1851,18 @@ namespace Station_System.PL
 			this.تقاريرالبيعوالشراءToolStripMenuItem.Size = new System.Drawing.Size(238, 22);
 			this.تقاريرالبيعوالشراءToolStripMenuItem.Text = "تقارير البيع والشراء";
 			this.تقاريرالبيعوالشراءToolStripMenuItem.Click += new System.EventHandler(تقاريرالبيعوالشراءToolStripMenuItem_Click);
-			this.toolStripSeparator4.Name = "toolStripSeparator4";
-			this.toolStripSeparator4.Size = new System.Drawing.Size(235, 6);
-			this.toolStripSeparator4.Visible = false;
-			this.toolStripMenuItem13.Name = "toolStripMenuItem13";
-			this.toolStripMenuItem13.Size = new System.Drawing.Size(238, 22);
-			this.toolStripMenuItem13.Text = "شراء العملات النقدية";
-			this.toolStripMenuItem13.Visible = false;
-			this.toolStripMenuItem13.Click += new System.EventHandler(toolStripMenuItem13_Click);
-			this.بيعالعملاتالنقديةToolStripMenuItem.Name = "بيعالعملاتالنقديةToolStripMenuItem";
-			this.بيعالعملاتالنقديةToolStripMenuItem.Size = new System.Drawing.Size(238, 22);
-			this.بيعالعملاتالنقديةToolStripMenuItem.Text = "بيع العملات النقدية";
-			this.بيعالعملاتالنقديةToolStripMenuItem.Visible = false;
-			this.بيعالعملاتالنقديةToolStripMenuItem.Click += new System.EventHandler(بيعالعملاتالنقديةToolStripMenuItem_Click);
-			this.تقاريربيعوشراءالعملاتالنقديةToolStripMenuItem.Name = "تقاريربيعوشراءالعملاتالنقديةToolStripMenuItem";
-			this.تقاريربيعوشراءالعملاتالنقديةToolStripMenuItem.Size = new System.Drawing.Size(238, 22);
-			this.تقاريربيعوشراءالعملاتالنقديةToolStripMenuItem.Text = "تقارير بيع وشراء العملات النقدية";
-			this.تقاريربيعوشراءالعملاتالنقديةToolStripMenuItem.Visible = false;
-			this.تقاريربيعوشراءالعملاتالنقديةToolStripMenuItem.Click += new System.EventHandler(تقاريربيعوشراءالعملاتالنقديةToolStripMenuItem_Click);
-			this.toolStripSeparator5.Name = "toolStripSeparator5";
-			this.toolStripSeparator5.Size = new System.Drawing.Size(235, 6);
-			this.toolStripSeparator5.Visible = false;
 			this.دليلالعملاتToolStripMenuItem.Name = "دليلالعملاتToolStripMenuItem";
 			this.دليلالعملاتToolStripMenuItem.Size = new System.Drawing.Size(238, 22);
 			this.دليلالعملاتToolStripMenuItem.Text = "دليل العملات";
 			this.دليلالعملاتToolStripMenuItem.Click += new System.EventHandler(دليلالعملاتToolStripMenuItem_Click);
-			this.ts2.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { this.سندقبضعملاءToolStripMenuItem, this.سندصرفعملاءToolStripMenuItem, this.toolStripSeparator6, this.multiReceiptToolStripMenuItem, new ToolStripSeparator { Name="multiReceiptSeparator" }, this.القيودالبسيطةToolStripMenuItem, this.القيودالمزدوجةToolStripMenuItem, this.toolStripSeparator7, this.رصيدافتتاحيToolStripMenuItem, this.تقاريرالسنداتToolStripMenuItem });
+			this.ts2.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { this.سندقبضعملاءToolStripMenuItem, this.سندصرفعملاءToolStripMenuItem, this.toolStripSeparator6, this.multiReceiptToolStripMenuItem, new ToolStripSeparator { Name="multiReceiptSeparator" }, this.multiSpendingToolStripMenuItem, this.multiSpendingSeparator, this.القيودالبسيطةToolStripMenuItem, this.القيودالمزدوجةToolStripMenuItem, this.toolStripSeparator7, this.رصيدافتتاحيToolStripMenuItem, this.تقاريرالسنداتToolStripMenuItem });
 			this.multiReceiptToolStripMenuItem.Name = "multiReceiptToolStripMenuItem";
 			this.multiReceiptToolStripMenuItem.Text = "سند قبض متعدد";
 			this.multiReceiptToolStripMenuItem.Click += delegate { if (multiReceiptToolStripMenuItem.Enabled && multiReceiptToolStripMenuItem.Available) openForm(multiReceiptToolStripMenuItem, typeof(frmMultiReceipt)); };
+			this.multiSpendingToolStripMenuItem.Name = "multiSpendingToolStripMenuItem";
+			this.multiSpendingToolStripMenuItem.Text = "سند صرف متعدد";
+			this.multiSpendingToolStripMenuItem.Available = false;
+			this.multiSpendingToolStripMenuItem.Click += delegate { if (multiSpendingToolStripMenuItem.Enabled && multiSpendingToolStripMenuItem.Available) openForm(multiSpendingToolStripMenuItem, typeof(frmMultiSpending)); };
 			this.ts2.Font = new System.Drawing.Font("Microsoft Sans Serif", 11f);
 			this.ts2.Image = Station_System.Properties.Resources.new_sellMoney64;
 			this.ts2.Margin = new System.Windows.Forms.Padding(2, 0, 0, 0);
@@ -1929,7 +1899,7 @@ namespace Station_System.PL
 			this.تقاريرالسنداتToolStripMenuItem.Size = new System.Drawing.Size(170, 22);
 			this.تقاريرالسنداتToolStripMenuItem.Text = "تقارير السندات";
 			this.تقاريرالسنداتToolStripMenuItem.Visible = false;
-			this.ts6.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[9] { this.كشفحسابToolStripMenuItem, this.نقديةالصندوقToolStripMenuItem, this.تقريردفترالاستاذالعامToolStripMenuItem, this.تقريرالأرصدةالشهريةللحساباتToolStripMenuItem, this.toolStripSeparator13, this.toolStripMenuItem2, this.toolStripSeparator14, this.تقريركشفحسابتجميعحسبالفروعToolStripMenuItem, this.تقريرفوارقصرفالعملاتToolStripMenuItem });
+			this.ts6.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[8] { this.كشفحسابToolStripMenuItem, this.نقديةالصندوقToolStripMenuItem, this.تقريردفترالاستاذالعامToolStripMenuItem, this.تقريرالأرصدةالشهريةللحساباتToolStripMenuItem, this.toolStripSeparator13, this.toolStripMenuItem2, this.toolStripSeparator14, this.تقريرفوارقصرفالعملاتToolStripMenuItem });
 			this.ts6.Font = new System.Drawing.Font("Microsoft Sans Serif", 11f);
 			this.ts6.ForeColor = System.Drawing.Color.Black;
 			this.ts6.Image = Station_System.Properties.Resources.new_rpt64;
@@ -1963,11 +1933,6 @@ namespace Station_System.PL
 			this.toolStripMenuItem2.Click += new System.EventHandler(toolStripMenuItem2_Click_1);
 			this.toolStripSeparator14.Name = "toolStripSeparator14";
 			this.toolStripSeparator14.Size = new System.Drawing.Size(267, 6);
-			this.تقريركشفحسابتجميعحسبالفروعToolStripMenuItem.Name = "تقريركشفحسابتجميعحسبالفروعToolStripMenuItem";
-			this.تقريركشفحسابتجميعحسبالفروعToolStripMenuItem.Size = new System.Drawing.Size(270, 22);
-			this.تقريركشفحسابتجميعحسبالفروعToolStripMenuItem.Visible = false;
-			this.تقريركشفحسابتجميعحسبالفروعToolStripMenuItem.Text = "تقرير كشف حساب تجميع حسب الفروع";
-			this.تقريركشفحسابتجميعحسبالفروعToolStripMenuItem.Click += new System.EventHandler(تقريركشفحسابتجميعحسبالفروعToolStripMenuItem_Click);
 			this.تقريرفوارقصرفالعملاتToolStripMenuItem.Name = "تقريرفوارقصرفالعملاتToolStripMenuItem";
 			this.تقريرفوارقصرفالعملاتToolStripMenuItem.Size = new System.Drawing.Size(270, 22);
 			this.تقريرفوارقصرفالعملاتToolStripMenuItem.Text = "تقرير حسابات الفوارق";
@@ -2023,7 +1988,7 @@ namespace Station_System.PL
 			this.ادارةالفروعToolStripMenuItem.Name = "ادارةالفروعToolStripMenuItem";
 			this.ادارةالفروعToolStripMenuItem.Visible = false;
 			this.ادارةالفروعToolStripMenuItem.Size = new System.Drawing.Size(215, 22);
-			this.ادارةالفروعToolStripMenuItem.Text = "ادارة الفروع";
+			this.ادارةالفروعToolStripMenuItem.Text = "مجموعات الوصول للحسابات";
 			this.ادارةالفروعToolStripMenuItem.Click += new System.EventHandler(ادارةالفروعToolStripMenuItem_Click);
 			this.دليلمجموعاتالمستخدمينToolStripMenuItem.Name = "دليلمجموعاتالمستخدمينToolStripMenuItem";
 			this.دليلمجموعاتالمستخدمينToolStripMenuItem.Size = new System.Drawing.Size(215, 22);
@@ -2102,7 +2067,7 @@ namespace Station_System.PL
 			this.الاعداداتToolStripMenuItem.Click += new System.EventHandler(الاعداداتToolStripMenuItem_Click);
 			this.اعداداتالفروعToolStripMenuItem.Name = "اعداداتالفروعToolStripMenuItem";
 			this.اعداداتالفروعToolStripMenuItem.Size = new System.Drawing.Size(190, 22);
-			this.اعداداتالفروعToolStripMenuItem.Text = "اعدادات الفروع";
+			this.اعداداتالفروعToolStripMenuItem.Text = "حسابات مجموعات المستخدمين";
 			this.اعداداتالفروعToolStripMenuItem.Click += new System.EventHandler(اعداداتالفروعToolStripMenuItem_Click);
 			this.عرضالمكوناتToolStripMenuItem.Name = "عرضالمكوناتToolStripMenuItem";
 			this.عرضالمكوناتToolStripMenuItem.Size = new System.Drawing.Size(190, 22);
@@ -2577,10 +2542,10 @@ namespace Station_System.PL
 		{
 			return new HashSet<string>
 			{
-				"multiReceiptToolStripMenuItem",
+				"multiReceiptToolStripMenuItem", "multiSpendingToolStripMenuItem", "branchDirectoryToolStripMenuItem", "userBranchesToolStripMenuItem",
 				"دليلالحساباتToolStripMenuItem", "toolStripMenuItem15", "toolStripMenuItem16", "toolStripMenuItem17", "toolStripMenuItem5", "مجموعاتالحساباتToolStripMenuItem", "دليلالصناديقToolStripMenuItem", "جردالصناديقToolStripMenuItem", "شراءالعملاتToolStripMenuItem", "بيعالعملاتToolStripMenuItem",
 				"تقاريرالبيعوالشراءToolStripMenuItem", "دليلالعملاتToolStripMenuItem", "سندقبضعملاءToolStripMenuItem", "سندصرفعملاءToolStripMenuItem", "القيودالبسيطةToolStripMenuItem", "القيودالمزدوجةToolStripMenuItem", "رصيدافتتاحيToolStripMenuItem", "كشفحسابToolStripMenuItem", "نقديةالصندوقToolStripMenuItem", "تقريردفترالاستاذالعامToolStripMenuItem",
-				"تقريرالأرصدةالشهريةللحساباتToolStripMenuItem", "toolStripMenuItem2", "تقريركشفحسابتجميعحسبالفروعToolStripMenuItem", "تقريرفوارقصرفالعملاتToolStripMenuItem", "ميزانالمراجعةToolStripMenuItem", "قيودالاقفالToolStripMenuItem", "قائمةالمركزالماليToolStripMenuItem", "فوارقصرفالعملاتToolStripMenuItem", "قيودالإقفالToolStripMenuItem", "ادارةالفروعToolStripMenuItem",
+				"تقريرالأرصدةالشهريةللحساباتToolStripMenuItem", "toolStripMenuItem2", "تقريرفوارقصرفالعملاتToolStripMenuItem", "ميزانالمراجعةToolStripMenuItem", "قيودالاقفالToolStripMenuItem", "قائمةالمركزالماليToolStripMenuItem", "فوارقصرفالعملاتToolStripMenuItem", "قيودالإقفالToolStripMenuItem", "ادارةالفروعToolStripMenuItem",
 				"دليلمجموعاتالمستخدمينToolStripMenuItem", "دليلالمستخدمينToolStripMenuItem", "الصلاحياتToolStripMenuItem", "تغييركلمةالمرورToolStripMenuItem", "toolStripMenuItem20", "معلوماتشخصيةToolStripMenuItem", "قفلالعملياتToolStripMenuItem", "sssToolStripMenuItem", "dssdToolStripMenuItem", "الاعداداتالعامةللنظامToolStripMenuItem",
 				"dashboardItemsToolStripMenuItem", "dashboardPermissionsToolStripMenuItem", "displaySettingsToolStripMenuItem", "basicSystemSettingsToolStripMenuItem", "accountNotificationsToolStripMenuItem", "الاعداداتToolStripMenuItem", "اعداداتالفروعToolStripMenuItem", "عرضالمكوناتToolStripMenuItem", "sQLQUERYToolStripMenuItem", "toolStripMenuItem7", "fffToolStripMenuItem", "tS_open", "ts_Db", "شاشةالمبيعات3ToolStripMenuItem", "فاتورةمرتجعمبيعاتToolStripMenuItem",
 				"شاشةتسويةالمخزونToolStripMenuItem", "فاتورةشراءمشتقاتنفطيةToolStripMenuItem", "فاتورةتوريدمشتقاتنفطيةToolStripMenuItem", "فاتورةالمشترياتوالتوريدToolStripMenuItem", "اشعاراتتغييراسعاربيعالمشتقاتToolStripMenuItem", "رصيدافتتاحيمشتقاتنفطيةToolStripMenuItem", "العملياتاليوميةToolStripMenuItem", "تهيئةنظامالمحطاتToolStripMenuItem", "tanksSetupToolStripMenuItem", "tankTransferToolStripMenuItem",

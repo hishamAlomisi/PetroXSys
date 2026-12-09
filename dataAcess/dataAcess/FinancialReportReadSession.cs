@@ -71,7 +71,7 @@ namespace dataAcess
 				diagnostics.Record("commandHash=" + BitConverter.ToString(sHA.ComputeHash(Encoding.UTF8.GetBytes(query))).Replace("-", ""));
 			}
 			diagnostics.SetStage("Executing");
-			SqlCommand command = new SqlCommand(query, connection);
+			SqlCommand command = BranchDatabase.ReadCommand(query, connection, filterReferenceSources: false);
 			try
 			{
 				using (SqlDataAdapter arg = new SqlDataAdapter(command))

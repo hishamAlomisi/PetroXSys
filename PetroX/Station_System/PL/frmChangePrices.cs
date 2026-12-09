@@ -138,6 +138,7 @@ namespace Station_System.PL
 		public frmChangePrices()
 		{
 			InitializeComponent();
+			dataAcess.Presentation.BranchRecordScreen.Configure(this, referesh, dgvPumps);
 			events.addFocus(cmbMored);
 			events.addFocus(cmbMaterial);
 			events.addFocus(txtQuantity, autoComplate: false);
@@ -249,6 +250,7 @@ namespace Station_System.PL
 
 		private void referesh()
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true);
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			dgvPumps.DataSource = Requests.getData("select chP.id as [رقم],mored.accountName as [جهة الاشعار],m.materialName as [المادة],CONVERT(varchar(64), (cast(chP.currentprice AS decimal(38,18)))) as [السعر السابق],\r\nnewPrice as [السعر الجديد],CONVERT(varchar(64), (cast(chP.deffPrice AS decimal(38,18)))) as [فارق السعر],CONVERT(varchar(64), (cast(chP.quantity AS decimal(38,18)))) as[الكمية],CONVERT(varchar(64), (cast(chP.deffAmount AS decimal(38,18)))) as [فارق القيمة],\r\nCONVERT(varchar(64), (cast(chP.deptAmount AS decimal(38,18)))) as [القيمة المعتمدة],account.accountName as[حساب المبلغ],CONVERT(varchar(64), (cast(chP.paidAmount AS decimal(38,18)))) as[الباقي],paidAccount.accountName as[حساب الباقي]\r\n,c.currencyName as[العملة],convert(varchar,en.thedate,103) as [التاريخ],en.notes as[ملاحظات],userName as[المستخدم],en.EnterTime as [وقت الادخال],chp.EntryID from tblChangePrice as chP,tblaccounts as mored,tblaccounts as account,tblaccounts as paidAccount,tblcurrencies as c,tblentries as en,tblmaterials as m,tblUsers as u\r\nwhere chP.currencyId=c.id and chP.moredID=mored.id and chP.entryID=en.id and chP.paidAccount=paidAccount.id \r\nand chP.materialID=m.id and en.userId=u.id and chP.deptAccountID=account.id " + (dtp_show.Enabled ? (" and en.thedate=" + dataTypes.dataBaseDateFormat(dtp_show.Value)) : ""));
 			pumpsClear();
@@ -509,7 +511,7 @@ namespace Station_System.PL
 			{
 				allQuery = insertQuery.q1_declareAll();
 				allQuery += insertQuery.q2_insertEntries("فارق تغيير اسعار البيع", dtp.Value.Date, txtNote.Text);
-				allQuery += insertQuery.q3_insertDoc("tblChangePrice", string.Concat("insert into tblChangePrice values(", cmbMored.SelectedValue, ",", cmbMaterial.SelectedValue, ",convert(float,", dataTypes.getDouble(txtQuantity.Text), "),convert(float,", dataTypes.getDouble(txtCurrentPrice.Text), "),convert(float,", dataTypes.getDouble(txtNewPrice.Text), "),convert(float,", dataTypes.getDouble(txtDeffPrice.Text), "),convert(float,", dataTypes.getDouble(txtDeffAmount.Text), "),convert(float,", dataTypes.getDouble(txtDeptAmount.Text), "),", cmbAccount.SelectedValue, ",convert(float,", dataTypes.getDouble(txtPaidAmount.Text), "),", cmbPaidAccount.SelectedValue, ",", cmbCurrencies.SelectedValue, ",@EntryID)"));
+				allQuery += insertQuery.q3_insertDoc("tblChangePrice", string.Concat("insert into tblChangePrice (moredID,materialID,quantity,currentprice,newPrice,deffPrice,deffAmount,deptAmount,deptAccountId,paidAmount,paidAccount,currencyId,EntryID) values(", cmbMored.SelectedValue, ",", cmbMaterial.SelectedValue, ",convert(float,", dataTypes.getDouble(txtQuantity.Text), "),convert(float,", dataTypes.getDouble(txtCurrentPrice.Text), "),convert(float,", dataTypes.getDouble(txtNewPrice.Text), "),convert(float,", dataTypes.getDouble(txtDeffPrice.Text), "),convert(float,", dataTypes.getDouble(txtDeffAmount.Text), "),convert(float,", dataTypes.getDouble(txtDeptAmount.Text), "),", cmbAccount.SelectedValue, ",convert(float,", dataTypes.getDouble(txtPaidAmount.Text), "),", cmbPaidAccount.SelectedValue, ",", cmbCurrencies.SelectedValue, ",@EntryID)"));
 				allQuery += insertQuery.q4_updateEntries();
 				getEntriesAmounts();
 				allQuery += insertQuery.q6_insertOther("update tblMaterials set materialPrice=convert(float," + dataTypes.getDouble(txtNewPrice.Text) + ") where id=" + cmbMaterial.SelectedValue);

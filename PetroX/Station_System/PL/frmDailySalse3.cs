@@ -209,6 +209,7 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 		public frmDailySalse3()
 		{
 			InitializeComponent();
+			dataAcess.Presentation.BranchRecordScreen.Configure(this, () => ReloadHistory(this, EventArgs.Empty), dataGridViewX1);
 			initalData();
 			BindChoice(view.Filter.Mode, myData.cloneDataTable(dataClass.dtShowTypes), "theText", "thevalue");
 			view.Filter.Date.IsEnabled=view.Filter.Mode.SelectedIndex==0;
@@ -238,7 +239,7 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 
 		private void initalData()
 		{
-			dtAllAccounts = myData.cloneDataTable(dataClass.dtAllAccounts);
+			dtAllAccounts = ReferenceData.Accounts("accounttype='فرعي'");
 			BindAccounts(view.DifferenceAccount, myData.cloneDataTable(dtAllAccounts));
 			view.DifferenceAccount.SelectName("");
 			dtCurrencies = ReferenceData.Read(ReferenceKind.Currencies, "select * from tblCurrencies");
@@ -271,7 +272,7 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 			dtWorkers.Rows.InsertAt(dataRow2, 0);
 			BindChoice(view.Worker, dtWorkers, "workerName", "id");
 			view.Worker.SelectedIndex = 0;
-			BindAccounts(view.Account, myData.cloneDataTable(dtAllAccounts, "accountNumber like '1211%'"));
+			BindAccounts(view.Account, ReferenceData.Funds());
 			pumpsClear();
 			enableCol(enable: false);
 		}
@@ -476,7 +477,7 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 					allQuery = DailySalesPaymentJournal.ConcatSqlValues(new object[40]
 					{
 						allQuery,
-						"\r\ninsert into tblStation_EntriesDetails values(",
+						"\r\ninsert into tblStation_EntriesDetails (materialID,storageID,quitity,price,EntryID) values(",
 						pumpRow.Cells["materialID"].FormattedValue.ToString(),
 						",",
 						pumpRow.Cells["storageID"].FormattedValue.ToString(),
@@ -488,7 +489,7 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 						cost,
 						");\r\n\r\nif not exists((select * from tblMaterialsPrices where materialID=",
 						pumpRow.Cells["materialID"].FormattedValue.ToString(),
-						"))\r\nbegin\r\ninsert into tblMaterialsPrices values(",
+						"))\r\nbegin\r\ninsert into tblMaterialsPrices (materialID,lastPrice) values(",
 						pumpRow.Cells["materialID"].FormattedValue.ToString(),
 						",convert(float,",
 						dataTypes.getDouble(pumpRow.Cells["lastPrice"].FormattedValue.ToString()),
@@ -548,7 +549,7 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 			}
 			allQuery = DailySalesPaymentJournal.ConcatSqlValues(new object[29]
 			{
-				"declare @EntryID as varchar(20),@st_EntryID as varchar(20),@docID as varchar(20),@saleAccountID as varchar(20),@buyPrice as float\r\nbegin\r\nset @saleAccountID='171';\r\ninsert into tblEntries values(0,0,'عمليات البيع اليومية',0,",
+				"declare @EntryID as varchar(20),@st_EntryID as varchar(20),@docID as varchar(20),@saleAccountID as varchar(20),@buyPrice as float\r\nbegin\r\nset @saleAccountID='171';\r\ninsert into tblEntries (EntryNumber,DocNumber,DocType,DocID,TheDate,Notes,UserID,Debited,Prints,EnterTime,TheYear) values(0,0,'عمليات البيع اليومية',0,",
 				dataTypes.dataBaseDateFormat(view.InvoiceDate.Value),
 				",'",
 				DailySalesPaymentInvoiceNoteSql,
@@ -558,7 +559,7 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 				DateTime.Now.ToString(),
 				"',",
 				view.InvoiceDate.Value.Date.Year,
-				");\r\nset @EntryID=SCOPE_IDENTITY();\r\n\r\ninsert into tblStation_Entries values(@EntryID,convert(float,",
+				");\r\nset @EntryID=SCOPE_IDENTITY();\r\n\r\ninsert into tblStation_Entries (entryID,billTotal,payAmount,PaidAmount,currencyID,pushType,pushAccountID,note,deffAccountID,thetimeID) values(@EntryID,convert(float,",
 				DailySalesPaymentTotalSql,
 				"),convert(float,",
 				DailySalesPaymentAllocatedSql,
@@ -590,7 +591,7 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 				allQuery = DailySalesPaymentJournal.ConcatSqlValues(new object[40]
 				{
 					allQuery,
-					"\r\ninsert into tblStation_EntriesDetails values(",
+					"\r\ninsert into tblStation_EntriesDetails (materialID,storageID,quitity,price,EntryID) values(",
 					pumpRow.Cells["materialID"].FormattedValue.ToString(),
 					",",
 					pumpRow.Cells["storageID"].FormattedValue.ToString(),
@@ -600,7 +601,7 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 					dataTypes.getDouble(pumpRow.Cells["lastPrice"].FormattedValue.ToString()),
 					"),@EntryID);\r\n\r\nif not exists((select * from tblMaterialsPrices where materialID=",
 					pumpRow.Cells["materialID"].FormattedValue.ToString(),
-					"))\r\nbegin\r\ninsert into tblMaterialsPrices values(",
+					"))\r\nbegin\r\ninsert into tblMaterialsPrices (materialID,lastPrice) values(",
 					pumpRow.Cells["materialID"].FormattedValue.ToString(),
 					",convert(float,",
 					dataTypes.getDouble(pumpRow.Cells["lastPrice"].FormattedValue.ToString()),
@@ -610,7 +611,7 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 					pumpRow.Cells["materialID"].FormattedValue.ToString(),
 					";\r\n\r\nend\r\n\r\nset @buyPrice=@buyPrice+convert(float,",
 					cost,
-					");\r\n\r\ninsert into tblStation_DailySalse values(@st_EntryID,",
+					");\r\n\r\ninsert into tblStation_DailySalse (st_EntryID,pumpID,materialID,perRead,currentRead,deff,price,totalAmount,workerID,amanat) values(@st_EntryID,",
 					pumpRow.Cells["pumpID"].FormattedValue.ToString(),
 					",",
 					pumpRow.Cells["materialID"].FormattedValue.ToString(),
@@ -657,6 +658,7 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 
 		private void btnSearch_Click(object sender, EventArgs e)
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
 		}
 
 		private void buttonX2_Click(object sender, EventArgs e)
@@ -784,7 +786,7 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 			else if (view.PaymentType.SelectedIndex == 0)
 			{
 				view.AccountField.Caption = "حساب الصندوق";
-				BindAccounts(view.Account, myData.cloneDataTable(dtAllAccounts, "accountNumber like '1211%'"));
+				BindAccounts(view.Account, ReferenceData.Funds());
 			}
 			if (clickedForEdit && ((System.Windows.UIElement)sender).IsKeyboardFocusWithin)
 			{
@@ -849,7 +851,8 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 
 		private void getAllBills()
 		{
-			dtAllBills = Requests.getData("SELECT dbo.tblStation_Entries.id as [رقم الفاتورة], CONVERT(varchar(64), (CAST(abs(dbo.tblStation_Entries.billTotal) AS decimal(38,18)))) as [قيمة الفاتورة],  CONVERT(varchar(64), (CAST(abs(dbo.tblStation_Entries.payAmount) AS decimal(38,18)))) as[المدفوع], CONVERT(varchar(64), (CAST(abs(dbo.tblStation_Entries.PaidAmount) AS decimal(38,18)))) as[المتبقي], dbo.tblCurrencies.CurrencyName as [العملة], dbo.tblStation_Entries.pushType as[طريقة الدفع], \r\n                                  dbo.tblAccounts.AccountName as[الحساب], dbo.tblStation_Entries.note as[ملاحظات], dbo.tblEntries.TheDate as [التاريخ], dbo.tblUsers.UserName as[المستخدم], dbo.tblEntries.EnterTime as[وقت الادخال],workTime as [الوردية],dbo.tblEntries.ID as EntryID,tblAccounts2.accountName as deffAccount,tblStation_Entries.pushAccountID,tblStation_Entries.deffAccountID\r\n            FROM         dbo.tblStation_Entries INNER JOIN\r\n                                  dbo.tblEntries ON dbo.tblStation_Entries.entryID = dbo.tblEntries.ID INNER JOIN\r\n                                  dbo.tblAccounts ON dbo.tblStation_Entries.pushAccountID = dbo.tblAccounts.ID INNER JOIN\r\n                                  dbo.tblCurrencies ON dbo.tblStation_Entries.currencyID = dbo.tblCurrencies.ID INNER JOIN\r\n                                  dbo.tblUsers ON dbo.tblEntries.UserID = dbo.tblUsers.ID INNER JOIN tblAccounts as tblAccounts2 on tblStation_Entries.deffAccountID=tblAccounts2.id inner join tblWorkTimes on tblStation_Entries.thetimeID=tblWorkTimes.id " + (view.Filter.Mode.SelectedIndex==0 ? (" where dbo.tblEntries.thedate=" + dataTypes.dataBaseDateFormat(view.Filter.Date.Value)) : ""));
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true);
+			dtAllBills = Requests.getData("SELECT dbo.tblStation_Entries.id as [رقم الفاتورة], CONVERT(varchar(64), (CAST(abs(dbo.tblStation_Entries.billTotal) AS decimal(38,18)))) as [قيمة الفاتورة],  CONVERT(varchar(64), (CAST(abs(dbo.tblStation_Entries.payAmount) AS decimal(38,18)))) as[المدفوع], CONVERT(varchar(64), (CAST(abs(dbo.tblStation_Entries.PaidAmount) AS decimal(38,18)))) as[المتبقي], dbo.tblCurrencies.CurrencyName as [العملة], dbo.tblStation_Entries.pushType as[طريقة الدفع], \r\n                                  dbo.tblAccounts.AccountName as[الحساب], dbo.tblStation_Entries.note as[ملاحظات], dbo.tblEntries.TheDate as [التاريخ], dbo.tblUsers.UserName as[المستخدم], dbo.tblEntries.EnterTime as[وقت الادخال],workTime as [الوردية],dbo.tblEntries.ID as EntryID,differenceAccount.accountName as deffAccount,tblStation_Entries.pushAccountID,tblStation_Entries.deffAccountID\r\n            FROM         dbo.tblStation_Entries INNER JOIN\r\n                                  dbo.tblEntries ON dbo.tblStation_Entries.entryID = dbo.tblEntries.ID INNER JOIN\r\n                                  dbo.tblAccounts ON dbo.tblStation_Entries.pushAccountID = dbo.tblAccounts.ID INNER JOIN\r\n                                  dbo.tblCurrencies ON dbo.tblStation_Entries.currencyID = dbo.tblCurrencies.ID INNER JOIN\r\n                                  dbo.tblUsers ON dbo.tblEntries.UserID = dbo.tblUsers.ID INNER JOIN dbo.tblAccounts AS differenceAccount on tblStation_Entries.deffAccountID=differenceAccount.id inner join tblWorkTimes on tblStation_Entries.thetimeID=tblWorkTimes.id " + (view.Filter.Mode.SelectedIndex==0 ? (" where dbo.tblEntries.thedate=" + dataTypes.dataBaseDateFormat(view.Filter.Date.Value)) : ""));
 			dataGridViewX1.DataSource = dtAllBills;
 			dataGridViewX1.Columns["deffAccount"].Visible = false;
 			dataGridViewX1.Columns["pushAccountID"].Visible=false;
@@ -1287,6 +1290,7 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 
 		private void OpenSavedInvoice(object sender, DataGridViewCellEventArgs e)
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
 			long entryId = SavedEntryId(e.RowIndex);
 			if (entryId > 0 && !IsPaymentReportCell(e) &&
 				(BillEntryID == entryId.ToString(CultureInfo.InvariantCulture) || dgvClick()))
@@ -1295,6 +1299,7 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 
 		private void ShowSavedPaymentReport(int rowIndex)
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
 			long entryId = SavedEntryId(rowIndex);
 			if (entryId == 0) return;
 			try
@@ -1328,7 +1333,7 @@ LEFT JOIN dbo.tblMaterials AS m ON m.id=p.materialID
 LEFT JOIN dbo.tblWorkers AS w ON w.id=p.workerID
 WHERE p.st_EntryID=@invoice AND p.deff<>0
 ORDER BY p.id";
-			using var command = new SqlCommand(pumpSql, connection, transaction);
+			using var command = BranchDatabase.ReadCommand(pumpSql, connection, transaction);
 			command.Parameters.Add("@invoice", SqlDbType.BigInt).Value = Convert.ToInt64(invoice["id"], CultureInfo.InvariantCulture);
 			using var pumpRows = new DataTable();
 			using (var reader = command.ExecuteReader()) pumpRows.Load(reader);
@@ -1824,7 +1829,7 @@ ORDER BY p.id";
 			long entryId, List<DailySalesPaymentAccount> accounts, out DataRow invoice)
 		{
 			using var header = new DataTable();
-			using (var command = new SqlCommand(@"SELECT s.id,s.note,s.billTotal,s.currencyID,s.pushType,s.deffAccountID,e.TheDate,c.CurrencyName
+			using (var command = BranchDatabase.ReadCommand(@"SELECT s.id,s.note,s.billTotal,s.currencyID,s.pushType,s.deffAccountID,e.TheDate,c.CurrencyName
 FROM dbo.tblStation_Entries s JOIN dbo.tblEntries e ON e.ID=s.entryID
 LEFT JOIN dbo.tblCurrencies c ON c.ID=s.currencyID
 WHERE s.entryID=@entry", connection, transaction))
@@ -1844,7 +1849,7 @@ WHERE s.entryID=@entry", connection, transaction))
 			string metadata = hasPaymentMetadata ? ",p.PaymentKind,p.LineNote" : "";
 			string join = hasPaymentMetadata ? " LEFT JOIN " + DailySalesPaymentJournal.PaymentDetailsTable + " p ON p.DetailID=d.ID" : "";
 			using var entries = new DataTable();
-			using (var command = new SqlCommand("SELECT d.AccountID,d.Amount,d.Notes" + metadata +
+			using (var command = BranchDatabase.ReadCommand("SELECT d.AccountID,d.Amount,d.Notes" + metadata +
 				" FROM dbo.tblEntriesDetails d" + join + " WHERE d.ParentID=@entry AND d.CurrencyID=@currency ORDER BY d.ID", connection, transaction))
 			{
 				command.Parameters.Add("@entry", SqlDbType.BigInt).Value = entryId;

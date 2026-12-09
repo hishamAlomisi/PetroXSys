@@ -18,9 +18,9 @@ namespace dataAcess.classes
 			{
 				s = new CurrencyInfo(CurrencyInfo.Currencies.yemen);
 			}
-			else if (currencysName.Contains("ذهب") || currencysName.Contains("فضة"))
+			else if (currencysName.Contains("فضة"))
 			{
-				s = new CurrencyInfo(CurrencyInfo.Currencies.Gold);
+				s = new CurrencyInfo(CurrencyInfo.Currencies.Silver);
 			}
 			else
 			{

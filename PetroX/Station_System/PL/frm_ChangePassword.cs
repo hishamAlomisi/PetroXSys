@@ -13,8 +13,6 @@ namespace Station_System.PL
 	{
 		private cls_login bl = new cls_login();
 
-		private string res;
-
 		private string oldPass;
 
 		private cls_encryption enc = new cls_encryption();
@@ -62,14 +60,13 @@ namespace Station_System.PL
 				dataAcess.Presentation.NativeInputState.Focus(txt_com_password);
 				return;
 			}
-			if (!oldPass.Equals(enc.getPWD(txt_oldPass.Text)))
+			if (!string.Equals(oldPass, enc.getPWD(txt_oldPass.Text), StringComparison.Ordinal))
 			{
 				MessageBox.Show("كلمة المرور القديمة غير صحيحة", "تعيين كلمة مرور", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 				dataAcess.Presentation.NativeInputState.Focus(txt_oldPass);
 				return;
 			}
-			res = bl.updatePassword(enc.getPWD(txt_frm_ChangePassword.Text), dataTypes.getInt(clsSettings.userID));
-			if (Convert.ToInt16(res) > -1)
+			if (bl.updatePassword(enc.getPWD(txt_frm_ChangePassword.Text)))
 			{
 				MessageBox.Show("تمت العملية بنجاح", "تعيين كلمة مرور", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 				Close();
@@ -93,7 +90,7 @@ namespace Station_System.PL
 		{
 			try
 			{
-				oldPass = Requests.getData("select userpassword from tblusers where id='" + clsSettings.userID + "'").Rows[0][0].ToString();
+				oldPass = bl.getCurrentPassword();
 			}
 			catch (Exception ex)
 			{

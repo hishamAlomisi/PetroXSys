@@ -17,6 +17,7 @@ namespace dataAcess.forms
     {
         public override bool OpenStatementDocument(StatementDocument document)
         {
+            using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true);
             if (!ready || document.EntryId <= 0) return false;
             ready = false;
             try
@@ -53,6 +54,7 @@ namespace dataAcess.forms
             ClientSize=new System.Drawing.Size(1077,530);
             view=new ReceiptView();
             Controls.Add(RecordTemplates.Host(view,"receiptScreen"));
+            BranchRecordScreen.Configure(this, FilterChanged, view.Page.Records);
 
             view.Add.Click+=(s,e)=>Save(false);
             view.Edit.Click+=(s,e)=>Save(true);
@@ -92,15 +94,12 @@ namespace dataAcess.forms
             {
                 canViewOtherUsers=initialClass.CanViewOtherUsers();
                 view.UserOnly.IsChecked=!canViewOtherUsers || previousUserFilter;
-                var filter=initialClass.getGroupAccount("",false,false,true).Trim();
-                view.Account.SetAccounts(Accounts(dataClass.dtAllAccounts,filter));
-                bool assigned=clsSettings.per_groupName!="" && clsSettings.per_groupName!="مدراء النظام";
-                var funds=Accounts(dataClass.dtFunds,"").Where(f=>!assigned || f.Name==clsSettings.FoundName).ToList();
+                view.Account.SetAccounts(Accounts(AccountVisibility.Filter(dataClass.dtAllAccounts,"id",AccountVisibility.Credit),""));
+                var funds=Accounts(AccountVisibility.Filter(dataClass.dtFunds,"id",AccountVisibility.Debit),"");
                 view.Fund.SetAccounts(funds);
                 defaultFund=funds.FirstOrDefault(f=>f.Name==clsSettings.FoundName);
                 view.Fund.Choose(defaultFund ?? funds.FirstOrDefault());
                 Bind(view.Currency,dataClass.dtCurrencies,"currencyName","id");
-                Bind(view.Branch,dataClass.dtBranches,"branchName","id");
                 if(view.Filter.Mode.ItemsSource==null)
                     Bind(view.Filter.Mode,dataClass.dtShowTypes,"theText","thevalue");
                 ready=true;
@@ -121,6 +120,7 @@ namespace dataAcess.forms
 
         private void FilterChanged()
         {
+            using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true);
             if(!ready) return;
             ApplyAvailability();
             try { ShowRecords(ReceiptStore.Load(ByDate?(DateTime?)view.Filter.Date.Value:null,UserOnly)); }
@@ -187,7 +187,6 @@ namespace dataAcess.forms
             view.Account.IsEnabled=!restricted.Contains("cmbAccount");
             view.Fund.IsEnabled=!restricted.Contains("cmbFund");
             view.Currency.IsEnabled=!restricted.Contains("cmbCurrencies");
-            view.Branch.IsEnabled=!restricted.Contains("cmbBranch");
             view.Handler.IsEnabled=!restricted.Contains("txtMnawlat");
             view.Notes.IsEnabled=!restricted.Contains("txtNote");
             view.EntryDate.IsEnabled=!restricted.Contains("dtpDate");
@@ -233,6 +232,7 @@ namespace dataAcess.forms
 
         private void SearchRecords()
         {
+            using var branchScope = BranchRecordScreen.Use(this, includeBranchColumns: true);
             if(!ready)return;
             string query=ReceiptStore.Query+" WHERE r.ID<>0"+(UserOnly?" AND r.UserID="+Convert.ToInt64(clsSettings.userID):"")+" ORDER BY r.ID DESC";
             using(var search=new frmSearch(query,view.Page.Columns.Select(c=>Convert.ToString(c.Header)),ShowRecords))

@@ -118,7 +118,7 @@
             </TabItem>
             <TabItem Header="حساب واحد">
                 <Grid FlowDirection="LeftToRight" KeyboardNavigation.TabNavigation="Local">
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="46*"/><ColumnDefinition Width="54*"/></Grid.ColumnDefinitions>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="46*"/><ColumnDefinition x:Name="SingleDetailsColumn" Width="54*"/></Grid.ColumnDefinitions>
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                     <ui:InputField Grid.Column="1" KeyboardNavigation.TabIndex="0">
                         <ComboBox x:Name="cmbCurrency2" Style="{StaticResource StatementChoice}" AutomationProperties.Name="العملة"/>
@@ -147,16 +147,14 @@
                             <CheckBox x:Name="chkWithoutBackAmount" Style="{StaticResource StatementCheck}" Content="بدون رصيد سابق"/>
                             <CheckBox x:Name="chkInvoiceDetails" Style="{StaticResource StatementCheck}" Content="عرض تفاصيل الفواتير"/>
                         </WrapPanel>
-                        <local:StatementActionRow FlowDirection="RightToLeft" CompactActions="True" Margin="0,2,0,2">
+                        <local:StatementActionRows x:Name="SingleActions" FlowDirection="RightToLeft" Margin="0,2,0,0">
                             <ui:RecordButton x:Name="btnRefresh2" Style="{StaticResource RefreshAction}" Content="تحديث"/>
                             <ui:RecordButton x:Name="btnPrintAll2" Style="{StaticResource PrintAction}" Content="طباعة الكل"/>
                             <ui:RecordButton x:Name="btnPrintOne2" Style="{StaticResource PrintAction}" Content="طباعة المحدد"/>
-                        </local:StatementActionRow>
-                        <local:StatementActionRow FlowDirection="RightToLeft" CompactActions="True">
-                            <ui:RecordButton x:Name="btnEditDoc" Style="{StaticResource EditAction}" Content="تعديل المستند"/>
-                            <ui:RecordButton x:Name="btnEditDoc2" Style="{StaticResource EditAction}" Content="مطابقة"/>
-                            <ui:RecordButton x:Name="buttonX6" Style="{StaticResource ExitAction}" Content="خروج"/>
-                        </local:StatementActionRow>
+                            <ui:RecordButton x:Name="btnEditDoc" Grid.Row="1" Style="{StaticResource EditAction}" Content="تعديل المستند"/>
+                            <ui:RecordButton x:Name="btnEditDoc2" Grid.Row="1" Style="{StaticResource EditAction}" Content="مطابقة"/>
+                            <ui:RecordButton x:Name="buttonX6" Grid.Row="1" Style="{StaticResource ExitAction}" Content="خروج"/>
+                        </local:StatementActionRows>
                     </StackPanel>
                 </Grid>
             </TabItem>

@@ -8,6 +8,12 @@
                         <Path HorizontalAlignment="Left" VerticalAlignment="Top" Fill="#0C4688" Data="M58,0 H82 L44,42 H18Z"/>
                         <TextBlock x:Name="Heading"  Foreground="White" FontSize="18" FontWeight="Bold"
                                    FlowDirection="RightToLeft" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Button x:Name="BranchSelector" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                Width="29" Height="27" Margin="6,0,0,0" Padding="0" Background="#244474"
+                                BorderBrush="#8CB4E4" ToolTip="اختيار الفروع" AutomationProperties.Name="اختيار الفروع">
+                            <Path Width="15" Height="15" Stretch="Uniform" Stroke="White" StrokeThickness="1.4"
+                                  StrokeLineJoin="Round" Data="M7,1 H11 V5 H7 Z M9,5 V9 M3,9 H15 M3,9 V12 M9,9 V12 M15,9 V12 M1,12 H5 V16 H1 Z M7,12 H11 V16 H7 Z M13,12 H17 V16 H13 Z"/>
+                        </Button>
                         <Button x:Name="FilterToggle" Visibility="Collapsed" HorizontalAlignment="Right" VerticalAlignment="Center"
                                 Width="30" Height="28" Margin="0,0,6,0" Padding="0" Background="#244474"
                                 BorderBrush="#8CB4E4" Foreground="White" FontSize="16" Content="⌃"/>

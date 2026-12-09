@@ -113,6 +113,7 @@ namespace dataAcess.forms
 		public frmSellCurrencies()
 		{
 			InitializeComponent();
+			dataAcess.Presentation.BranchRecordScreen.Configure(this, () => referesh(), dgv);
 			view = new CurrencyVoucherView();
 			Page.Title = Text;
 			voucherBindings = new VoucherControlBindings(this, view, Page, "currencyVoucherScreen");
@@ -123,9 +124,6 @@ namespace dataAcess.forms
 			voucherBindings.Text(txtNote, view.Notes);
 			voucherBindings.Choice(cmbCurrencies, view.Currency);
 			voucherBindings.Choice(cmbValueCurrency, view.ValueCurrency);
-			cmbBranch.DisplayMember = "branchName";
-			cmbBranch.ValueMember = "id";
-			voucherBindings.Choice(cmbBranch, view.Branch);
 			voucherBindings.Choice(cmbCustomer, view.Customer);
 			voucherBindings.Account(cmbAccount, view.Account);
 			voucherBindings.Date(dtpDate, view.EntryDate);
@@ -159,9 +157,7 @@ namespace dataAcess.forms
 			{
 				dtCurrency = ReferenceData.Read(ReferenceKind.Currencies, "select * from tblCurrencies");
 				dtValueCurrency = dtCurrency.Copy();
-				dataClass.ComboboxBranches(ref cmbBranch, autoCompale: false);
-				string groupAccount = initialClass.getGroupAccount("", withAnd: false, madenType: true, daenType: true);
-				dataClass.ComboboxAccounts(ref cmbAccount, groupAccount, autoCompale: false);
+				dataClass.ComboboxAccounts(ref cmbAccount, autoCompale: false, allowedPermissions: new[] { AccountVisibility.Debit, AccountVisibility.Credit });
 				cmbCurrencies.DisplayMember = "CurrencyName";
 				cmbCurrencies.ValueMember = "ID";
 				cmbValueCurrency.DisplayMember = "CurrencyName";
@@ -307,7 +303,7 @@ namespace dataAcess.forms
 			}
 			AllQuery = insertQuery.q1_declareAll();
 			AllQuery += insertQuery.q2_insertEntries("بيع العملات", dtpDate.Value, txtNote.Text);
-			AllQuery += insertQuery.q3_insertDoc("tblSellCurrencies", string.Concat("insert into tblSellCurrencies values(@EntryID,convert(float,", dataTypes.getDouble(txtAmount.Text), "),", cmbCurrencies.SelectedValue, ",", cmbAccount.SelectedValue, ",'نقدا\u064b',convert(float,", dataTypes.getDouble(txtValueAmount.Text), "),", cmbValueCurrency.SelectedValue, ",", dataTypes.dataBaseDateFormat(dtpDate.Value), ",'", txtNote.Text, "','", cmbCustomer.Text, "',convert(float,", dataTypes.getDouble(txtPrice.Text), "),", clsSettings.userID, ",0,'", DateTime.Now.ToString(), "',@EntryID,'','','','", dtpDate.Value.Date.ToString("yyyy"), "'); "));
+			AllQuery += insertQuery.q3_insertDoc("tblSellCurrencies", string.Concat("insert into tblSellCurrencies (TheNumber,SourceAmount,SourceCurrencyID,accountnumber,SourcePay,TargetAmount,TargetCurrencyID,TheDate,Notes,CashCustomerName,Price,UserID,Prints,EnterTime,EntryID,TestState,Purpose,Source,TheYear) values(@EntryID,convert(float,", dataTypes.getDouble(txtAmount.Text), "),", cmbCurrencies.SelectedValue, ",", cmbAccount.SelectedValue, ",'نقدا\u064b',convert(float,", dataTypes.getDouble(txtValueAmount.Text), "),", cmbValueCurrency.SelectedValue, ",", dataTypes.dataBaseDateFormat(dtpDate.Value), ",'", txtNote.Text, "','", cmbCustomer.Text, "',convert(float,", dataTypes.getDouble(txtPrice.Text), "),", clsSettings.userID, ",0,'", DateTime.Now.ToString(), "',@EntryID,'','','','", dtpDate.Value.Date.ToString("yyyy"), "'); "));
 			AllQuery += insertQuery.q4_updateEntries();
 			AllQuery += insertQuery.q5_insertDaeenEntriesDetails(txtAmount.Text, cmbCurrencies.SelectedValue.ToString(), dtCurrency.Rows[cmbCurrencies.SelectedIndex]["ExchangePrice"].ToString(), cmbAccount.SelectedValue.ToString(), "بيع الى حسابكم من سعر " + txtPrice.Text + " والقيمة " + dataTypes.FormatNumber(dataTypes.getDouble(txtValueAmount.Text)) + " " + cmbValueCurrency.Text + " " + txtNote.Text);
 			AllQuery += insertQuery.q5_insertMadeenEntriesDetails(txtValueAmount.Text, cmbValueCurrency.SelectedValue.ToString(), dtValueCurrency.Rows[cmbValueCurrency.SelectedIndex]["ExchangePrice"].ToString(), cmbAccount.SelectedValue.ToString(), "قيمة بيع " + dataTypes.FormatNumber(dataTypes.getDouble(txtAmount.Text)) + " " + cmbCurrencies.Text + " من سعر " + txtPrice.Text + " " + cmbValueCurrency.Text + " " + txtNote.Text);
@@ -346,14 +342,15 @@ namespace dataAcess.forms
 
 		private void referesh(bool isInsert = false)
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true);
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			if (isInsert && dtViews.Columns.Count > 1)
 			{
-				dtViews.Merge(Requests.getData("SELECT top 1 dbo.tblSellCurrencies.ID AS الرقم,CONVERT(varchar(64), (CAST(abs(dbo.tblSellCurrencies.SourceAmount) AS decimal(38,18)))) AS المبلغ,                dbo.tblCurrencies.CurrencyName AS العملة, dbo.tblAccounts.AccountName AS [حساب المبلغ],CONVERT(varchar(64), (CAST(abs(dbo.tblSellCurrencies.TargetAmount) AS decimal(38,18)))) AS القيمة, tblCurrencies_1.CurrencyName AS [عملة القيمة],dbo.tblentries.TheDate AS التاريخ, dbo.tblSellCurrencies.Notes AS ملاحظات,dbo.tblSellCurrencies.CashCustomerName AS [اسم زبون النقد], CONVERT(varchar(64), (CAST(abs(dbo.tblSellCurrencies.price) AS decimal(38,18)))) AS السعر, dbo.tblUsers.UserName AS المستخدم, dbo.tblSellCurrencies.Prints AS الطبعات, dbo.tblSellCurrencies.EnterTime AS [وقت الإدخال], dbo.tblSellCurrencies.entryid  FROM   tblentries,  dbo.tblSellCurrencies INNER JOIN                       dbo.tblAccounts ON dbo.tblSellCurrencies.accountnumber = dbo.tblAccounts.ID INNER JOIN                                 dbo.tblCurrencies ON dbo.tblSellCurrencies.SourceCurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblCurrencies tblCurrencies_1 ON dbo.tblSellCurrencies.TargetCurrencyID = tblCurrencies_1.ID INNER JOIN           \r\ndbo.tblUsers ON dbo.tblSellCurrencies.UserID = dbo.tblUsers.ID where tblSellCurrencies.entryID = tblentries.id and tblSellCurrencies.UserID=" + clsSettings.userID + " order by tblSellCurrencies.id desc"));
+				dtViews.Merge(Requests.getData("SELECT top 1 dbo.tblSellCurrencies.ID AS الرقم,CONVERT(varchar(64), (CAST(abs(dbo.tblSellCurrencies.SourceAmount) AS decimal(38,18)))) AS المبلغ,                dbo.tblCurrencies.CurrencyName AS العملة, dbo.tblAccounts.AccountName AS [حساب المبلغ],CONVERT(varchar(64), (CAST(abs(dbo.tblSellCurrencies.TargetAmount) AS decimal(38,18)))) AS القيمة, tblCurrencies_1.CurrencyName AS [عملة القيمة],dbo.tblentries.TheDate AS التاريخ, dbo.tblSellCurrencies.Notes AS ملاحظات,dbo.tblSellCurrencies.CashCustomerName AS [اسم زبون النقد], CONVERT(varchar(64), (CAST(abs(dbo.tblSellCurrencies.price) AS decimal(38,18)))) AS السعر, dbo.tblUsers.UserName AS المستخدم, dbo.tblSellCurrencies.Prints AS الطبعات, dbo.tblSellCurrencies.EnterTime AS [وقت الإدخال], dbo.tblSellCurrencies.entryid  FROM   dbo.tblSellCurrencies INNER JOIN                       dbo.tblAccounts ON dbo.tblSellCurrencies.accountnumber = dbo.tblAccounts.ID INNER JOIN                                 dbo.tblCurrencies ON dbo.tblSellCurrencies.SourceCurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblCurrencies tblCurrencies_1 ON dbo.tblSellCurrencies.TargetCurrencyID = tblCurrencies_1.ID INNER JOIN           \r\ndbo.tblUsers ON dbo.tblSellCurrencies.UserID = dbo.tblUsers.ID, tblentries where tblSellCurrencies.entryID = tblentries.id and tblSellCurrencies.UserID=" + clsSettings.userID + " order by tblSellCurrencies.id desc"));
 				clear();
 				return;
 			}
-			dtViews = Requests.getData("SELECT  dbo.tblSellCurrencies.ID AS الرقم, CONVERT(varchar(64), (CAST(abs(dbo.tblSellCurrencies.SourceAmount) AS decimal(38,18)))) AS المبلغ,                dbo.tblCurrencies.CurrencyName AS العملة, dbo.tblAccounts.AccountName AS [حساب المبلغ],CONVERT(varchar(64), (CAST(abs(dbo.tblSellCurrencies.TargetAmount) AS decimal(38,18)))) AS القيمة, tblCurrencies_1.CurrencyName AS [عملة القيمة],dbo.tblentries.TheDate AS التاريخ, dbo.tblSellCurrencies.Notes AS ملاحظات, dbo.tblSellCurrencies.CashCustomerName AS [اسم زبون النقد], CONVERT(varchar(64), (CAST(abs(dbo.tblSellCurrencies.price) AS decimal(38,18)))) AS السعر, dbo.tblUsers.UserName AS المستخدم, dbo.tblSellCurrencies.Prints AS الطبعات, dbo.tblSellCurrencies.EnterTime AS [وقت الإدخال], dbo.tblSellCurrencies.entryid  FROM   tblentries,      dbo.tblSellCurrencies INNER JOIN                       dbo.tblAccounts ON dbo.tblSellCurrencies.accountnumber = dbo.tblAccounts.ID INNER JOIN                                 dbo.tblCurrencies ON dbo.tblSellCurrencies.SourceCurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblCurrencies tblCurrencies_1 ON dbo.tblSellCurrencies.TargetCurrencyID = tblCurrencies_1.ID INNER JOIN           \r\ndbo.tblUsers ON dbo.tblSellCurrencies.UserID = dbo.tblUsers.ID where tblSellCurrencies.entryID=tblentries.id and dbo.tblSellCurrencies.ID <> 0 " + (chkUser.Checked ? ("and tblSellCurrencies.UserID=" + clsSettings.userID + " ") : "") + (dtpShow.Enabled ? (" and tblentries.TheDate=" + dataTypes.dataBaseDateFormat(dtpShow.Value) + " ") : "") + " order by dbo.tblSellCurrencies.ID asc");
+			dtViews = Requests.getData("SELECT  dbo.tblSellCurrencies.ID AS الرقم, CONVERT(varchar(64), (CAST(abs(dbo.tblSellCurrencies.SourceAmount) AS decimal(38,18)))) AS المبلغ,                dbo.tblCurrencies.CurrencyName AS العملة, dbo.tblAccounts.AccountName AS [حساب المبلغ],CONVERT(varchar(64), (CAST(abs(dbo.tblSellCurrencies.TargetAmount) AS decimal(38,18)))) AS القيمة, tblCurrencies_1.CurrencyName AS [عملة القيمة],dbo.tblentries.TheDate AS التاريخ, dbo.tblSellCurrencies.Notes AS ملاحظات, dbo.tblSellCurrencies.CashCustomerName AS [اسم زبون النقد], CONVERT(varchar(64), (CAST(abs(dbo.tblSellCurrencies.price) AS decimal(38,18)))) AS السعر, dbo.tblUsers.UserName AS المستخدم, dbo.tblSellCurrencies.Prints AS الطبعات, dbo.tblSellCurrencies.EnterTime AS [وقت الإدخال], dbo.tblSellCurrencies.entryid  FROM   dbo.tblSellCurrencies INNER JOIN                       dbo.tblAccounts ON dbo.tblSellCurrencies.accountnumber = dbo.tblAccounts.ID INNER JOIN                                 dbo.tblCurrencies ON dbo.tblSellCurrencies.SourceCurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblCurrencies tblCurrencies_1 ON dbo.tblSellCurrencies.TargetCurrencyID = tblCurrencies_1.ID INNER JOIN           \r\ndbo.tblUsers ON dbo.tblSellCurrencies.UserID = dbo.tblUsers.ID, tblentries where tblSellCurrencies.entryID=tblentries.id and dbo.tblSellCurrencies.ID <> 0 " + (chkUser.Checked ? ("and tblSellCurrencies.UserID=" + clsSettings.userID + " ") : "") + (dtpShow.Enabled ? (" and tblentries.TheDate=" + dataTypes.dataBaseDateFormat(dtpShow.Value) + " ") : "") + " order by dbo.tblSellCurrencies.ID asc");
 			dgv.DataSource = dtViews;
 			if (dgv.Columns.Contains("وقت الإدخال"))
 			{
@@ -578,7 +575,8 @@ namespace dataAcess.forms
 
 		private void btnSearch_Click(object sender, EventArgs e)
 		{
-			new frmSearch("SELECT convert(varchar, dbo.tblSellCurrencies.ID) AS الرقم, CONVERT(varchar(64), (CAST(abs(dbo.tblSellCurrencies.SourceAmount) AS decimal(38,18)))) AS المبلغ,                dbo.tblCurrencies.CurrencyName AS العملة, dbo.tblAccounts.AccountName AS [حساب المبلغ],CONVERT(varchar(64), (CAST(abs(dbo.tblSellCurrencies.TargetAmount) AS decimal(38,18)))) AS القيمة, tblCurrencies_1.CurrencyName AS [عملة القيمة],dbo.tblentries.TheDate AS التاريخ, dbo.tblSellCurrencies.Notes AS ملاحظات, dbo.tblSellCurrencies.CashCustomerName AS [اسم زبون النقد], dbo.tblSellCurrencies.price AS السعر, dbo.tblUsers.UserName AS المستخدم, dbo.tblSellCurrencies.Prints AS الطبعات, dbo.tblSellCurrencies.EnterTime AS [وقت الإدخال], dbo.tblSellCurrencies.entryid  FROM   tblentries,      dbo.tblSellCurrencies INNER JOIN                       dbo.tblAccounts ON dbo.tblSellCurrencies.accountnumber = dbo.tblAccounts.ID INNER JOIN                                 dbo.tblCurrencies ON dbo.tblSellCurrencies.SourceCurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblCurrencies tblCurrencies_1 ON dbo.tblSellCurrencies.TargetCurrencyID = tblCurrencies_1.ID INNER JOIN           \r\ndbo.tblUsers ON dbo.tblSellCurrencies.UserID = dbo.tblUsers.ID where tblSellCurrencies.entryID=tblentries.id and dbo.tblSellCurrencies.ID <> 0", ref dgv).ShowDialog();
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true);
+			new frmSearch("SELECT convert(varchar, dbo.tblSellCurrencies.ID) AS الرقم, CONVERT(varchar(64), (CAST(abs(dbo.tblSellCurrencies.SourceAmount) AS decimal(38,18)))) AS المبلغ,                dbo.tblCurrencies.CurrencyName AS العملة, dbo.tblAccounts.AccountName AS [حساب المبلغ],CONVERT(varchar(64), (CAST(abs(dbo.tblSellCurrencies.TargetAmount) AS decimal(38,18)))) AS القيمة, tblCurrencies_1.CurrencyName AS [عملة القيمة],dbo.tblentries.TheDate AS التاريخ, dbo.tblSellCurrencies.Notes AS ملاحظات, dbo.tblSellCurrencies.CashCustomerName AS [اسم زبون النقد], dbo.tblSellCurrencies.price AS السعر, dbo.tblUsers.UserName AS المستخدم, dbo.tblSellCurrencies.Prints AS الطبعات, dbo.tblSellCurrencies.EnterTime AS [وقت الإدخال], dbo.tblSellCurrencies.entryid  FROM   dbo.tblSellCurrencies INNER JOIN                       dbo.tblAccounts ON dbo.tblSellCurrencies.accountnumber = dbo.tblAccounts.ID INNER JOIN                                 dbo.tblCurrencies ON dbo.tblSellCurrencies.SourceCurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblCurrencies tblCurrencies_1 ON dbo.tblSellCurrencies.TargetCurrencyID = tblCurrencies_1.ID INNER JOIN           \r\ndbo.tblUsers ON dbo.tblSellCurrencies.UserID = dbo.tblUsers.ID, tblentries where tblSellCurrencies.entryID=tblentries.id and dbo.tblSellCurrencies.ID <> 0", ref dgv).ShowDialog();
 		}
 
 		private void txtValueAmount_TextChanged(object sender, EventArgs e)
@@ -835,7 +833,6 @@ namespace dataAcess.forms
 			this.cmbAccount.FocusHighlightEnabled = true;
 			this.cmbAccount.Font = new System.Drawing.Font("Microsoft Sans Serif", 9f, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);
 			this.cmbAccount.FormattingEnabled = true;
-			this.cmbAccount.ItemHeight = 16;
 			this.cmbAccount.Location = new System.Drawing.Point(538, 110);
 			this.cmbAccount.Margin = new System.Windows.Forms.Padding(0, 1, 2, 0);
 			this.cmbAccount.Name = "cmbAccount";
@@ -852,6 +849,7 @@ namespace dataAcess.forms
 			this.cmbBranch.ItemHeight = 16;
 			this.cmbBranch.Location = new System.Drawing.Point(183, 87);
 			this.cmbBranch.Margin = new System.Windows.Forms.Padding(0, 1, 2, 0);
+			this.cmbBranch.Enabled = false;
 			this.cmbBranch.Name = "cmbBranch";
 			this.cmbBranch.Size = new System.Drawing.Size(293, 22);
 			this.cmbBranch.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;

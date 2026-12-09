@@ -122,21 +122,6 @@ namespace Station_System.Properties
 
 		[UserScopedSetting]
 		[DebuggerNonUserCode]
-		[DefaultSettingValue("12371")]
-		public string brockID
-		{
-			get
-			{
-				return (string)this["brockID"];
-			}
-			set
-			{
-				this["brockID"] = value;
-			}
-		}
-
-		[UserScopedSetting]
-		[DebuggerNonUserCode]
 		[DefaultSettingValue("False")]
 		public bool Rpt_hide
 		{
@@ -207,36 +192,6 @@ namespace Station_System.Properties
 			set
 			{
 				this["mordenID"] = value;
-			}
-		}
-
-		[UserScopedSetting]
-		[DebuggerNonUserCode]
-		[DefaultSettingValue("0")]
-		public string buyGoldDeff
-		{
-			get
-			{
-				return (string)this["buyGoldDeff"];
-			}
-			set
-			{
-				this["buyGoldDeff"] = value;
-			}
-		}
-
-		[UserScopedSetting]
-		[DebuggerNonUserCode]
-		[DefaultSettingValue("0")]
-		public string SellGoldDeff
-		{
-			get
-			{
-				return (string)this["SellGoldDeff"];
-			}
-			set
-			{
-				this["SellGoldDeff"] = value;
 			}
 		}
 

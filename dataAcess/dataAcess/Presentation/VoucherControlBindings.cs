@@ -162,7 +162,6 @@ namespace dataAcess.Presentation
 
         private void WatchChoice(Forms.ComboBox source, Action pull)
         {
-            var handle = source.Handle;
             pullChoices.Add(pull);
             EventHandler changed = (sender, args) => { if (!bindingChoices) pull(); };
             source.DataSourceChanged += changed;
@@ -220,6 +219,7 @@ namespace dataAcess.Presentation
             editor.DropDownClosed+=(sender,args)=>NativeEditorEvents.Raise(source,"OnDropDownClosed",EventArgs.Empty);
             State(source, editor);
             EditorEvents(source,editor);
+            _ = source.Handle;
             WatchChoice(source, pull);
         }
 
@@ -282,6 +282,7 @@ namespace dataAcess.Presentation
             editor.Editor.TextChanged += (sender, args) => push();
             State(source, editor);
             EditorEvents(source, editor);
+            // The WPF editor presents the list. Its hidden WinForms source only needs the managed binding.
             WatchChoice(source, pull);
         }
 

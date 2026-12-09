@@ -29,9 +29,10 @@ ORDER BY b.id DESC,b.EntryID DESC;";
             if (materialId <= 0) return null;
             using (SqlConnection connection = ConnectionFactory == null ? TankRepository.OpenConnection() : ConnectionFactory())
             {
-                if (connection.State != ConnectionState.Open) connection.Open();
-                using (SqlCommand command = new SqlCommand(LatestPurchaseSql, connection) { CommandTimeout = 30 })
+                dataAcess.BranchDatabase.Open(connection);
+                using (SqlCommand command = dataAcess.BranchDatabase.ReadCommand(LatestPurchaseSql, connection))
                 {
+                    command.CommandTimeout = 30;
                     command.Parameters.Add("@material", SqlDbType.BigInt).Value = materialId;
                     using (SqlDataReader reader = command.ExecuteReader())
                     {

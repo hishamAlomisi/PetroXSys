@@ -42,6 +42,7 @@ namespace dataAcess
 				con = new SqlConnection("Data Source=" + server.Trim() + ";Initial Catalog=" + database.Trim() + ";Integrated Security=" + databaseAuth.Trim() + (databaseAuth.Trim().EndsWith(";") ? "" : ";"));
 				if (await openConnection())
 				{
+					await BranchDatabase.RefreshInstallationAsync(con, System.Threading.CancellationToken.None);
 					await closeConnection();
 					return true;
 				}
@@ -86,7 +87,7 @@ namespace dataAcess
 		{
 			if (con.State != ConnectionState.Open)
 			{
-				con.Open();
+				BranchDatabase.Open(con);
 			}
 			return Task.FromResult(con.State == ConnectionState.Open);
 		}

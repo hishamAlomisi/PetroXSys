@@ -257,6 +257,7 @@ namespace Station_System.PL
 			btnEdit.Click += delegate { ChangeSelected(false); };
 			btnDelete.Click += delegate { ChangeSelected(true); };
 			PetroXMenuLayout.Install(this, tableLayoutPanel, records, 920);
+			dataAcess.Presentation.BranchRecordScreen.Configure(this, () => LoadDataAsync(), records);
 		}
 
 		private static Label FieldLabel(string text)
@@ -407,6 +408,7 @@ namespace Station_System.PL
 
 		private async Task BindRecords(int version)
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true);
 			var data = await Task.Run(() => TankRepository.LoadTransfers());
 			if (!IsCurrent(version)) { data.Dispose(); return; }
 			var previous = records.DataSource as DataTable;

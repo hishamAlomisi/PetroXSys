@@ -229,11 +229,13 @@ namespace Station_System.PL
 
 		private static long ReadTankMaterial(SqlConnection connection, SqlTransaction transaction, long tankId, bool updateLock)
 		{
+			using var referenceScope = BranchDataScope.UseReferenceData();
 			using (SqlCommand sqlCommand = connection.CreateCommand())
 			{
 				sqlCommand.Transaction = transaction;
 				sqlCommand.CommandTimeout = 30;
-				sqlCommand.CommandText = "SELECT materialID FROM dbo.tblStation_Tanks WITH (" + (updateLock ? "UPDLOCK,HOLDLOCK" : "HOLDLOCK") + ") WHERE id=@tankId";
+				string hints = updateLock ? "UPDLOCK,HOLDLOCK" : "HOLDLOCK";
+				sqlCommand.CommandText = BranchDatabase.ScopeRead("SELECT materialID FROM dbo.tblStation_Tanks WITH (" + hints + ") WHERE id=@tankId");
 				sqlCommand.Parameters.Add("@tankId", SqlDbType.BigInt).Value = tankId;
 				object obj = sqlCommand.ExecuteScalar();
 				if (obj == null || obj == DBNull.Value)
@@ -246,11 +248,13 @@ namespace Station_System.PL
 
 		private static DataTable ReadPumps(SqlConnection connection, SqlTransaction transaction, long tankId, long materialId)
 		{
+			using var referenceScope = BranchDataScope.UseReferenceData();
+			string pumps = BranchDatabase.ScopeRead("SELECT id,pumpName,currentRead,materialID FROM dbo.tblPumps");
 			using (SqlCommand sqlCommand = connection.CreateCommand())
 			{
 				sqlCommand.Transaction = transaction;
 				sqlCommand.CommandTimeout = 30;
-				sqlCommand.CommandText = "SELECT p.id AS pumpID,CAST(CASE WHEN h.isSelected=1 AND h.tankID=@tankId THEN 1 ELSE 0 END AS bit) AS isSelected,p.pumpName,\n                    q.previousRead,CASE WHEN s.previousRead=q.previousRead THEN s.currentRead ELSE NULL END AS currentRead\n                    FROM dbo.tblPumps p\n                    OUTER APPLY (SELECT TOP(1) d.currentRead FROM dbo.tblStation_DailySalse d\n                        WHERE d.pumpID=p.id AND d.materialID=@materialId ORDER BY d.id DESC) d\n                    CROSS APPLY (SELECT CONVERT(decimal(18,3),COALESCE(d.currentRead,p.currentRead,0)) AS previousRead) q\n                    OUTER APPLY (SELECT TOP(1) x.tankID,x.isSelected FROM dbo.tblStation_TankPumpLinkHistory x\n                        WHERE x.pumpID=p.id AND x.materialID=@materialId AND x.isDeleted=0 ORDER BY x.id DESC) h\n                    LEFT JOIN dbo.tblStation_TankPumpStart s ON s.tankID=@tankId AND s.pumpID=p.id AND s.materialID=@materialId\n                    WHERE p.materialID=@materialId ORDER BY p.pumpName,p.id";
+				sqlCommand.CommandText = BranchDatabase.ScopeRead("SELECT p.id AS pumpID,CAST(CASE WHEN h.isSelected=1 AND h.tankID=@tankId THEN 1 ELSE 0 END AS bit) AS isSelected,p.pumpName,\n                    q.previousRead,CASE WHEN s.previousRead=q.previousRead THEN s.currentRead ELSE NULL END AS currentRead\n                    FROM (" + pumps + ") p\n                    OUTER APPLY (SELECT TOP(1) d.currentRead FROM dbo.tblStation_DailySalse d\n                        WHERE d.pumpID=p.id AND d.materialID=@materialId ORDER BY d.id DESC) d\n                    CROSS APPLY (SELECT CONVERT(decimal(18,3),COALESCE(d.currentRead,p.currentRead,0)) AS previousRead) q\n                    OUTER APPLY (SELECT TOP(1) x.tankID,x.isSelected FROM dbo.tblStation_TankPumpLinkHistory x\n                        WHERE x.pumpID=p.id AND x.materialID=@materialId AND x.isDeleted=0 ORDER BY x.id DESC) h\n                    LEFT JOIN dbo.tblStation_TankPumpStart s ON s.tankID=@tankId AND s.pumpID=p.id AND s.materialID=@materialId\n                    WHERE p.materialID=@materialId ORDER BY p.pumpName,p.id");
 				sqlCommand.Parameters.Add("@tankId", SqlDbType.BigInt).Value = tankId;
 				sqlCommand.Parameters.Add("@materialId", SqlDbType.BigInt).Value = materialId;
 				using (SqlDataAdapter sqlDataAdapter = new SqlDataAdapter(sqlCommand))
@@ -278,7 +282,8 @@ namespace Station_System.PL
 				using (SqlCommand sqlCommand = sqlConnection.CreateCommand())
 				{
 					sqlCommand.CommandTimeout = 30;
-					sqlCommand.CommandText = "SELECT h.id AS LinkID,h.sourceTankID AS tankID,h.pumpID,h.materialID,\n                    t.tankName,p.pumpName,m.materialName,h.previousRead,h.currentRead,h.effectiveAt AS EffectiveAt,\n                    h.isSelected AS isActive,CAST(CASE WHEN EXISTS(SELECT 1 FROM dbo.tblStation_TankPumpLinkHistory later\n                        WHERE later.pumpID=h.pumpID AND later.materialID=h.materialID AND later.isDeleted=0 AND later.id>h.id)\n                        OR EXISTS(SELECT 1 FROM dbo.tblStation_DailySalse laterSale JOIN dbo.tblStation_TankSaleBillBoundary laterBill ON laterBill.st_EntryID=laterSale.st_EntryID WHERE laterBill.historyCeilingID>=h.id) THEN 0 ELSE 1 END AS bit) AS CanEdit,\n                    CASE WHEN h.isSelected=1 THEN N'بدء استهلاك' ELSE N'إيقاف استهلاك' END AS actionName\n                    FROM dbo.tblStation_TankPumpLinkHistory h\n                    INNER JOIN dbo.tblStation_Tanks t ON t.id=h.sourceTankID\n                    INNER JOIN dbo.tblPumps p ON p.id=h.pumpID\n                    INNER JOIN dbo.tblMaterials m ON m.id=h.materialID\n                    WHERE h.isDeleted=0 AND (@tankId=0 OR h.sourceTankID=@tankId)\n                    ORDER BY h.effectiveAt DESC,h.id DESC";
+					string history = BranchDatabase.ScopeRead("SELECT id,sourceTankID,pumpID,materialID,previousRead,currentRead,effectiveAt,isSelected,isDeleted FROM dbo.tblStation_TankPumpLinkHistory", filterReferenceSources: false);
+					sqlCommand.CommandText = "SELECT h.id AS LinkID,h.sourceTankID AS tankID,h.pumpID,h.materialID,\n                    t.tankName,p.pumpName,m.materialName,h.previousRead,h.currentRead,h.effectiveAt AS EffectiveAt,\n                    h.isSelected AS isActive,CAST(CASE WHEN EXISTS(SELECT 1 FROM dbo.tblStation_TankPumpLinkHistory later\n                        WHERE later.pumpID=h.pumpID AND later.materialID=h.materialID AND later.isDeleted=0 AND later.id>h.id)\n                        OR EXISTS(SELECT 1 FROM dbo.tblStation_DailySalse laterSale JOIN dbo.tblStation_TankSaleBillBoundary laterBill ON laterBill.st_EntryID=laterSale.st_EntryID WHERE laterBill.historyCeilingID>=h.id) THEN 0 ELSE 1 END AS bit) AS CanEdit,\n                    CASE WHEN h.isSelected=1 THEN N'بدء استهلاك' ELSE N'إيقاف استهلاك' END AS actionName\n                    FROM (" + history + ") h\n                    INNER JOIN dbo.tblStation_Tanks t ON t.id=h.sourceTankID\n                    INNER JOIN dbo.tblPumps p ON p.id=h.pumpID\n                    INNER JOIN dbo.tblMaterials m ON m.id=h.materialID\n                    WHERE h.isDeleted=0 AND (@tankId=0 OR h.sourceTankID=@tankId)\n                    ORDER BY h.effectiveAt DESC,h.id DESC";
 					sqlCommand.Parameters.Add("@tankId", SqlDbType.BigInt).Value = tankId;
 					using (SqlDataAdapter sqlDataAdapter = new SqlDataAdapter(sqlCommand))
 					{

@@ -50,7 +50,7 @@ namespace Station_System.PL
                 }
                 using (var connection = dataAccessLayer.CreateConnection())
                 {
-                    connection.Open(); cancellationToken.ThrowIfCancellationRequested();
+                    BranchDatabase.Open(connection); cancellationToken.ThrowIfCancellationRequested();
                     var context = new QueryContext(connection, period, user, branch, currency, cancellationToken);
                     using (var identity = context.Read("SELECT ID FROM dbo.tblUsers WHERE ID=@user AND UserGroupID=@branch"))
                         if (identity.Rows.Count != 1) return Unavailable(result, "تعذر التحقق من المستخدم الحالي");
@@ -90,7 +90,7 @@ namespace Station_System.PL
                             }
                             else if (definition.SourceKind == "Accounts")
                             {
-                                if (accounts == null) accounts = context.Read("SELECT ID,AccountNumber,FatherNumber,FatherID,AccountName,AccountType FROM dbo.tblAccounts");
+                                if (accounts == null) accounts = context.Read("SELECT ID,AccountNumber,FatherNumber,FatherID,AccountName,AccountType FROM dbo.tblAccounts WHERE 1=1" + AccountVisibility.And("ID"));
                                 item.Unit = result.Currency;
                                 item.Points = ReadConfiguredAccountBalances(context, accounts, definition.AccountIds);
                                 if (string.IsNullOrWhiteSpace(item.Note)) item.Note = "رصيد الحسابات حتى " + period.End.ToString("yyyy/MM/dd");
@@ -202,7 +202,7 @@ namespace Station_System.PL
                     default: predicate = "a.AccountNumber LIKE '3%'" + (context.IncludeAllRevenueExpenses ? "" : " AND a.AccountNumber<>'328'"); break;
                 }
                 using (var table = context.Read("SELECT COALESCE(SUM(CONVERT(decimal(28,8),v.exchangeAmount)),0) AS Amount FROM dbo.vewMain2 v "
-                    + "INNER JOIN dbo.tblAccounts a ON a.ID=v.AccountID WHERE " + predicate + context.PeriodFilter("v.theDate")))
+                    + "INNER JOIN dbo.tblAccounts a ON a.ID=v.AccountID WHERE " + predicate + (context.PeriodFilter("v.theDate") + AccountVisibility.And("v.AccountID"))))
                     item.Points.Add(new DashboardValuePoint { Label = definition.Title, Value = Number(table.Rows[0]["Amount"]) });
                 item.Unit = result.Currency;
                 if (string.IsNullOrWhiteSpace(item.Note))
@@ -259,9 +259,11 @@ namespace Station_System.PL
             using (var table = context.Read(@"SELECT m.materialName,a.AccountName AS StorageName,SUM(CONVERT(decimal(28,8),ed.quitity)) AS Quantity
                 FROM dbo.tblStation_EntriesDetails ed INNER JOIN dbo.tblEntries en ON en.ID=ed.EntryID
                 INNER JOIN dbo.tblMaterials m ON m.ID=ed.materialID LEFT JOIN dbo.tblAccounts a ON a.ID=ed.storageID
+                WHERE 1=1" + AccountVisibility.And("ed.storageID") + @"
                 GROUP BY m.materialName,a.AccountName
                 UNION ALL SELECT m.materialName,N'أمانات • '+a.AccountName,SUM(CONVERT(decimal(28,8),s.quantity))
                 FROM dbo.tblAmanatStore s INNER JOIN dbo.tblMaterials m ON m.ID=s.materialID INNER JOIN dbo.tblAccounts a ON a.ID=s.accountID
+                WHERE 1=1" + AccountVisibility.And("s.accountID") + @"
                 GROUP BY m.materialName,a.AccountName HAVING SUM(s.quantity)<>0"))
                 return table.Rows.Cast<DataRow>().Select(r => new DashboardValuePoint { Label = Convert.ToString(r["materialName"]),
                     Detail = Convert.ToString(r["StorageName"]), Value = Number(r["Quantity"]) }).ToList();
@@ -298,7 +300,7 @@ namespace Station_System.PL
                 CASE WHEN DATEDIFF(day,v.theDate,@asOf)<=30 THEN 0 WHEN DATEDIFF(day,v.theDate,@asOf)<=60 THEN 1 ELSE 2 END AS AgeBand,
                 -SUM(CONVERT(decimal(28,8),v.exchangeAmount)) AS Balance FROM dbo.vewMain2 v INNER JOIN dbo.tblAccounts a ON a.ID=v.AccountID WHERE "
                 + (payments ? "a.AccountNumber LIKE '121%'" : "a.AccountNumber LIKE '123%' AND a.AccountNumber NOT LIKE '1238%' AND a.AccountNumber NOT LIKE '1237%' AND a.AccountNumber NOT LIKE '1233%'")
-                + context.PeriodFilter("v.theDate") + @" GROUP BY v.AccountID,LTRIM(RTRIM(a.AccountNumber)),
+                + (context.PeriodFilter("v.theDate") + AccountVisibility.And("v.AccountID")) + @" GROUP BY v.AccountID,LTRIM(RTRIM(a.AccountNumber)),
                 CASE WHEN DATEDIFF(day,v.theDate,@asOf)<=30 THEN 0 WHEN DATEDIFF(day,v.theDate,@asOf)<=60 THEN 1 ELSE 2 END"))
             {
                 if (payments) ReadLiquidity(context, result, table.Rows.Cast<DataRow>().ToList());

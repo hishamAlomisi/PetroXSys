@@ -5,6 +5,7 @@ using System.Data.SqlClient;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using dataAcess;
 
 namespace Station_System.PL
 {
@@ -15,6 +16,7 @@ namespace Station_System.PL
         public string AccountNumber { get; set; } = string.Empty;
         public string AccountName { get; set; } = string.Empty;
         public string GroupName { get; set; } = string.Empty;
+        internal string BranchName { get; set; } = string.Empty;
         public List<string> PhoneNumbers { get; set; } = new List<string>();
         public List<string> DocumentTypes { get; set; } = new List<string>();
         public bool AllDocuments { get; set; }
@@ -58,7 +60,7 @@ namespace Station_System.PL
             SqlConnection connection=ConnectionFactory==null ? TankRepository.OpenConnection() : ConnectionFactory();
             try
             {
-                if(connection.State!=ConnectionState.Open) connection.Open();
+                BranchDatabase.Open(connection);
                 using(SqlCommand options=connection.CreateCommand())
                 {
                     options.CommandText="SET ANSI_NULLS ON; SET ANSI_PADDING ON; SET ANSI_WARNINGS ON; SET ARITHABORT ON; SET QUOTED_IDENTIFIER ON; SET CONCAT_NULL_YIELDS_NULL ON; SET NUMERIC_ROUNDABORT OFF;";
@@ -94,9 +96,9 @@ THEN 1 ELSE 0 END;";
         public static DataTable GetPostingAccounts()
         {
             using(SqlConnection connection=Open())
-            using(SqlCommand command=new SqlCommand(@"SELECT id,AccountNumber AS accountNumber,AccountName AS accountName,
+            using(SqlCommand command=BranchDatabase.ReadCommand(@"SELECT id,AccountNumber AS accountNumber,AccountName AS accountName,
 CONVERT(nvarchar(150),ISNULL(AccountName,''))+N' ('+CONVERT(nvarchar(50),AccountNumber)+N')' AS DisplayName
-FROM dbo.tblAccounts WHERE LTRIM(RTRIM(AccountType))=N'فرعي' ORDER BY AccountNumber,AccountName;",connection))
+FROM dbo.tblAccounts WHERE LTRIM(RTRIM(AccountType))=N'فرعي'" + AccountVisibility.And("ID") + " ORDER BY AccountNumber,AccountName;",connection))
             using(SqlDataAdapter adapter=new SqlDataAdapter(command))
             {
                 var table=new DataTable(); adapter.Fill(table); return table;
@@ -162,7 +164,7 @@ FROM dbo.tblAccounts WHERE LTRIM(RTRIM(AccountType))=N'فرعي' ORDER BY Accoun
         private static List<AccountNotificationSettings> ReadSettings(SqlConnection connection,SqlTransaction transaction,long? accountId)
         {
             string filter=accountId.HasValue ? " WHERE n.accountID=@account" : string.Empty;
-            using(SqlCommand command=new SqlCommand(@"SELECT n.id,n.accountID,n.groupName,n.allDocuments,n.smsEnabled,n.whatsAppEnabled,
+            using(SqlCommand command=BranchDatabase.ReadCommand(@"SELECT n.id,n.accountID,n.groupName,n.allDocuments,n.smsEnabled,n.whatsAppEnabled,
 n.sendDocumentImage,n.groupOnly,n.sendBalance,a.AccountNumber,a.AccountName
 FROM dbo.tblAccountNotifications n INNER JOIN dbo.tblAccounts a ON a.id=n.accountID"+filter+@" ORDER BY n.id;
 SELECT p.notificationID,p.phoneNumber FROM dbo.tblAccountNotificationPhones p INNER JOIN dbo.tblAccountNotifications n ON n.id=p.notificationID"+filter+@" ORDER BY p.phoneNumber;
@@ -179,12 +181,17 @@ SELECT d.notificationID,d.documentType FROM dbo.tblAccountNotificationDocuments 
                         Id=Convert.ToInt64(row[0]),AccountId=Convert.ToInt64(row[1]),GroupName=Convert.ToString(row[2]),
                         AllDocuments=Convert.ToBoolean(row[3]),SmsEnabled=Convert.ToBoolean(row[4]),WhatsAppEnabled=Convert.ToBoolean(row[5]),
                         SendDocumentImage=Convert.ToBoolean(row[6]),GroupOnly=Convert.ToBoolean(row[7]),SendBalance=Convert.ToBoolean(row[8]),
-                        AccountNumber=Convert.ToString(row[9]),AccountName=Convert.ToString(row[10])
+                        AccountNumber=Convert.ToString(row[9]),AccountName=Convert.ToString(row[10]),
+                        BranchName=row.Table.Columns.Contains("BranchName") ? Convert.ToString(row["BranchName"]) : string.Empty
                     };
                     records.Add(record.Id,record);
                 }
-                foreach(DataRow row in data.Tables[1].Rows) records[Convert.ToInt64(row[0])].PhoneNumbers.Add(Convert.ToString(row[1]));
-                foreach(DataRow row in data.Tables[2].Rows) records[Convert.ToInt64(row[0])].DocumentTypes.Add(Convert.ToString(row[1]));
+                foreach(DataRow row in data.Tables[1].Rows)
+                    if(records.TryGetValue(Convert.ToInt64(row[0]), out var notification))
+                        notification.PhoneNumbers.Add(Convert.ToString(row[1]));
+                foreach(DataRow row in data.Tables[2].Rows)
+                    if(records.TryGetValue(Convert.ToInt64(row[0]), out var notification))
+                        notification.DocumentTypes.Add(Convert.ToString(row[1]));
                 return records.Values.OrderBy(s=>s.Id).ToList();
             }
         }
@@ -197,14 +204,14 @@ SELECT d.notificationID,d.documentType FROM dbo.tblAccountNotificationDocuments 
             {
                 try
                 {
-                    using(SqlCommand account=new SqlCommand("SELECT id FROM dbo.tblAccounts WITH(UPDLOCK,HOLDLOCK) WHERE id=@account AND LTRIM(RTRIM(AccountType))=N'فرعي';",connection,transaction))
+                    using(SqlCommand account=BranchDatabase.ReadCommand("SELECT id FROM dbo.tblAccounts WITH(UPDLOCK,HOLDLOCK) WHERE id=@account AND LTRIM(RTRIM(AccountType))=N'فرعي';",connection,transaction))
                     {
                         account.Parameters.Add("@account",SqlDbType.BigInt).Value=settings.AccountId;
                         if(account.ExecuteScalar()==null) throw new InvalidOperationException("الحساب المحدد غير موجود أو ليس حساباً فرعياً.");
                     }
                     if(settings.Id>0)
                     {
-                        using(SqlCommand existing=new SqlCommand("SELECT id FROM dbo.tblAccountNotifications WITH(UPDLOCK,HOLDLOCK) WHERE id=@id;",connection,transaction))
+                        using(SqlCommand existing=BranchDatabase.ReadCommand("SELECT id FROM dbo.tblAccountNotifications WITH(UPDLOCK,HOLDLOCK) WHERE id=@id;",connection,transaction))
                         {
                             existing.Parameters.Add("@id",SqlDbType.BigInt).Value=settings.Id;
                             if(existing.ExecuteScalar()==null) throw new InvalidOperationException("سجل الإشعارات لم يعد موجوداً. حدّث القائمة.");
@@ -221,10 +228,10 @@ SELECT d.notificationID,d.documentType FROM dbo.tblAccountNotificationDocuments 
                     long id=settings.Id;
                     if(id>0)
                     {
-                        using(SqlCommand clear=new SqlCommand("DELETE dbo.tblAccountNotificationPhones WHERE notificationID=@id; DELETE dbo.tblAccountNotificationDocuments WHERE notificationID=@id;",connection,transaction))
+                        using(SqlCommand clear=BranchDatabase.WriteCommand("DELETE dbo.tblAccountNotificationPhones WHERE notificationID=@id; DELETE dbo.tblAccountNotificationDocuments WHERE notificationID=@id;",connection,transaction))
                         { clear.Parameters.Add("@id",SqlDbType.BigInt).Value=id; clear.ExecuteNonQuery(); }
                     }
-                    using(SqlCommand command=new SqlCommand(id==0 ? @"INSERT dbo.tblAccountNotifications(accountID,groupName,allDocuments,smsEnabled,whatsAppEnabled,sendDocumentImage,groupOnly,sendBalance)
+                    using(SqlCommand command=BranchDatabase.WriteCommand(id==0 ? @"INSERT dbo.tblAccountNotifications(accountID,groupName,allDocuments,smsEnabled,whatsAppEnabled,sendDocumentImage,groupOnly,sendBalance)
 VALUES(@account,@group,@all,@sms,@wa,@image,@groupOnly,@balance); SELECT CONVERT(bigint,SCOPE_IDENTITY());" : @"UPDATE dbo.tblAccountNotifications SET accountID=@account,groupName=@group,allDocuments=@all,smsEnabled=@sms,whatsAppEnabled=@wa,
 sendDocumentImage=@image,groupOnly=@groupOnly,sendBalance=@balance,updatedAt=GETDATE() WHERE id=@id; SELECT @id;",connection,transaction))
                     {
@@ -232,7 +239,7 @@ sendDocumentImage=@image,groupOnly=@groupOnly,sendBalance=@balance,updatedAt=GET
                     }
                     foreach(string phone in settings.PhoneNumbers)
                     {
-                        using(SqlCommand command=new SqlCommand("INSERT dbo.tblAccountNotificationPhones(notificationID,accountID,phoneNumber) VALUES(@id,@account,@phone);",connection,transaction))
+                        using(SqlCommand command=BranchDatabase.WriteCommand("INSERT dbo.tblAccountNotificationPhones(notificationID,accountID,phoneNumber) VALUES(@id,@account,@phone);",connection,transaction))
                         {
                             command.Parameters.Add("@id",SqlDbType.BigInt).Value=id; command.Parameters.Add("@account",SqlDbType.BigInt).Value=settings.AccountId;
                             command.Parameters.Add("@phone",SqlDbType.VarChar,25).Value=phone; command.ExecuteNonQuery();
@@ -240,7 +247,7 @@ sendDocumentImage=@image,groupOnly=@groupOnly,sendBalance=@balance,updatedAt=GET
                     }
                     foreach(string document in settings.DocumentTypes)
                     {
-                        using(SqlCommand command=new SqlCommand("INSERT dbo.tblAccountNotificationDocuments(notificationID,documentType) VALUES(@id,@document);",connection,transaction))
+                        using(SqlCommand command=BranchDatabase.WriteCommand("INSERT dbo.tblAccountNotificationDocuments(notificationID,documentType) VALUES(@id,@document);",connection,transaction))
                         {
                             command.Parameters.Add("@id",SqlDbType.BigInt).Value=id; command.Parameters.Add("@document",SqlDbType.NVarChar,50).Value=document; command.ExecuteNonQuery();
                         }
@@ -269,7 +276,7 @@ sendDocumentImage=@image,groupOnly=@groupOnly,sendBalance=@balance,updatedAt=GET
             if(id<=0) throw new InvalidOperationException("اختر السجل المراد حذفه.");
             EnsureSchema();
             using(SqlConnection connection=Open())
-            using(SqlCommand command=new SqlCommand("DELETE dbo.tblAccountNotifications WHERE id=@id;",connection))
+            using(SqlCommand command=BranchDatabase.WriteCommand("DELETE dbo.tblAccountNotifications WHERE id=@id;",connection))
             {
                 command.Parameters.Add("@id",SqlDbType.BigInt).Value=id;
                 if(command.ExecuteNonQuery()==0) throw new InvalidOperationException("السجل لم يعد موجوداً. حدّث القائمة.");

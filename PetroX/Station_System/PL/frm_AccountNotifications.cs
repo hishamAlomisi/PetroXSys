@@ -180,6 +180,7 @@ namespace Station_System.PL
             root.Controls.Add(lblStatus, 0, 7);
             ClearDraft();
             PetroXMenuLayout.Install(this, root, gridNotifications, 1000);
+            dataAcess.Presentation.BranchRecordScreen.Configure(this, LoadNotificationRows, gridNotifications);
         }
 
         protected override void OnLoad(EventArgs e)
@@ -249,33 +250,42 @@ namespace Station_System.PL
                 cmbAccount.ValueMember = "id";
                 cmbAccount.DataSource = accounts.DefaultView;
                 cmbAccount.SelectedIndex = -1;
-                records = AccountNotificationsRepository.GetAll();
-                var table = new DataTable();
-                table.Columns.Add("Id", typeof(long));
-                foreach (string column in new[] { "AccountNumber", "AccountName", "Phones", "Documents", "GroupName" }) table.Columns.Add(column, typeof(string));
-                foreach (string column in new[] { "SmsEnabled", "WhatsAppEnabled", "SendDocumentImage", "GroupOnly", "SendBalance" }) table.Columns.Add(column, typeof(bool));
-                foreach (var record in records)
-                {
-                    var row = table.NewRow();
-                    row["Id"] = record.Id;
-                    row["AccountNumber"] = record.AccountNumber ?? "";
-                    row["AccountName"] = record.AccountName ?? "";
-                    row["Phones"] = "\u200E" + string.Join("، \u200E", record.PhoneNumbers ?? new List<string>());
-                    row["Documents"] = record.AllDocuments ? "كافة المستندات" : string.Join("، ", (record.DocumentTypes ?? new List<string>()).Select(DocumentLabel));
-                    row["GroupName"] = record.GroupName ?? "";
-                    row["SmsEnabled"] = record.SmsEnabled;
-                    row["WhatsAppEnabled"] = record.WhatsAppEnabled;
-                    row["SendDocumentImage"] = record.SendDocumentImage;
-                    row["GroupOnly"] = record.GroupOnly;
-                    row["SendBalance"] = record.SendBalance;
-                    table.Rows.Add(row);
-                }
-                gridNotifications.DataSource = table;
-                gridNotifications.ClearSelection();
-                gridNotifications.CurrentCell = null;
-                lblStatus.Text = "عدد السجلات المحفوظة: " + records.Count.ToString(CultureInfo.CurrentCulture);
+                LoadNotificationRows();
             }
             finally { binding = false; }
+        }
+
+        private void LoadNotificationRows()
+        {
+            using (dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true, includeReferenceRecords: true))
+                records = AccountNotificationsRepository.GetAll();
+            var table = new DataTable();
+            table.Columns.Add("Id", typeof(long));
+            foreach (string column in new[] { "AccountNumber", "AccountName", "Phones", "Documents", "GroupName", "BranchName" })
+                table.Columns.Add(column, typeof(string));
+            foreach (string column in new[] { "SmsEnabled", "WhatsAppEnabled", "SendDocumentImage", "GroupOnly", "SendBalance" })
+                table.Columns.Add(column, typeof(bool));
+            foreach (var record in records)
+            {
+                var row = table.NewRow();
+                row["Id"] = record.Id;
+                row["AccountNumber"] = record.AccountNumber ?? "";
+                row["AccountName"] = record.AccountName ?? "";
+                row["Phones"] = "\u200E" + string.Join("، \u200E", record.PhoneNumbers ?? new List<string>());
+                row["Documents"] = record.AllDocuments ? "كافة المستندات" : string.Join("، ", (record.DocumentTypes ?? new List<string>()).Select(DocumentLabel));
+                row["GroupName"] = record.GroupName ?? "";
+                row["SmsEnabled"] = record.SmsEnabled;
+                row["WhatsAppEnabled"] = record.WhatsAppEnabled;
+                row["SendDocumentImage"] = record.SendDocumentImage;
+                row["GroupOnly"] = record.GroupOnly;
+                row["SendBalance"] = record.SendBalance;
+                row["BranchName"] = record.BranchName;
+                table.Rows.Add(row);
+            }
+            gridNotifications.DataSource = table;
+            gridNotifications.ClearSelection();
+            gridNotifications.CurrentCell = null;
+            lblStatus.Text = "عدد السجلات المحفوظة: " + records.Count.ToString(CultureInfo.CurrentCulture);
         }
 
         private static string DocumentLabel(string value)

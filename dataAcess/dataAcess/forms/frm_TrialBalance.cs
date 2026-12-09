@@ -88,10 +88,6 @@ namespace dataAcess.forms
 
 		private bool dataInitialized;
 
-		private bool bindingBranches;
-
-		private string loadedBranchID = "0";
-
 		private string theType = "";
 
 		private string hasAccouts = "0";
@@ -169,10 +165,10 @@ namespace dataAcess.forms
 		public frm_TrialBalance()
 		{
 			InitializeComponent();
+			dataAcess.Presentation.BranchRecordScreen.ConfigureReport(this, () => _ = getAllAccountReport(), dgv);
 			layoutSettings.checkTableLay(this);
 			typeof(Control).GetProperty("DoubleBuffered", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(dgv, true, null);
 			treeClass = new accountsTreeViewClass(ref treeVew, isCheckBoxes: true, checkGeneral: true, loadImmediately: false);
-			events.addFocus(cmbBranch1, autoComplate: false);
 			events.addFocus(cmbShowType1, autoComplate: false);
 			events.addFocus(cmbLevel, autoComplate: false);
 			initalData();
@@ -211,13 +207,6 @@ namespace dataAcess.forms
 				cmbLevel.DataSource = dataTable2;
 				cmbLevel.DisplayMember = "theText";
 				cmbLevel.ValueMember = "theValue";
-				DataTable dataTable3 = new DataTable();
-				dataTable3.Columns.Add("id");
-				dataTable3.Columns.Add("branchName");
-				dataTable3.Rows.Add("0", "<كافة الفروع>");
-				cmbBranch1.DisplayMember = "branchName";
-				cmbBranch1.ValueMember = "id";
-				cmbBranch1.DataSource = dataTable3;
 			}
 			catch (Exception ex)
 			{
@@ -581,6 +570,7 @@ namespace dataAcess.forms
 
 		private async Task getAllAccountReport()
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
 			if (isBusy || base.IsDisposed || base.Disposing)
 			{
 				return;
@@ -849,56 +839,6 @@ namespace dataAcess.forms
 			return " and " + columnName + " in(" + treeClass.checkedAccounts + ") ";
 		}
 
-		private async void cmbBranch1_SelectedIndexChanged(object sender, EventArgs e)
-		{
-			if (!dataInitialized || bindingBranches || isBusy || cmbBranch1.SelectedIndex < 0)
-			{
-				return;
-			}
-			string branchID = cmbBranch1.SelectedValue.ToString();
-			Exception error = null;
-			SetBusy(busy: true, "جار\u064d تحميل الحسابات...");
-			try
-			{
-				DataTable accounts = await Task.Run(() => ReferenceData.TreeAccounts(branchID), loadCancellation.Token);
-				if (base.IsDisposed || base.Disposing)
-				{
-					return;
-				}
-				treeClass.getTreeNode(accounts);
-				loadedBranchID = branchID;
-				SetLoadStatus(null, error: false);
-			}
-			catch (Exception ex)
-			{
-				Exception ex2 = ex;
-				if (!base.IsDisposed && !base.Disposing && !loadCancellation.IsCancellationRequested)
-				{
-					bindingBranches = true;
-					try
-					{
-						cmbBranch1.SelectedValue = loadedBranchID;
-					}
-					finally
-					{
-						bindingBranches = false;
-					}
-					error = ex2;
-				}
-			}
-			finally
-			{
-				if (!base.IsDisposed && !base.Disposing)
-				{
-					SetBusy(busy: false, null);
-				}
-			}
-			if (error != null)
-			{
-				PresentLoadFailure(error, "تعذر تحميل حسابات الفرع.");
-			}
-		}
-
 		private void print(int type)
 		{
 			if (isBusy || dgv.Rows.Count <= 1)
@@ -1002,23 +942,12 @@ namespace dataAcess.forms
 			SetBusy(busy: true, "جار\u064d تحميل الحسابات...");
 			try
 			{
-				DataTable allBranches = dataClass.dtBranches.Copy();
 				DataTable accounts = await Task.Run(() => ReferenceData.TreeAccounts(), loadCancellation.Token);
 				if (base.IsDisposed || base.Disposing)
 				{
 					return;
 				}
-				bindingBranches = true;
-				try
-				{
-					cmbBranch1.DataSource = allBranches;
-				}
-				finally
-				{
-					bindingBranches = false;
-				}
 				treeClass.getTreeNode(accounts);
-				loadedBranchID = "0";
 				dataInitialized = true;
 				SetLoadStatus(null, error: false);
 			}
@@ -1039,7 +968,7 @@ namespace dataAcess.forms
 			}
 			if (error != null)
 			{
-				PresentLoadFailure(error, "تعذر تحميل الفروع والحسابات. اضغط تحديث للمحاولة مجدد\u064bا.");
+				PresentLoadFailure(error, "تعذر تحميل الحسابات. اضغط تحديث للمحاولة مجدد\u064bا.");
 			}
 		}
 
@@ -1049,7 +978,7 @@ namespace dataAcess.forms
 			if (busy)
 			{
 				busyControls.Clear();
-				Control[] array = new Control[9] { cmbBranch1, treeVew, cmbShowType1, cmbLevel, dtp_1, dtpTo_1, btnRefersh, chkHideZero, dgv };
+				Control[] array = new Control[] { treeVew, cmbShowType1, cmbLevel, dtp_1, dtpTo_1, btnRefersh, chkHideZero, dgv };
 				foreach (Control control in array)
 				{
 					busyControls.Add(control, control.Enabled);
@@ -1189,11 +1118,11 @@ namespace dataAcess.forms
 			this.cmbBranch1.ItemHeight = 16;
 			this.cmbBranch1.Location = new System.Drawing.Point(992, 43);
 			this.cmbBranch1.Margin = new System.Windows.Forms.Padding(0, 4, 0, 0);
+			this.cmbBranch1.Enabled = false;
 			this.cmbBranch1.Name = "cmbBranch1";
 			this.cmbBranch1.Size = new System.Drawing.Size(222, 22);
 			this.cmbBranch1.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
 			this.cmbBranch1.TabIndex = 0;
-			this.cmbBranch1.SelectedIndexChanged += new System.EventHandler(cmbBranch1_SelectedIndexChanged);
 			this.panelEx1.CanvasColor = System.Drawing.SystemColors.Control;
 			this.panelEx1.ColorSchemeStyle = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
 			this.tableLayoutPanel1.SetColumnSpan(this.panelEx1, 2);

@@ -27,6 +27,15 @@ namespace dataAcess
 			dtAllPermissions = Requests.getData("select ObjectName as formName,thevalues as objectName,RolStatu as statu from tblPermissions as p,tblRols as r where r.PermissionID=p.id and r.GroupID=" + userGroupID);
 		}
 
+		public static bool IsGranted(string formName, string objectName)
+		{
+			if (!dtAllPermissions.Columns.Contains("statu")) return false;
+			var matches = dtAllPermissions.AsEnumerable().Where(row =>
+				string.Equals(Convert.ToString(row["formName"]), formName, StringComparison.Ordinal) &&
+				string.Equals(Convert.ToString(row["objectName"]), objectName, StringComparison.Ordinal)).ToArray();
+			return matches.Length > 0 && matches.All(row => row["statu"] is bool granted ? granted : Convert.ToString(row["statu"]) == "1");
+		}
+
 		private static void mms_click(object sender, EventArgs e)
 		{
 			msg.errorMsg("ليس لديك صلاحية للقيام بهذه العملية");

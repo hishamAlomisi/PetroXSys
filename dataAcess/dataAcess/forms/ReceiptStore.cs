@@ -31,7 +31,7 @@ namespace dataAcess.forms
         private static SqlConnection Open()
         {
             var db=(SqlConnection)((ICloneable)dataAccessLayer.con).Clone();
-            try { using (Presentation.FormOpeningTiming.Measure("Receipt SQL connect")) db.Open(); return db; } catch { db.Dispose(); throw; }
+            try { using (Presentation.FormOpeningTiming.Measure("Receipt SQL connect")) BranchDatabase.Open(db); return db; } catch { db.Dispose(); throw; }
         }
 
         public static DataTable Load(DateTime? date,bool userOnly,long? entryId = null)
@@ -53,7 +53,7 @@ namespace dataAcess.forms
             using var db=dataAccessLayer.CreateConnection();
             using var cmd=RecordsCommand(db,date,userOnly);
             using (Presentation.FormOpeningTiming.Measure("Receipt SQL connect (async)"))
-                await db.OpenAsync(token).ConfigureAwait(false);
+                await BranchDatabase.OpenAsync(db, token).ConfigureAwait(false);
             SqlDataReader reader;
             using (Presentation.FormOpeningTiming.Measure("Receipt SQL execute (async)"))
                 reader=await cmd.ExecuteReaderAsync(token).ConfigureAwait(false);
@@ -71,8 +71,9 @@ namespace dataAcess.forms
 
         private static SqlCommand RecordsCommand(SqlConnection db,DateTime? date,bool userOnly,long? entryId = null)
         {
-            var cmd=new SqlCommand(Query+" WHERE r.ID<>0"+(date.HasValue?" AND e.TheDate=@date":"")+
-                (userOnly?" AND r.UserID=@user":"")+(entryId.HasValue?" AND r.EntryID=@entry":"")+" ORDER BY r.ID DESC",db);
+            var cmd=BranchDatabase.ReadCommand(Query+" WHERE r.ID<>0"+(date.HasValue?" AND e.TheDate=@date":"")+
+                (userOnly?" AND r.UserID=@user":"")+(entryId.HasValue?" AND r.EntryID=@entry":"")+AccountVisibility.And("r.FromAccountID", AccountVisibility.Report, AccountVisibility.Debit)+
+                AccountVisibility.And("r.ToAccountID", AccountVisibility.Report, AccountVisibility.Credit)+" ORDER BY r.ID DESC",db);
             if(date.HasValue) cmd.Parameters.Add("@date",SqlDbType.DateTime).Value=date.Value.Date;
             if(userOnly) cmd.Parameters.Add("@user",SqlDbType.BigInt).Value=Convert.ToInt64(clsSettings.userID);
             if(entryId.HasValue) cmd.Parameters.Add("@entry",SqlDbType.BigInt).Value=entryId.Value;
@@ -103,9 +104,10 @@ namespace dataAcess.forms
             UPDATE tblEntriesDetails SET Amount=@amount,CurrencyID=@currency,MCAmount=@amount*@rate,AccountID=@account,
                 Notes=@creditNote,UserID=@user,EnterTime=@time WHERE ParentID=@entry AND Amount>0;";
 
-        private static DataRow ReadForChange(SqlCommand cmd)
+        private static DataRow ReadForChange(SqlCommand cmd, bool protect = true)
         {
-            cmd.CommandText=Query.Replace("FROM tblReceiving r ", "FROM tblReceiving r WITH(UPDLOCK,HOLDLOCK) ")+" WHERE r.EntryID=@entry";
+            cmd.CommandText=BranchDatabase.ScopeRead(Query.Replace("FROM tblReceiving r ", "FROM tblReceiving r WITH(UPDLOCK,HOLDLOCK) ")+" WHERE r.EntryID=@entry"+
+                (protect?AccountVisibility.And("r.FromAccountID", AccountVisibility.Report, AccountVisibility.Debit)+AccountVisibility.And("r.ToAccountID", AccountVisibility.Report, AccountVisibility.Credit):""));
             var t=new DataTable();
             using(var reader=cmd.ExecuteReader()) t.Load(reader);
             if(t.Rows.Count!=1) throw new InvalidOperationException("تغير السند. حدّث الجدول ثم اختره مجدداً.");
@@ -127,6 +129,14 @@ namespace dataAcess.forms
                     cmd.Parameters.Add("@user",SqlDbType.BigInt).Value=Convert.ToInt64(clsSettings.userID);
                     cmd.Parameters.AddWithValue("@time",DateTime.Now.ToString(CultureInfo.CurrentCulture));
                     DataRow before=entry.HasValue ? ReadForChange(cmd) : null;
+                    if (entry.HasValue) SuspendedAccounts.EnsureDocumentAllowed(db,tx,entry.Value);
+                    if (values != null)
+                    {
+                        if (!AccountVisibility.IsVisible(values.Fund, AccountVisibility.Debit) ||
+                            !AccountVisibility.IsVisible(values.Account, AccountVisibility.Credit))
+                            throw new InvalidOperationException("ليس لديك صلاحية للتعامل مع هذا الحساب.");
+                        SuspendedAccounts.EnsureAllowed(db,tx,values.Fund,values.Account);
+                    }
                     if(values==null)
                     {
                         if(before==null) throw new ArgumentException("اختر السند أولاً.");
@@ -147,13 +157,14 @@ namespace dataAcess.forms
                         cmd.Parameters.AddWithValue("@creditNote","قبض الى حسابكم توريد في "+values.FundName+suffix);
                         cmd.CommandText=entry.HasValue ? Update : Insert;
                     }
+                    cmd.CommandText=BranchDatabase.ScopeWrite(cmd.CommandText);
                     cmd.ExecuteNonQuery();
                     if(before!=null)
                     {
-                        string after=values==null ? "" : Snapshot(ReadForChange(cmd));
-                        cmd.CommandText=@"INSERT tblHistory (DocID,OpType,DocType,columnsname,Description,DescriptionNew,TheDate,UserID,EnterTime)
-                            VALUES (@docId,@action,N'سند قبض عملاء',@cols,@old,@new,@historyDate,@user,@time)";
+                        string after=values==null ? "" : Snapshot(ReadForChange(cmd, protect: false));
+                        cmd.CommandText=Requests.HistorySql;
                         cmd.Parameters.AddWithValue("@docId",before[0]);
+                        cmd.Parameters.AddWithValue("@docType","سند قبض عملاء");
                         cmd.Parameters.AddWithValue("@action",values==null?"حذف":"تعديل");
                         cmd.Parameters.AddWithValue("@cols",string.Join("$",before.Table.Columns.Cast<DataColumn>().Take(15).Select(c=>c.ColumnName)));
                         cmd.Parameters.AddWithValue("@old",Snapshot(before));

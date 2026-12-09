@@ -12,16 +12,6 @@ namespace Station_System.PL
 	{
 		private cls_login bl = new cls_login();
 
-		private int userID;
-
-		private string res;
-
-		private string UserName;
-
-		private string groupid;
-
-		private string groupName;
-
 		private cls_encryption enc = new cls_encryption();
 
 		private IContainer components;
@@ -44,16 +34,6 @@ namespace Station_System.PL
 			layoutSettings.checkTableLay(this);
 		}
 
-		public newPassword(int userid, string userName, string gropid1, string gName)
-		{
-			InitializeComponent();
-			layoutSettings.checkTableLay(this);
-			userID = userid;
-			UserName = userName;
-			groupid = gropid1;
-			groupName = gName;
-		}
-
 		private void btn_accept_Click(object sender, EventArgs e)
 		{
 			if (!(txt_newPassword.Text != "") || !(txt_com_password.Text != ""))
@@ -67,20 +47,13 @@ namespace Station_System.PL
 				dataAcess.Presentation.NativeInputState.Focus(txt_com_password);
 				return;
 			}
-			res = bl.updatePassword(enc.getPWD(txt_newPassword.Text), userID);
-			if (dataTypes.getInt(res) <= -1)
+			if (!bl.updatePassword(enc.getPWD(txt_newPassword.Text)))
 			{
 				MessageBox.Show("خطأ في تعيين كلمة المرور", "تعيين كلمة مرور", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 				return;
 			}
-			clsSettings.userID = "0";
-			Program.groupUser_id = 0;
 			MessageBox.Show("تمت العملية بنجاح", "تعيين كلمة مرور", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-			clsSettings.userID = userID.ToString();
-			Program.groupUser_id = dataTypes.getInt(groupid);
-			clsSettings.userName = UserName;
-			clsSettings.userGroupName = groupName;
-			Form form = new frm_container();
+			using Form form = new frm_container();
 			Hide();
 			form.ShowDialog();
 			Close();

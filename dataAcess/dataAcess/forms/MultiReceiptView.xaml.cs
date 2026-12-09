@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Globalization;
 using System.Linq;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
@@ -18,14 +20,26 @@ namespace dataAcess.forms
         internal readonly Button New, Add, Edit, Remove, Post, Unpost, Print, Exit;
         internal List<ReceiptCurrency> Currencies=new List<ReceiptCurrency>();
         internal List<DailySalesPaymentAccount> Accounts=new List<DailySalesPaymentAccount>();
+        private readonly TabItem historyTab;
         public RecordPage Page { get; }
+        internal RecordPage HistoryPage { get; }
+        internal TabControl Tabs { get; }
+        internal Button HistoryRefresh { get; }
+        internal bool HistorySelected => Tabs.SelectedItem == historyTab;
+        internal string HistoryFeedback { get => HistoryStatus.Text; set => HistoryStatus.Text = value ?? string.Empty; }
+        private string HistoryMode => HistoryFilter.Mode.SelectedItem is KeyValuePair<string, string> item ? item.Key : null;
         public event Action<MultiReceiptLine> SaveRow, RemoveRow;
-        public MultiReceiptView()
+        internal event EventHandler HistoryOpened, HistoryRefreshRequested;
+        internal event Action<long> HistoryDocumentRequested;
+
+        public MultiReceiptView() : this("سند قبض متعدد") { }
+
+        public MultiReceiptView(string title)
         {
             InitializeComponent();
-            var fields=(FrameworkElement)Content;Content=null;
-            Page=new RecordPage {Title=MultiReceiptStore.DocumentType,Fields=fields,PreferredCardWidth=1120,MinimumFieldsWidth=940};
-            Content=Page;
+            ((Grid)Content).Children.Clear();
+            Page=new RecordPage {Title=title,Fields=EntryFields,PreferredCardWidth=1120,MinimumFieldsWidth=940};
+            AutomationProperties.SetName(Number, "استعراض " + title);
             Exit=Action(RecordAction.Exit,"خروج","btnClose");
             Print=Action(RecordAction.Print,"طباعة السند","btnPrint");
             Unpost=Action(RecordAction.Cancel,"إلغاء الترحيل","btnUnpost");
@@ -59,6 +73,128 @@ namespace dataAcess.forms
             Page.Columns.Add(new DataGridTextColumn {Header="تاريخ الإدخال",IsReadOnly=true,MinWidth=145,
                 Binding=new Binding("EnterTime"){StringFormat="dd/MM/yyyy HH:mm:ss",ConverterCulture=CultureInfo.InvariantCulture},
                 ElementStyle=(Style)FindResource("CellNumber"),Width=new DataGridLength(155)});
+
+            HistoryPage = new RecordPage { Name = "VoucherHistory", Title = title, Fields = HistoryFields };
+            HistoryRefresh = RecordTemplates.AddAction(HistoryPage, RecordAction.Refresh, "تحديث");
+            HistoryRefresh.Name = "btnHistoryRefresh";
+            ConfigureHistory();
+
+            Tabs = new TabControl { Name = "VoucherTabs", Style = (Style)FindResource("VoucherTabsStyle") };
+            Tabs.Items.Add(new TabItem { Header = "إضافة سند", Content = Page });
+            historyTab = new TabItem { Header = "عرض السندات", Content = HistoryPage };
+            Tabs.Items.Add(historyTab);
+            Tabs.SelectedIndex = 0;
+            Tabs.SelectionChanged += (sender, args) =>
+            {
+                if (args.Source == Tabs && HistorySelected) HistoryOpened?.Invoke(this, EventArgs.Empty);
+            };
+            Content = Tabs;
+        }
+
+        private void ConfigureHistory()
+        {
+            HistoryFilter.Mode.DisplayMemberPath = "Value";
+            HistoryFilter.Mode.SelectedValuePath = "Key";
+            HistoryFilter.Mode.ItemsSource = new[]
+            {
+                new KeyValuePair<string, string>("OneDay", "خلال يوم"),
+                new KeyValuePair<string, string>("toDay", "حتى يوم"),
+                new KeyValuePair<string, string>("between", "خلال الفترة من"),
+                new KeyValuePair<string, string>("OneMounth", "خلال شهر"),
+                new KeyValuePair<string, string>("Oneyear", "خلال سنة"),
+                new KeyValuePair<string, string>("All", "كافة السندات")
+            };
+            HistoryFilter.Mode.SelectionChanged += (sender, args) =>
+            {
+                string mode = HistoryMode;
+                HistoryFilter.DateFrame.Visibility = mode == "All" ? Visibility.Collapsed : Visibility.Visible;
+                HistoryEndField.Visibility = mode == "between" ? Visibility.Visible : Visibility.Collapsed;
+                HistoryFilter.Date.PeriodFormat = mode == "OneMounth" ? DatePeriodFormat.Month :
+                    mode == "Oneyear" ? DatePeriodFormat.Year : DatePeriodFormat.Day;
+            };
+            HistoryFilter.Mode.SelectedIndex = 0;
+            HistoryRefresh.Click += (sender, args) => HistoryRefreshRequested?.Invoke(this, EventArgs.Empty);
+
+            var records = HistoryPage.Records;
+            records.Name = "HistoryLedger";
+            records.CanUserSortColumns = true;
+            AutomationProperties.SetName(records, "السندات المحفوظة");
+            records.MouseDoubleClick += OpenHistoryRow;
+            HistoryColumn("رقم السند", new Binding("Number"), 95, 1, "CellNumber");
+            HistoryColumn("التاريخ", new Binding("TheDate") { StringFormat = "dd/MM/yyyy", ConverterCulture = CultureInfo.InvariantCulture },
+                110, 1, "CellNumber");
+            HistoryColumn("الصندوق", new Binding("FundName"), 155, 2);
+            HistoryColumn("البيان", new Binding("Notes"), 175, 3);
+            HistoryColumn("المستخدم", new Binding("UserName"), 115, 1);
+            HistoryColumn("الترحيل", new Binding("Debited") { Converter = PostedText.Instance }, 90, 1);
+        }
+
+        private void HistoryColumn(string caption, Binding binding, double minimum, double weight, string style = "CellText") =>
+            HistoryPage.Columns.Add(new DataGridTextColumn
+            {
+                Header = caption, Binding = binding, SortMemberPath = binding.Path.Path,
+                ElementStyle = (Style)FindResource(style), MinWidth = minimum, Width = new DataGridLength(weight, DataGridLengthUnitType.Star)
+            });
+
+        internal bool TryReadHistoryFilter(out string mode, out DateTime from, out DateTime through)
+        {
+            mode = HistoryMode;
+            from = through = HistoryFilter.Date.Value;
+            if (mode == null) return false;
+            if (mode == "All") return true;
+
+            bool range = mode == "between";
+            if (!HistoryFilter.Date.TryCommit() || range && !HistoryEndDate.TryCommit())
+            {
+                HistoryFeedback = "تحقق من تاريخ العرض.";
+                return false;
+            }
+
+            from = HistoryFilter.Date.Value;
+            through = range ? HistoryEndDate.Value : from;
+            if (through >= from) return true;
+            HistoryFeedback = "يجب ألا يسبق تاريخ النهاية تاريخ البداية.";
+            return false;
+        }
+
+        internal void BindHistory(DataTable table) => HistoryPage.Records.ItemsSource = table?.DefaultView;
+
+        internal void ShowEntry() => Tabs.SelectedIndex = 0;
+
+        internal void SetHistoryAvailability(bool canList, bool canChangeMode, bool canChangeDates, bool canRefresh)
+        {
+            historyTab.IsEnabled = canList;
+            HistoryPage.Records.IsEnabled = canList;
+            HistoryFilter.Mode.IsEnabled = canList && canChangeMode;
+            HistoryFilter.Date.IsEnabled = HistoryEndDate.IsEnabled = canList && canChangeDates;
+            HistoryRefresh.IsEnabled = canList && canRefresh;
+            if (!canList && HistorySelected) ShowEntry();
+        }
+
+        private void OpenHistoryRow(object sender, MouseButtonEventArgs args)
+        {
+            var records = HistoryPage.Records;
+            if (!records.IsEnabled || args.ChangedButton != MouseButton.Left || !(args.OriginalSource is DependencyObject source)) return;
+            if (!(ItemsControl.ContainerFromElement(records, source) is DataGridRow row) || !(row.Item is DataRowView record) ||
+                record["EntryID"] == DBNull.Value) return;
+
+            long entryId = Convert.ToInt64(record["EntryID"], CultureInfo.InvariantCulture);
+            if (entryId <= 0) return;
+            args.Handled = true;
+            HistoryDocumentRequested?.Invoke(entryId);
+        }
+
+        private sealed class PostedText : IValueConverter
+        {
+            internal static readonly PostedText Instance = new PostedText();
+
+            public object Convert(object value, Type target, object parameter, CultureInfo culture)
+            {
+                if (value == null || value == DBNull.Value) return string.Empty;
+                return System.Convert.ToBoolean(value, CultureInfo.InvariantCulture) ? "مرحل" : "غير مرحل";
+            }
+
+            public object ConvertBack(object value, Type target, object parameter, CultureInfo culture) => Binding.DoNothing;
         }
         private Button Action(RecordAction action,string caption,string name)
         {

@@ -15,6 +15,7 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="PresentationDefaults.xml" LogicalName="PetroX.PresentationDefaults.xml" />
+    <EmbeddedResource Include="..\database\branch-schema-selections.json" LogicalName="PetroX.BranchSchema.json" />
     <None Remove="dataAcess.Reports.MixesTies.rdlc" />
     <None Remove="dataAcess.Reports.MultiReceipt.rdlc" />
     <EmbeddedResource Include="dataAcess.Reports.MultiReceipt.rdlc" LogicalName="dataAcess.Reports.MultiReceipt.rdlc" />
@@ -50,6 +51,8 @@
     <Reference Include="PresentationFramework" />
     <Reference Include="PresentationCore" />
     <Reference Include="WindowsBase" />
+    <Reference Include="System.Runtime.Serialization" />
+    <PackageReference Include="Microsoft.SqlServer.TransactSql.ScriptDom" Version="161.9142.1" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Update="dataAcess\forms\frm_Emploies.resx">

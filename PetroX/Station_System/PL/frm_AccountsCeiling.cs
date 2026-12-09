@@ -84,6 +84,7 @@ namespace Station_System.PL
 		public frm_AccountsCeiling()
 		{
 			InitializeComponent();
+			dataAcess.Presentation.BranchRecordScreen.Configure(this, refresh, dgv_currency);
 			layoutSettings.checkTableLay(this);
 		}
 
@@ -127,10 +128,12 @@ namespace Station_System.PL
 
 		public void refresh()
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true, includeReferenceRecords: true);
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			try
 			{
-				dgv_currency.DataSource = Requests.getData("select * from vewAccountsCeiling order by id");
+				dgv_currency.DataSource = Requests.getData("select * from vewAccountsCeiling where EXISTS (SELECT 1 FROM dbo.tblAccountsSlating s WHERE s.id=vewAccountsCeiling.id"
+					+ AccountVisibility.And("s.accountid") + ") order by id");
 				dgv_currency.Columns[0].Visible = false;
 				txt_notes.Text = "";
 				dgv_currency.ClearSelection();
@@ -156,7 +159,7 @@ namespace Station_System.PL
 		{
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			DataTable dataTable = new DataTable();
-			dataTable = ReferenceData.Accounts("accountnumber>4");
+			dataTable = ReferenceData.Accounts("accounttype='فرعي'");
 			cmb_Accounts.DataSource = dataTable;
 			cmb_Accounts.DisplayMember = "accountname";
 			cmb_Accounts.ValueMember = "id";
@@ -491,7 +494,7 @@ namespace Station_System.PL
 					}
 					if (txt_Amount.Text != "" && cmb_Accounts.Text != "" && cmb_AccountsGroups.Text != "")
 					{
-						string query = "insert into tblAccountsSlating values(" + cmb_AccountsGroups.SelectedValue.ToString() + ",convert(float," + txt_Amount.Text + "),'" + txt_notes.Text + "'," + clsSettings.userID + ",'" + DateTime.Now.ToString() + "'," + cmb_Accounts.SelectedValue.ToString() + ")";
+						string query = "insert into tblAccountsSlating (AccountsGroupID,Amount,Notes,UserID,EnterTime,AccountID) values(" + cmb_AccountsGroups.SelectedValue.ToString() + ",convert(float," + txt_Amount.Text + "),'" + txt_notes.Text + "'," + clsSettings.userID + ",'" + DateTime.Now.ToString() + "'," + cmb_Accounts.SelectedValue.ToString() + ")";
 						result = Program.dal.ExecuteCommandCustom(query);
 						if (Convert.ToInt16(result) > 0)
 						{

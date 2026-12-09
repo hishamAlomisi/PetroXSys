@@ -1,0 +1,562 @@
+{
+  "database": "petrox",
+  "instance": "SQL2008",
+  "addBranchId": [
+    {
+      "table": "dbo.tbl_PermissionsGroup",
+      "existingRowsBranchId": "1"
+    },
+    {
+      "table": "dbo.tbl_PermissionsGroup_users",
+      "existingRowsBranchId": "1"
+    },
+    {
+      "table": "dbo.tbl_users_accounts",
+      "existingRowsBranchId": "1"
+    },
+    {
+      "table": "dbo.tblAccountNotificationDocuments",
+      "existingRowsBranchId": "1"
+    },
+    {
+      "table": "dbo.tblAccountNotificationPhones",
+      "existingRowsBranchId": "1"
+    },
+    {
+      "table": "dbo.tblAccountNotifications",
+      "existingRowsBranchId": "1"
+    },
+    {
+      "table": "dbo.tblAccounts",
+      "existingRowsBranchId": "1"
+    },
+    {
+      "table": "dbo.tblAccountsGroups",
+      "existingRowsBranchId": "1"
+    },
+    {
+      "table": "dbo.tblAccountsInfo",
+      "existingRowsBranchId": "1"
+    },
+    {
+      "table": "dbo.tblBasicSystemSettings",
+      "existingRowsBranchId": "1"
+    },
+    {
+      "table": "dbo.tblCurrencies",
+      "existingRowsBranchId": "1"
+    },
+    {
+      "table": "dbo.tblDashboardUserAccess",
+      "existingRowsBranchId": "1"
+    },
+    {
+      "table": "dbo.tblDashboardUserItems",
+      "existingRowsBranchId": "1"
+    },
+    {
+      "table": "dbo.tblDisplaySettings",
+      "existingRowsBranchId": "1"
+    },
+    {
+      "table": "dbo.tblDocumentsFunds",
+      "existingRowsBranchId": "1"
+    },
+    {
+      "table": "dbo.tblMaterials",
+      "existingRowsBranchId": "1"
+    },
+    {
+      "table": "dbo.tblPresentationDefaults",
+      "existingRowsBranchId": "1"
+    },
+    {
+      "table": "dbo.tblProtectedAccountsExceptions",
+      "existingRowsBranchId": "1"
+    },
+    {
+      "table": "dbo.tblRegions",
+      "existingRowsBranchId": "1"
+    },
+    {
+      "table": "dbo.tblRols",
+      "existingRowsBranchId": "1"
+    },
+    {
+      "table": "dbo.tblScreenNavigationOrder",
+      "existingRowsBranchId": "1"
+    },
+    {
+      "table": "dbo.tblUserGroup",
+      "existingRowsBranchId": "1"
+    },
+    {
+      "table": "dbo.tblUsers",
+      "existingRowsBranchId": "1"
+    },
+    {
+      "table": "dbo.tblWebDisplaySettings",
+      "existingRowsBranchId": "1"
+    },
+    {
+      "table": "dbo.tblWorkTimes",
+      "existingRowsBranchId": "1"
+    },
+    {
+      "table": "petrox_api.PayrollPostings",
+      "existingRowsBranchId": "1"
+    },
+    {
+      "table": "petrox_api.Requests",
+      "existingRowsBranchId": "1"
+    },
+    {
+      "table": "petrox_api.VoucherReferences",
+      "existingRowsBranchId": "1"
+    },
+    {
+      "table": "dbo.tblAccountsSlating",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblAjoor",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblAmanatSpend",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblAmanatStore",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblBuiesEntries",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblBuiesEntriesDetails",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblBuyCurrencies",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblBuyMaterials",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblChangePrice",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblConforming",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblDailySalesPaymentDetails",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblEmployees",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblEntries",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblEntriesDetails",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblFirstAmountMaterials",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblFundsInventory",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblHistory",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblImportEntries",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblImportEntriesDetails",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblIncomAmanat",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblLockProsesses",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblMaterialsPrices",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblMessages",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblMultiSpendingHeaders",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblMultiSpendingLines",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblPersonalInformation",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblPumps",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblReceiving",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblSellCurrencies",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblSettlement",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblSimpleTies",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblSpending",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblStation_DailySalse",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblStation_Entries",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblStation_EntriesDetails",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblStation_IncomingTankAllocation",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblStation_ReturnDetails",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblStation_ReturnEntries",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblStation_ReturnTankAllocation",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblStation_TankConsumptionSyncStatus",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblStation_TankMovements",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblStation_TankPumpLinkHistory",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblStation_TankPumpStart",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblStation_Tanks",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblStation_TankSaleAllocatedMovement",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblStation_TankSaleBillBoundary",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblStation_TankSaleLinkSnapshot",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblStation_TankSaleMovementLink",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblStation_TankSaleOrigin",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblWorkers",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.tblWorkersMaterials",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "dbo.سند صرف متعدد",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "petrox_api.MessageAttempts",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "petrox_api.MessageDevices",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "petrox_api.MessageLeases",
+      "existingRowsBranchId": "2"
+    },
+    {
+      "table": "petrox_api.MessageReceipts",
+      "existingRowsBranchId": "2"
+    }
+  ],
+  "modifyViews": [
+    {
+      "view": "dbo.vewAccountsBranshes",
+      "branchSourceTable": "dbo.tblAccounts",
+      "groupByBranch": false,
+      "instructions": "يأتي الفرع من الحساب المرتبط بسجل التعيين، ويظهر اسم مجموعة المستخدمين كما هو مسجل."
+    },
+    {
+      "view": "dbo.vewAccountsCeiling",
+      "branchSourceTable": "dbo.tblAccountsSlating",
+      "groupByBranch": false,
+      "instructions": ""
+    },
+    {
+      "view": "dbo.vewAccountsGroups",
+      "branchSourceTable": "dbo.tblAccountsGroups",
+      "groupByBranch": false,
+      "instructions": ""
+    },
+    {
+      "view": "dbo.vewAllDaily",
+      "branchSourceTable": "dbo.tblEntries",
+      "groupByBranch": false,
+      "instructions": ""
+    },
+    {
+      "view": "dbo.vewBuies",
+      "branchSourceTable": "dbo.tblEntries",
+      "groupByBranch": false,
+      "instructions": "يأتي الفرع من رأس القيد المشار إليه بـ entryID لكل نوعي فواتير المشتريات."
+    },
+    {
+      "view": "dbo.vewbuys",
+      "branchSourceTable": "dbo.tblBuyCurrencies",
+      "groupByBranch": false,
+      "instructions": ""
+    },
+    {
+      "view": "dbo.vewDaily",
+      "branchSourceTable": "dbo.tblEntriesDetails",
+      "groupByBranch": false,
+      "instructions": ""
+    },
+    {
+      "view": "dbo.vewDefferentExchanges",
+      "branchSourceTable": "dbo.tblEntriesDetails",
+      "groupByBranch": false,
+      "instructions": ""
+    },
+    {
+      "view": "dbo.vewDetailsDaily",
+      "branchSourceTable": "dbo.tblEntriesDetails",
+      "groupByBranch": false,
+      "instructions": ""
+    },
+    {
+      "view": "dbo.vewDocuments",
+      "branchSourceTable": "dbo.tblDocumentsFunds",
+      "groupByBranch": false,
+      "instructions": ""
+    },
+    {
+      "view": "dbo.vewEx_Deff",
+      "branchSourceTable": "dbo.tblEntriesDetails",
+      "groupByBranch": false,
+      "instructions": ""
+    },
+    {
+      "view": "dbo.vewFoundAmount",
+      "branchSourceTable": "dbo.tblEntriesDetails",
+      "groupByBranch": false,
+      "instructions": ""
+    },
+    {
+      "view": "dbo.vewFundinventory",
+      "branchSourceTable": "dbo.tblFundsInventory",
+      "groupByBranch": false,
+      "instructions": ""
+    },
+    {
+      "view": "dbo.vewMain",
+      "branchSourceTable": "dbo.tblEntriesDetails",
+      "groupByBranch": false,
+      "instructions": ""
+    },
+    {
+      "view": "dbo.vewMain2",
+      "branchSourceTable": "dbo.tblEntriesDetails",
+      "groupByBranch": false,
+      "instructions": ""
+    },
+    {
+      "view": "dbo.vewMonthAmounts",
+      "branchSourceTable": "dbo.tblEntriesDetails",
+      "groupByBranch": false,
+      "instructions": ""
+    },
+    {
+      "view": "dbo.vewPersonalInformation",
+      "branchSourceTable": "dbo.tblPersonalInformation",
+      "groupByBranch": false,
+      "instructions": ""
+    },
+    {
+      "view": "dbo.vewProtectedAccountsExceptions",
+      "branchSourceTable": "dbo.tblProtectedAccountsExceptions",
+      "groupByBranch": false,
+      "instructions": ""
+    },
+    {
+      "view": "dbo.vewSaleMaterials",
+      "branchSourceTable": "dbo.tblStation_DailySalse",
+      "groupByBranch": false,
+      "instructions": ""
+    },
+    {
+      "view": "dbo.vewSells",
+      "branchSourceTable": "dbo.tblSellCurrencies",
+      "groupByBranch": false,
+      "instructions": ""
+    },
+    {
+      "view": "dbo.vewTrialBalance",
+      "branchSourceTable": "dbo.tblEntriesDetails",
+      "groupByBranch": false,
+      "instructions": ""
+    },
+    {
+      "view": "dbo.vewUsers",
+      "branchSourceTable": "dbo.tbl_PermissionsGroup_users",
+      "groupByBranch": false,
+      "instructions": ""
+    },
+    {
+      "view": "dbo.vewUsersGroups",
+      "branchSourceTable": "dbo.tblUserGroup",
+      "groupByBranch": false,
+      "instructions": ""
+    },
+    {
+      "view": "dbo.VIEW1",
+      "branchSourceTable": "dbo.tblEntriesDetails",
+      "groupByBranch": false,
+      "instructions": ""
+    },
+    {
+      "view": "dbo.VIEW2222",
+      "branchSourceTable": "dbo.tblEntriesDetails",
+      "groupByBranch": false,
+      "instructions": ""
+    },
+    {
+      "view": "dbo.viewConfiguring",
+      "branchSourceTable": "dbo.tblConforming",
+      "groupByBranch": false,
+      "instructions": ""
+    },
+    {
+      "view": "dbo.ViewDeffrent",
+      "branchSourceTable": "dbo.tblEntriesDetails",
+      "groupByBranch": false,
+      "instructions": ""
+    },
+    {
+      "view": "dbo.viewExchangeDeff",
+      "branchSourceTable": "dbo.tblEntriesDetails",
+      "groupByBranch": false,
+      "instructions": ""
+    },
+    {
+      "view": "dbo.viewRecive",
+      "branchSourceTable": "dbo.tblReceiving",
+      "groupByBranch": false,
+      "instructions": ""
+    },
+    {
+      "view": "dbo.viewTrialBalanc",
+      "branchSourceTable": "dbo.tblEntriesDetails",
+      "groupByBranch": false,
+      "instructions": ""
+    }
+  ],
+  "allowManagementInsert": [
+    "dbo.tbl_PermissionsGroup",
+    "dbo.tbl_PermissionsGroup_users",
+    "dbo.tbl_users_accounts",
+    "dbo.tblAccountNotificationDocuments",
+    "dbo.tblAccountNotificationPhones",
+    "dbo.tblAccountNotifications",
+    "dbo.tblAccounts",
+    "dbo.tblAccountsGroups",
+    "dbo.tblAccountsInfo",
+    "dbo.tblAccountsSlating",
+    "dbo.tblAmanatStore",
+    "dbo.tblBasicSystemSettings",
+    "dbo.tblConforming",
+    "dbo.tblCurrencies",
+    "dbo.tblDashboardUserAccess",
+    "dbo.tblDashboardUserItems",
+    "dbo.tblDisplaySettings",
+    "dbo.tblDocumentsFunds",
+    "dbo.tblMaterials",
+    "dbo.tblPresentationDefaults",
+    "dbo.tblProtectedAccountsExceptions",
+    "dbo.tblRegions",
+    "dbo.tblRols",
+    "dbo.tblScreenNavigationOrder",
+    "dbo.tblUserGroup",
+    "dbo.tblUsers",
+    "dbo.tblWebDisplaySettings",
+    "dbo.tblWorkers",
+    "dbo.tblWorkTimes",
+    "petrox_api.MessageAttempts",
+    "petrox_api.MessageDevices",
+    "petrox_api.MessageLeases",
+    "petrox_api.MessageReceipts",
+    "petrox_api.PayrollPostings",
+    "petrox_api.Requests",
+    "petrox_api.VoucherReferences"
+  ]
+}

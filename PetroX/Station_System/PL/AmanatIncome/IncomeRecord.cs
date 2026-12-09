@@ -19,6 +19,7 @@ namespace Station_System.PL.AmanatIncome
         public decimal Percent => row.IsNull("نسبة الفائدة") ? 0 : Convert.ToDecimal(row["نسبة الفائدة"]);
         public string Note => Convert.ToString(row["ملاحظات"]);
         public string User => Convert.ToString(row["المستخدم"]);
+        public string BranchName => row.Table.Columns.Contains("BranchName") ? Convert.ToString(row["BranchName"]) : string.Empty;
         internal DateTime Date => Convert.ToDateTime(row["التاريخ"]).Date;
         public string QuantityText => DisplayNumbers.Format(Quantity);
         public string PercentText => DisplayNumbers.Format(Percent);

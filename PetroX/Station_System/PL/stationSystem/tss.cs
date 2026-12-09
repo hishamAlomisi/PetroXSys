@@ -48,7 +48,7 @@ namespace Station_System.PL.stationSystem
 				{
 					stringBuilder.AppendLine("insert into tblPermissions values('" + getVal(dataGridView1.Rows[i].Cells[0]) + "','" + getVal(dataGridView1.Rows[i].Cells[1]) + "','" + getVal(dataGridView1.Rows[i].Cells[2]) + "','" + getVal(dataGridView1.Rows[i].Cells[3]) + "','" + getVal(dataGridView1.Rows[i].Cells[4]) + "','" + getVal(dataGridView1.Rows[i].Cells[5]) + "');");
 				}
-				stringBuilder.AppendLine("insert into tblRols\r\nselect pp.id as PermissionID,p.id as GroupID,1 as RolStatu from tbl_PermissionsGroup as p,tblPermissions as pp where pp.id not in((select PermissionID from tblRols));");
+				stringBuilder.AppendLine("insert into tblRols (PermissionID,GroupID,RolStatu)\r\nselect pp.id as PermissionID,p.id as GroupID,1 as RolStatu from tbl_PermissionsGroup as p,tblPermissions as pp where pp.id not in((select PermissionID from tblRols));");
 				msg.infMsg(Requests.setDataWithTransaction(stringBuilder.ToString()));
 			}
 		}

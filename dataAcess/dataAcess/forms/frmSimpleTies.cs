@@ -128,6 +128,7 @@ namespace dataAcess.forms
 		public frmSimpleTies()
 		{
 			using (Presentation.FormOpeningTiming.Measure("Simple ties InitializeComponent")) InitializeComponent();
+			dataAcess.Presentation.BranchRecordScreen.Configure(this, () => referesh(), dgv);
 			events.addFocus(txtNumber);
 			events.addFocus(txtNote);
 			events.addFocus(txtAmount);
@@ -136,16 +137,13 @@ namespace dataAcess.forms
 		private void initial()
 		{
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
-			string groupAccount = initialClass.getGroupAccount("", withAnd: false, madenType: true);
-			string groupAccount2 = initialClass.getGroupAccount("", withAnd: false, madenType: false, daenType: true);
 			using (Presentation.FormOpeningTiming.Measure("Simple ties catalog binding"))
 			{
 				voucherBindings.BindChoices(() =>
 				{
-					dataClass.ComboboxBranches(ref cmbBranch, autoCompale: false);
-					dataClass.ComboboxAccounts(ref cmbToAccount, groupAccount2, autoCompale: false);
+					dataClass.ComboboxAccounts(ref cmbToAccount, autoCompale: false, allowedPermissions: new[] { AccountVisibility.Credit });
 					dataClass.ComboboxCurrencies(ref cmbCurrencies, autoCompale: false);
-					dataClass.ComboboxAccounts(ref cmbFromAccount, groupAccount, autoCompale: false);
+					dataClass.ComboboxAccounts(ref cmbFromAccount, autoCompale: false, allowedPermissions: new[] { AccountVisibility.Debit });
 				});
 			}
 		}
@@ -243,7 +241,7 @@ namespace dataAcess.forms
 			}
 			AllQuery = insertQuery.q1_declareAll();
 			AllQuery += insertQuery.q2_insertEntries("قيد بسيط", dtpDate.Value, txtNote.Text);
-			AllQuery += insertQuery.q3_insertDoc("tblSimpleTies", string.Concat("insert into tblSimpleTies values(@EntryID,convert(float,", dataTypes.getDouble(txtAmount.Text), "),", cmbCurrencies.SelectedValue, ",", cmbFromAccount.SelectedValue, ",", cmbToAccount.SelectedValue, ",", dataTypes.dataBaseDateFormat(dtpDate.Value), ",'", txtNote.Text, "',", clsSettings.userID, ",0,'", DateTime.Now.ToString(), "',@EntryID,", dtpDate.Value.Date.ToString("yyyy"), ") "));
+			AllQuery += insertQuery.q3_insertDoc("tblSimpleTies", string.Concat("insert into tblSimpleTies (TheNumber,Amount,CurrencyID,FromAccountID,ToAccountID,TheDate,Notes,UserID,Prints,EnterTime,EntryID,TheYear) values(@EntryID,convert(float,", dataTypes.getDouble(txtAmount.Text), "),", cmbCurrencies.SelectedValue, ",", cmbFromAccount.SelectedValue, ",", cmbToAccount.SelectedValue, ",", dataTypes.dataBaseDateFormat(dtpDate.Value), ",'", txtNote.Text, "',", clsSettings.userID, ",0,'", DateTime.Now.ToString(), "',@EntryID,", dtpDate.Value.Date.ToString("yyyy"), ") "));
 			AllQuery += insertQuery.q4_updateEntries();
 			AllQuery += insertQuery.q5_insertMadeenEntriesDetails(txtAmount.Text, cmbCurrencies.SelectedValue.ToString(), dataClass.dtCurrencies.Rows[cmbCurrencies.SelectedIndex]["ExchangePrice"].ToString(), cmbFromAccount.SelectedValue.ToString(), "عليكم الى حساب " + cmbToAccount.Text + " " + txtNote.Text);
 			AllQuery += insertQuery.q5_insertDaeenEntriesDetails(txtAmount.Text, cmbCurrencies.SelectedValue.ToString(), dataClass.dtCurrencies.Rows[cmbCurrencies.SelectedIndex]["ExchangePrice"].ToString(), cmbToAccount.SelectedValue.ToString(), "لكم من حساب " + cmbFromAccount.Text + " " + txtNote.Text);
@@ -260,11 +258,12 @@ namespace dataAcess.forms
 
 		private void referesh(bool isInsert = false, long entryId = 0)
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true);
 			voucherBindings.OpeningRecords.Cancel();
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			if (isInsert && dtViews.Columns.Count > 1)
 			{
-				dtViews.Merge(Requests.getData("SELECT top 1 dbo.tblSimpleTies.id AS الرقم,CONVERT(varchar(64), (CAST(abs(tblSimpleTies.amount) AS decimal(38,18)))) AS [المبلغ], dbo.tblCurrencies.CurrencyName AS [العملة], dbo.tblAccounts.AccountName AS [من حساب],tblAccounts_1.AccountName as [الى حساب], dbo.tblentries.TheDate AS التاريخ, dbo.tblSimpleTies.Notes AS ملاحظات, dbo.tblUsers.UserName AS المستخدم, dbo.tblSimpleTies.Prints AS الطبعات, dbo.tblSimpleTies.EnterTime AS [وقت الإدخال],tblSimpleTies.EntryID FROM tblentries, dbo.tblSimpleTies  INNER JOIN dbo.tblCurrencies ON dbo.tblSimpleTies.CurrencyID = tblCurrencies.ID INNER JOIN dbo.tblAccounts ON dbo.tblSimpleTies.fromAccountID = dbo.tblAccounts.ID INNER JOIN dbo.tblAccounts tblAccounts_1 ON dbo.tblSimpleTies.toAccountID = tblAccounts_1.ID INNER JOIN dbo.tblUsers ON dbo.tblSimpleTies.UserID = dbo.tblUsers.ID where tblSimpleTies.entryID=tblentries.id and tblSimpleTies.UserID=" + clsSettings.userID + " order by tblSimpleTies.id desc"));
+				dtViews.Merge(Requests.getData("SELECT top 1 dbo.tblSimpleTies.id AS الرقم,CONVERT(varchar(64), (CAST(abs(tblSimpleTies.amount) AS decimal(38,18)))) AS [المبلغ], dbo.tblCurrencies.CurrencyName AS [العملة], dbo.tblAccounts.AccountName AS [من حساب],tblAccounts_1.AccountName as [الى حساب], dbo.tblentries.TheDate AS التاريخ, dbo.tblSimpleTies.Notes AS ملاحظات, dbo.tblUsers.UserName AS المستخدم, dbo.tblSimpleTies.Prints AS الطبعات, dbo.tblSimpleTies.EnterTime AS [وقت الإدخال],tblSimpleTies.EntryID FROM dbo.tblSimpleTies  INNER JOIN dbo.tblCurrencies ON dbo.tblSimpleTies.CurrencyID = tblCurrencies.ID INNER JOIN dbo.tblAccounts ON dbo.tblSimpleTies.fromAccountID = dbo.tblAccounts.ID INNER JOIN dbo.tblAccounts tblAccounts_1 ON dbo.tblSimpleTies.toAccountID = tblAccounts_1.ID INNER JOIN dbo.tblUsers ON dbo.tblSimpleTies.UserID = dbo.tblUsers.ID, tblentries where tblSimpleTies.entryID=tblentries.id and tblSimpleTies.UserID=" + clsSettings.userID + " order by tblSimpleTies.id desc"));
 				clear();
 				return;
 			}
@@ -272,7 +271,7 @@ namespace dataAcess.forms
 			clear();
 		}
 
-		private string RecordsQuery(long entryId = 0) => "SELECT dbo.tblSimpleTies.id AS الرقم,CONVERT(varchar(64), (CAST(abs(tblSimpleTies.amount) AS decimal(38,18)))) AS [المبلغ], dbo.tblCurrencies.CurrencyName AS [العملة], dbo.tblAccounts.AccountName AS [من حساب],tblAccounts_1.AccountName as [الى حساب],dbo.tblentries.TheDate AS التاريخ, dbo.tblSimpleTies.Notes AS ملاحظات, dbo.tblUsers.UserName AS المستخدم, dbo.tblSimpleTies.Prints AS الطبعات, dbo.tblSimpleTies.EnterTime AS [وقت الإدخال],tblSimpleTies.EntryID FROM tblentries, dbo.tblSimpleTies  INNER JOIN dbo.tblCurrencies ON dbo.tblSimpleTies.CurrencyID = tblCurrencies.ID INNER JOIN dbo.tblAccounts ON dbo.tblSimpleTies.fromAccountID = dbo.tblAccounts.ID INNER JOIN dbo.tblAccounts tblAccounts_1 ON dbo.tblSimpleTies.toAccountID = tblAccounts_1.ID INNER JOIN dbo.tblUsers ON dbo.tblSimpleTies.UserID = dbo.tblUsers.ID where tblSimpleTies.EntryID=tblentries.id and tblSimpleTies.id<>0 " + (chkUser.Checked ? ("and tblSimpleTies.UserID=" + clsSettings.userID + " ") : "") + (dtpShow.Enabled ? (" and dbo.tblentries.TheDate=" + dataTypes.dataBaseDateFormat(dtpShow.Value) + " ") : "") + (entryId > 0 ? " and tblSimpleTies.EntryID=" + entryId.ToString(System.Globalization.CultureInfo.InvariantCulture) : "") + " order by tblSimpleTies.id desc";
+		private string RecordsQuery(long entryId = 0) => "SELECT dbo.tblSimpleTies.id AS الرقم,CONVERT(varchar(64), (CAST(abs(tblSimpleTies.amount) AS decimal(38,18)))) AS [المبلغ], dbo.tblCurrencies.CurrencyName AS [العملة], dbo.tblAccounts.AccountName AS [من حساب],tblAccounts_1.AccountName as [الى حساب],dbo.tblentries.TheDate AS التاريخ, dbo.tblSimpleTies.Notes AS ملاحظات, dbo.tblUsers.UserName AS المستخدم, dbo.tblSimpleTies.Prints AS الطبعات, dbo.tblSimpleTies.EnterTime AS [وقت الإدخال],tblSimpleTies.EntryID FROM dbo.tblSimpleTies  INNER JOIN dbo.tblCurrencies ON dbo.tblSimpleTies.CurrencyID = tblCurrencies.ID INNER JOIN dbo.tblAccounts ON dbo.tblSimpleTies.fromAccountID = dbo.tblAccounts.ID INNER JOIN dbo.tblAccounts tblAccounts_1 ON dbo.tblSimpleTies.toAccountID = tblAccounts_1.ID INNER JOIN dbo.tblUsers ON dbo.tblSimpleTies.UserID = dbo.tblUsers.ID, tblentries where tblSimpleTies.EntryID=tblentries.id and tblSimpleTies.id<>0 " + (chkUser.Checked ? ("and tblSimpleTies.UserID=" + clsSettings.userID + " ") : "") + (dtpShow.Enabled ? (" and dbo.tblentries.TheDate=" + dataTypes.dataBaseDateFormat(dtpShow.Value) + " ") : "") + (entryId > 0 ? " and tblSimpleTies.EntryID=" + entryId.ToString(System.Globalization.CultureInfo.InvariantCulture) : "") + " order by tblSimpleTies.id desc";
 
 		private void BindRecords(DataTable records)
 		{
@@ -315,6 +314,7 @@ namespace dataAcess.forms
 
 		private async void btnRefersh_Click(object sender, EventArgs e)
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true);
 			initial();
 			clear();
 			string query = RecordsQuery();
@@ -441,7 +441,7 @@ namespace dataAcess.forms
 		{
 			try
 			{
-				string query = " SELECT top 1 dbo.tblSimpleTies.id AS الرقم,CONVERT(varchar(64), (CAST(abs(tblSimpleTies.amount) AS decimal(38,18)))) AS[المبلغ], dbo.tblCurrencies.CurrencyName AS[العملة], dbo.tblAccounts.AccountName AS[من حساب], tblAccounts_1.AccountName as [الى حساب], dbo.tblentries.TheDate AS التاريخ, dbo.tblSimpleTies.Notes AS ملاحظات, dbo.tblUsers.UserName AS المستخدم, dbo.tblSimpleTies.Prints AS الطبعات, dbo.tblSimpleTies.EnterTime AS[وقت الإدخال], tblSimpleTies.EntryID FROM tblentries, dbo.tblSimpleTies INNER JOIN dbo.tblCurrencies ON dbo.tblSimpleTies.CurrencyID = tblCurrencies.ID INNER JOIN dbo.tblAccounts ON dbo.tblSimpleTies.fromAccountID = dbo.tblAccounts.ID INNER JOIN dbo.tblAccounts tblAccounts_1 ON dbo.tblSimpleTies.toAccountID = tblAccounts_1.ID INNER JOIN dbo.tblUsers ON dbo.tblSimpleTies.UserID = dbo.tblUsers.ID where tblSimpleTies.entryID = tblentries.id and dbo.tblSimpleTies.entryid=" + EntryID;
+				string query = " SELECT top 1 dbo.tblSimpleTies.id AS الرقم,CONVERT(varchar(64), (CAST(abs(tblSimpleTies.amount) AS decimal(38,18)))) AS[المبلغ], dbo.tblCurrencies.CurrencyName AS[العملة], dbo.tblAccounts.AccountName AS[من حساب], tblAccounts_1.AccountName as [الى حساب], dbo.tblentries.TheDate AS التاريخ, dbo.tblSimpleTies.Notes AS ملاحظات, dbo.tblUsers.UserName AS المستخدم, dbo.tblSimpleTies.Prints AS الطبعات, dbo.tblSimpleTies.EnterTime AS[وقت الإدخال], tblSimpleTies.EntryID FROM dbo.tblSimpleTies INNER JOIN dbo.tblCurrencies ON dbo.tblSimpleTies.CurrencyID = tblCurrencies.ID INNER JOIN dbo.tblAccounts ON dbo.tblSimpleTies.fromAccountID = dbo.tblAccounts.ID INNER JOIN dbo.tblAccounts tblAccounts_1 ON dbo.tblSimpleTies.toAccountID = tblAccounts_1.ID INNER JOIN dbo.tblUsers ON dbo.tblSimpleTies.UserID = dbo.tblUsers.ID, tblentries where tblSimpleTies.entryID = tblentries.id and dbo.tblSimpleTies.entryid=" + EntryID;
 				dtsd = new DataTable();
 				dtsd = Requests.getData(query);
 			}
@@ -527,6 +527,7 @@ namespace dataAcess.forms
 
 		private void btnSearch_Click(object sender, EventArgs e)
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true);
 			new frmSearch("SELECT dbo.tblSimpleTies.id AS الرقم,tblSimpleTies.amount AS [المبلغ], dbo.tblCurrencies.CurrencyName AS [العملة], dbo.tblAccounts.AccountName AS [من حساب],tblAccounts_1.AccountName as [الى حساب], dbo.tblSimpleTies.TheDate AS التاريخ, dbo.tblSimpleTies.Notes AS ملاحظات, dbo.tblUsers.UserName AS المستخدم, dbo.tblSimpleTies.Prints AS الطبعات, dbo.tblSimpleTies.EnterTime AS [وقت الإدخال],tblSimpleTies.EntryID FROM dbo.tblSimpleTies  INNER JOIN dbo.tblCurrencies ON dbo.tblSimpleTies.CurrencyID = tblCurrencies.ID INNER JOIN dbo.tblAccounts ON dbo.tblSimpleTies.fromAccountID = dbo.tblAccounts.ID INNER JOIN dbo.tblAccounts tblAccounts_1 ON dbo.tblSimpleTies.toAccountID = tblAccounts_1.ID INNER JOIN dbo.tblUsers ON dbo.tblSimpleTies.UserID = dbo.tblUsers.ID order by id desc", ref dgv).ShowDialog();
 		}
 
@@ -917,7 +918,6 @@ namespace dataAcess.forms
 			this.cmbFromAccount.FocusHighlightEnabled = true;
 			this.cmbFromAccount.Font = new System.Drawing.Font("Microsoft Sans Serif", 9f, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);
 			this.cmbFromAccount.FormattingEnabled = true;
-			this.cmbFromAccount.ItemHeight = 16;
 			this.cmbFromAccount.Location = new System.Drawing.Point(528, 64);
 			this.cmbFromAccount.Margin = new System.Windows.Forms.Padding(0, 1, 2, 0);
 			this.cmbFromAccount.Name = "cmbFromAccount";
@@ -932,7 +932,6 @@ namespace dataAcess.forms
 			this.cmbToAccount.FocusHighlightEnabled = true;
 			this.cmbToAccount.Font = new System.Drawing.Font("Microsoft Sans Serif", 9f, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);
 			this.cmbToAccount.FormattingEnabled = true;
-			this.cmbToAccount.ItemHeight = 16;
 			this.cmbToAccount.Location = new System.Drawing.Point(528, 87);
 			this.cmbToAccount.Margin = new System.Windows.Forms.Padding(0, 1, 2, 0);
 			this.cmbToAccount.Name = "cmbToAccount";
@@ -950,6 +949,7 @@ namespace dataAcess.forms
 			this.cmbBranch.ItemHeight = 16;
 			this.cmbBranch.Location = new System.Drawing.Point(195, 87);
 			this.cmbBranch.Margin = new System.Windows.Forms.Padding(0, 1, 2, 0);
+			this.cmbBranch.Enabled = false;
 			this.cmbBranch.Name = "cmbBranch";
 			this.cmbBranch.Size = new System.Drawing.Size(271, 22);
 			this.cmbBranch.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;

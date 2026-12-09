@@ -13,19 +13,12 @@ namespace dataAcess.forms
 {
     public sealed class StatementActionRow : UniformGrid
     {
-        public bool CompactActions { get; set; }
         public bool KeepSingleRow { get; set; }
 
         protected override Size MeasureOverride(Size constraint)
         {
             var visible = Children.Cast<UIElement>().Where(child => child.Visibility != Visibility.Collapsed).ToArray();
             foreach (UIElement child in visible) child.Measure(new Size(double.PositiveInfinity, constraint.Height));
-            if (CompactActions)
-            {
-                var rows = CompactRows(constraint.Width).ToArray();
-                return new Size(rows.Select(row => row.Sum(child => child.DesiredSize.Width)).DefaultIfEmpty(0).Max(),
-                    rows.Sum(row => row.Max(child => child.DesiredSize.Height)));
-            }
             double widest = visible.Select(child => child.DesiredSize.Width).DefaultIfEmpty(1).Max();
             if(KeepSingleRow)
             {
@@ -40,40 +33,71 @@ namespace dataAcess.forms
             if (Columns != count) Columns = count;
             return base.MeasureOverride(constraint);
         }
+    }
+
+    public sealed class StatementActionRows : Panel
+    {
+        public static readonly DependencyProperty GapProperty = DependencyProperty.Register(nameof(Gap), typeof(double),
+            typeof(StatementActionRows), new FrameworkPropertyMetadata(4d, FrameworkPropertyMetadataOptions.AffectsMeasure));
+        public double Gap { get => (double)GetValue(GapProperty); set => SetValue(GapProperty, value); }
+
+        protected override Size MeasureOverride(Size availableSize)
+        {
+            foreach (UIElement child in InternalChildren) child.Measure(new Size(double.PositiveInfinity, availableSize.Height));
+            var (rows, widths) = MeasureRows(availableSize.Width);
+            double width = widths.Select(row => ActionColumns.Width(row, Gap)).DefaultIfEmpty(0).Max();
+            return new Size(width, rows.Length * ButtonHeight(rows) + Math.Max(0, rows.Length - 1) * Gap);
+        }
 
         protected override Size ArrangeOverride(Size finalSize)
         {
-            if (!CompactActions) return base.ArrangeOverride(finalSize);
+            var (rows, widths) = MeasureRows(finalSize.Width);
+            bool balance = rows.Length != 2 || rows[0].Length != rows[1].Length;
+            double height = ButtonHeight(rows);
             double top = 0;
-            foreach (var row in CompactRows(finalSize.Width))
+            for (int row = 0; row < rows.Length; row++)
             {
-                double extra = Math.Max(0, finalSize.Width - row.Sum(child => child.DesiredSize.Width)) / row.Length;
-                double height = row.Max(child => child.DesiredSize.Height);
+                double[] sizes = ActionColumns.Distribute(widths[row], finalSize.Width, Gap, balance);
                 double left = 0;
-                foreach (var child in row)
+                for (int index = 0; index < sizes.Length; index++)
                 {
-                    double width = child.DesiredSize.Width + extra;
-                    child.Arrange(new Rect(left, top, width, height));
-                    left += width;
+                    rows[row][index].Arrange(new Rect(left, top, sizes[index], height));
+                    left += sizes[index] + Gap;
                 }
-                top += height;
+                top += height + Gap;
             }
             return finalSize;
         }
 
-        private IEnumerable<UIElement[]> CompactRows(double width)
+        private static double ButtonHeight(UIElement[][] rows) => rows.SelectMany(row => row)
+            .Select(button => button.DesiredSize.Height).DefaultIfEmpty(0).Max();
+
+        private static double[][] Widths(UIElement[][] rows) => rows.Select(row => row.Select(button => button.DesiredSize.Width).ToArray()).ToArray();
+
+        private (UIElement[][] Rows, double[][] Widths) MeasureRows(double availableWidth)
+        {
+            var rows = InternalChildren.Cast<UIElement>().Where(child => child.Visibility != Visibility.Collapsed)
+                .GroupBy(Grid.GetRow).OrderBy(group => group.Key).Select(group => group.ToArray()).ToArray();
+            double[][] widths = ActionColumns.Match(Widths(rows));
+            if (widths.All(row => ActionColumns.Width(row, Gap) <= availableWidth)) return (rows, widths);
+
+            var wrapped = rows.SelectMany(row => Wrap(row, availableWidth)).ToArray();
+            return (wrapped, Widths(wrapped));
+        }
+
+        private IEnumerable<UIElement[]> Wrap(UIElement[] buttons, double width)
         {
             var row = new List<UIElement>();
             double used = 0;
-            foreach (UIElement child in Children)
+            foreach (UIElement child in buttons)
             {
-                if (child.Visibility == Visibility.Collapsed) continue;
-                if (row.Count > 0 && used + child.DesiredSize.Width > width)
+                if (row.Count > 0 && used + Gap + child.DesiredSize.Width > width)
                 {
                     yield return row.ToArray();
                     row.Clear();
                     used = 0;
                 }
+                if (row.Count > 0) used += Gap;
                 row.Add(child);
                 used += child.DesiredSize.Width;
             }
@@ -93,7 +117,7 @@ namespace dataAcess.forms
         public AccountStatementView()
         {
             using (FormOpeningTiming.Measure("Account statement XAML")) InitializeComponent();
-            Branch = new ComboBox { Name = "cmbBranch1", Style = (System.Windows.Style)FindResource("StatementChoice") };
+            Branch = new ComboBox { Name = "cmbBranch1", IsEnabled = false, IsTabStop = false, Style = (System.Windows.Style)FindResource("StatementChoice") };
             System.Windows.Automation.AutomationProperties.SetName(Branch, "الفرع");
             branchField = new InputField { Content = Branch };
             PositionBranch(false);
@@ -102,6 +126,12 @@ namespace dataAcess.forms
             treeVew.SetBinding(ForegroundProperty, new Binding("Foreground") { Source = this });
             superTabControl1.ApplyTemplate();
             includeAccountTree = (CheckBox)superTabControl1.Template.FindName("IncludeAccountTree", superTabControl1);
+        }
+
+        public void MeasureActionColumns()
+        {
+            SingleActions.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            SingleDetailsColumn.MinWidth = Math.Ceiling(SingleActions.DesiredSize.Width);
         }
 
         private void IncludeAccountTree_Changed(object sender, RoutedEventArgs args)

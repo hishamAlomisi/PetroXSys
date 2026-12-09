@@ -53,16 +53,25 @@ namespace Station_System
                 }
             };
             box.HandleCreated += (s,e) => Connect();
-            box.HandleDestroyed += (s,e) => DisplayNumbers.PlacesChanged -= PrecisionChanged;
+            box.HandleDestroyed += (s,e) => Disconnect();
             if (box.IsHandleCreated) Connect();
         }
 
         private void Connect()
         {
+            IntPtr window = box.Handle;
+            if (Handle == window) return;
+            Disconnect();
             string initial = box.Text;
-            AssignHandle(box.Handle);
+            AssignHandle(window);
             DisplayNumbers.PlacesChanged += PrecisionChanged;
             if (!string.IsNullOrEmpty(initial)) Present(initial);
+        }
+
+        private void Disconnect()
+        {
+            DisplayNumbers.PlacesChanged -= PrecisionChanged;
+            if (Handle != IntPtr.Zero) ReleaseHandle();
         }
 
         private void PrecisionChanged(object sender, EventArgs args)

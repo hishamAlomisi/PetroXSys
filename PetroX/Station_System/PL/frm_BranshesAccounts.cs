@@ -63,10 +63,6 @@ namespace Station_System.PL
 
 		private TableLayoutPanel tableLayoutPanel1;
 
-		private ComboBoxEx cmb_brock;
-
-		private Label label3;
-
 		private ComboBoxEx cmb_storages;
 
 		private Label label2;
@@ -88,14 +84,6 @@ namespace Station_System.PL
 		private ComboBoxEx cmb_buyCurrDef;
 
 		private Label label9;
-
-		private ComboBoxEx cmb_sellGoldDef;
-
-		private Label label8;
-
-		private ComboBoxEx cmb_BuyGoldDeff;
-
-		private Label label7;
 
 		private ComboBoxEx cmb_mordeen;
 
@@ -120,6 +108,7 @@ namespace Station_System.PL
 		public frm_BranshesAccounts()
 		{
 			InitializeComponent();
+			dataAcess.Presentation.BranchRecordScreen.Configure(this, refresh, dgv_currency);
 			layoutSettings.checkTableLay(this);
 		}
 
@@ -146,7 +135,7 @@ namespace Station_System.PL
 		{
 			try
 			{
-				if (cmb_group.SelectedIndex < 0 || cmb_brock.SelectedIndex < 0 || cmb_founds.SelectedIndex < 0 || cmb_storages.SelectedIndex < 0 || cmb_customers.SelectedIndex < 0 || cmb_groupAccount.SelectedIndex < 0 || cmb_mordeen.SelectedIndex < 0 || cmb_BuyGoldDeff.SelectedIndex < 0 || cmb_sellGoldDef.SelectedIndex < 0 || cmb_buyCurrDef.SelectedIndex < 0 || cmb_sellCurrDef.SelectedIndex < 0 || cmb_Ajoor.SelectedIndex < 0 || cmb_exchangePrice.SelectedIndex < 0 || cmb_descAccounts.SelectedIndex < 0)
+				if (cmb_group.SelectedIndex < 0 || cmb_founds.SelectedIndex < 0 || cmb_storages.SelectedIndex < 0 || cmb_customers.SelectedIndex < 0 || cmb_groupAccount.SelectedIndex < 0 || cmb_mordeen.SelectedIndex < 0 || cmb_buyCurrDef.SelectedIndex < 0 || cmb_sellCurrDef.SelectedIndex < 0 || cmb_Ajoor.SelectedIndex < 0 || cmb_exchangePrice.SelectedIndex < 0 || cmb_descAccounts.SelectedIndex < 0)
 				{
 					MessageBox.Show("يجب اختيار الحسابات بشكل صحيح");
 					return;
@@ -164,17 +153,14 @@ namespace Station_System.PL
 					{
 						string text = string.Concat("IF (NOT EXISTS (select * from tbl_Accounts_permessions where groupId=", cmb_group.SelectedValue, " and fathernumber='1211')) begin EXECUTE('insert into tbl_Accounts_permessions values(", cmb_group.SelectedValue, ",", cmb_founds.SelectedValue, ",''1211'')'); end else begin EXECUTE('update tbl_Accounts_permessions set accountId=", cmb_founds.SelectedValue, " where groupId=", cmb_group.SelectedValue, " and fathernumber=''1211''');end ;");
 						text = string.Concat(text, "IF (NOT EXISTS (select * from tbl_Accounts_permessions where groupId=", cmb_group.SelectedValue, " and fathernumber='", Station_System.Properties.Settings.Default.storageID, "')) begin EXECUTE('insert into tbl_Accounts_permessions values(", cmb_group.SelectedValue, ",", cmb_storages.SelectedValue, ",''", Station_System.Properties.Settings.Default.storageID, "'')'); end else begin EXECUTE('update tbl_Accounts_permessions set accountId=", cmb_storages.SelectedValue, " where groupId=", cmb_group.SelectedValue, " and fathernumber=''", Station_System.Properties.Settings.Default.storageID, "''');end ; ");
-						text = string.Concat(text, "IF (NOT EXISTS (select * from tbl_Accounts_permessions where groupId=", cmb_group.SelectedValue, " and fathernumber='", Station_System.Properties.Settings.Default.brockID, "')) begin EXECUTE('insert into tbl_Accounts_permessions values(", cmb_group.SelectedValue, ",", cmb_brock.SelectedValue, ",''", Station_System.Properties.Settings.Default.brockID, "'')'); end else begin EXECUTE('update tbl_Accounts_permessions set accountId=", cmb_brock.SelectedValue, " where groupId=", cmb_group.SelectedValue, " and fathernumber=''", Station_System.Properties.Settings.Default.brockID, "''');end ; ");
 						text = string.Concat(text, "IF (NOT EXISTS (select * from tbl_Accounts_permessions where groupId=", cmb_group.SelectedValue, " and fathernumber='", Station_System.Properties.Settings.Default.cusomersFather, "')) begin EXECUTE('insert into tbl_Accounts_permessions values(", cmb_group.SelectedValue, ",", cmb_customers.SelectedValue, ",''", Station_System.Properties.Settings.Default.cusomersFather, "'')'); end else begin EXECUTE('update tbl_Accounts_permessions set accountId=", cmb_customers.SelectedValue, " where groupId=", cmb_group.SelectedValue, " and fathernumber=''", Station_System.Properties.Settings.Default.cusomersFather, "''');end ; ");
 						text = string.Concat(text, "IF (NOT EXISTS (select * from tbl_Accounts_permessions where groupId=", cmb_group.SelectedValue, " and fathernumber='", Station_System.Properties.Settings.Default.mordenID, "')) begin EXECUTE('insert into tbl_Accounts_permessions values(", cmb_group.SelectedValue, ",", cmb_mordeen.SelectedValue, ",''", Station_System.Properties.Settings.Default.mordenID, "'')'); end else begin EXECUTE('update tbl_Accounts_permessions set accountId=", cmb_mordeen.SelectedValue, " where groupId=", cmb_group.SelectedValue, " and fathernumber=''", Station_System.Properties.Settings.Default.mordenID, "''');end ;");
-						text = string.Concat(text, "IF (NOT EXISTS (select * from tbl_Accounts_permessions where groupId=", cmb_group.SelectedValue, " and fathernumber='4121')) begin  EXECUTE('insert into tbl_Accounts_permessions values(", cmb_group.SelectedValue, ",", cmb_BuyGoldDeff.SelectedValue, ",''4121'')'); end else begin EXECUTE('update tbl_Accounts_permessions set accountId=", cmb_BuyGoldDeff.SelectedValue, " where groupId=", cmb_group.SelectedValue, " and fathernumber=''4121''');end ; ");
-						text = string.Concat(text, "IF (NOT EXISTS (select * from tbl_Accounts_permessions where groupId=", cmb_group.SelectedValue, " and fathernumber='4122')) begin EXECUTE('insert into tbl_Accounts_permessions values(", cmb_group.SelectedValue, ",", cmb_sellGoldDef.SelectedValue, ",''4122'')'); end else begin EXECUTE('update tbl_Accounts_permessions set accountId=", cmb_sellGoldDef.SelectedValue, " where groupId=", cmb_group.SelectedValue, " and fathernumber=''4122''');end ; ");
 						text = string.Concat(text, "IF (NOT EXISTS (select * from tbl_Accounts_permessions where groupId=", cmb_group.SelectedValue, " and fathernumber='4123')) begin EXECUTE('insert into tbl_Accounts_permessions values(", cmb_group.SelectedValue, ",", cmb_buyCurrDef.SelectedValue, ",''4123'')'); end else begin EXECUTE('update tbl_Accounts_permessions set accountId=", cmb_buyCurrDef.SelectedValue, " where groupId=", cmb_group.SelectedValue, " and fathernumber=''4123''');end ; ");
 						text = string.Concat(text, "IF (NOT EXISTS (select * from tbl_Accounts_permessions where groupId=", cmb_group.SelectedValue, " and fathernumber='4124')) begin EXECUTE('insert into tbl_Accounts_permessions values(", cmb_group.SelectedValue, ",", cmb_sellCurrDef.SelectedValue, ",''4124'')'); end else begin EXECUTE('update tbl_Accounts_permessions set accountId=", cmb_sellCurrDef.SelectedValue, " where groupId=", cmb_group.SelectedValue, " and fathernumber=''4124''');end ; ");
 						text = string.Concat(text, "IF (NOT EXISTS (select * from tbl_Accounts_permessions where groupId=", cmb_group.SelectedValue, " and fathernumber='4125')) begin EXECUTE('insert into tbl_Accounts_permessions values(", cmb_group.SelectedValue, ",", cmb_Ajoor.SelectedValue, ",''4125'')'); end else begin EXECUTE('update tbl_Accounts_permessions set accountId=", cmb_Ajoor.SelectedValue, " where groupId=", cmb_group.SelectedValue, " and fathernumber=''4125''');end ; ");
 						text = string.Concat(text, "IF (NOT EXISTS (select * from tbl_Accounts_permessions where groupId=", cmb_group.SelectedValue, " and fathernumber='4126')) begin EXECUTE('insert into tbl_Accounts_permessions values(", cmb_group.SelectedValue, ",", cmb_exchangePrice.SelectedValue, ",''4126'')'); end else begin EXECUTE('update tbl_Accounts_permessions set accountId=", cmb_exchangePrice.SelectedValue, " where groupId=", cmb_group.SelectedValue, " and fathernumber=''4126''');end ; ");
 						text = string.Concat(text, "IF (NOT EXISTS (select * from tbl_Accounts_permessions where groupId=", cmb_group.SelectedValue, " and fathernumber='4127')) begin EXECUTE('insert into tbl_Accounts_permessions values(", cmb_group.SelectedValue, ",", cmb_descAccounts.SelectedValue, ",''4127'')'); end else begin EXECUTE('update tbl_Accounts_permessions set accountId=", cmb_descAccounts.SelectedValue, " where groupId=", cmb_group.SelectedValue, " and fathernumber=''4127''');end ; ");
-						text = string.Concat(text, "IF (NOT EXISTS (select * from tbl_users_accounts where usergroupID=", cmb_group.SelectedValue, ")) begin EXECUTE('insert into tbl_users_accounts values(", cmb_group.SelectedValue, ",", cmb_groupAccount.SelectedValue, ")'); end else begin EXECUTE('update tbl_users_accounts set accountgroupID=", cmb_groupAccount.SelectedValue, " where usergroupID=", cmb_group.SelectedValue, "');end ; ");
+						text = string.Concat(text, "IF (NOT EXISTS (select * from tbl_users_accounts where usergroupID=", cmb_group.SelectedValue, ")) begin EXECUTE('insert into tbl_users_accounts (usergroupID,accountgroupID) values(", cmb_group.SelectedValue, ",", cmb_groupAccount.SelectedValue, ")'); end else begin EXECUTE('update tbl_users_accounts set accountgroupID=", cmb_groupAccount.SelectedValue, " where usergroupID=", cmb_group.SelectedValue, "');end ; ");
 						result = Program.dal.ExecuteCommandCustom(text);
 						MessageBox.Show("تمت الاضافة بنجاح", "اضافة", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 						MessageBox.Show("قم بإعادة تشغيل نظام جي برو لتطبيق الاعدادات", "اضافة", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
@@ -189,13 +175,13 @@ namespace Station_System.PL
 					}
 					else
 					{
-						MessageBox.Show("مجموعة الحسابات هذه موجودة ظمن فرع آخر", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+						MessageBox.Show("مجموعة الحسابات هذه موجودة ضمن مجموعة مستخدمين أخرى", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
 						dataAcess.Presentation.NativeInputState.Focus(cmb_groupAccount);
 					}
 				}
 				else
 				{
-					MessageBox.Show("مجموعة الفرع هذه مضافة مسبقا\u064b ", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+					MessageBox.Show("مجموعة المستخدمين هذه مضافة مسبقا\u064b ", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
 					dataAcess.Presentation.NativeInputState.Focus(cmb_group);
 					chk = false;
 				}
@@ -247,7 +233,6 @@ namespace Station_System.PL
 			{
 				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
 			}
-			else if (cmb_group.SelectedIndex >= 0 && cmb_brock.SelectedIndex >= 0 && cmb_founds.SelectedIndex >= 0 && cmb_storages.SelectedIndex >= 0 && cmb_customers.SelectedIndex >= 0 && cmb_groupAccount.SelectedIndex >= 0 && cmb_mordeen.SelectedIndex >= 0 && cmb_BuyGoldDeff.SelectedIndex >= 0 && cmb_sellGoldDef.SelectedIndex >= 0 && cmb_buyCurrDef.SelectedIndex >= 0 && cmb_sellCurrDef.SelectedIndex >= 0 && cmb_Ajoor.SelectedIndex >= 0 && cmb_exchangePrice.SelectedIndex >= 0 && cmb_descAccounts.SelectedIndex >= 0)
 			{
 				chk = true;
 				checkRepate();
@@ -301,11 +286,11 @@ namespace Station_System.PL
 			{
 				return true;
 			}
-			if (cmb_group.SelectedIndex == 0)
+			if (Convert.ToString(cmb_group.SelectedValue) == "1")
 			{
 				return true;
 			}
-			MessageBox.Show("ان حساب " + cmb_descAccounts.Text + " خاص فقط بالمركز الرئيسي\nيرجى اختيار حساب آخر");
+			MessageBox.Show("ان حساب " + cmb_descAccounts.Text + " مخصص لمجموعة مدراء النظام\nيرجى اختيار حساب آخر");
 			dataAcess.Presentation.NativeInputState.Focus(cmb_descAccounts);
 			return false;
 		}
@@ -322,73 +307,55 @@ namespace Station_System.PL
 			chk = true;
 			if (dtRows.Select(string.Concat("accountID=", cmb_founds.SelectedValue, " and groupId<>", cmb_group.SelectedValue)).Length != 0)
 			{
-				MessageBox.Show("حساب الصندوق هذا موجود ظمن فرع آخر", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+				MessageBox.Show("حساب الصندوق هذا موجود ضمن مجموعة مستخدمين أخرى", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
 				dataAcess.Presentation.NativeInputState.Focus(cmb_founds);
 				chk = false;
 			}
 			else if (dtRows.Select(string.Concat("accountID=", cmb_storages.SelectedValue, " and groupId<>", cmb_group.SelectedValue)).Length != 0)
 			{
-				MessageBox.Show("حساب المخزون هذا موجود ظمن فرع آخر", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+				MessageBox.Show("حساب المخزون هذا موجود ضمن مجموعة مستخدمين أخرى", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
 				dataAcess.Presentation.NativeInputState.Focus(cmb_storages);
-				chk = false;
-			}
-			else if (dtRows.Select(string.Concat("accountID=", cmb_brock.SelectedValue, " and groupId<>", cmb_group.SelectedValue)).Length != 0)
-			{
-				MessageBox.Show("حساب الكسر هذا موجود ظمن فرع آخر", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-				dataAcess.Presentation.NativeInputState.Focus(cmb_brock);
 				chk = false;
 			}
 			else if (dtRows.Select(string.Concat("accountID=", cmb_customers.SelectedValue, " and groupId<>", cmb_group.SelectedValue)).Length != 0)
 			{
-				MessageBox.Show("حساب العملاء هذا موجود ظمن فرع آخر", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+				MessageBox.Show("حساب العملاء هذا موجود ضمن مجموعة مستخدمين أخرى", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
 				dataAcess.Presentation.NativeInputState.Focus(cmb_customers);
 				chk = false;
 			}
 			else if (dtRows.Select(string.Concat("accountID=", cmb_mordeen.SelectedValue, " and groupId<>", cmb_group.SelectedValue)).Length != 0)
 			{
-				MessageBox.Show("حساب الموردين هذا موجود ظمن فرع آخر", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+				MessageBox.Show("حساب الموردين هذا موجود ضمن مجموعة مستخدمين أخرى", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
 				dataAcess.Presentation.NativeInputState.Focus(cmb_mordeen);
-				chk = false;
-			}
-			else if (dtRows.Select(string.Concat("accountID=", cmb_BuyGoldDeff.SelectedValue, " and groupId<>", cmb_group.SelectedValue)).Length != 0)
-			{
-				MessageBox.Show("حساب فوارق شراء الذهب هذا موجود ظمن فرع آخر", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-				dataAcess.Presentation.NativeInputState.Focus(cmb_BuyGoldDeff);
-				chk = false;
-			}
-			else if (dtRows.Select(string.Concat("accountID=", cmb_sellGoldDef.SelectedValue, " and groupId<>", cmb_group.SelectedValue)).Length != 0)
-			{
-				MessageBox.Show("حساب بيع الذهب هذا موجود ظمن فرع آخر", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-				dataAcess.Presentation.NativeInputState.Focus(cmb_sellGoldDef);
 				chk = false;
 			}
 			else if (dtRows.Select(string.Concat("accountID=", cmb_buyCurrDef.SelectedValue, " and groupId<>", cmb_group.SelectedValue)).Length != 0)
 			{
-				MessageBox.Show("حساب شراء العملات هذا موجود ظمن فرع آخر", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+				MessageBox.Show("حساب شراء العملات هذا موجود ضمن مجموعة مستخدمين أخرى", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
 				dataAcess.Presentation.NativeInputState.Focus(cmb_buyCurrDef);
 				chk = false;
 			}
 			else if (dtRows.Select(string.Concat("accountID=", cmb_sellCurrDef.SelectedValue, " and groupId<>", cmb_group.SelectedValue)).Length != 0)
 			{
-				MessageBox.Show("حساب فوارق بيع العملات هذا موجود ظمن فرع آخر", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+				MessageBox.Show("حساب فوارق بيع العملات هذا موجود ضمن مجموعة مستخدمين أخرى", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
 				dataAcess.Presentation.NativeInputState.Focus(cmb_sellCurrDef);
 				chk = false;
 			}
 			else if (dtRows.Select(string.Concat("accountID=", cmb_Ajoor.SelectedValue, " and groupId<>", cmb_group.SelectedValue)).Length != 0)
 			{
-				MessageBox.Show("حساب المتبقيات هذا موجود ظمن فرع آخر", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+				MessageBox.Show("حساب المتبقيات هذا موجود ضمن مجموعة مستخدمين أخرى", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
 				dataAcess.Presentation.NativeInputState.Focus(cmb_Ajoor);
 				chk = false;
 			}
 			else if (dtRows.Select(string.Concat("accountID=", cmb_exchangePrice.SelectedValue, " and groupId<>", cmb_group.SelectedValue)).Length != 0)
 			{
-				MessageBox.Show("حساب فوارق تغيير سعر التحويل هذا موجود ظمن فرع آخر", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+				MessageBox.Show("حساب فوارق تغيير سعر التحويل هذا موجود ضمن مجموعة مستخدمين أخرى", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
 				dataAcess.Presentation.NativeInputState.Focus(cmb_exchangePrice);
 				chk = false;
 			}
 			else if (dtRows.Select(string.Concat("accountID=", cmb_descAccounts.SelectedValue, " and groupId<>", cmb_group.SelectedValue)).Length != 0)
 			{
-				MessageBox.Show("حساب الخصوم هذا موجود ظمن فرع آخر", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+				MessageBox.Show("حساب الخصوم هذا موجود ضمن مجموعة مستخدمين أخرى", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
 				dataAcess.Presentation.NativeInputState.Focus(cmb_descAccounts);
 				chk = false;
 			}
@@ -490,11 +457,8 @@ namespace Station_System.PL
 						{
 							result = Program.dal.ExecuteCommandCustom(string.Concat("update tbl_Accounts_permessions set accountId=", cmb_founds.SelectedValue, " where groupID=", cmb_group.SelectedValue, " and fatherNumber=1211"));
 							result = Program.dal.ExecuteCommandCustom(string.Concat("update tbl_Accounts_permessions set accountId=", cmb_storages.SelectedValue, " where groupID=", cmb_group.SelectedValue, " and fatherNumber='", Station_System.Properties.Settings.Default.storageID, "'"));
-							result = Program.dal.ExecuteCommandCustom(string.Concat("update tbl_Accounts_permessions set accountId=", cmb_brock.SelectedValue, " where groupID=", cmb_group.SelectedValue, " and fatherNumber='", Station_System.Properties.Settings.Default.brockID, "'"));
 							result = Program.dal.ExecuteCommandCustom(string.Concat("update tbl_Accounts_permessions set accountId=", cmb_customers.SelectedValue, " where groupID=", cmb_group.SelectedValue, " and fatherNumber='", Station_System.Properties.Settings.Default.cusomersFather, "'"));
 							result = Program.dal.ExecuteCommandCustom(string.Concat("update tbl_Accounts_permessions set accountId=", cmb_mordeen.SelectedValue, " where groupID=", cmb_group.SelectedValue, " and fatherNumber='", Station_System.Properties.Settings.Default.mordenID, "'"));
-							result = Program.dal.ExecuteCommandCustom(string.Concat("update tbl_Accounts_permessions set accountId=", cmb_BuyGoldDeff.SelectedValue, " where groupID=", cmb_group.SelectedValue, " and fatherNumber='4121'"));
-							result = Program.dal.ExecuteCommandCustom(string.Concat("update tbl_Accounts_permessions set accountId=", cmb_sellGoldDef.SelectedValue, " where groupID=", cmb_group.SelectedValue, " and fatherNumber='4122'"));
 							result = Program.dal.ExecuteCommandCustom(string.Concat("update tbl_Accounts_permessions set accountId=", cmb_buyCurrDef.SelectedValue, " where groupID=", cmb_group.SelectedValue, " and fatherNumber='4123'"));
 							result = Program.dal.ExecuteCommandCustom(string.Concat("update tbl_Accounts_permessions set accountId=", cmb_sellCurrDef.SelectedValue, " where groupID=", cmb_group.SelectedValue, " and fatherNumber='4124'"));
 							result = Program.dal.ExecuteCommandCustom(string.Concat("update tbl_Accounts_permessions set accountId=", cmb_Ajoor.SelectedValue, " where groupID=", cmb_group.SelectedValue, " and fatherNumber='4125'"));
@@ -504,7 +468,7 @@ namespace Station_System.PL
 							new DataTable();
 							if (Requests.getData("select * from tbl_users_accounts where usergroupID=" + cmb_group.SelectedValue).Rows.Count <= 0)
 							{
-								result = Program.dal.ExecuteCommandCustom(string.Concat("insert into tbl_users_accounts values(", cmb_group.SelectedValue, ",", cmb_groupAccount.SelectedValue, ") "));
+								result = Program.dal.ExecuteCommandCustom(string.Concat("insert into tbl_users_accounts (usergroupID,accountgroupID) values(", cmb_group.SelectedValue, ",", cmb_groupAccount.SelectedValue, ") "));
 							}
 							else
 							{
@@ -522,7 +486,7 @@ namespace Station_System.PL
 						}
 						else
 						{
-							MessageBox.Show("مجموعة الحسابات هذه موجودة ظمن فرع آخر", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
+							MessageBox.Show("مجموعة الحسابات هذه موجودة ضمن مجموعة مستخدمين أخرى", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
 							dataAcess.Presentation.NativeInputState.Focus(cmb_groupAccount);
 						}
 					}
@@ -572,7 +536,7 @@ namespace Station_System.PL
 		{
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			DataTable dataTable = new DataTable();
-			dataTable = Requests.getData("select convert(varchar,id) as sho_type,case when userGroupName='مدراء النظام' then 'المركز الرئيسي' else userGroupName end as sho_diplay from tblUserGroup");
+			dataTable = Requests.getData("select convert(varchar,id) as sho_type,userGroupName as sho_diplay from tblUserGroup order by id");
 			cmb_group.DataSource = dataTable;
 			cmb_group.DisplayMember = dataTable.Columns[1].ToString();
 			cmb_group.ValueMember = dataTable.Columns[0].ToString();
@@ -581,11 +545,6 @@ namespace Station_System.PL
 			cmb_founds.DataSource = dataTable2;
 			cmb_founds.DisplayMember = dataTable2.Columns[2].ToString();
 			cmb_founds.ValueMember = dataTable2.Columns[0].ToString();
-			DataTable dataTable3 = new DataTable();
-			dataTable3 = Requests.getData("select tblAccounts.id,fathernumber,accountName from tblAccounts where  accountnumber like '" + Station_System.Properties.Settings.Default.brockID + "%' and accountnumber<>" + Station_System.Properties.Settings.Default.brockID + " and accountType<>'رئيسي'");
-			cmb_brock.DataSource = dataTable3;
-			cmb_brock.DisplayMember = dataTable3.Columns[2].ToString();
-			cmb_brock.ValueMember = dataTable3.Columns[0].ToString();
 			DataTable dataTable4 = new DataTable();
 			dataTable4 = Requests.getData("select tblAccounts.id,fathernumber,accountName from tblAccounts where  accountnumber like '" + Station_System.Properties.Settings.Default.storageID + "%' and accountnumber<>" + Station_System.Properties.Settings.Default.storageID + " and accountType<>'رئيسي'");
 			cmb_storages.DataSource = dataTable4;
@@ -607,12 +566,6 @@ namespace Station_System.PL
 			cmb_mordeen.DisplayMember = dataTable7.Columns[2].ToString();
 			cmb_mordeen.ValueMember = dataTable7.Columns[0].ToString();
 			string query = "select tblAccounts.id,fathernumber,accountName from tblAccounts where  accountnumber like '412%' and accountnumber<>412 and accountType<>'رئيسي'";
-			cmb_BuyGoldDeff.DataSource = Requests.getData(query);
-			cmb_BuyGoldDeff.DisplayMember = "accountName";
-			cmb_BuyGoldDeff.ValueMember = "id";
-			cmb_sellGoldDef.DataSource = Requests.getData(query);
-			cmb_sellGoldDef.DisplayMember = "accountName";
-			cmb_sellGoldDef.ValueMember = "id";
 			cmb_buyCurrDef.DataSource = Requests.getData(query);
 			cmb_buyCurrDef.DisplayMember = "accountName";
 			cmb_buyCurrDef.ValueMember = "id";
@@ -638,7 +591,7 @@ namespace Station_System.PL
 			case "cmb_group":
 			{
 				DataTable dataTable7 = new DataTable();
-				dataTable7 = Requests.getData("select convert(varchar,id) as sho_type,case when userGroupName='مدراء النظام' then 'المركز الرئيسي' else userGroupName end as sho_diplay from tblUserGroup");
+				dataTable7 = Requests.getData("select convert(varchar,id) as sho_type,userGroupName as sho_diplay from tblUserGroup order by id");
 				cmb_group.DataSource = dataTable7;
 				cmb_group.DisplayMember = dataTable7.Columns[1].ToString();
 				cmb_group.ValueMember = dataTable7.Columns[0].ToString();
@@ -653,16 +606,6 @@ namespace Station_System.PL
 				cmb_founds.DisplayMember = dataTable6.Columns[2].ToString();
 				cmb_founds.ValueMember = dataTable6.Columns[0].ToString();
 				cmb_founds.Text = accName;
-				break;
-			}
-			case "cmb_brock":
-			{
-				DataTable dataTable5 = new DataTable();
-				dataTable5 = Requests.getData("select tblAccounts.id,fathernumber,accountName from tblAccounts where  accountnumber like '" + Station_System.Properties.Settings.Default.brockID + "%' and accountnumber<>" + Station_System.Properties.Settings.Default.brockID + " and accountType<>'رئيسي'");
-				cmb_brock.DataSource = dataTable5;
-				cmb_brock.DisplayMember = dataTable5.Columns[2].ToString();
-				cmb_brock.ValueMember = dataTable5.Columns[0].ToString();
-				cmb_brock.Text = accName;
 				break;
 			}
 			case "cmb_storages":
@@ -705,18 +648,6 @@ namespace Station_System.PL
 				cmb_mordeen.Text = accName;
 				break;
 			}
-			case "cmb_BuyGoldDeff":
-				cmb_BuyGoldDeff.DataSource = Requests.getData(query);
-				cmb_BuyGoldDeff.DisplayMember = "accountName";
-				cmb_BuyGoldDeff.ValueMember = "id";
-				cmb_BuyGoldDeff.Text = accName;
-				break;
-			case "cmb_sellGoldDef":
-				cmb_sellGoldDef.DataSource = Requests.getData(query);
-				cmb_sellGoldDef.DisplayMember = "accountName";
-				cmb_sellGoldDef.ValueMember = "id";
-				cmb_sellGoldDef.Text = accName;
-				break;
 			case "cmb_buyCurrDef":
 				cmb_buyCurrDef.DataSource = Requests.getData(query);
 				cmb_buyCurrDef.DisplayMember = "accountName";
@@ -828,25 +759,40 @@ namespace Station_System.PL
 			}
 		}
 
+		private const string GroupAccountsQuery = @"
+SELECT g.ID AS id, g.UserGroupName AS [مجموعة المستخدمين],
+       max(case when v.acc = 'found' then v.AccountName END)[حساب الصندوق],
+       max(case when v.accountType = 'storage' then v.AccountName END)[حساب المخزون],
+       max(case when v.accountType = 'customer' then v.AccountName END)[حساب الزبائن],
+       v.accoutsGroup AS [مجموعة الحسابات],
+       max(case when v.accountType = 'mordeen' then v.AccountName END)[حساب الموردين],
+       max(case when v.accountType = 'buyCurrDeff' then v.AccountName END)[ح فوارق شراء العملات],
+       max(case when v.accountType = 'sellCurrDeff' then v.AccountName END)[ح فوارق بيع العملات],
+       max(case when v.accountType = 'ajoor' then v.AccountName END)[حساب المتبقيات],
+       max(case when v.accountType = 'exchangex' then v.AccountName END)[ح تغيير سعر التحويل],
+       max(case when v.acc = 'Desc' then v.AccountName END)[حساب الخصوم]
+FROM dbo.vewAccountsBranshes v
+JOIN dbo.tbl_Accounts_permessions p ON p.ID = v.ID
+JOIN dbo.tblUserGroup g ON g.ID = p.GroupID
+GROUP BY g.ID, g.UserGroupName, v.accoutsGroup";
+
 		public void refresh()
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true, includeReferenceRecords: true);
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			try
 			{
 				dtRows = new DataTable();
 				dtRows = Requests.getData("select * from tbl_Accounts_permessions");
-				dgv_currency.DataSource = Requests.getData("select 0 as[id], usergroupName as [مجموعة المستخدمين],   max(case when acc = 'found' then accountName end)[حساب الصندوق],   max(case when accountType = 'storage' then accountName end)[حساب المخزون],   max(case when accountType = 'brock' then accountName end)[حساب الكسر], max(case when accountType = 'customer' then accountName end)[حساب الزبائن], accoutsGroup as [مجموعة الحسابات], max(case when accountType = 'mordeen' then accountName end)[حساب الموردين], max(case when accountType = 'buyGoldDeff' then accountName end)[ح فوارق شراء الذهب], max(case when accountType = 'sellGoldDeff' then accountName end)[ح فوارق بيع الذهب], max(case when accountType = 'buyCurrDeff' then accountName end)[ح فوارق شراء العملات], max(case when accountType = 'sellCurrDeff' then accountName end)[ح فوارق بيع العملات], max(case when accountType = 'ajoor' then accountName end)[حساب المتبقيات], max(case when accountType = 'exchangex' then accountName end)[ح تغيير سعر التحويل] ,  max(case when acc = 'Desc' then accountName end)[حساب الخصوم] from vewAccountsBranshes group by usergroupName,accoutsGroup");
+				dgv_currency.DataSource = Requests.getData(GroupAccountsQuery);
 				dgv_currency.Columns[0].Visible = false;
 				proc_id = "";
 				cmb_group.SelectedIndex = -1;
 				cmb_founds.SelectedIndex = -1;
 				cmb_storages.SelectedIndex = -1;
-				cmb_brock.SelectedIndex = -1;
 				cmb_customers.SelectedIndex = -1;
 				cmb_groupAccount.SelectedIndex = -1;
 				cmb_mordeen.SelectedIndex = -1;
-				cmb_BuyGoldDeff.SelectedIndex = -1;
-				cmb_sellGoldDef.SelectedIndex = -1;
 				cmb_buyCurrDef.SelectedIndex = -1;
 				cmb_sellCurrDef.SelectedIndex = -1;
 				cmb_Ajoor.SelectedIndex = -1;
@@ -874,12 +820,9 @@ namespace Station_System.PL
 					cmb_group.Text = "";
 					cmb_founds.Text = "";
 					cmb_storages.Text = "";
-					cmb_brock.Text = "";
 					cmb_customers.Text = "";
 					cmb_groupAccount.Text = "";
 					cmb_mordeen.Text = "";
-					cmb_BuyGoldDeff.Text = "";
-					cmb_sellGoldDef.Text = "";
 					cmb_buyCurrDef.Text = "";
 					cmb_sellCurrDef.Text = "";
 					cmb_Ajoor.Text = "";
@@ -890,20 +833,17 @@ namespace Station_System.PL
 				else
 				{
 					proc_id = dgv_currency.CurrentRow.Cells[0].Value.ToString();
-					cmb_group.Text = dgv_currency.CurrentRow.Cells[1].Value.ToString();
+					cmb_group.SelectedValue = proc_id;
 					cmb_founds.Text = dgv_currency.CurrentRow.Cells[2].Value.ToString();
 					cmb_storages.Text = dgv_currency.CurrentRow.Cells[3].Value.ToString();
-					cmb_brock.Text = dgv_currency.CurrentRow.Cells[4].Value.ToString();
-					cmb_customers.Text = dgv_currency.CurrentRow.Cells[5].Value.ToString();
-					cmb_groupAccount.Text = dgv_currency.CurrentRow.Cells[6].Value.ToString();
-					cmb_mordeen.Text = dgv_currency.CurrentRow.Cells[7].Value.ToString();
-					cmb_BuyGoldDeff.Text = dgv_currency.CurrentRow.Cells[8].Value.ToString();
-					cmb_sellGoldDef.Text = dgv_currency.CurrentRow.Cells[9].Value.ToString();
-					cmb_buyCurrDef.Text = dgv_currency.CurrentRow.Cells[10].Value.ToString();
-					cmb_sellCurrDef.Text = dgv_currency.CurrentRow.Cells[11].Value.ToString();
-					cmb_Ajoor.Text = dgv_currency.CurrentRow.Cells[12].Value.ToString();
-					cmb_exchangePrice.Text = dgv_currency.CurrentRow.Cells[13].Value.ToString();
-					cmb_descAccounts.Text = dgv_currency.CurrentRow.Cells[14].Value.ToString();
+					cmb_customers.Text = dgv_currency.CurrentRow.Cells[4].Value.ToString();
+					cmb_groupAccount.Text = dgv_currency.CurrentRow.Cells[5].Value.ToString();
+					cmb_mordeen.Text = dgv_currency.CurrentRow.Cells[6].Value.ToString();
+					cmb_buyCurrDef.Text = dgv_currency.CurrentRow.Cells[7].Value.ToString();
+					cmb_sellCurrDef.Text = dgv_currency.CurrentRow.Cells[8].Value.ToString();
+					cmb_Ajoor.Text = dgv_currency.CurrentRow.Cells[9].Value.ToString();
+					cmb_exchangePrice.Text = dgv_currency.CurrentRow.Cells[10].Value.ToString();
+					cmb_descAccounts.Text = dgv_currency.CurrentRow.Cells[11].Value.ToString();
 					btn_delete.Enabled = true;
 					btn_update.Enabled = true;
 				}
@@ -1018,15 +958,9 @@ namespace Station_System.PL
 			this.label10 = new System.Windows.Forms.Label();
 			this.label4 = new System.Windows.Forms.Label();
 			this.cmb_buyCurrDef = new DevComponents.DotNetBar.Controls.ComboBoxEx();
-			this.cmb_brock = new DevComponents.DotNetBar.Controls.ComboBoxEx();
 			this.label9 = new System.Windows.Forms.Label();
-			this.label3 = new System.Windows.Forms.Label();
-			this.cmb_sellGoldDef = new DevComponents.DotNetBar.Controls.ComboBoxEx();
 			this.cmb_storages = new DevComponents.DotNetBar.Controls.ComboBoxEx();
-			this.label8 = new System.Windows.Forms.Label();
 			this.label2 = new System.Windows.Forms.Label();
-			this.cmb_BuyGoldDeff = new DevComponents.DotNetBar.Controls.ComboBoxEx();
-			this.label7 = new System.Windows.Forms.Label();
 			this.cmb_founds = new DevComponents.DotNetBar.Controls.ComboBoxEx();
 			this.cmb_mordeen = new DevComponents.DotNetBar.Controls.ComboBoxEx();
 			this.label1 = new System.Windows.Forms.Label();
@@ -1137,7 +1071,7 @@ namespace Station_System.PL
 			this.dgv_currency.Dock = System.Windows.Forms.DockStyle.Fill;
 			this.dgv_currency.EditMode = System.Windows.Forms.DataGridViewEditMode.EditProgrammatically;
 			this.dgv_currency.EnableHeadersVisualStyles = false;
-			this.dgv_currency.Location = new System.Drawing.Point(3, 399);
+			this.dgv_currency.Location = new System.Drawing.Point(3, 361);
 			this.dgv_currency.Margin = new System.Windows.Forms.Padding(3, 4, 3, 4);
 			this.dgv_currency.Name = "dgv_currency";
 			this.dgv_currency.RowHeadersBorderStyle = System.Windows.Forms.DataGridViewHeaderBorderStyle.Sunken;
@@ -1172,7 +1106,7 @@ namespace Station_System.PL
 			this.groupBox4.Margin = new System.Windows.Forms.Padding(2, 3, 2, 3);
 			this.groupBox4.Name = "groupBox4";
 			this.groupBox4.Padding = new System.Windows.Forms.Padding(2, 0, 2, 3);
-			this.groupBox4.Size = new System.Drawing.Size(1075, 389);
+			this.groupBox4.Size = new System.Drawing.Size(1075, 351);
 			this.groupBox4.TabIndex = 279;
 			this.groupBox4.TabStop = false;
 			this.groupBox3.Controls.Add(this.groupBox1);
@@ -1189,15 +1123,9 @@ namespace Station_System.PL
 			this.groupBox3.Controls.Add(this.label10);
 			this.groupBox3.Controls.Add(this.label4);
 			this.groupBox3.Controls.Add(this.cmb_buyCurrDef);
-			this.groupBox3.Controls.Add(this.cmb_brock);
 			this.groupBox3.Controls.Add(this.label9);
-			this.groupBox3.Controls.Add(this.label3);
-			this.groupBox3.Controls.Add(this.cmb_sellGoldDef);
 			this.groupBox3.Controls.Add(this.cmb_storages);
-			this.groupBox3.Controls.Add(this.label8);
 			this.groupBox3.Controls.Add(this.label2);
-			this.groupBox3.Controls.Add(this.cmb_BuyGoldDeff);
-			this.groupBox3.Controls.Add(this.label7);
 			this.groupBox3.Controls.Add(this.cmb_founds);
 			this.groupBox3.Controls.Add(this.cmb_mordeen);
 			this.groupBox3.Controls.Add(this.label1);
@@ -1209,7 +1137,7 @@ namespace Station_System.PL
 			this.groupBox3.Margin = new System.Windows.Forms.Padding(2, 3, 2, 3);
 			this.groupBox3.Name = "groupBox3";
 			this.groupBox3.Padding = new System.Windows.Forms.Padding(2, 3, 2, 3);
-			this.groupBox3.Size = new System.Drawing.Size(1057, 324);
+			this.groupBox3.Size = new System.Drawing.Size(1057, 285);
 			this.groupBox3.TabIndex = 0;
 			this.groupBox3.TabStop = false;
 			this.groupBox1.Controls.Add(this.btn_add);
@@ -1218,7 +1146,7 @@ namespace Station_System.PL
 			this.groupBox1.Controls.Add(this.button5);
 			this.groupBox1.Controls.Add(this.btn_update);
 			this.groupBox1.Font = new System.Drawing.Font("Tahoma", 8f);
-			this.groupBox1.Location = new System.Drawing.Point(505, 246);
+			this.groupBox1.Location = new System.Drawing.Point(505, 211);
 			this.groupBox1.Margin = new System.Windows.Forms.Padding(2, 3, 2, 3);
 			this.groupBox1.Name = "groupBox1";
 			this.groupBox1.Padding = new System.Windows.Forms.Padding(2, 3, 2, 3);
@@ -1238,7 +1166,7 @@ namespace Station_System.PL
 			this.cmb_descAccounts.ForeColor = System.Drawing.Color.Black;
 			this.cmb_descAccounts.FormattingEnabled = true;
 			this.cmb_descAccounts.ItemHeight = 22;
-			this.cmb_descAccounts.Location = new System.Drawing.Point(5, 213);
+			this.cmb_descAccounts.Location = new System.Drawing.Point(5, 145);
 			this.cmb_descAccounts.Margin = new System.Windows.Forms.Padding(3, 4, 3, 4);
 			this.cmb_descAccounts.Name = "cmb_descAccounts";
 			this.cmb_descAccounts.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -1267,7 +1195,7 @@ namespace Station_System.PL
 			this.cmb_exchangePrice.ForeColor = System.Drawing.Color.Black;
 			this.cmb_exchangePrice.FormattingEnabled = true;
 			this.cmb_exchangePrice.ItemHeight = 22;
-			this.cmb_exchangePrice.Location = new System.Drawing.Point(5, 181);
+			this.cmb_exchangePrice.Location = new System.Drawing.Point(5, 113);
 			this.cmb_exchangePrice.Margin = new System.Windows.Forms.Padding(3, 4, 3, 4);
 			this.cmb_exchangePrice.Name = "cmb_exchangePrice";
 			this.cmb_exchangePrice.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -1280,7 +1208,7 @@ namespace Station_System.PL
 			this.label14.Font = new System.Drawing.Font("Tahoma", 7f);
 			this.label14.ForeColor = System.Drawing.Color.Black;
 			this.label14.ImeMode = System.Windows.Forms.ImeMode.NoControl;
-			this.label14.Location = new System.Drawing.Point(384, 220);
+			this.label14.Location = new System.Drawing.Point(384, 152);
 			this.label14.Name = "label14";
 			this.label14.Size = new System.Drawing.Size(81, 14);
 			this.label14.TabIndex = 112;
@@ -1298,7 +1226,7 @@ namespace Station_System.PL
 			this.cmb_Ajoor.ForeColor = System.Drawing.Color.Black;
 			this.cmb_Ajoor.FormattingEnabled = true;
 			this.cmb_Ajoor.ItemHeight = 22;
-			this.cmb_Ajoor.Location = new System.Drawing.Point(5, 148);
+			this.cmb_Ajoor.Location = new System.Drawing.Point(5, 81);
 			this.cmb_Ajoor.Margin = new System.Windows.Forms.Padding(3, 4, 3, 4);
 			this.cmb_Ajoor.Name = "cmb_Ajoor";
 			this.cmb_Ajoor.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -1311,7 +1239,7 @@ namespace Station_System.PL
 			this.label13.Font = new System.Drawing.Font("Tahoma", 7f);
 			this.label13.ForeColor = System.Drawing.Color.Black;
 			this.label13.ImeMode = System.Windows.Forms.ImeMode.NoControl;
-			this.label13.Location = new System.Drawing.Point(384, 186);
+			this.label13.Location = new System.Drawing.Point(384, 120);
 			this.label13.Name = "label13";
 			this.label13.Size = new System.Drawing.Size(137, 14);
 			this.label13.TabIndex = 112;
@@ -1329,7 +1257,7 @@ namespace Station_System.PL
 			this.cmb_sellCurrDef.ForeColor = System.Drawing.Color.Black;
 			this.cmb_sellCurrDef.FormattingEnabled = true;
 			this.cmb_sellCurrDef.ItemHeight = 22;
-			this.cmb_sellCurrDef.Location = new System.Drawing.Point(5, 113);
+			this.cmb_sellCurrDef.Location = new System.Drawing.Point(5, 49);
 			this.cmb_sellCurrDef.Margin = new System.Windows.Forms.Padding(3, 4, 3, 4);
 			this.cmb_sellCurrDef.Name = "cmb_sellCurrDef";
 			this.cmb_sellCurrDef.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -1342,7 +1270,7 @@ namespace Station_System.PL
 			this.label11.Font = new System.Drawing.Font("Tahoma", 7f);
 			this.label11.ForeColor = System.Drawing.Color.Black;
 			this.label11.ImeMode = System.Windows.Forms.ImeMode.NoControl;
-			this.label11.Location = new System.Drawing.Point(385, 157);
+			this.label11.Location = new System.Drawing.Point(385, 88);
 			this.label11.Name = "label11";
 			this.label11.Size = new System.Drawing.Size(91, 14);
 			this.label11.TabIndex = 112;
@@ -1360,7 +1288,7 @@ namespace Station_System.PL
 			this.cmb_groupAccount.ForeColor = System.Drawing.Color.Black;
 			this.cmb_groupAccount.FormattingEnabled = true;
 			this.cmb_groupAccount.ItemHeight = 22;
-			this.cmb_groupAccount.Location = new System.Drawing.Point(524, 180);
+			this.cmb_groupAccount.Location = new System.Drawing.Point(524, 145);
 			this.cmb_groupAccount.Margin = new System.Windows.Forms.Padding(3, 4, 3, 4);
 			this.cmb_groupAccount.Name = "cmb_groupAccount";
 			this.cmb_groupAccount.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -1382,7 +1310,7 @@ namespace Station_System.PL
 			this.cmb_customers.ForeColor = System.Drawing.Color.Black;
 			this.cmb_customers.FormattingEnabled = true;
 			this.cmb_customers.ItemHeight = 22;
-			this.cmb_customers.Location = new System.Drawing.Point(524, 147);
+			this.cmb_customers.Location = new System.Drawing.Point(524, 113);
 			this.cmb_customers.Margin = new System.Windows.Forms.Padding(3, 4, 3, 4);
 			this.cmb_customers.Name = "cmb_customers";
 			this.cmb_customers.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -1396,7 +1324,7 @@ namespace Station_System.PL
 			this.label12.Font = new System.Drawing.Font("Tahoma", 7f);
 			this.label12.ForeColor = System.Drawing.Color.Black;
 			this.label12.ImeMode = System.Windows.Forms.ImeMode.NoControl;
-			this.label12.Location = new System.Drawing.Point(904, 187);
+			this.label12.Location = new System.Drawing.Point(904, 152);
 			this.label12.Name = "label12";
 			this.label12.Size = new System.Drawing.Size(99, 14);
 			this.label12.TabIndex = 112;
@@ -1406,7 +1334,7 @@ namespace Station_System.PL
 			this.label10.Font = new System.Drawing.Font("Tahoma", 7f);
 			this.label10.ForeColor = System.Drawing.Color.Black;
 			this.label10.ImeMode = System.Windows.Forms.ImeMode.NoControl;
-			this.label10.Location = new System.Drawing.Point(385, 120);
+			this.label10.Location = new System.Drawing.Point(385, 56);
 			this.label10.Name = "label10";
 			this.label10.Size = new System.Drawing.Size(92, 14);
 			this.label10.TabIndex = 112;
@@ -1416,11 +1344,11 @@ namespace Station_System.PL
 			this.label4.Font = new System.Drawing.Font("Tahoma", 7f);
 			this.label4.ForeColor = System.Drawing.Color.Black;
 			this.label4.ImeMode = System.Windows.Forms.ImeMode.NoControl;
-			this.label4.Location = new System.Drawing.Point(904, 154);
+			this.label4.Location = new System.Drawing.Point(904, 120);
 			this.label4.Name = "label4";
 			this.label4.Size = new System.Drawing.Size(97, 14);
 			this.label4.TabIndex = 112;
-			this.label4.Text = "حساب زباين الفرع";
+			this.label4.Text = "حساب العملاء";
 			this.cmb_buyCurrDef.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right;
 			this.cmb_buyCurrDef.AutoCompleteMode = System.Windows.Forms.AutoCompleteMode.Append;
 			this.cmb_buyCurrDef.AutoCompleteSource = System.Windows.Forms.AutoCompleteSource.ListItems;
@@ -1434,7 +1362,7 @@ namespace Station_System.PL
 			this.cmb_buyCurrDef.ForeColor = System.Drawing.Color.Black;
 			this.cmb_buyCurrDef.FormattingEnabled = true;
 			this.cmb_buyCurrDef.ItemHeight = 22;
-			this.cmb_buyCurrDef.Location = new System.Drawing.Point(5, 80);
+			this.cmb_buyCurrDef.Location = new System.Drawing.Point(5, 17);
 			this.cmb_buyCurrDef.Margin = new System.Windows.Forms.Padding(3, 4, 3, 4);
 			this.cmb_buyCurrDef.Name = "cmb_buyCurrDef";
 			this.cmb_buyCurrDef.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -1442,69 +1370,16 @@ namespace Station_System.PL
 			this.cmb_buyCurrDef.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
 			this.cmb_buyCurrDef.TabIndex = 10;
 			this.cmb_buyCurrDef.Tag = "ايرادات فوارق البيع والشراء";
-			this.cmb_brock.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right;
-			this.cmb_brock.AutoCompleteMode = System.Windows.Forms.AutoCompleteMode.Append;
-			this.cmb_brock.AutoCompleteSource = System.Windows.Forms.AutoCompleteSource.ListItems;
-			this.cmb_brock.ContextMenuStrip = this.acconts;
-			this.cmb_brock.DisabledBackColor = System.Drawing.Color.FromArgb(128, 255, 128);
-			this.cmb_brock.DisplayMember = "Text";
-			this.cmb_brock.DrawMode = System.Windows.Forms.DrawMode.OwnerDrawFixed;
-			this.cmb_brock.FocusHighlightColor = System.Drawing.Color.LightGreen;
-			this.cmb_brock.FocusHighlightEnabled = true;
-			this.cmb_brock.Font = new System.Drawing.Font("Tahoma", 8f, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);
-			this.cmb_brock.ForeColor = System.Drawing.Color.Black;
-			this.cmb_brock.FormattingEnabled = true;
-			this.cmb_brock.ItemHeight = 22;
-			this.cmb_brock.Location = new System.Drawing.Point(524, 114);
-			this.cmb_brock.Margin = new System.Windows.Forms.Padding(3, 4, 3, 4);
-			this.cmb_brock.Name = "cmb_brock";
-			this.cmb_brock.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
-			this.cmb_brock.Size = new System.Drawing.Size(371, 28);
-			this.cmb_brock.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
-			this.cmb_brock.TabIndex = 4;
-			this.cmb_brock.Tag = "الكسر";
-			this.cmb_brock.ContextMenuStripChanged += new System.EventHandler(cmb_group_ContextMenuStripChanged);
 			this.label9.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right;
 			this.label9.AutoSize = true;
 			this.label9.Font = new System.Drawing.Font("Tahoma", 7f);
 			this.label9.ForeColor = System.Drawing.Color.Black;
 			this.label9.ImeMode = System.Windows.Forms.ImeMode.NoControl;
-			this.label9.Location = new System.Drawing.Point(385, 87);
+			this.label9.Location = new System.Drawing.Point(385, 24);
 			this.label9.Name = "label9";
 			this.label9.Size = new System.Drawing.Size(103, 14);
 			this.label9.TabIndex = 112;
 			this.label9.Text = "ح فوارق شراء عملة";
-			this.label3.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right;
-			this.label3.AutoSize = true;
-			this.label3.Font = new System.Drawing.Font("Tahoma", 7f);
-			this.label3.ForeColor = System.Drawing.Color.Black;
-			this.label3.ImeMode = System.Windows.Forms.ImeMode.NoControl;
-			this.label3.Location = new System.Drawing.Point(904, 121);
-			this.label3.Name = "label3";
-			this.label3.Size = new System.Drawing.Size(76, 14);
-			this.label3.TabIndex = 112;
-			this.label3.Text = "حساب الكسر";
-			this.cmb_sellGoldDef.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right;
-			this.cmb_sellGoldDef.AutoCompleteMode = System.Windows.Forms.AutoCompleteMode.Append;
-			this.cmb_sellGoldDef.AutoCompleteSource = System.Windows.Forms.AutoCompleteSource.ListItems;
-			this.cmb_sellGoldDef.ContextMenuStrip = this.acconts;
-			this.cmb_sellGoldDef.DisabledBackColor = System.Drawing.Color.FromArgb(128, 255, 128);
-			this.cmb_sellGoldDef.DisplayMember = "Text";
-			this.cmb_sellGoldDef.DrawMode = System.Windows.Forms.DrawMode.OwnerDrawFixed;
-			this.cmb_sellGoldDef.FocusHighlightColor = System.Drawing.Color.LightGreen;
-			this.cmb_sellGoldDef.FocusHighlightEnabled = true;
-			this.cmb_sellGoldDef.Font = new System.Drawing.Font("Tahoma", 8f, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);
-			this.cmb_sellGoldDef.ForeColor = System.Drawing.Color.Black;
-			this.cmb_sellGoldDef.FormattingEnabled = true;
-			this.cmb_sellGoldDef.ItemHeight = 22;
-			this.cmb_sellGoldDef.Location = new System.Drawing.Point(5, 47);
-			this.cmb_sellGoldDef.Margin = new System.Windows.Forms.Padding(3, 4, 3, 4);
-			this.cmb_sellGoldDef.Name = "cmb_sellGoldDef";
-			this.cmb_sellGoldDef.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
-			this.cmb_sellGoldDef.Size = new System.Drawing.Size(371, 28);
-			this.cmb_sellGoldDef.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
-			this.cmb_sellGoldDef.TabIndex = 9;
-			this.cmb_sellGoldDef.Tag = "ايرادات فوارق البيع والشراء";
 			this.cmb_storages.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right;
 			this.cmb_storages.AutoCompleteMode = System.Windows.Forms.AutoCompleteMode.Append;
 			this.cmb_storages.AutoCompleteSource = System.Windows.Forms.AutoCompleteSource.ListItems;
@@ -1527,57 +1402,16 @@ namespace Station_System.PL
 			this.cmb_storages.TabIndex = 3;
 			this.cmb_storages.Tag = "المنتجات";
 			this.cmb_storages.ContextMenuStripChanged += new System.EventHandler(cmb_group_ContextMenuStripChanged);
-			this.label8.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right;
-			this.label8.AutoSize = true;
-			this.label8.Font = new System.Drawing.Font("Tahoma", 7f);
-			this.label8.ForeColor = System.Drawing.Color.Black;
-			this.label8.ImeMode = System.Windows.Forms.ImeMode.NoControl;
-			this.label8.Location = new System.Drawing.Point(385, 58);
-			this.label8.Name = "label8";
-			this.label8.Size = new System.Drawing.Size(92, 14);
-			this.label8.TabIndex = 112;
-			this.label8.Text = "ح فوارق بيع ذهب";
 			this.label2.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right;
 			this.label2.AutoSize = true;
 			this.label2.Font = new System.Drawing.Font("Tahoma", 7f);
 			this.label2.ForeColor = System.Drawing.Color.Black;
 			this.label2.ImeMode = System.Windows.Forms.ImeMode.NoControl;
-			this.label2.Location = new System.Drawing.Point(904, 92);
+			this.label2.Location = new System.Drawing.Point(904, 88);
 			this.label2.Name = "label2";
 			this.label2.Size = new System.Drawing.Size(85, 14);
 			this.label2.TabIndex = 112;
 			this.label2.Text = "حساب المخزون";
-			this.cmb_BuyGoldDeff.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right;
-			this.cmb_BuyGoldDeff.AutoCompleteMode = System.Windows.Forms.AutoCompleteMode.Append;
-			this.cmb_BuyGoldDeff.AutoCompleteSource = System.Windows.Forms.AutoCompleteSource.ListItems;
-			this.cmb_BuyGoldDeff.ContextMenuStrip = this.acconts;
-			this.cmb_BuyGoldDeff.DisabledBackColor = System.Drawing.Color.FromArgb(128, 255, 128);
-			this.cmb_BuyGoldDeff.DisplayMember = "Text";
-			this.cmb_BuyGoldDeff.DrawMode = System.Windows.Forms.DrawMode.OwnerDrawFixed;
-			this.cmb_BuyGoldDeff.FocusHighlightColor = System.Drawing.Color.LightGreen;
-			this.cmb_BuyGoldDeff.FocusHighlightEnabled = true;
-			this.cmb_BuyGoldDeff.Font = new System.Drawing.Font("Tahoma", 8f, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);
-			this.cmb_BuyGoldDeff.ForeColor = System.Drawing.Color.Black;
-			this.cmb_BuyGoldDeff.FormattingEnabled = true;
-			this.cmb_BuyGoldDeff.ItemHeight = 22;
-			this.cmb_BuyGoldDeff.Location = new System.Drawing.Point(5, 15);
-			this.cmb_BuyGoldDeff.Margin = new System.Windows.Forms.Padding(3, 4, 3, 4);
-			this.cmb_BuyGoldDeff.Name = "cmb_BuyGoldDeff";
-			this.cmb_BuyGoldDeff.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
-			this.cmb_BuyGoldDeff.Size = new System.Drawing.Size(371, 28);
-			this.cmb_BuyGoldDeff.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
-			this.cmb_BuyGoldDeff.TabIndex = 8;
-			this.cmb_BuyGoldDeff.Tag = "ايرادات فوارق البيع والشراء";
-			this.label7.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right;
-			this.label7.AutoSize = true;
-			this.label7.Font = new System.Drawing.Font("Tahoma", 7f);
-			this.label7.ForeColor = System.Drawing.Color.Black;
-			this.label7.ImeMode = System.Windows.Forms.ImeMode.NoControl;
-			this.label7.Location = new System.Drawing.Point(385, 22);
-			this.label7.Name = "label7";
-			this.label7.Size = new System.Drawing.Size(103, 14);
-			this.label7.TabIndex = 112;
-			this.label7.Text = "ح فوارق شراء ذهب";
 			this.cmb_founds.Anchor = System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right;
 			this.cmb_founds.AutoCompleteMode = System.Windows.Forms.AutoCompleteMode.Append;
 			this.cmb_founds.AutoCompleteSource = System.Windows.Forms.AutoCompleteSource.ListItems;
@@ -1613,7 +1447,7 @@ namespace Station_System.PL
 			this.cmb_mordeen.ForeColor = System.Drawing.Color.Black;
 			this.cmb_mordeen.FormattingEnabled = true;
 			this.cmb_mordeen.ItemHeight = 22;
-			this.cmb_mordeen.Location = new System.Drawing.Point(524, 213);
+			this.cmb_mordeen.Location = new System.Drawing.Point(524, 177);
 			this.cmb_mordeen.Margin = new System.Windows.Forms.Padding(3, 4, 3, 4);
 			this.cmb_mordeen.Name = "cmb_mordeen";
 			this.cmb_mordeen.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
@@ -1637,7 +1471,7 @@ namespace Station_System.PL
 			this.label6.Font = new System.Drawing.Font("Tahoma", 7f);
 			this.label6.ForeColor = System.Drawing.Color.Black;
 			this.label6.ImeMode = System.Windows.Forms.ImeMode.NoControl;
-			this.label6.Location = new System.Drawing.Point(904, 220);
+			this.label6.Location = new System.Drawing.Point(904, 184);
 			this.label6.Name = "label6";
 			this.label6.Size = new System.Drawing.Size(86, 14);
 			this.label6.TabIndex = 112;
@@ -1673,7 +1507,7 @@ namespace Station_System.PL
 			this.label5.Name = "label5";
 			this.label5.Size = new System.Drawing.Size(136, 14);
 			this.label5.TabIndex = 112;
-			this.label5.Text = "مجموعة مستخدمين الفرع";
+			this.label5.Text = "مجموعة المستخدمين";
 			this.pnl_header.CanvasColor = System.Drawing.SystemColors.Control;
 			this.pnl_header.ColorSchemeStyle = DevComponents.DotNetBar.eDotNetBarStyle.Office2000;
 			this.pnl_header.DisabledBackColor = System.Drawing.Color.Empty;
@@ -1696,7 +1530,7 @@ namespace Station_System.PL
 			this.pnl_header.Style.GradientAngle = 255;
 			this.pnl_header.Style.UseMnemonic = false;
 			this.pnl_header.TabIndex = 237;
-			this.pnl_header.Text = "حسابات الفروع";
+			this.pnl_header.Text = "حسابات مجموعات المستخدمين";
 			this.tableLayoutPanel1.ColumnCount = 1;
 			this.tableLayoutPanel1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100f));
 			this.tableLayoutPanel1.Controls.Add(this.dgv_currency, 0, 1);
@@ -1722,7 +1556,7 @@ namespace Station_System.PL
 			this.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
 			this.RightToLeftLayout = true;
 			base.StartPosition = System.Windows.Forms.FormStartPosition.CenterParent;
-			this.Text = "حسابات الفروع";
+			this.Text = "حسابات مجموعات المستخدمين";
 			base.WindowState = System.Windows.Forms.FormWindowState.Maximized;
 			base.FormClosing += new System.Windows.Forms.FormClosingEventHandler(frm_SimpleTies_FormClosing);
 			base.Load += new System.EventHandler(frm_SimpleTies_Load);

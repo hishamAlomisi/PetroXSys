@@ -33,11 +33,11 @@ namespace dataAcess.forms
 			}
 		}
 
-		public void getTreeNode(string branchID = "0")
+		public void getTreeNode()
 		{
 			try
 			{
-				getTreeNode(ReferenceData.TreeAccounts(branchID));
+				getTreeNode(ReferenceData.TreeAccounts());
 			}
 			catch
 			{

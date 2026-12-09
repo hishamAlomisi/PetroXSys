@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Data.SqlClient;
-using System.Globalization;
 using System.Linq;
 
 namespace dataAcess
@@ -13,8 +12,8 @@ namespace dataAcess
     {
         private const string AccountQuery = "select * from tblAccounts";
         private static readonly object gate = new object();
-        private static readonly Dictionary<(ReferenceKind Kind, string Query), DataTable> tables =
-            new Dictionary<(ReferenceKind, string), DataTable>();
+        private static readonly Dictionary<(ReferenceKind Kind, string Query, long BranchID), DataTable> tables =
+            new Dictionary<(ReferenceKind, string, long), DataTable>();
         private static SqlConnection source;
         private static long revision;
 
@@ -30,6 +29,7 @@ namespace dataAcess
         {
             SqlConnection connection;
             long requestRevision;
+            (ReferenceKind Kind, string Query, long BranchID) cacheKey;
             DataTable table;
             lock (gate)
             {
@@ -41,7 +41,8 @@ namespace dataAcess
                     revision++;
                 }
                 requestRevision = revision;
-                tables.TryGetValue((kind, key), out table);
+                cacheKey = (kind, key, clsSettings.BranchID);
+                tables.TryGetValue(cacheKey, out table);
             }
             if (table == null)
             {
@@ -49,10 +50,11 @@ namespace dataAcess
                 lock (gate)
                 {
                     // A refresh or a new session can overtake a read. Only publish a result for the same cache revision.
-                    if (requestRevision == revision && ReferenceEquals(connection, dataAccessLayer.con))
+                    if (requestRevision == revision && cacheKey.BranchID == clsSettings.BranchID &&
+                        ReferenceEquals(connection, dataAccessLayer.con))
                     {
-                        if (tables.TryGetValue((kind, key), out var cached)) table = cached;
-                        else if (table.Columns.Count > 0 && !table.Columns.Contains("error")) tables.Add((kind, key), table);
+                        if (tables.TryGetValue(cacheKey, out var cached)) table = cached;
+                        else if (table.Columns.Count > 0 && !table.Columns.Contains("error")) tables.Add(cacheKey, table);
                     }
                 }
             }
@@ -64,8 +66,12 @@ namespace dataAcess
         {
             try
             {
+                using var scope = BranchDataScope.UseReferenceData();
                 using var connection = dataAccessLayer.CreateConnection(template);
-                using var command = new SqlCommand(query, connection) { CommandType = type };
+                using var command = type == CommandType.StoredProcedure
+                    ? new SqlCommand(query, connection) { CommandType = type }
+                    : BranchDatabase.ReadCommand(query, connection);
+                BranchDatabase.Open(connection);
                 using var adapter = new SqlDataAdapter(command);
                 var table = new DataTable();
                 adapter.Fill(table);
@@ -85,14 +91,32 @@ namespace dataAcess
             lock (gate)
             {
                 revision++;
-                var keys = new List<(ReferenceKind, string)>();
+                var keys = new List<(ReferenceKind, string, long)>();
                 foreach (var key in tables.Keys)
                     if (key.Kind == kind) keys.Add(key);
                 foreach (var key in keys) tables.Remove(key);
             }
         }
 
-        public static DataTable Accounts(string filter = "") =>
+        internal static void InvalidateAll()
+        {
+            lock (gate)
+            {
+                revision++;
+                tables.Clear();
+            }
+        }
+
+        public static DataTable Accounts(string filter = "", params string[] allowedPermissions) =>
+            AccountVisibility.Filter(RawAccounts(filter), "id", allowedPermissions);
+
+        public static DataTable Funds(params string[] allowedPermissions)
+        {
+            string prefix = clsSettings.fundsAccounts.Replace("'", "''");
+            return Accounts("accounttype='فرعي' and accountnumber like '" + prefix + "%' and accountnumber<>'" + prefix + "'", allowedPermissions);
+        }
+
+        internal static DataTable RawAccounts(string filter = "") =>
             Read(ReferenceKind.Accounts, AccountQuery, connection => ReadTable(connection, AccountQuery), filter);
 
         internal static DataTable Filter(DataTable table, string filter)
@@ -103,28 +127,22 @@ namespace dataAcess
             return result;
         }
 
-        internal static DataTable TreeAccounts(string branchID = "0", bool filterAccount = false)
+        public static DataTable VisibleAccountTree(DataTable accounts) => AccountVisibility.FilterTree(accounts);
+
+        internal static DataTable TreeAccounts(bool filterAccount = false)
         {
             DataTable accounts = Read(ReferenceKind.Accounts, "Account tree", connection => BuildAccountTreeTable());
-            string filter = filterAccount ? classes.initialClass.getGroupAccount("", withAnd: false, ShowAccounts: true).Trim() : "";
-            if (accounts.Columns.Contains("BranchID") && long.TryParse(branchID, out long branch) && branch != 0)
-            {
-                string branchFilter = "(BranchID = " + branch.ToString(CultureInfo.InvariantCulture) + " OR accounttype = 'رئيسي')";
-                filter = filter.Length == 0 ? branchFilter : filter + " AND " + branchFilter;
-            }
-            return Filter(accounts, filter);
+            return AccountVisibility.FilterTree(accounts);
         }
 
         private static DataTable BuildAccountTreeTable()
         {
-            var accounts = Accounts();
+            var accounts = RawAccounts();
             if (accounts.Columns.Contains("error")) return accounts;
             var result = new DataTable { Locale = accounts.Locale, CaseSensitive = accounts.CaseSensitive };
             foreach (string name in new[] { "id", "accountName", "accountNumber", "accounttype", "fatherNumber" })
                 result.Columns.Add(name, accounts.Columns[name].DataType);
             result.Columns.Add("fatherID", accounts.Columns["id"].DataType);
-            bool hasBranch = accounts.Columns.Contains("branchID");
-            if (hasBranch) result.Columns.Add("BranchID", accounts.Columns["branchID"].DataType);
             var parents = accounts.AsEnumerable().Where(row => !row.IsNull("accountNumber"))
                 .ToLookup(row => Convert.ToString(row["accountNumber"]).TrimEnd(),
                     StringComparer.Create(accounts.Locale, !accounts.CaseSensitive));
@@ -133,9 +151,8 @@ namespace dataAcess
                 if (account.IsNull("fatherNumber")) continue;
                 foreach (var parent in parents[Convert.ToString(account["fatherNumber"]).TrimEnd()])
                 {
-                    var row = result.Rows.Add(account["id"], account["accountName"], account["accountNumber"],
+                    result.Rows.Add(account["id"], account["accountName"], account["accountNumber"],
                         account["accounttype"], parent["accountNumber"], parent["id"]);
-                    if (hasBranch) row["BranchID"] = account["branchID"];
                 }
             }
             return result;

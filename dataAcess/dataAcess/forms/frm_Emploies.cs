@@ -95,6 +95,7 @@ namespace dataAcess.forms
 		public frm_Emploies()
 		{
 			InitializeComponent();
+			dataAcess.Presentation.BranchRecordScreen.Configure(this, refresh, dgv_emploees);
 		}
 
 		private void button5_Click(object sender, EventArgs e)
@@ -161,6 +162,7 @@ namespace dataAcess.forms
 
 		public void refresh()
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true);
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			try
 			{
@@ -286,7 +288,7 @@ namespace dataAcess.forms
 						{
 							return;
 						}
-						string text = Requests.setDataWithTransaction("insert into tblaccounts values(" + fatherNumber + ",'" + cmb_Emploees.Text + "','" + fatherNumber + count + "','فرعي','الميزانية العمومية',1,0," + fatherid + ",'" + DateTime.Now.ToString() + "'," + clsSettings.userID + ")");
+						string text = Requests.setDataWithTransaction("insert into tblaccounts (FatherNumber,AccountName,AccountNumber,AccountType,AccountReference,GroupID,[System],FatherID,EnterTime,UserID) values(" + fatherNumber + ",'" + cmb_Emploees.Text + "','" + fatherNumber + count + "','فرعي','الميزانية العمومية',1,0," + fatherid + ",'" + DateTime.Now.ToString() + "'," + clsSettings.userID + ")");
 						if (!(text != "-1"))
 						{
 							return;
@@ -413,7 +415,7 @@ namespace dataAcess.forms
 					{
 						AllQuery = insertQuery.q1_declareAll();
 						AllQuery += insertQuery.q2_insertEntries("قيد بسيط", dtp_date.Value, "ترحيل رواتب شهر " + dtp_date.Value.Date.ToString("yyyy-M"));
-						AllQuery += insertQuery.q3_insertDoc("tblSimpleTies", "insert into tblSimpleTies values(@EntryID,convert(float," + dataTypes.getDouble(dgv_emploees.Rows[i].Cells[3].Value.ToString()) + ")," + clsSettings.generalCurrencyID + "," + clsSettings.salaryAccountID + "," + dgv_emploees.Rows[i].Cells["accountid"].Value.ToString() + ",'" + dtp_date.Value.Date.ToString("dd/MM/yyyy") + "','مقابل راتب شهر " + dtp_date.Value.Date.ToString("yyyy-M") + "'," + clsSettings.userID + ",0,'" + DateTime.Now.ToString() + "',@EntryID," + dtp_date.Value.Date.ToString("yyyy") + ") ");
+						AllQuery += insertQuery.q3_insertDoc("tblSimpleTies", "insert into tblSimpleTies (TheNumber,Amount,CurrencyID,FromAccountID,ToAccountID,TheDate,Notes,UserID,Prints,EnterTime,EntryID,TheYear) values(@EntryID,convert(float," + dataTypes.getDouble(dgv_emploees.Rows[i].Cells[3].Value.ToString()) + ")," + clsSettings.generalCurrencyID + "," + clsSettings.salaryAccountID + "," + dgv_emploees.Rows[i].Cells["accountid"].Value.ToString() + ",'" + dtp_date.Value.Date.ToString("dd/MM/yyyy") + "','مقابل راتب شهر " + dtp_date.Value.Date.ToString("yyyy-M") + "'," + clsSettings.userID + ",0,'" + DateTime.Now.ToString() + "',@EntryID," + dtp_date.Value.Date.ToString("yyyy") + ") ");
 						AllQuery += insertQuery.q4_updateEntries();
 						AllQuery += insertQuery.q5_insertMadeenEntriesDetails(dgv_emploees.Rows[i].Cells[3].Value.ToString(), clsSettings.generalCurrencyID, clsSettings.generalExchangePrice, clsSettings.salaryAccountID, "راتب شهر " + dtp_date.Value.Date.ToString("yyyy-M") + " للموظف " + dgv_emploees.Rows[i].Cells[1].Value.ToString(), plan);
 						AllQuery += insertQuery.q5_insertDaeenEntriesDetails(dgv_emploees.Rows[i].Cells[3].Value.ToString(), clsSettings.generalCurrencyID, clsSettings.generalExchangePrice, dgv_emploees.Rows[i].Cells["accountid"].Value.ToString(), "لكم من حساب مرتبات واجور مقابل راتب شهر " + dtp_date.Value.Date.ToString("yyyy-M"), plan);
@@ -567,7 +569,7 @@ namespace dataAcess.forms
 						{
 							MessageBox.Show("هذا الموظف مضاف مسبقا\u064b الى قائمة الموظفين", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
 						}
-						else if (!(Requests.setDataWithTransaction("insert into tblEmployees values(" + cmb_Emploees.SelectedValue.ToString() + ",'" + cmb_jobs.Text + "',convert(float,'" + txt_salaries.Text + "'),'" + txt_notes.Text + "'," + clsSettings.userID + ",'" + DateTime.Now.ToString() + "')") != "1"))
+						else if (!(Requests.setDataWithTransaction("insert into tblEmployees (AccountID,Jop,Salary,Notes,UserID,EnterTime) values(" + cmb_Emploees.SelectedValue.ToString() + ",'" + cmb_jobs.Text + "',convert(float,'" + txt_salaries.Text + "'),'" + txt_notes.Text + "'," + clsSettings.userID + ",'" + DateTime.Now.ToString() + "')") != "1"))
 						{
 							dgv_emploees.DataSource = Requests.getData("select tblEmployees.id as  [رقم],accountname as [اسم الموظف],jop as[الوظيفة],salary as [الراتب],tblEmployees.notes as [ملاحظات],username as [اسم المستخدم],tblEmployees.entertime as [وقت الادخال] ,tblEmployees.accountid as accountid from tblEmployees,tblusers,tblaccounts where tblaccounts.id=tblEmployees.accountid and tblusers.id=tblEmployees.userid");
 							dgv_emploees.ClearSelection();
@@ -580,7 +582,7 @@ namespace dataAcess.forms
 							cmb_Emploees.Text = "";
 						}
 					}
-					else if (MessageBox.Show("هذا الموظف لاينتمي الى حساب جاري العمال والموظفين \n هل تريد اضافته الى دليل الحسابات ؟", "تعديل", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes && count != 0 && fatherid != 0 && fatherNumber != 0 && Requests.setDataWithTransaction("insert into tblaccounts values(" + fatherNumber + ",'" + cmb_Emploees.Text + "','" + fatherNumber + count + "','فرعي','الميزانية العمومية',1,0," + fatherid + ",'" + DateTime.Now.ToString() + "'," + clsSettings.userID + ")") != "-1")
+					else if (MessageBox.Show("هذا الموظف لاينتمي الى حساب جاري العمال والموظفين \n هل تريد اضافته الى دليل الحسابات ؟", "تعديل", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes && count != 0 && fatherid != 0 && fatherNumber != 0 && Requests.setDataWithTransaction("insert into tblaccounts (FatherNumber,AccountName,AccountNumber,AccountType,AccountReference,GroupID,[System],FatherID,EnterTime,UserID) values(" + fatherNumber + ",'" + cmb_Emploees.Text + "','" + fatherNumber + count + "','فرعي','الميزانية العمومية',1,0," + fatherid + ",'" + DateTime.Now.ToString() + "'," + clsSettings.userID + ")") != "-1")
 					{
 						MessageBox.Show("تمت العملية بنجاح ...\n والان يمكنك اضافة الموظف");
 						get_info();
