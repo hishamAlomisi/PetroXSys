@@ -20,26 +20,42 @@ namespace dataAcess
 
 		public static void ComboboxFunds(ref ComboBoxEx cmb, bool autoCompale = true)
 		{
-			BindAccountList(cmb, AccountVisibility.Filter(dtFunds, "id", AccountVisibility.Debit, AccountVisibility.Credit), autoCompale);
+			BindAccountList(cmb, FundChoices(), autoCompale);
 			events.addFocus(cmb, autoComplate: false);
 			SelectDefaultFund(cmb);
 		}
 
 		public static void ComboboxFunds(ref ComboBox cmb, bool autoCompale = true)
 		{
-			BindAccountList(cmb, AccountVisibility.Filter(dtFunds, "id", AccountVisibility.Debit, AccountVisibility.Credit), autoCompale);
+			BindAccountList(cmb, FundChoices(), autoCompale);
 			events.addFocus(cmb, autoComplate: false);
 			SelectDefaultFund(cmb);
 		}
 
 		public static void SelectDefaultFund(ComboBox editor)
 		{
+			if (clsSettings.DefaultFundID is long id && editor.ValueMember.Length > 0)
+			{
+				foreach (object item in editor.Items)
+					if (item is DataRowView row && long.TryParse(Convert.ToString(row[editor.ValueMember]), out long choice) && choice == id)
+					{
+						editor.SelectedItem = item;
+						break;
+					}
+				return;
+			}
 			if (!string.IsNullOrEmpty(clsSettings.FoundName))
 			{
 				int index = editor.FindStringExact(clsSettings.FoundName);
 				if (index >= 0) editor.SelectedIndex = index;
 			}
 		}
+
+		private static DataTable FundChoices() => AccountListSource.Read(() =>
+			AccountVisibility.Filter(dtFunds.Copy(), "id", AccountVisibility.Debit, AccountVisibility.Credit));
+
+		private static DataTable AccountChoices(string filter, string[] permissions) => AccountListSource.Read(() =>
+			AccountVisibility.Filter(myData.cloneDataTable(dtAllAccounts, filter), "id", permissions));
 
 		public static void ComboboxCurrencies(ref ComboBoxEx cmb, string whereColumns = "", bool autoCompale = true)
 		{
@@ -101,7 +117,7 @@ namespace dataAcess
 			{
 				DataTable accounts;
 				using (Presentation.FormOpeningTiming.Measure("Account table filtering and copying"))
-					accounts = AccountVisibility.Filter(myData.cloneDataTable(dtAllAccounts, whereColumns), "id", allowedPermissions);
+					accounts = AccountChoices(whereColumns, allowedPermissions);
 				using (Presentation.FormOpeningTiming.Measure("Native account list binding"))
 				{
 					BindAccountList(cmb, accounts, autoCompale);
@@ -116,7 +132,7 @@ namespace dataAcess
 
 		public static void ComboboxAccounts(ref ComboBox cmb, string whereColumns = "", bool autoCompale = true, params string[] allowedPermissions)
 		{
-			BindAccountList(cmb, AccountVisibility.Filter(myData.cloneDataTable(dtAllAccounts, whereColumns), "id", allowedPermissions), autoCompale);
+			BindAccountList(cmb, AccountChoices(whereColumns, allowedPermissions), autoCompale);
 			events.addFocus(cmb, autoComplate: false);
 		}
 
@@ -130,7 +146,7 @@ namespace dataAcess
 				bool hasSuggestions = autoComplete && PrepareAccountSuggestions?.Invoke(editor) == true;
 				if (hasSuggestions && editor.AutoCompleteMode != AutoCompleteMode.None)
 					editor.AutoCompleteMode = AutoCompleteMode.None;
-				editor.DataSource = accounts;
+				editor.DataSource = AccountListSource.Current(accounts);
 				if (autoComplete && !hasSuggestions)
 				{
 					editor.AutoCompleteMode = AutoCompleteMode.Append;

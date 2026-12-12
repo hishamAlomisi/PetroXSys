@@ -8,7 +8,7 @@
         </Border>
         <Border x:Name="DateBorder" Background="{StaticResource EditorFill}" BorderBrush="#ABC1E1" BorderThickness="1"
                 CornerRadius="3" Margin="0,2,0,0" Height="28" HorizontalAlignment="Left">
-            <ui:DateSelector x:Name="DateControl" DayFirst="True" KeyboardNavigation.TabIndex="13" AutomationProperties.Name="تاريخ العرض"/>
+            <ui:DateSelector x:Name="DateControl" KeyboardNavigation.TabIndex="13" AutomationProperties.Name="تاريخ العرض"/>
         </Border>
     </StackPanel>
 </UserControl>

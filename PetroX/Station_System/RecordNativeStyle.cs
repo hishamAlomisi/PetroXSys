@@ -129,11 +129,16 @@ namespace Station_System
             grids.GetValue(grid,g=>new GridPresentation(g,owner)).Style(preferences);
         }
 
+        private static bool UsesStatementLedger(Form owner) => owner is PL.frm_MoniesCenterMenu || owner is PL.frm_ExchangeDefrent ||
+            owner is PL.frm_CurrenciesExchDeffReport || owner is PL.frm_ConstLocks || owner is PL.frm_arbahLock ||
+            owner is PL.frm_FoundAmounts || owner is PL.frm_MonthAmounts || owner is PL.frm_ProfessorNoteBook;
+
         private sealed class GridPresentation
         {
             private readonly DataGridView grid;
             private readonly Form owner;
-            private readonly bool report,statement;
+            private readonly bool report,statement,statementLedger;
+            private Font emphasizedFont;
             private readonly int originalRowHeight;
             private int appliedRowHeight;
             private readonly Dictionary<DataGridViewColumn,int> minimumWidths = new Dictionary<DataGridViewColumn,int>();
@@ -142,7 +147,10 @@ namespace Station_System
             private bool pending,styling;
             internal GridPresentation(DataGridView g,Form owner)
             {
+                NativeDateGrid.Attach(g);
                 grid=g;this.owner=owner;report=RecordFormLayout.IsReport(owner) || g.ReadOnly || g.EditMode==DataGridViewEditMode.EditProgrammatically;statement=owner is dataAcess.forms.frmAccountsReports;
+                statementLedger = UsesStatementLedger(owner);
+                if (statementLedger) grid.RowHeadersVisible = false;
                 originalRowHeight=grid.RowTemplate.Height;
                 if (!(owner is PL.stationSystem.frmAddAjoor && grid.Name == "dataGridView1"))
                     commands=NativeGridCommands.Attach(g,owner);
@@ -170,7 +178,9 @@ namespace Station_System
                 grid.CellFormatting+=(sender,args)=>
                 {
                     if(args.RowIndex<0 || args.ColumnIndex<0)return;
-                    PetroXDisplay.SetGridFont(args.CellStyle, grid.DefaultCellStyle.Font);
+                    bool emphasized = emphasizedFont != null && (args.CellStyle.Font?.Bold == true ||
+                        GridSummaryRows.HasFinancialStyle(args.CellStyle));
+                    PetroXDisplay.SetGridFont(args.CellStyle, emphasized ? emphasizedFont : grid.DefaultCellStyle.Font);
                     args.CellStyle.Padding = grid.DefaultCellStyle.Padding;
                     var column=grid.Columns[args.ColumnIndex];
                     if(!(grid.ReadOnly || column.ReadOnly) || !(column.CellTemplate is DataGridViewTextBoxCell))return;
@@ -193,13 +203,15 @@ namespace Station_System
                 {
                     grid.EnableHeadersVisualStyles=false;grid.BackgroundColor=edit;grid.GridColor=Color.FromArgb(196,212,235);
                     grid.BorderStyle=BorderStyle.None;
-                    grid.CellBorderStyle=DataGridViewCellBorderStyle.Single;
+                    grid.CellBorderStyle=statementLedger ? DataGridViewCellBorderStyle.SingleVertical : DataGridViewCellBorderStyle.Single;
                     grid.ColumnHeadersBorderStyle=DataGridViewHeaderBorderStyle.Single;
                     grid.RowHeadersBorderStyle=DataGridViewHeaderBorderStyle.Single;
                     var header=grid.ColumnHeadersDefaultCellStyle;header.BackColor=dataAcess.Presentation.RecordGridHeader.Fill;header.ForeColor=dataAcess.Presentation.RecordGridHeader.Ink;
                     header.Font=PetroXDisplay.StyleFont(p.GridHeader,FontStyle.Bold,grid);header.Padding=p.GridHeader.GetPadding(PetroXDisplay.DesignScaleFactor(owner));
                     var cell=grid.DefaultCellStyle;cell.ForeColor=Color.FromArgb(31,56,89);cell.BackColor=edit;cell.SelectionBackColor=Color.FromArgb(205,222,247);cell.SelectionForeColor=Color.FromArgb(8,47,93);
                     PetroXDisplay.SetGridFont(cell,PetroXDisplay.StyleFont(p.GridCell,FontStyle.Regular,grid));cell.Padding=p.GridCell.GetPadding(PetroXDisplay.DesignScaleFactor(owner));
+                    if (statementLedger || owner is dataAcess.forms.frm_TrialBalance)
+                        emphasizedFont = PetroXDisplay.StyleFont(p.GridCell, FontStyle.Bold, grid);
                     grid.RowsDefaultCellStyle.BackColor=edit;
                     grid.AlternatingRowsDefaultCellStyle.BackColor=Color.FromArgb(237,242,253);
                     float scale=PetroXDisplay.DesignScaleFactor(owner);
@@ -211,7 +223,10 @@ namespace Station_System
                             if(!row.IsNewRow && (row.Height==originalRowHeight || row.Height==previousRowHeight))row.Height=rowHeight;
                     appliedRowHeight=rowHeight;
                     if(grid.ColumnHeadersHeightSizeMode!=DataGridViewColumnHeadersHeightSizeMode.AutoSize)
-                        grid.ColumnHeadersHeight=(int)Math.Ceiling(RecordDisplay.ColumnHeaderHeight(p.GridHeader)*scale);
+                    {
+                        int headerHeight = (int)Math.Ceiling(RecordDisplay.ColumnHeaderHeight(p.GridHeader) * scale);
+                        grid.ColumnHeadersHeight = owner is PL.frm_ExchangeDefrent && grid.Columns.Count >= 9 ? 2 * headerHeight : headerHeight;
+                    }
                     var visible=grid.Columns.Cast<DataGridViewColumn>().Where(c=>c.Visible).ToList();
                     if (purchaseWidths != null && purchaseWidths.HasBaseline(visible))
                     {

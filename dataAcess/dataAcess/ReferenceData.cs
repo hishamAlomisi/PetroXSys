@@ -17,6 +17,11 @@ namespace dataAcess
         private static SqlConnection source;
         private static long revision;
 
+        internal static (DataTable Accounts, DataTable Funds, DataTable Currencies, long Revision) VoucherCatalogs
+        {
+            get { lock (gate) return (dataClass.dtAllAccounts, dataClass.dtFunds, dataClass.dtCurrencies, revision); }
+        }
+
         // UI bindings get their own table and currency manager. A screen can sort or
         // edit its local rows without changing the session's reference data.
         public static DataTable Read(ReferenceKind kind, string query) =>
@@ -90,6 +95,7 @@ namespace dataAcess
         {
             lock (gate)
             {
+                if (kind == ReferenceKind.Accounts) AccountListSource.Invalidate();
                 revision++;
                 var keys = new List<(ReferenceKind, string, long)>();
                 foreach (var key in tables.Keys)
@@ -102,13 +108,14 @@ namespace dataAcess
         {
             lock (gate)
             {
+                AccountListSource.Invalidate();
                 revision++;
                 tables.Clear();
             }
         }
 
         public static DataTable Accounts(string filter = "", params string[] allowedPermissions) =>
-            AccountVisibility.Filter(RawAccounts(filter), "id", allowedPermissions);
+            AccountListSource.Read(() => AccountVisibility.Filter(RawAccounts(filter), "id", allowedPermissions));
 
         public static DataTable Funds(params string[] allowedPermissions)
         {

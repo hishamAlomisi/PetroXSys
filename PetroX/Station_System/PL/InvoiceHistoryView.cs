@@ -43,8 +43,8 @@ namespace Station_System.PL
             period.UseVoucherAppearance(true);
             TabHost = new ElementHost { Name = name + "Tabs", Child = Tabs };
             TabHost.PropertyMap.Clear();
-            records = new OpeningRecords(Tabs.Dispatcher);
-            details = new OpeningRecords(Tabs.Dispatcher);
+            records = new OpeningRecords(Tabs.Dispatcher, this);
+            details = new OpeningRecords(Tabs.Dispatcher, this);
             Disposed += (sender, args) => CancelRead();
             Tabs.SelectionChanged += (sender, args) =>
             {

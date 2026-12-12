@@ -106,6 +106,7 @@ namespace Station_System.PL
 			dtp = new DateTimePicker();
 			dtp.Format = DateTimePickerFormat.Custom;
 			dtp.CustomFormat = "dd/MM/yyyy";
+			if (BusinessDate.TryRead(dgv_Searsh.Rows[Row].Cells[Col].Value, out var selected)) dtp.Value = selected;
 			dgv_Searsh.Controls.Add(dtp);
 			Rectangle cellDisplayRectangle = dgv_Searsh.GetCellDisplayRectangle(Col, Row, cutOverflow: true);
 			dtp.Size = new Size(cellDisplayRectangle.Width, cellDisplayRectangle.Height);
@@ -113,7 +114,7 @@ namespace Station_System.PL
 			dtp.CloseUp += dtp_CloseUp;
 			dtp.TextChanged += dtp_OnTextChange;
 			dtp.Leave += dtp_leav;
-			dgv_Searsh.Rows[RowDate].Cells[1].Value = dtp.Value.Date.ToString("M/d/yyyy");
+			dgv_Searsh.Rows[RowDate].Cells[1].Value = BusinessDate.Display(dtp.Value);
 			dtp.Visible = true;
 		}
 
@@ -154,7 +155,7 @@ namespace Station_System.PL
 		private void dtp_leav(object sender, EventArgs e)
 		{
 			dtp.Visible = false;
-			dgv_Searsh.Rows[RowDate].Cells[1].Value = dtp.Value.Date.ToString("M/d/yyyy");
+			dgv_Searsh.Rows[RowDate].Cells[1].Value = BusinessDate.Display(dtp.Value);
 		}
 
 		private void cShow_Onselect(object sender, EventArgs e)
@@ -198,7 +199,7 @@ namespace Station_System.PL
 
 		private void dtp_OnTextChange(object sender, EventArgs e)
 		{
-			dgv_Searsh.Rows[RowDate].Cells[1].Value = dtp.Value.Date.ToString("M/d/yyyy");
+			dgv_Searsh.Rows[RowDate].Cells[1].Value = BusinessDate.Display(dtp.Value);
 		}
 
 		private void dtp_CloseUp(object sender, EventArgs e)
@@ -209,16 +210,7 @@ namespace Station_System.PL
 		{
 			getP();
 			dgv_Searsh.DataSource = dtSearsh;
-			bool accountDirectory = ser == "proc";
-			Form screen = dgvR.FindForm();
-			bool includeBranch = dataAcess.Presentation.BranchRecordScreen.IsRecordGrid(screen, dgvR);
-			using (dataAcess.Presentation.BranchRecordScreen.Use(screen, includeBranch, includeReferenceRecords: accountDirectory))
-				dtSearshAll = accountDirectory ? frm_accounts.ReadDirectoryRecords() : Requests.getData(ser);
-			using (BranchDataScope.UseReferenceData())
-			{
-				accounts = accountDirectory ? frm_accounts.ReadDirectoryRecords() : bl.getAccounts();
-				accounts2 = accounts.Copy();
-			}
+			RefreshSearchSource();
 			dgv_Searsh.Columns[0].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
 			dgv_Searsh.Columns[1].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
 			dgv_Searsh.Columns[0].DefaultCellStyle.BackColor = Color.LightSkyBlue;
@@ -244,11 +236,26 @@ namespace Station_System.PL
 
 		private void frm_Searsh_Shown(object sender, EventArgs e)
 		{
+			dataAcess.Presentation.AccountDirectoryUpdates.Watch(this, RefreshSearchSource);
 			dtSearsh.Columns.Add("اسم الحقل");
 			dtSearsh.Columns.Add("كلمة البحث");
 			dtSearsh.Columns.Add(" البحث");
 			dtSearsh.Columns.Add("اسلوب البحث");
 			shown();
+		}
+
+		private void RefreshSearchSource()
+		{
+			bool accountDirectory = ser == "proc";
+			Form screen = dgvR.FindForm();
+			bool includeBranch = dataAcess.Presentation.BranchRecordScreen.IsRecordGrid(screen, dgvR);
+			using (dataAcess.Presentation.BranchRecordScreen.Use(screen, includeBranch, includeReferenceRecords: accountDirectory))
+				dtSearshAll = accountDirectory ? frm_accounts.ReadDirectoryRecords() : Requests.getData(ser);
+			using (BranchDataScope.UseReferenceData())
+			{
+				accounts = accountDirectory ? frm_accounts.ReadDirectoryRecords() : bl.getAccounts();
+				accounts2 = myData.cloneDataTable(accounts);
+			}
 		}
 
 		public void setAccountComboBox(int Col, int Row, DataTable dt)
@@ -413,6 +420,13 @@ namespace Station_System.PL
 						continue;
 					}
 					count++;
+					if (dtSearshAll.Columns[i].DataType == typeof(DateTime))
+					{
+						DateTime day = BusinessDate.Read(dgv_Searsh.Rows[i].Cells[1].Value);
+						text += (text.Length == 0 ? "" : " AND ") + "[" + dtSearshAll.Columns[i].ColumnName + "] " +
+							dgv_Searsh.Rows[i].Cells[3].Value + " #" + day.ToString("MM/dd/yyyy", System.Globalization.CultureInfo.InvariantCulture) + "#";
+						continue;
+					}
 					if (dgv_Searsh.Rows[i].Cells[2].Value.ToString().Contains("System.String"))
 					{
 						if (!dgv_Searsh.Rows[i].Cells[3].Value.ToString().Contains("=") && !dgv_Searsh.Rows[i].Cells[3].Value.ToString().Contains("<>"))

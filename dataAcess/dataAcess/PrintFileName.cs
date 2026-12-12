@@ -42,6 +42,7 @@ namespace dataAcess
             if (report == null) return null;
             foreach (ReportDataSource source in report.DataSources)
             {
+                if (source.Value is DataTable table && !table.Columns.Contains("number")) continue;
                 foreach (object item in GetItems(source.Value))
                 {
                     string dataType = ReadValue(item, "type");
@@ -54,7 +55,7 @@ namespace dataAcess
                     var parts = new List<string> { title.Trim() };
                     string accountName = ReadValue(item, "accountname");
                     if (!String.IsNullOrWhiteSpace(accountName)) parts.Add(accountName.Trim());
-                    string date = FormatDate(ReadValue(item, "date"));
+                    string date = ReadValue(item, "date");
                     if (!String.IsNullOrWhiteSpace(date)) parts.Add("بتاريخ " + date);
                     parts.Add("رقم " + number.Trim());
                     return String.Join(" ", parts);
@@ -68,6 +69,7 @@ namespace dataAcess
             if (report == null) return null;
             foreach (ReportDataSource source in report.DataSources)
             {
+                if (source.Value is DataTable table && !table.Columns.Contains("type")) continue;
                 foreach (object item in GetItems(source.Value))
                 {
                     string title = ReadValue(item, "type");
@@ -104,25 +106,12 @@ namespace dataAcess
 
         private static string ReadValue(object item, string name)
         {
-            DataRowView rowView = item as DataRowView;
-            if (rowView != null && rowView.DataView.Table.Columns.Contains(name))
-                return Convert.ToString(rowView[name], CultureInfo.CurrentCulture);
-            DataRow row = item as DataRow;
-            if (row != null && row.Table.Columns.Contains(name))
-                return Convert.ToString(row[name], CultureInfo.CurrentCulture);
-            PropertyInfo property = item.GetType().GetProperty(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.IgnoreCase);
-            return property == null ? null : Convert.ToString(property.GetValue(item, null), CultureInfo.CurrentCulture);
-        }
-
-        private static string FormatDate(string value)
-        {
-            DateTime date;
-            if (DateTime.TryParseExact(value, new[] { "d/M/yyyy", "dd/MM/yyyy", "yyyy/M/d", "yyyy-MM-dd", "d/M/yyyy H:mm:ss", "dd/MM/yyyy HH:mm:ss" },
-                    CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out date) ||
-                DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out date) ||
-                DateTime.TryParse(value, CultureInfo.CurrentCulture, DateTimeStyles.None, out date))
-                return date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
-            return value;
+            object value;
+            if (item is DataRowView view && view.DataView.Table.Columns.Contains(name)) value = view[name];
+            else if (item is DataRow row && row.Table.Columns.Contains(name)) value = row[name];
+            else value = item.GetType().GetProperty(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.IgnoreCase)?.GetValue(item, null);
+            return name == "date" && BusinessDate.TryRead(value, out var date)
+                ? BusinessDate.Display(date) : Convert.ToString(value, CultureInfo.CurrentCulture);
         }
     }
 }

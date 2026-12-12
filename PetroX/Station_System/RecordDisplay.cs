@@ -107,8 +107,10 @@ namespace Station_System
             page.TitleStripe.Margin=MarginOf(p.Title);
             page.TitleText.Padding=PaddingOf(p.Title);
             bool statement = page.Fields is dataAcess.forms.AccountStatementView;
+            bool tabbedFields = page.Fields is TabControl;
+            bool includeTabs = statement || tabbedFields;
             page.TitleStripe.MinHeight=TitleHeight(p.Title);
-            var fields=Descendants<InputField>(page.Fields, statement).ToList();
+            var fields=Descendants<InputField>(page.Fields, includeTabs).ToList();
             var editorCurrency = fields.FirstOrDefault(field => field.Caption?.Contains("عملة") == true && field.Content is ComboBox)?.Content as ComboBox;
             foreach(var field in fields)
             {
@@ -126,10 +128,10 @@ namespace Station_System
                 if(!(editor is TextBox box && box.AcceptsReturn)) field.Height=field.MinHeight;
             }
             double inlineWidth=0;
-            foreach(var check in Descendants<CheckBox>(page.Fields, statement)) FontFor(check,p.Label);
+            foreach(var check in Descendants<CheckBox>(page.Fields, includeTabs)) FontFor(check,p.Label);
             if (page.Fields is dataAcess.forms.AccountStatementView statementView)
                 FontFor(statementView.IncludeAccountTreeOption, p.Label);
-            foreach(var filter in Descendants<RecordFilter>(page.Fields))
+            foreach(var filter in Descendants<RecordFilter>(page.Fields, tabbedFields))
             {
                 var FilterMode=filter.Mode;
                 var FilterDate=filter.Date;
@@ -143,7 +145,13 @@ namespace Station_System
                 FilterDateBorder.Height=Math.Max(28,Math.Ceiling(FilterDate.FontSize*1.5)+FilterDate.Margin.Top+FilterDate.Margin.Bottom+2);
 
                 filter.ModeFrame.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));
-                filter.DateFrame.Width=FilterDateWidth(p.DateTime);
+                double dateWidth=FilterDateWidth(p.DateTime);
+                if (tabbedFields)
+                {
+                    FilterDateBorder.Width=double.NaN;
+                    FilterDateBorder.MinWidth=dateWidth;
+                }
+                else FilterDateBorder.Width=dateWidth;
                 if(filter.Orientation==Orientation.Horizontal && filter.Parent is StackPanel strip)
                 {
                     double checks=strip.Children.OfType<CheckBox>().Sum(check=>FilterCheckboxWidth(p.Label,Convert.ToString(check.Content),check.Margin.Left+check.Margin.Right));
@@ -156,7 +164,8 @@ namespace Station_System
             page.Resources["ActionIconSize"]=icon;
             foreach (var rows in Descendants<dataAcess.forms.StatementActionRows>(page.Fields, statement))
                 rows.Gap = Math.Max(1, Math.Max(p.Button.MarginLeft + p.Button.MarginRight, p.Button.MarginTop + p.Button.MarginBottom));
-            foreach(var button in page.Buttons.Children.OfType<Button>().Concat(Descendants<Button>(page.Fields, statement).Where(b=>b.Style!=null && b.Tag is Geometry)))
+            foreach(var button in page.Buttons.Children.OfType<Button>().Concat(
+                Descendants<Button>(page.Fields, includeTabs).Where(b=>b.Parent!=page.Buttons && b.Style!=null && b.Tag is Geometry)))
             {
                 FontFor(button,p.Button);
                 bool compact = statement && button.Parent is dataAcess.forms.StatementActionRows;
@@ -174,12 +183,8 @@ namespace Station_System
                 if(col.ReadLocalValue(WeightProperty)==DependencyProperty.UnsetValue) col.SetValue(WeightProperty,col.Width.Value);
                 col.Width=p.ButtonFillAvailableSpace ? new GridLength((double)col.GetValue(WeightProperty),GridUnitType.Star) : GridLength.Auto;
             }
-            var Ledger=page.Records;
-            Ledger.ColumnHeaderStyle=CellStyle(page,"LedgerHeader",typeof(DataGridColumnHeader),p.GridHeader);
-            WpfGridCommands.ApplyDisplay(Ledger, CellStyle(page,"LedgerCell",typeof(DataGridCell),p.GridCell), RowHeight(p.GridCell));
+            ApplyGrid(page, page.Records, p);
             WatchVoucherColumns(page,p.GridHeader);
-            foreach(var column in Ledger.Columns) ColumnMinimum(column,p.GridHeader);
-            Ledger.ColumnHeaderHeight=ColumnHeaderHeight(p.GridHeader);
             if (page.VoucherMoneyRow != null)
             {
                 var amount = fields.Single(field => field.Caption == "المبلغ");
@@ -191,10 +196,24 @@ namespace Station_System
             }
             else
                 page.MinimumFieldsWidth=Math.Max(Math.Max(580,inlineWidth*2+32),fields.Select(f=>CaptionWidth(p.Label,f.Caption ?? "")).DefaultIfEmpty(0).Max()*2+Math.Max(320, Dips(p.ComboBox)*21));
-            if (page.Parent is PL.QuickSalesView quickSales) quickSales.FitInvoiceDate(p, fields);
+            if (page.Parent is PL.QuickSalesView quickSales) quickSales.FitFields(p, fields);
             foreach(var grid in Descendants<System.Windows.Forms.Integration.WindowsFormsHost>(page.Fields).Concat(Descendants<System.Windows.Forms.Integration.WindowsFormsHost>(page.CustomLedger)))
                 if(grid.Child is RecordLedger native) native.ApplyDisplay(p);
             page.FitCard();
+        }
+
+        internal static void ApplyCompactGrid(RecordPage page, DataGrid grid, DisplayPreferences preferences)
+        {
+            ApplyGrid(page, grid, preferences);
+            grid.Height = grid.ColumnHeaderHeight + 2 * RowHeight(preferences.GridCell);
+        }
+
+        private static void ApplyGrid(RecordPage page, DataGrid grid, DisplayPreferences preferences)
+        {
+            grid.ColumnHeaderStyle = CellStyle(page, "LedgerHeader", typeof(DataGridColumnHeader), preferences.GridHeader);
+            WpfGridCommands.ApplyDisplay(grid, CellStyle(page, "LedgerCell", typeof(DataGridCell), preferences.GridCell), RowHeight(preferences.GridCell));
+            foreach (var column in grid.Columns) ColumnMinimum(column, preferences.GridHeader);
+            grid.ColumnHeaderHeight = ColumnHeaderHeight(preferences.GridHeader);
         }
 
         private static Style CellStyle(RecordPage page,string key,Type type,DisplayStyle s)

@@ -3,7 +3,8 @@ using System.Collections.Generic;
 using System.Data;
 using System.Globalization;
 using System.Linq;
-using System.Text;
+using System.Text.RegularExpressions;
+using dataAcess;
 
 namespace Station_System.PL
 {
@@ -27,42 +28,47 @@ namespace Station_System.PL
 
     public sealed class DailySalesPaymentSuggestionContext
     {
-        private const string FullNumber = "#,##0.############################";
+        private const string NumberPattern = @"\p{Nd}+(?:[.,٫٬]\p{Nd}+)*";
+        private const string WorkerReceipt = "مقابل قبض نقد الى الحساب بيد العامل ";
+        private static readonly string[] OtherNotes = { "مقابل عجز من مبلغ الفاتورة", "مقابل المبلغ المتبقي في تحصيل الفاتورة وقبوضات اخرى" };
+        private static readonly Regex QuantityNote = new Regex(
+            @"\A(?<start>مقابل\s+(?:بيع|قيمة|قبض\s+(?:الى|إلى)\s+حسابكم\s+قيمة)\s+)" + NumberPattern +
+            @"(?<unit>\s+لتر)(?:\s+(?<label>(?:من\s+)?مادة\s+)?(?<material>.+?))?(?<price>\s+من\s+سعر\s+)" + NumberPattern);
+        private static readonly Regex WorkerPart = new Regex(@"\s+(?:من\s+العامل|والعامل|للعامل|العامل)\s+");
+        private readonly List<(long Id, string Name)> invoiceWorkers;
+        private readonly List<string> knownWorkerNames;
 
         public string CurrencyName { get; private set; }
         public IReadOnlyList<DailySalesPaymentSuggestionMaterial> Materials { get; private set; }
 
         public DailySalesPaymentSuggestionContext(IEnumerable<DailySalesPaymentSuggestionMaterial> materials, string currencyName)
+            : this(materials, currencyName, null, null) { }
+
+        private DailySalesPaymentSuggestionContext(IEnumerable<DailySalesPaymentSuggestionMaterial> materials, string currencyName,
+            IEnumerable<(long Id, string Name)> workers, IEnumerable<string> knownNames)
         {
             CurrencyName = (currencyName ?? string.Empty).Trim();
             Materials = (materials ?? Enumerable.Empty<DailySalesPaymentSuggestionMaterial>())
                 .Where(material => material != null && material.MaterialId > 0 && material.Price > 0m && material.Name.Length > 0)
-                .GroupBy(material => new { material.MaterialId, material.WorkerId }).Select(group => group.First()).ToList().AsReadOnly();
+                .GroupBy(material => new { material.MaterialId, material.WorkerId, material.Price }).Select(group => group.First()).ToList().AsReadOnly();
+            invoiceWorkers = (workers ?? Materials.Select(material => (Id: material.WorkerId, Name: material.WorkerName)))
+                .Where(worker => worker.Id > 0).GroupBy(worker => worker.Id).Select(group => group.First()).ToList();
+            knownWorkerNames = invoiceWorkers.Select(worker => worker.Name).Concat(knownNames ?? Enumerable.Empty<string>())
+                .Where(name => !string.IsNullOrWhiteSpace(name)).Distinct().OrderByDescending(name => name.Length).ToList();
         }
 
         public static DailySalesPaymentSuggestionContext FromRows(DataTable rows, string currencyName, DataTable workers = null)
+            => FromInvoiceRows(rows?.AsEnumerable(), currencyName, workers);
+
+        internal static DailySalesPaymentSuggestionContext FromInvoiceRows(IEnumerable<DataRow> rows, string currencyName, DataTable workers)
         {
             var workerNames = WorkerNames(workers);
-            var soldRows = ReadPumpSales(rows?.AsEnumerable()).Where(row => row.Price > 0m && row.Amount > 0m);
-            var materials = new List<DailySalesPaymentSuggestionMaterial>();
-            foreach (var materialRows in soldRows.GroupBy(row => new { row.Material, row.Worker }))
-            {
-                decimal price = materialRows.First().Price;
-                if (materialRows.Any(row => row.Price != price))
-                {
-                    try
-                    {
-                        decimal effectivePrice = materialRows.Sum(row => row.Amount) / materialRows.Sum(row => row.Quantity);
-                        decimal roundedPrice = decimal.Round(effectivePrice, 4, MidpointRounding.AwayFromZero);
-                        price = roundedPrice > 0m ? roundedPrice : effectivePrice;
-                    }
-                    catch (OverflowException) { continue; }
-                }
-                long worker = materialRows.Key.Worker;
-                if (price > 0m) materials.Add(new DailySalesPaymentSuggestionMaterial(materialRows.Key.Material,
-                    materialRows.First().Name, price, worker, WorkerName(workerNames, worker)));
-            }
-            return new DailySalesPaymentSuggestionContext(materials, currencyName);
+            var soldRows = ReadPumpSales(rows).ToList();
+            var materials = soldRows.Where(row => row.Price > 0m).Select(row => new DailySalesPaymentSuggestionMaterial(
+                row.Material, row.Name, row.Price, row.Worker, WorkerName(workerNames, row.Worker)));
+            return new DailySalesPaymentSuggestionContext(materials, currencyName,
+                soldRows.Select(row => (row.Worker, WorkerName(workerNames, row.Worker))),
+                workerNames?.SelectMany(group => group));
         }
 
         internal static string BuildInvoicePostingNote(IEnumerable<DataRow> rows, string currencyName, ILookup<long, string> workerNames, string invoiceNote)
@@ -71,16 +77,16 @@ namespace Station_System.PL
             var descriptions = ReadPumpSales(rows).GroupBy(row => new { row.Material, row.Worker, row.Price }).Select(group =>
             {
                 string worker = WorkerName(workerNames, group.Key.Worker);
-                return group.Sum(row => row.Quantity).ToString(FullNumber, CultureInfo.InvariantCulture)
+                return DisplayNumbers.Format(group.Sum(row => row.Quantity))
                     + " لتر من مادة " + group.First().Name
-                    + " بسعر " + group.Key.Price.ToString(FullNumber, CultureInfo.InvariantCulture) + currency
+                    + " بسعر " + DisplayNumbers.Format(group.Key.Price) + currency
                     + (worker == null ? string.Empty : " للعامل " + worker);
             }).ToArray();
             string salesNote = descriptions.Length > 0 ? "مقابل بيع " + string.Join("، و", descriptions) : string.Empty;
             return DailySalesPaymentJournal.MergeNotes(salesNote, invoiceNote);
         }
 
-        private static ILookup<long, string> WorkerNames(DataTable workers) =>
+        internal static ILookup<long, string> WorkerNames(DataTable workers) =>
             workers?.AsEnumerable().Where(row => row.RowState != DataRowState.Deleted)
                 .ToLookup(row => QuickEntryPumpWorkers.ReadId(row["id"]), row => Convert.ToString(row["workerName"]).Trim());
 
@@ -88,7 +94,7 @@ namespace Station_System.PL
             ? names?[id].FirstOrDefault(name => !string.IsNullOrWhiteSpace(name))?.Trim() ?? "رقم " + id.ToString(CultureInfo.InvariantCulture)
             : null;
 
-        private static IEnumerable<(long Material, string Name, decimal Quantity, decimal Price, decimal Amount, long Worker)>
+        private static IEnumerable<(long Material, string Name, decimal Quantity, decimal Price, long Worker)>
             ReadPumpSales(IEnumerable<DataRow> rows)
         {
             if (rows == null) yield break;
@@ -102,49 +108,107 @@ namespace Station_System.PL
                 string name = Convert.ToString(row["المادة"], CultureInfo.CurrentCulture).Trim();
                 if (name.Length == 0 || !TryNumber(row["فارق القراءة"], out decimal quantity) || quantity <= 0m
                     || !TryNumber(row["سعر اللتر"], out decimal price) || price < 0m) continue;
-                decimal amount = 0m;
-                if (columns.Contains("القيمة")) TryNumber(row["القيمة"], out amount);
                 long worker = columns.Contains("workerID") ? QuickEntryPumpWorkers.ReadId(row["workerID"]) : 0;
-                yield return (material, name, quantity, price, amount, worker);
+                yield return (material, name, quantity, price, worker);
             }
         }
 
-        public List<string> GetSuggestions(decimal amount)
+        public List<string> GetSuggestions(decimal amount) =>
+            GetSuggestions(DailySalesPaymentKind.Cash, amount, "", "").Select(choice => choice.Text).ToList();
+
+        internal List<PaymentNoteSuggestion> GetSuggestions(DailySalesPaymentKind kind, decimal amount, string note, string suggestedPrefix)
         {
-            var result = new List<string>();
-            if (amount <= 0m) return result;
-            foreach (DailySalesPaymentSuggestionMaterial material in Materials)
+            note = note ?? "";
+            string prefix = !string.IsNullOrEmpty(suggestedPrefix) && note.StartsWith(suggestedPrefix, StringComparison.Ordinal)
+                ? suggestedPrefix : "";
+            string source = prefix.Length > 0 ? prefix : note;
+            Match formula = QuantityNote.Match(source);
+            bool receipt = kind == DailySalesPaymentKind.Receipt;
+            bool showCurrency = true;
+            string workerJoin = receipt ? " العامل " : " من العامل ";
+            if (formula.Success)
             {
-                decimal quantity;
-                try { quantity = amount / material.Price; }
-                catch (OverflowException) { continue; }
-                // Truncate to two decimal places, matching 1000 / 150 = 6.66.
-                decimal wholeQuantity = decimal.Truncate(quantity);
-                quantity = wholeQuantity + decimal.Truncate((quantity - wholeQuantity) * 100m) / 100m;
-                result.Add("مقابل بيع " + quantity.ToString("0.##", CultureInfo.InvariantCulture)
-                    + " لتر " + material.Name + " من سعر " + material.Price.ToString(material.Price < 0.0001m ? "0.############################" : "0.####", CultureInfo.InvariantCulture)
-                    + (CurrencyName.Length > 0 ? " " + CurrencyName : string.Empty)
-                    + (material.WorkerName.Length > 0 ? " من العامل " + material.WorkerName : string.Empty));
+                string afterPrice = source.Substring(formula.Length);
+                string currency = " " + CurrencyName;
+                int consumed = CurrencyName.Length > 0 && afterPrice.StartsWith(currency, StringComparison.Ordinal) ? currency.Length : 0;
+                Match worker = WorkerPart.Match(afterPrice);
+                // The stored prefix has an exact boundary even if a worker was renamed since saving.
+                // For older rows use the invoice/directory names to find the end of the worker's full name.
+                if (worker.Success && (prefix.Length > 0 || worker.Index == consumed))
+                {
+                    string afterWorker = afterPrice.Substring(worker.Index + worker.Length);
+                    string name = knownWorkerNames.FirstOrDefault(value => afterWorker.StartsWith(value, StringComparison.Ordinal));
+                    if (prefix.Length > 0 || name != null)
+                    {
+                        workerJoin = worker.Value;
+                        consumed = worker.Index + worker.Length + (name?.Length ?? 0);
+                    }
+                }
+                showCurrency = prefix.Length > 0
+                    ? (worker.Success ? worker.Index : afterPrice.Length) > 0
+                    : CurrencyName.Length > 0 && afterPrice.StartsWith(currency, StringComparison.Ordinal);
+                if (prefix.Length == 0) prefix = source.Substring(0, formula.Length + consumed);
+            }
+            var result = new List<PaymentNoteSuggestion>();
+            var phrases = new List<string>();
+            if (!formula.Success)
+            {
+                if (kind == DailySalesPaymentKind.Other) phrases.AddRange(OtherNotes);
+                if (receipt)
+                {
+                    phrases.Add("مقابل قبض نقد الى حسابكم");
+                    phrases.AddRange(invoiceWorkers.Select(worker => WorkerReceipt + worker.Name));
+                }
+                if (prefix.Length == 0)
+                    prefix = phrases.Where(phrase => note.StartsWith(phrase, StringComparison.Ordinal))
+                        .OrderByDescending(phrase => phrase.Length).FirstOrDefault() ?? "";
+            }
+            string suffix = note.Substring(prefix.Length);
+            if (prefix.Length == 0 && suffix.Length > 0 && !char.IsWhiteSpace(suffix[0])) suffix = " " + suffix;
+            foreach (string phrase in phrases) result.Add(new PaymentNoteSuggestion(phrase, suffix));
+            if (amount <= 0m || (kind == DailySalesPaymentKind.Other && !formula.Success)) return result;
+
+            string start = formula.Success ? formula.Groups["start"].Value : receipt ? "مقابل قبض الى حسابكم قيمة " : "مقابل بيع ";
+            string unit = formula.Success ? formula.Groups["unit"].Value : " لتر";
+            string priceJoin = formula.Success ? formula.Groups["price"].Value : " من سعر ";
+            var workers = invoiceWorkers.Count > 0 ? invoiceWorkers : new List<(long Id, string Name)> { (0, "") };
+            foreach (var material in Materials.GroupBy(item => item.MaterialId))
+            {
+                foreach (var worker in workers)
+                {
+                    var prices = material.Where(item => item.WorkerId == worker.Id).Select(item => item.Price).ToList();
+                    if (prices.Count == 0) prices.AddRange(material.Select(item => item.Price).Distinct());
+                    foreach (decimal price in prices)
+                    {
+                        decimal quantity;
+                        try { quantity = amount / price; }
+                        catch (OverflowException) { continue; }
+                        string materialPart = !formula.Success || formula.Groups["material"].Success
+                            ? " " + formula.Groups["label"].Value + material.First().Name : "";
+                        string phrase = start + DisplayNumbers.Format(quantity, false) + unit + materialPart + priceJoin
+                            + DisplayNumbers.Format(price, false) + (showCurrency && CurrencyName.Length > 0 ? " " + CurrencyName : "")
+                            + (worker.Name.Length > 0 ? workerJoin + worker.Name : "");
+                        result.Add(new PaymentNoteSuggestion(phrase, suffix));
+                    }
+                }
             }
             return result;
         }
 
         private static bool TryNumber(object value, out decimal number)
         {
-            var normalized = new StringBuilder();
-            bool arabicSeparators = false;
-            foreach (char character in Convert.ToString(value, CultureInfo.CurrentCulture).Trim())
-            {
-                if (character >= '٠' && character <= '٩') normalized.Append((char)('0' + character - '٠'));
-                else if (character >= '۰' && character <= '۹') normalized.Append((char)('0' + character - '۰'));
-                else if (character == '٫') { normalized.Append('.'); arabicSeparators = true; }
-                else if (character == '٬') arabicSeparators = true;
-                else normalized.Append(character);
-            }
-            if (arabicSeparators)
-                return decimal.TryParse(normalized.ToString(), NumberStyles.Number, CultureInfo.InvariantCulture, out number);
-            return decimal.TryParse(normalized.ToString(), NumberStyles.Number, CultureInfo.CurrentCulture, out number)
-                || decimal.TryParse(normalized.ToString(), NumberStyles.Number, CultureInfo.InvariantCulture, out number);
+            string text = dataAcess.Presentation.NumberBox.Normalize(Convert.ToString(value, CultureInfo.InvariantCulture).Trim());
+            if (dataAcess.Presentation.NumberBox.CanEdit(text))
+                return decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out number);
+            return decimal.TryParse(text, NumberStyles.Number | NumberStyles.AllowExponent, CultureInfo.CurrentCulture, out number);
         }
+    }
+
+    internal sealed class PaymentNoteSuggestion
+    {
+        internal string Prefix { get; }
+        internal string Text { get; }
+        internal PaymentNoteSuggestion(string prefix, string suffix) { Prefix = prefix; Text = prefix + suffix; }
+        public override string ToString() => Text;
     }
 }

@@ -94,6 +94,7 @@ namespace Station_System.PL
 
 		private void frm_SearshAccount_Shown(object sender, EventArgs e)
 		{
+			dataAcess.Presentation.AccountDirectoryUpdates.Watch(this, getP);
 			getP();
 		}
 
@@ -127,7 +128,7 @@ namespace Station_System.PL
 					accountid = "775288883";
 					label3.Text = "تفاصيل حساب : ";
 					select_OneTotalReports();
-					dgv_Accountinfo.DataSource = Requests.getData("select * from vewPersonalInformation where الاسم ='jhghgfg'");
+					dgv_Accountinfo.DataSource = frm_PersonalInfo.ReadCards("select * from vewPersonalInformation where الاسم ='jhghgfg'");
 					SelectAccountName = "";
 				}
 			}
@@ -186,7 +187,7 @@ namespace Station_System.PL
 
 		private string FormatNumber<T>(T number, int maxDecimals = 4)
 		{
-			return Convert.ToDecimal(number).ToString("#,##0.############################", CultureInfo.CurrentCulture);
+			return dataAcess.DisplayNumbers.Format(Convert.ToDecimal(number));
 		}
 
 		public void select_OneTotalReports()
@@ -201,7 +202,7 @@ namespace Station_System.PL
 				new DataTable();
 				select_report = "select Case When sum(MCAmount)<0 then CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18))))  else ' ' end as مدين,Case When sum(MCAmount)>0 then CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18))))  else ' ' end as دائن,currency as العملة,'h' as [اسم الحساب],Case When sum(MCAmount)<0 then CONVERT(varchar(64), (CAST(abs(sum(MCamount)) AS decimal(38,18))))  else ' ' end as [المقابل مدين],Case When sum(MCAmount)>0 then CONVERT(varchar(64), (CAST(abs(sum(MCamount)) AS decimal(38,18))))  else ' ' end as [المقابل دائن] from vewMain where accountid=" + accountid + AccountVisibility.And("accountid") + "   group by currency,accountid";
 				totales = "select Case When sum(MCAmount) < 0 then round(abs(sum(MCAmount)),3) else 0 end as مدين,Case When sum(MCAmount) > 0 then round(sum(MCAmount),3) else 0 end as دائن  from vewMain where accountid=" + accountid + AccountVisibility.And("accountid") + "   group by currency,accountid ";
-				dgv_Accountinfo.DataSource = Requests.getData("select * from vewPersonalInformation where الاسم like '%" + txt_searsh.Text + "%'");
+				dgv_Accountinfo.DataSource = frm_PersonalInfo.ReadCards("select * from vewPersonalInformation where الاسم like '%" + txt_searsh.Text + "%'");
 				dgv_Accountinfo.Columns[0].Visible = false;
 				dataTable = Requests.getData(select_report);
 				Requests.getData(totales);
@@ -313,7 +314,7 @@ namespace Station_System.PL
 					select_OneTotalReports();
 					label3.Text = "تفاصيل حساب : ";
 					SelectAccountName = "";
-					dgv_Accountinfo.DataSource = Requests.getData("select * from vewPersonalInformation where الاسم ='jhghgfg'");
+					dgv_Accountinfo.DataSource = frm_PersonalInfo.ReadCards("select * from vewPersonalInformation where الاسم ='jhghgfg'");
 				}
 			}
 			catch

@@ -10,7 +10,7 @@ namespace dataAcess
     // Every command of a document uses one connection and transaction, including installed procedures.
     public static class AccountCeilingPosting
     {
-        private const string LockSql = @"DECLARE @r int;
+        internal const string LockSql = @"DECLARE @r int;
 EXEC @r=sys.sp_getapplock @Resource=N'PetroX:account-ceiling-posting', @LockMode='Exclusive',
     @LockOwner='Transaction', @LockTimeout=30000;
 IF @r<0 RAISERROR(N'تعذر حجز الحسابات للترحيل. أعد المحاولة.',16,1);";
@@ -158,7 +158,7 @@ WHERE r.GroupID=gu.GroupID AND r.RolStatu=1 AND p.TheValues='tS_slating'))))) TH
                 throw new OperationCanceledException(Cancelled);
         }
 
-        private static string Number(decimal value) => value.ToString("#,0.################",CultureInfo.CurrentCulture);
+        private static string Number(decimal value) => DisplayNumbers.Format(value, true, CultureInfo.CurrentCulture);
         private static bool Confirm(string message) => MessageBox.Show(Form.ActiveForm,message,"تجاوز تسقيف الحسابات",
             MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2,
             MessageBoxOptions.RightAlign|MessageBoxOptions.RtlReading)==DialogResult.Yes;

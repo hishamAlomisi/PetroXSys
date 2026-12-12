@@ -145,7 +145,7 @@ namespace Station_System.PL
 			{
 				clsSettings.userID = user["ID"].ToString();
 				clsSettings.userName = user["UserName"].ToString();
-				clsSettings.userGroupName = cmb_username.SelectedValue.ToString();
+				clsSettings.userGroupName = Convert.ToString(cmb_username.SelectedValue);
 				clsSettings.per_groupName = user["per_groupName"].ToString();
 				Program.groupUser_id = dataTypes.getInt(user["UserGroupID"].ToString());
 				Program.Perm_groupID = user.Table.Columns.Contains("gu_id") ? dataTypes.getInt(user["gu_id"].ToString()) : 0;
@@ -165,7 +165,7 @@ namespace Station_System.PL
 				clsSettings.userGroupName = "";
 				clsSettings.per_groupName = "";
 				clsSettings.FoundName = "";
-				Program.FoundID = "";
+				clsSettings.DefaultFundID = null;
 				Program.groupUser_id = 0;
 				Program.Perm_groupID = 0;
 			}

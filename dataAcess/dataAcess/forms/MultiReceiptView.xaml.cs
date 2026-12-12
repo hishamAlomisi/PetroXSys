@@ -20,16 +20,21 @@ namespace dataAcess.forms
         internal readonly Button New, Add, Edit, Remove, Post, Unpost, Print, Exit;
         internal List<ReceiptCurrency> Currencies=new List<ReceiptCurrency>();
         internal List<DailySalesPaymentAccount> Accounts=new List<DailySalesPaymentAccount>();
-        private readonly TabItem historyTab;
+        private readonly HashSet<AccountEntry> accountEditors = new HashSet<AccountEntry>();
+
+        internal void RefreshAccounts(List<DailySalesPaymentAccount> accounts)
+        {
+            Accounts = accounts;
+            foreach (var editor in accountEditors.ToArray()) editor.RefreshAccounts(accounts);
+        }
         public RecordPage Page { get; }
-        internal RecordPage HistoryPage { get; }
         internal TabControl Tabs { get; }
-        internal Button HistoryRefresh { get; }
-        internal bool HistorySelected => Tabs.SelectedItem == historyTab;
+        internal bool HistorySelected => Tabs.SelectedItem == HistoryTab;
         internal string HistoryFeedback { get => HistoryStatus.Text; set => HistoryStatus.Text = value ?? string.Empty; }
         private string HistoryMode => HistoryFilter.Mode.SelectedItem is KeyValuePair<string, string> item ? item.Key : null;
+        private bool readingHistoryFilter;
         public event Action<MultiReceiptLine> SaveRow, RemoveRow;
-        internal event EventHandler HistoryOpened, HistoryRefreshRequested;
+        internal event EventHandler HistoryRefreshRequested, HistoryLeft;
         internal event Action<long> HistoryDocumentRequested;
 
         public MultiReceiptView() : this("سند قبض متعدد") { }
@@ -37,8 +42,10 @@ namespace dataAcess.forms
         public MultiReceiptView(string title)
         {
             InitializeComponent();
-            ((Grid)Content).Children.Clear();
-            Page=new RecordPage {Title=title,Fields=EntryFields,PreferredCardWidth=1120,MinimumFieldsWidth=940};
+            Tabs = (TabControl)Content;
+            Content = null;
+            Page=new RecordPage {Title=title,Fields=Tabs,PreferredCardWidth=1120,MinimumFieldsWidth=940};
+            Page.PlaceActionsIn((Panel)((TabItem)Tabs.Items[0]).Content);
             AutomationProperties.SetName(Number, "استعراض " + title);
             Exit=Action(RecordAction.Exit,"خروج","btnClose");
             Print=Action(RecordAction.Print,"طباعة السند","btnPrint");
@@ -74,21 +81,14 @@ namespace dataAcess.forms
                 Binding=new Binding("EnterTime"){StringFormat="dd/MM/yyyy HH:mm:ss",ConverterCulture=CultureInfo.InvariantCulture},
                 ElementStyle=(Style)FindResource("CellNumber"),Width=new DataGridLength(155)});
 
-            HistoryPage = new RecordPage { Name = "VoucherHistory", Title = title, Fields = HistoryFields };
-            HistoryRefresh = RecordTemplates.AddAction(HistoryPage, RecordAction.Refresh, "تحديث");
-            HistoryRefresh.Name = "btnHistoryRefresh";
             ConfigureHistory();
-
-            Tabs = new TabControl { Name = "VoucherTabs", Style = (Style)FindResource("VoucherTabsStyle") };
-            Tabs.Items.Add(new TabItem { Header = "إضافة سند", Content = Page });
-            historyTab = new TabItem { Header = "عرض السندات", Content = HistoryPage };
-            Tabs.Items.Add(historyTab);
-            Tabs.SelectedIndex = 0;
             Tabs.SelectionChanged += (sender, args) =>
             {
-                if (args.Source == Tabs && HistorySelected) HistoryOpened?.Invoke(this, EventArgs.Empty);
+                if (args.Source != Tabs) return;
+                if (HistorySelected) RequestHistoryRefresh();
+                else HistoryLeft?.Invoke(this, EventArgs.Empty);
             };
-            Content = Tabs;
+            Content = Page;
         }
 
         private void ConfigureHistory()
@@ -111,15 +111,19 @@ namespace dataAcess.forms
                 HistoryEndField.Visibility = mode == "between" ? Visibility.Visible : Visibility.Collapsed;
                 HistoryFilter.Date.PeriodFormat = mode == "OneMounth" ? DatePeriodFormat.Month :
                     mode == "Oneyear" ? DatePeriodFormat.Year : DatePeriodFormat.Day;
+                RequestHistoryRefresh();
             };
             HistoryFilter.Mode.SelectedIndex = 0;
-            HistoryRefresh.Click += (sender, args) => HistoryRefreshRequested?.Invoke(this, EventArgs.Empty);
+            HistoryFilter.Date.ValueChanged += (sender, args) => RequestHistoryRefresh();
+            HistoryEndDate.ValueChanged += (sender, args) => RequestHistoryRefresh();
+            btnHistoryRefresh.Click += (sender, args) => RequestHistoryRefresh();
 
-            var records = HistoryPage.Records;
-            records.Name = "HistoryLedger";
-            records.CanUserSortColumns = true;
-            AutomationProperties.SetName(records, "السندات المحفوظة");
-            records.MouseDoubleClick += OpenHistoryRow;
+            RecordNumberPresentation.Attach(HistoryLedger);
+            HistoryPaper.Grid = HistoryLedger;
+            HistoryLedger.SizeChanged += (sender, args) => HistoryPaper.InvalidateVisual();
+            HistoryLedger.LayoutUpdated += (sender, args) => HistoryPaper.UpdateColumns();
+            HistoryLedger.ColumnDisplayIndexChanged += (sender, args) => HistoryPaper.InvalidateVisual();
+            HistoryLedger.MouseDoubleClick += OpenHistoryRow;
             HistoryColumn("رقم السند", new Binding("Number"), 95, 1, "CellNumber");
             HistoryColumn("التاريخ", new Binding("TheDate") { StringFormat = "dd/MM/yyyy", ConverterCulture = CultureInfo.InvariantCulture },
                 110, 1, "CellNumber");
@@ -130,25 +134,39 @@ namespace dataAcess.forms
         }
 
         private void HistoryColumn(string caption, Binding binding, double minimum, double weight, string style = "CellText") =>
-            HistoryPage.Columns.Add(new DataGridTextColumn
+            HistoryLedger.Columns.Add(new DataGridTextColumn
             {
                 Header = caption, Binding = binding, SortMemberPath = binding.Path.Path,
                 ElementStyle = (Style)FindResource(style), MinWidth = minimum, Width = new DataGridLength(weight, DataGridLengthUnitType.Star)
             });
 
+        private void RequestHistoryRefresh()
+        {
+            if (HistorySelected && !readingHistoryFilter) HistoryRefreshRequested?.Invoke(this, EventArgs.Empty);
+        }
+
         internal bool TryReadHistoryFilter(out string mode, out DateTime from, out DateTime through)
         {
             mode = HistoryMode;
             from = through = HistoryFilter.Date.Value;
-            if (mode == null) return false;
+            if (mode == null)
+            {
+                HistoryFeedback = "حدد طريقة عرض السندات.";
+                return false;
+            }
             if (mode == "All") return true;
 
             bool range = mode == "between";
-            if (!HistoryFilter.Date.TryCommit() || range && !HistoryEndDate.TryCommit())
+            readingHistoryFilter = true;
+            try
             {
-                HistoryFeedback = "تحقق من تاريخ العرض.";
-                return false;
+                if (!HistoryFilter.Date.TryCommit() || range && !HistoryEndDate.TryCommit())
+                {
+                    HistoryFeedback = "تحقق من تاريخ العرض.";
+                    return false;
+                }
             }
+            finally { readingHistoryFilter = false; }
 
             from = HistoryFilter.Date.Value;
             through = range ? HistoryEndDate.Value : from;
@@ -157,23 +175,23 @@ namespace dataAcess.forms
             return false;
         }
 
-        internal void BindHistory(DataTable table) => HistoryPage.Records.ItemsSource = table?.DefaultView;
+        internal void BindHistory(DataTable table) => HistoryLedger.ItemsSource = table?.DefaultView;
 
         internal void ShowEntry() => Tabs.SelectedIndex = 0;
 
         internal void SetHistoryAvailability(bool canList, bool canChangeMode, bool canChangeDates, bool canRefresh)
         {
-            historyTab.IsEnabled = canList;
-            HistoryPage.Records.IsEnabled = canList;
+            HistoryTab.IsEnabled = canList;
+            HistoryLedger.IsEnabled = canList;
             HistoryFilter.Mode.IsEnabled = canList && canChangeMode;
             HistoryFilter.Date.IsEnabled = HistoryEndDate.IsEnabled = canList && canChangeDates;
-            HistoryRefresh.IsEnabled = canList && canRefresh;
+            btnHistoryRefresh.IsEnabled = canList && canRefresh;
             if (!canList && HistorySelected) ShowEntry();
         }
 
         private void OpenHistoryRow(object sender, MouseButtonEventArgs args)
         {
-            var records = HistoryPage.Records;
+            var records = HistoryLedger;
             if (!records.IsEnabled || args.ChangedButton != MouseButton.Left || !(args.OriginalSource is DependencyObject source)) return;
             if (!(ItemsControl.ContainerFromElement(records, source) is DataGridRow row) || !(row.Item is DataRowView record) ||
                 record["EntryID"] == DBNull.Value) return;
@@ -240,12 +258,14 @@ namespace dataAcess.forms
             Editable(editor);
             editor.AddHandler(LoadedEvent,new RoutedEventHandler((sender,args)=>{
                 var entry=(AccountEntry)sender;
+                accountEditors.Add(entry);
                 if(!(entry.DataContext is MultiReceiptLine line))return;
                 if(entry.Tag is EventHandler oldHandler)entry.SelectionChanged-=oldHandler;
                 long id=line.AccountID;entry.SetAccounts(Accounts);entry.SelectId(id);
                 EventHandler handler=(source,change)=>{if(entry.DataContext is MultiReceiptLine current)current.AccountID=entry.SelectedAccount?.Id??0;};
                 entry.Tag=handler;entry.SelectionChanged+=handler;
             }));
+            editor.AddHandler(UnloadedEvent, new RoutedEventHandler((sender, args) => accountEditors.Remove((AccountEntry)sender)));
             Column("الحساب",new DataTemplate{VisualTree=editor},225,2);
         }
         private void DeleteColumn()

@@ -49,6 +49,7 @@ namespace dataAcess.forms
 
 		private async void button1_Click(object sender, EventArgs e)
 		{
+			using var operation = dataAcess.Presentation.OperationProgress.Begin(this);
 			results = false;
 			string text = "";
 			try

@@ -1,3 +1,4 @@
+using dataAcess;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -330,7 +331,7 @@ namespace Station_System.PL
             salesPrevious.Enabled = salesPageMonth > MonthStart(start);
             salesNext.Enabled = salesPageMonth < MonthStart(end);
             salesPageCaption.Visible = SalesAvailable;
-            salesPageCaption.Text = pageStart.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture) + " – " + pageEnd.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture);
+            salesPageCaption.Text = BusinessDate.Display(pageStart) + " – " + BusinessDate.Display(pageEnd);
             int offset = Math.Min(salesScroll.Value, Math.Max(0, days - 7));
             salesVisibleDates = SalesAvailable ? Enumerable.Range(0, Math.Min(7, days)).Select(i => pageStart.AddDays(offset + i)).ToArray() : new DateTime[0];
             var rows = salesVisibleDates.Select(date => { decimal liters; salesByDate.TryGetValue(date, out liters);
@@ -346,7 +347,7 @@ namespace Station_System.PL
             for (int i = 0; i < rows.Length; i++) weekPoints[i].Value = (double)rows[i].Liters / weeklyDivisor;
             var xAxis = weeklyChart.XAxes.First();
             xAxis.IsInverted = true;
-            SetAxisLabels(xAxis, rows.Select(x => x.Date.ToString("MM/dd", CultureInfo.InvariantCulture)).ToArray());
+            SetAxisLabels(xAxis, rows.Select(x => BusinessDate.Display(x.Date)).ToArray());
             xAxis.MinLimit = -.4; xAxis.MaxLimit = Math.Max(.6, rows.Length - .6);
             var yAxis = weeklyChart.YAxes.First();
             double min = rows.Length == 0 ? 0 : Math.Min(0, rows.Min(x => (double)x.Liters / weeklyDivisor));

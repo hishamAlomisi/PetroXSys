@@ -45,6 +45,13 @@ namespace dataAcess.classes
 			LoadAccounts();
 		}
 
+		public static void AccountDirectorySaved(Form origin)
+		{
+			var previous = dtGeneralAccounts;
+			RefreshAccounts();
+			Presentation.AccountDirectoryUpdates.Publish(origin, previous, dtGeneralAccounts);
+		}
+
 		public static void RefreshCurrencies()
 		{
 			ReferenceData.Invalidate(ReferenceKind.Currencies);

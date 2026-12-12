@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
-using System.Reflection;
 using System.Windows.Forms;
 using dataAcess.Presentation;
 using DevComponents.DotNetBar;
@@ -25,8 +24,6 @@ namespace Station_System
         internal static bool IsSingleEditorHost(Control parent) => parent is Slot;
         private sealed class Slot : Panel
         {
-            private static readonly Action<Control> RecreateEditorHandle = (Action<Control>)Delegate.CreateDelegate(
-                typeof(Action<Control>),typeof(Control).GetMethod("RecreateHandle",BindingFlags.Instance|BindingFlags.NonPublic));
             internal readonly Item Item;
             internal readonly int DesignWidth;
             private readonly Control[] gates;
@@ -36,6 +33,7 @@ namespace Station_System
             internal bool HiddenWithFilters;
             internal bool FiltersHidden;
             internal bool FillHeight;
+            private int? captionRightInset;
 
             internal Slot(Item item, bool reportLayout = false, bool stationReport = false)
             {
@@ -55,16 +53,12 @@ namespace Station_System
                 input.Anchor = AnchorStyles.Top | AnchorStyles.Left;
                 input.MinimumSize = Size.Empty;
                 input.MaximumSize = Size.Empty;
-                // A live owner-drawn combo still sends native item drawing to the window
-                // that originally hosted it. Recreate it once against its new parent.
-                bool rehostCombo = input is ComboBox combo && combo.DrawMode != DrawMode.Normal && combo.IsHandleCreated;
-                if (rehostCombo) CreateControl();
-                Controls.Add(input);
-                if (rehostCombo) RecreateEditorHandle(input);
-                if (reportLayout && input is PetroXPeriodField period)
+                PetroXCompactFields.AddToFieldHost(this, input);
+                if (input is PetroXPeriodField period && (reportLayout || period.FillWidth))
                 {
                     reportPeriod = period;
                     reportPeriod.SizeChanged += MetricsChanged;
+                    reportPeriod.PeriodSizeChanged += MetricsChanged;
                 }
                 if (stationReport && (materialEditor = ReportMaterialEditor(input)) != null)
                 {
@@ -82,10 +76,18 @@ namespace Station_System
             private void MetricsChanged(object sender, EventArgs e) => Sync(true);
 
             internal Padding Insets => RecordFormLayout.IsAction(Item.Control) ? PetroXDisplay.Current.Button.GetMargin(PetroXDisplay.DesignScaleFactor(Item.Control)) :
+                captionRightInset.HasValue ? new Padding(Item.Control.Margin.Left, Item.Control.Margin.Top, captionRightInset.Value, Item.Control.Margin.Bottom) :
                 Item.Control is PetroXLabeledField ? Item.Control.Margin :
                 Item.Control is ComboBox ? PetroXDisplay.Current.ComboBox.GetMargin(PetroXDisplay.DesignScaleFactor(Item.Control)) :
                 Item.Control is DateTimePicker ? PetroXDisplay.Current.DateTime.GetMargin(PetroXDisplay.DesignScaleFactor(Item.Control)) :
                 Item.Control is TextBoxBase || Item.Control is NumericUpDown ? PetroXDisplay.Current.TextBox.GetMargin(PetroXDisplay.DesignScaleFactor(Item.Control)) : Padding.Empty;
+            internal void SetCaptionRightInset(int inset)
+            {
+                if (captionRightInset == inset) return;
+                captionRightInset = inset;
+                PerformLayout();
+            }
+
             internal bool Included => !FiltersHidden && RecordFormLayout.LocalVisible(Item.Control) && gates.All(RecordFormLayout.LocalVisible);
             internal void Sync(bool metricsChanged = false)
             {
@@ -141,7 +143,11 @@ namespace Station_System
                     foreach (var gate in gates) {gate.VisibleChanged -= changed; gate.EnabledChanged -= changed;}
                     Item.Control.VisibleChanged -= changed;
                     Item.Control.TextChanged -= CaptionChanged;
-                    if (reportPeriod != null) reportPeriod.SizeChanged -= MetricsChanged;
+                    if (reportPeriod != null)
+                    {
+                        reportPeriod.SizeChanged -= MetricsChanged;
+                        reportPeriod.PeriodSizeChanged -= MetricsChanged;
+                    }
                     if (materialEditor != null)
                     {
                         materialEditor.TextChanged -= MetricsChanged;
@@ -217,6 +223,11 @@ namespace Station_System
                 };
             }
             if (page.Owner is PL.frm_PersonalInfo) InitializePersonalInformation();
+            if (page.UsesAccountMaintenanceLayout) InitializeAccountMaintenance();
+            if (page.UsesReportFieldsLayout) InitializeReportFields();
+            if (page.UsesCurrencyAndInventoryLayout) InitializeCurrencyAndInventory();
+            if (page.UsesFinancialReportLayout) InitializeFinancialReport();
+            if (page.UsesAccountNotificationsLayout) InitializeAccountNotifications();
             if (page.UsesStationEntryLayout) InitializeStationEntry();
             if (voucher) InitializeVoucher();
             if (compactStatement)
@@ -265,6 +276,31 @@ namespace Station_System
                 MeasurePersonalInformationCaptions();
                 return;
             }
+            if (accountFields != null)
+            {
+                MeasureAccountCaptions();
+                return;
+            }
+            if (reportFields != null)
+            {
+                MeasureReportCaptions();
+                return;
+            }
+            if (currencyInventoryActions != null)
+            {
+                MeasureCurrencyAndInventoryCaptions();
+                return;
+            }
+            if (financialActions != null)
+            {
+                MeasureFinancialReportCaptions();
+                return;
+            }
+            if (notificationFields != null)
+            {
+                AlignCaptionColumn(notificationFields);
+                return;
+            }
             // The statement list has no native margin change to trigger layout on a theme update.
             if (statementList != null)
                 foreach (var slot in Controls.OfType<Slot>()) slot.PerformLayout();
@@ -275,14 +311,25 @@ namespace Station_System
                 foreach(var slot in column)
                 {
                     var field=(PetroXLabeledField)slot.Item.Control;
-                    field.LabelWidth=field is PetroXPeriodField ? field.PreferredLabelWidth : width;
+                    field.LabelWidth=field is PetroXPeriodField period && !period.FillWidth ? field.PreferredLabelWidth : width;
                 }
             }
         }
 
+        private void AlignCaptionColumn(params Slot[] slots)
+        {
+            SetInformationCaptionWidth(0, slots);
+            int right = slots.Max(slot => slot.Item.Control.Margin.Right);
+            foreach (var slot in slots) slot.SetCaptionRightInset(right);
+        }
+
         private int RowGap(int previous) => Math.Max(1,(int)Math.Round(previous*page.DesignScaleFactor/2d, MidpointRounding.AwayFromZero));
         private int S(int value) => Math.Max(1,(int)Math.Ceiling(value*page.DesignScaleFactor));
-        internal int IdealWidth => stationEntryRight != null ? StationEntryWidth() : informationRows != null ? PersonalInformationWidth() : IsVoucher ? VoucherWidth() : lines.Select(row=>row.Where(s=>s.Included)
+        internal int IdealWidth => stationEntryRight != null ? StationEntryWidth() : informationRows != null ? PersonalInformationWidth() :
+            accountFields != null ? AccountMaintenanceWidth() : reportFields != null ? ReportFieldsWidth() :
+            financialActions != null ? FinancialReportWidth() :
+            notificationFields != null ? AccountNotificationsWidth() :
+            currencyInventoryActions != null ? CurrencyAndInventoryWidth() : IsVoucher ? VoucherWidth() : lines.Select(row=>row.Where(s=>s.Included)
             .Sum(s=>WidthOf(s)+S(5)+(page.UsesReportLayout?s.Insets.Horizontal:0))).DefaultIfEmpty(0).Max();
         internal int DialogWidth => lines.Select(row => row.Where(s => s.Included)
             .Select(s => WidthOf(s) + s.Insets.Horizontal + S(5)).Sum() - S(5)).DefaultIfEmpty(0).Max();
@@ -298,7 +345,9 @@ namespace Station_System
 
         internal int ActionRowsWidth()
         {
-            if (stationEntryRight != null || informationRows != null || IsVoucher || journal || compactStatement && statementList != null) return 0;
+            if (notificationFields != null) return 0;
+            if (financialActions != null) return FinancialActionRowsWidth(VisibleFinancialActions());
+            if (stationEntryRight != null || informationRows != null || currencyInventoryActions != null || IsVoucher || journal || compactStatement && statementList != null) return 0;
             var rows = VisibleRows();
             int width = 0;
             for (int row = 0; row < rows.Length; row++)
@@ -399,7 +448,7 @@ namespace Station_System
             var c=slot.Item.Control;
             if (c is PL.frm_BasicSystemSettings.AccountFieldColumns) return c.GetPreferredSize(Size.Empty).Width;
             if (c is PetroXPeriodField period)
-                return page.UsesReportLayout ? period.MeasurePeriod(false).Width : period.GetPreferredSize(Size.Empty).Width;
+                return page.UsesReportLayout || period.FillWidth ? period.MeasurePeriod(false).Width : period.GetPreferredSize(Size.Empty).Width;
             if (stationReport && ReportMaterialEditor(c) is ComboBox material)
             {
                 int caption = c is PetroXLabeledField composite ? composite.LabelWidth + 2 : 0;
@@ -494,7 +543,7 @@ namespace Station_System
         {
             var c=slot.Item.Control;
             if (c is PL.frm_BasicSystemSettings.AccountFieldColumns) return c.GetPreferredSize(Size.Empty).Height;
-            if (page.UsesReportLayout && c is PetroXPeriodField period)
+            if (c is PetroXPeriodField period && (page.UsesReportLayout || period.FillWidth))
                 return Math.Max(S(27), period.MeasurePeriod(StackReportPeriod(period, width - slot.Insets.Horizontal)).Height);
             if(c is PetroXLabeledField field)
             {
@@ -515,6 +564,15 @@ namespace Station_System
         }
 
         internal int HeightFor(int width) => Arrange(width,false,out _);
+
+        private int ArrangeFieldRow(int top, bool apply, params (Slot Slot, int Left, int Width)[] row)
+        {
+            var visible = row.Where(field => field.Slot.Included).ToArray();
+            int height = visible.Select(field => RowHeight(field.Slot, field.Width)).DefaultIfEmpty(0).Max();
+            if (apply)
+                foreach (var field in visible) field.Slot.SetBounds(field.Left, top, field.Width, height);
+            return top + height;
+        }
         protected override void OnLayout(LayoutEventArgs e)
         {
             base.OnLayout(e);
@@ -531,6 +589,11 @@ namespace Station_System
             {
                 if (stationEntryRight != null) return ArrangeStationEntry(width, apply);
                 if (informationRows != null) return ArrangePersonalInformation(width, apply);
+                if (accountFields != null) return ArrangeAccountMaintenance(width, apply);
+                if (reportFields != null) return ArrangeReportFields(width, apply);
+                if (currencyInventoryActions != null) return ArrangeCurrencyAndInventory(width, apply);
+                if (financialActions != null) return ArrangeFinancialReport(width, apply);
+                if (notificationFields != null) return ArrangeAccountNotifications(width, apply);
                 if (IsVoucher) return ArrangeVoucher(width,apply);
                 if (journal) return ArrangeJournal(width, apply);
                 if (compactStatement && statementList!=null && !page.ReportFiltersCollapsed) return ArrangeSingleStatement(width,apply);
@@ -596,7 +659,7 @@ namespace Station_System
                             if(apply)
                             {
                                 var slot = segment[i];
-                                if (page.UsesReportLayout && slot.Item.Control is PetroXPeriodField period)
+                                if (page.UsesReportLayout && slot.Item.Control is PetroXPeriodField period && !period.FillWidth)
                                 {
                                     bool stack = StackReportPeriod(period, sizes[i] - slot.Insets.Horizontal);
                                     if (period.StackInputs != stack)
@@ -628,7 +691,7 @@ namespace Station_System
             }
             finally
             {
-                try { if (apply && !before) AlignNoteCaptions(); }
+                try { if (apply && !before && accountFields == null && currencyInventoryActions == null) AlignNoteCaptions(); }
                 finally { arranging=before; }
             }
         }

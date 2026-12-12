@@ -1,6 +1,7 @@
 using System;
 using System.ComponentModel;
 using System.Data;
+using dataAcess.Presentation;
 using System.Drawing;
 using System.Windows.Forms;
 using DevComponents.DotNetBar;
@@ -11,25 +12,9 @@ using dataAcess;
 
 namespace Station_System.PL
 {
-	public class frm_AccountsCeiling : dataAcess.BaseForm
+	public partial class frm_AccountsCeiling : dataAcess.BaseForm
 	{
-		private cls_getAccounts bl = new cls_getAccounts();
-
-		private DataTable dt = new DataTable();
-
-		private string result;
-
-		private string pro_id;
-
-		private string colName;
-
-		private string cellsValue;
-
-		private string cellsNewValues;
-
-		private int rowIndex;
-
-		private Cls_Permissions per = new Cls_Permissions();
+		private readonly cls_getAccounts bl = new cls_getAccounts();
 
 		private int click = 1;
 
@@ -54,10 +39,6 @@ namespace Station_System.PL
 		private BalloonTip ballon;
 
 		private TextBoxX txt_Amount;
-
-		private Label label2;
-
-		private ComboBoxEx cmb_AccountsGroups;
 
 		private Button btn_add;
 
@@ -84,6 +65,7 @@ namespace Station_System.PL
 		public frm_AccountsCeiling()
 		{
 			InitializeComponent();
+			AccountDirectoryUpdates.Watch(this, ReloadAccountRecords);
 			dataAcess.Presentation.BranchRecordScreen.Configure(this, refresh, dgv_currency);
 			layoutSettings.checkTableLay(this);
 		}
@@ -105,54 +87,20 @@ namespace Station_System.PL
 		{
 		}
 
-		private void button1_Click(object sender, EventArgs e)
-		{
-			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
-			try
-			{
-				refresh();
-				txt_notes.Text = "";
-				cmb_AccountsGroups.Text = "";
-				dgv_currency.ClearSelection();
-				cmb_Accounts.Text = "";
-				txt_Amount.Text = "";
-			}
-			catch
-			{
-			}
-		}
-
-		private void txt_price_TextChanged(object sender, EventArgs e)
-		{
-		}
+		private void button1_Click(object sender, EventArgs e) => refresh();
 
 		public void refresh()
 		{
-			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true, includeReferenceRecords: true);
-			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
+			using var pins = EntryFieldPins.Preserve(this);
 			try
 			{
-				dgv_currency.DataSource = Requests.getData("select * from vewAccountsCeiling where EXISTS (SELECT 1 FROM dbo.tblAccountsSlating s WHERE s.id=vewAccountsCeiling.id"
-					+ AccountVisibility.And("s.accountid") + ") order by id");
-				dgv_currency.Columns[0].Visible = false;
-				txt_notes.Text = "";
-				dgv_currency.ClearSelection();
-				pro_id = "";
-				txt_Amount.Text = "";
-				cmb_Accounts.Text = "";
-				cmb_AccountsGroups.Text = "";
+				LoadRecords(false);
+				ClearEntry();
 			}
 			catch (Exception ex)
 			{
-				MessageBox.Show(ex.Message);
+				MessageBox.Show(this, ex.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
 			}
-			btn_delete.Enabled = false;
-			btn_update.Enabled = false;
-		}
-
-		private void dtp2_ValueChanged(object sender, EventArgs e)
-		{
-			refresh();
 		}
 
 		public void get_accounts()
@@ -164,12 +112,6 @@ namespace Station_System.PL
 			cmb_Accounts.DisplayMember = "accountname";
 			cmb_Accounts.ValueMember = "id";
 			cmb_Accounts.Text = "";
-			DataTable dataTable2 = new DataTable();
-			dataTable2 = Requests.getData("select * from tblAccountsGroups ");
-			cmb_AccountsGroups.DataSource = dataTable2;
-			cmb_AccountsGroups.DisplayMember = "accountsgroupname";
-			cmb_AccountsGroups.ValueMember = "id";
-			cmb_AccountsGroups.Text = "";
 		}
 
 		private void cmb_show_SelectedIndexChanged(object sender, EventArgs e)
@@ -182,36 +124,7 @@ namespace Station_System.PL
 			}
 		}
 
-		public void select()
-		{
-			try
-			{
-				pro_id = "";
-				if (dgv_currency.CurrentRow.Cells[0].Value.ToString() != "")
-				{
-					pro_id = dgv_currency.CurrentRow.Cells[0].Value.ToString();
-					cmb_AccountsGroups.Text = dgv_currency.CurrentRow.Cells[1].Value.ToString();
-					cmb_Accounts.Text = dgv_currency.CurrentRow.Cells[2].Value.ToString();
-					txt_Amount.Text = dgv_currency.CurrentRow.Cells[3].Value.ToString();
-					txt_notes.Text = dgv_currency.CurrentRow.Cells[4].Value.ToString();
-					btn_delete.Enabled = true;
-					btn_update.Enabled = true;
-				}
-				else
-				{
-					using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
-					cmb_AccountsGroups.Text = "";
-					cmb_Accounts.Text = "";
-					txt_Amount.Text = "";
-					txt_notes.Text = "";
-					btn_delete.Enabled = false;
-					btn_update.Enabled = false;
-				}
-			}
-			catch
-			{
-			}
-		}
+		public void select() => SelectRecord(dgv_currency.CurrentRow);
 
 		private void dgv_currency_CellClick(object sender, DataGridViewCellEventArgs e)
 		{
@@ -222,115 +135,46 @@ namespace Station_System.PL
 		{
 			try
 			{
-				if (cmb_Accounts.SelectedIndex > -1 && cmb_AccountsGroups.SelectedIndex > -1)
+				if (cmb_Accounts.SelectedIndex < 0)
 				{
-					if (!bl.checkAccountProteced(cmb_Accounts))
-					{
-						return;
-					}
-					DialogResult dialogResult = MessageBox.Show("سيتم تعديل البيانات السابقة  \n هل انت متأكد؟", "تعديل", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-					if (!pro_id.Equals(""))
-					{
-						if (dialogResult == DialogResult.Yes)
-						{
-							string query = "update tblAccountsSlating set accountsgroupid=" + cmb_AccountsGroups.SelectedValue.ToString() + ",amount=convert(float," + txt_Amount.Text + "),notes='" + txt_notes.Text + "',userid=" + clsSettings.userID + ",entertime='" + DateTime.Now.ToString() + "',accountid=" + cmb_Accounts.SelectedValue.ToString() + " where id=" + pro_id;
-							result = Program.dal.ExecuteCommandCustom(query);
-							getColumnsName();
-							rowIndex = dgv_currency.CurrentRow.Index;
-							if (Convert.ToInt32(result) > 0)
-							{
-								MessageBox.Show("تمت العملية بنجــــــاح", "تعديل", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-								refresh();
-								getNewValue();
-								Program.dal.insertAll_intoHistory(dgv_currency.Rows[rowIndex].Cells[0].Value.ToString(), "تعديل", "تسقيف الحسابات", colName, cellsValue, cellsNewValues, dtp_date.Value.Date.ToString("M/d/yyyy"), clsSettings.userID.ToString(), DateTime.Now.ToString());
-							}
-							else
-							{
-								MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b", "تعديل", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-							}
-						}
-					}
-					else
-					{
-						MessageBox.Show("يجب   اختيار سجل اولا\u064b", "تعديل ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					}
-				}
-				else
-				{
-					MessageBox.Show("خطأ في اختيار الحساب او المجموعة", "تعديل ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+					MessageBox.Show("خطأ في اختيار الحساب", "تعديل", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 					dataAcess.Presentation.NativeInputState.Focus(cmb_Accounts);
+					return;
 				}
+				if (!bl.checkAccountProteced(cmb_Accounts)) return;
+				if (selectedRecord == null)
+				{
+					MessageBox.Show("يجب اختيار سجل أولاً", "تعديل", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+					return;
+				}
+				if (MessageBox.Show("سيتم تعديل البيانات السابقة. هل أنت متأكد؟", "تعديل", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+				SaveCeiling(selectedRecord.Id);
+				MessageBox.Show("تمت العملية بنجاح", "تعديل", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				refresh();
 			}
-			catch
+			catch (Exception ex)
 			{
-			}
-		}
-
-		public void getColumnsName()
-		{
-			colName = dgv_currency.Columns[0].HeaderText.ToString();
-			cellsValue = dgv_currency.CurrentRow.Cells[0].Value.ToString();
-			cellsNewValues = "";
-			for (int i = 1; i < dgv_currency.Columns.Count; i++)
-			{
-				colName = colName + "," + dgv_currency.Columns[i].HeaderText.ToString();
-				cellsValue = cellsValue + "," + dgv_currency.CurrentRow.Cells[i].Value;
-			}
-		}
-
-		public void getNewValue()
-		{
-			cellsNewValues = dgv_currency.Rows[rowIndex].Cells[0].Value.ToString();
-			for (int i = 1; i < dgv_currency.Columns.Count; i++)
-			{
-				cellsNewValues = cellsNewValues + "," + dgv_currency.Rows[rowIndex].Cells[i].Value;
+				MessageBox.Show(ex.Message, "تعديل", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 			}
 		}
 
 		private void btn_delete_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
+			if (!CanUse(btn_delete))
 			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", btn_delete.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				return;
 			}
-			else if (MessageBox.Show("سيتم حذف البيانات نهائيا\u064b \n هل انت متأكد؟", "حذف ", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) == DialogResult.Yes && !pro_id.Equals(""))
-			{
-				result = Program.dal.ExecuteCommandCustom("delete from tblAccountsSlating where id=" + pro_id);
-				getColumnsName();
-				Program.dal.insertAll_intoHistory(dgv_currency.CurrentRow.Cells[0].Value.ToString(), "حذف", "تسقيف الحسابات", colName, cellsValue, cellsNewValues, dtp_date.Value.Date.ToString("M/d/yyyy"), clsSettings.userID.ToString(), DateTime.Now.ToString());
-				if (result != "-1" && result != "0")
-				{
-					MessageBox.Show("  تمت العملية بنجاح", "حذف", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-					refresh();
-				}
-				else
-				{
-					MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b", " حذف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				}
-			}
-		}
-
-		public void tooltipShow(object text)
-		{
-			CurrencyInfo currency = new CurrencyInfo(CurrencyInfo.Currencies.SaudiArabia);
-			TextBox textBox = (TextBox)text;
+			if (selectedRecord == null || MessageBox.Show("سيتم حذف البيانات نهائياً. هل أنت متأكد؟", "حذف", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) != DialogResult.Yes) return;
 			try
 			{
-				if (textBox.Text != "")
-				{
-					ToWord toWord = new ToWord(Convert.ToDecimal(textBox.Text), currency);
-					ballon.SetBalloonCaption(textBox, toWord.ConvertToArabic().ToString());
-					ballon.SetBalloonText(textBox, $"{Convert.ToDouble(textBox.Text):n0}");
-					ballon.ShowBalloon(textBox);
-				}
-				else
-				{
-					ballon.CloseBalloon();
-				}
+				AccountCeilingStore.Save(selectedRecord, null, dtp_date.Value);
+				MessageBox.Show("تمت العملية بنجاح", "حذف", MessageBoxButtons.OK, MessageBoxIcon.Information);
+				refresh();
 			}
-			catch
+			catch (Exception ex)
 			{
+				MessageBox.Show(this, ex.Message, "حذف", MessageBoxButtons.OK, MessageBoxIcon.Error);
 			}
 		}
 
@@ -425,7 +269,7 @@ namespace Station_System.PL
 			TextBox textBox = (TextBox)sender;
 			if (!char.IsControl(e.KeyChar))
 			{
-				if (char.IsDigit(e.KeyChar) || e.KeyChar == '.')
+				if (char.IsDigit(e.KeyChar) || ".,٫٬".IndexOf(e.KeyChar) >= 0)
 				{
 					ballon.CloseBalloon();
 					return;
@@ -446,6 +290,7 @@ namespace Station_System.PL
 		private void frm_SimpleTies_Shown(object sender, EventArgs e)
 		{
 			get_accounts();
+			if (dgv_currency.DataSource == null) refresh();
 		}
 
 		private void button2_Click(object sender, EventArgs e)
@@ -458,6 +303,7 @@ namespace Station_System.PL
 
 		private void txtFoundAmount_TextChanged(object sender, EventArgs e)
 		{
+			if (!loadingEntry && cmbCeilingType != null) UpdateReductionEditors();
 		}
 
 		private void txt_invenAmount_TextChanged(object sender, EventArgs e)
@@ -474,48 +320,32 @@ namespace Station_System.PL
 
 		private void dgv_currency_CellEnter(object sender, DataGridViewCellEventArgs e)
 		{
-			select();
-		}
-
-		private void dgv_currency_CellLeave(object sender, DataGridViewCellEventArgs e)
-		{
-			select();
+			if (e.RowIndex >= 0) SelectRecord(dgv_currency.Rows[e.RowIndex]);
 		}
 
 		public void add()
 		{
 			try
 			{
-				if (cmb_Accounts.SelectedIndex > -1 && cmb_AccountsGroups.SelectedIndex > -1)
+				if (cmb_Accounts.SelectedIndex < 0)
 				{
-					if (!bl.checkAccountProteced(cmb_Accounts))
-					{
-						return;
-					}
-					if (txt_Amount.Text != "" && cmb_Accounts.Text != "" && cmb_AccountsGroups.Text != "")
-					{
-						string query = "insert into tblAccountsSlating (AccountsGroupID,Amount,Notes,UserID,EnterTime,AccountID) values(" + cmb_AccountsGroups.SelectedValue.ToString() + ",convert(float," + txt_Amount.Text + "),'" + txt_notes.Text + "'," + clsSettings.userID + ",'" + DateTime.Now.ToString() + "'," + cmb_Accounts.SelectedValue.ToString() + ")";
-						result = Program.dal.ExecuteCommandCustom(query);
-						if (Convert.ToInt16(result) > 0)
-						{
-							MessageBox.Show("تمت العملية بنجاح", "اضافة", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-							refresh();
-						}
-						else
-						{
-							MessageBox.Show("error");
-						}
-					}
-					else
-					{
-						MessageBox.Show("يجب تعبئة كافة الحقول", "اضافة", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					}
-				}
-				else
-				{
-					MessageBox.Show("خطأ في اختيار اسم الحساب او اسم المجموعة", "اضافة", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+					MessageBox.Show("خطأ في اختيار الحساب", "إضافة", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 					dataAcess.Presentation.NativeInputState.Focus(cmb_Accounts);
+					return;
 				}
+				if (!bl.checkAccountProteced(cmb_Accounts)) return;
+				if (string.IsNullOrWhiteSpace(txt_Amount.Text) || cmb_Accounts.Text == "")
+				{
+					MessageBox.Show("يجب اختيار الحساب وإدخال مبلغ التسقيف", "إضافة", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+					return;
+				}
+				if (SaveCeiling(null) <= 0)
+				{
+					MessageBox.Show("تعذر حفظ سقف الحساب.", "إضافة", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+					return;
+				}
+				MessageBox.Show("تمت العملية بنجاح", "إضافة", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				refresh();
 			}
 			catch (Exception ex)
 			{
@@ -580,10 +410,8 @@ namespace Station_System.PL
 			System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle5 = new System.Windows.Forms.DataGridViewCellStyle();
 			this.dtp_date = new System.Windows.Forms.DateTimePicker();
 			this.btn_add = new System.Windows.Forms.Button();
-			this.label2 = new System.Windows.Forms.Label();
 			this.txt_notes = new DevComponents.DotNetBar.Controls.TextBoxX();
 			this.txt_Amount = new DevComponents.DotNetBar.Controls.TextBoxX();
-			this.cmb_AccountsGroups = new DevComponents.DotNetBar.Controls.ComboBoxEx();
 			this.cmb_Accounts = new DevComponents.DotNetBar.Controls.ComboBoxEx();
 			this.btn_update = new System.Windows.Forms.Button();
 			this.button5 = new System.Windows.Forms.Button();
@@ -610,13 +438,11 @@ namespace Station_System.PL
 			this.dtp_date.MinDate = global::dataAcess.dataTypes.LegacyDatePickerMinimum;
 			this.dtp_date.Name = "dtp_date";
 			resources.ApplyResources(this.btn_add, "btn_add");
+			this.btn_add.Text = "حفظ";
 			this.btn_add.Image = Station_System.Properties.Resources.OK1;
 			this.btn_add.Name = "btn_add";
 			this.btn_add.UseVisualStyleBackColor = true;
 			this.btn_add.Click += new System.EventHandler(btn_add_Click);
-			resources.ApplyResources(this.label2, "label2");
-			this.label2.ForeColor = System.Drawing.Color.Black;
-			this.label2.Name = "label2";
 			this.txt_notes.Border.Class = "TextBoxBorder";
 			this.txt_notes.Border.CornerType = DevComponents.DotNetBar.eCornerType.Square;
 			this.txt_notes.FocusHighlightColor = System.Drawing.Color.LightGreen;
@@ -633,25 +459,13 @@ namespace Station_System.PL
 			this.txt_Amount.FocusHighlightColor = System.Drawing.Color.LightGreen;
 			this.txt_Amount.FocusHighlightEnabled = true;
 			resources.ApplyResources(this.txt_Amount, "txt_Amount");
+			this.txt_Amount.Multiline = false;
 			this.txt_Amount.Name = "txt_Amount";
 			this.txt_Amount.PreventEnterBeep = true;
 			this.txt_Amount.TextChanged += new System.EventHandler(txtFoundAmount_TextChanged);
 			this.txt_Amount.Enter += new System.EventHandler(txt_amount_Enter);
 			this.txt_Amount.KeyPress += new System.Windows.Forms.KeyPressEventHandler(txt_amount_KeyPress);
 			this.txt_Amount.Leave += new System.EventHandler(text_leav);
-			this.cmb_AccountsGroups.AutoCompleteMode = System.Windows.Forms.AutoCompleteMode.SuggestAppend;
-			this.cmb_AccountsGroups.AutoCompleteSource = System.Windows.Forms.AutoCompleteSource.ListItems;
-			this.cmb_AccountsGroups.DisabledBackColor = System.Drawing.Color.FromArgb(128, 255, 128);
-			this.cmb_AccountsGroups.DisplayMember = "Text";
-			this.cmb_AccountsGroups.DrawMode = System.Windows.Forms.DrawMode.OwnerDrawFixed;
-			this.cmb_AccountsGroups.FocusHighlightColor = System.Drawing.Color.LightGreen;
-			this.cmb_AccountsGroups.FocusHighlightEnabled = true;
-			this.cmb_AccountsGroups.FormattingEnabled = true;
-			resources.ApplyResources(this.cmb_AccountsGroups, "cmb_AccountsGroups");
-			this.cmb_AccountsGroups.Name = "cmb_AccountsGroups";
-			this.cmb_AccountsGroups.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
-			this.cmb_AccountsGroups.SelectedIndexChanged += new System.EventHandler(cmb_account2_SelectedIndexChanged);
-			this.cmb_AccountsGroups.TextChanged += new System.EventHandler(cmb_account2_TextChanged);
 			this.cmb_Accounts.AutoCompleteMode = System.Windows.Forms.AutoCompleteMode.SuggestAppend;
 			this.cmb_Accounts.AutoCompleteSource = System.Windows.Forms.AutoCompleteSource.ListItems;
 			this.cmb_Accounts.DisabledBackColor = System.Drawing.Color.FromArgb(128, 255, 128);
@@ -728,7 +542,6 @@ namespace Station_System.PL
 			this.dgv_currency.CellClick += new System.Windows.Forms.DataGridViewCellEventHandler(dgv_currency_CellClick);
 			this.dgv_currency.CellContentClick += new System.Windows.Forms.DataGridViewCellEventHandler(dgv_currency_CellContentClick);
 			this.dgv_currency.CellEnter += new System.Windows.Forms.DataGridViewCellEventHandler(dgv_currency_CellEnter);
-			this.dgv_currency.CellLeave += new System.Windows.Forms.DataGridViewCellEventHandler(dgv_currency_CellLeave);
 			this.dgv_currency.SelectionChanged += new System.EventHandler(dgv_currency_SelectionChanged);
 			this.ballon.AutoCloseTimeOut = 15;
 			this.ballon.CaptionImage = Station_System.Properties.Resources.Info;
@@ -744,13 +557,11 @@ namespace Station_System.PL
 			this.groupBox4.Name = "groupBox4";
 			this.groupBox4.TabStop = false;
 			this.groupBox3.Controls.Add(this.dtp_date);
-			this.groupBox3.Controls.Add(this.cmb_AccountsGroups);
 			this.groupBox3.Controls.Add(this.txt_notes);
 			this.groupBox3.Controls.Add(this.label4);
 			this.groupBox3.Controls.Add(this.label7);
 			this.groupBox3.Controls.Add(this.label1);
 			this.groupBox3.Controls.Add(this.label3);
-			this.groupBox3.Controls.Add(this.label2);
 			this.groupBox3.Controls.Add(this.cmb_Accounts);
 			this.groupBox3.Controls.Add(this.txt_Amount);
 			resources.ApplyResources(this.groupBox3, "groupBox3");
@@ -817,6 +628,7 @@ namespace Station_System.PL
 			this.groupBox3.PerformLayout();
 			this.groupBox5.ResumeLayout(false);
 			this.tableLayoutPanel1.ResumeLayout(false);
+			InitializeCeilingFields();
 			base.ResumeLayout(false);
 		}
 	}

@@ -16,7 +16,10 @@ namespace Station_System.PL
 
 		public bool IsLeaf { get; set; }
 
-		public string DisplayName => Name + " (" + Number + ")";
+		public string BranchCaption { get; set; }
+
+		public string DisplayName => Name + " (" + Number + ")" +
+			(string.IsNullOrEmpty(BranchCaption) ? "" : " – " + BranchCaption);
 
 		public bool IsSubsidiary => string.Equals((AccountType ?? string.Empty).Trim(), "فرعي", StringComparison.Ordinal);
 

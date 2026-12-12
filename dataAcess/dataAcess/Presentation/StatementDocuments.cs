@@ -57,10 +57,7 @@ namespace dataAcess.Presentation
             string type = Convert.ToString(cell(new[] { "العملية", "المستند", "DocType" })).Trim();
             if (entry <= 0 && number <= 0 || string.IsNullOrWhiteSpace(type)) return null;
             object rawDate = cell(new[] { "التاريخ", "TheDate" });
-            DateTime? date = rawDate is DateTime value ? value : (DateTime?)null;
-            if (!date.HasValue && DateTime.TryParseExact(Convert.ToString(rawDate),
-                new[] { "d/M/yyyy", "yyyy/M/d", "yyyy-MM-dd", "d/M/yyyy HH:mm:ss" },
-                CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime parsed)) date = parsed;
+            DateTime? date = BusinessDate.TryRead(rawDate, out var parsed) ? parsed : (DateTime?)null;
             return new StatementDocument(entry, number, type, date);
         }
 

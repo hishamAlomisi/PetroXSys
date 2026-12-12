@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk.WindowsDesktop">
+﻿<Project Sdk="Microsoft.NET.Sdk.WindowsDesktop">
   <PropertyGroup>
     <AssemblyName>PetroX</AssemblyName>
     <GenerateAssemblyInfo>False</GenerateAssemblyInfo>
@@ -214,12 +214,19 @@
     <EmbeddedResource Include="Station_System.Reports.TankQuantityTotals.rdlc" LogicalName="Station_System.Reports.TankQuantityTotals.rdlc" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Microsoft.ReportingServices.ReportViewerControl.Winforms" Version="150.1652.0" />
+    <PackageReference Include="Microsoft.SqlServer.Types" Version="14.0.1016.290" GeneratePathProperty="true" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(PkgMicrosoft_SqlServer_Types)' != ''">
+    <Content Include="$(PkgMicrosoft_SqlServer_Types)\nativeBinaries\$(PlatformTarget)\SqlServerSpatial140.dll"
+             Link="SqlServerSpatial140.dll" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(PkgMicrosoft_SqlServer_Types)\nativeBinaries\$(PlatformTarget)\msvcr120.dll"
+             Link="msvcr120.dll" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <Reference Include="System.Core" />
     <Reference Include="System.Xml" />
     <Reference Include="System.Data" />
-    <Reference Include="Microsoft.ReportViewer.WinForms">
-      <HintPath>..\lib\Microsoft.ReportViewer.WinForms.dll</HintPath>
-    </Reference>
     <Reference Include="DevComponents.DotNetBar2">
       <HintPath>..\lib\DevComponents.DotNetBar2.dll</HintPath>
     </Reference>
@@ -230,6 +237,7 @@
     <Reference Include="WindowsBase" />
     <Reference Include="System.Data.DataSetExtensions" />
     <Reference Include="LiveChartsCore.SkiaSharpView.WinForms">
+	
       <HintPath>..\lib\LiveChartsCore.SkiaSharpView.WinForms.dll</HintPath>
     </Reference>
     <Reference Include="LiveChartsCore.SkiaSharpView">

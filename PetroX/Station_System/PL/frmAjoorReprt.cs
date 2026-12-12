@@ -1,4 +1,6 @@
 using System;
+using System.Threading.Tasks;
+using System.Threading;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
@@ -27,9 +29,7 @@ namespace Station_System.PL
 
 		private string query = "";
 
-		private string title = "";
-
-		private ReportDataSource rs = new ReportDataSource();
+		private AccountReportTitle title = new AccountReportTitle();
 
 		private IContainer components;
 
@@ -89,6 +89,7 @@ namespace Station_System.PL
 		{
 			InitializeComponent();
 			dataAcess.Presentation.BranchRecordScreen.ConfigureReport(this, getReport, dgvMaterials);
+			StationReportStyles.Attach(dgvMaterials, "اسم الحساب");
 			layoutSettings.checkTableLay(this);
 			DataTable dataSource = new DataTable
 			{
@@ -102,6 +103,11 @@ namespace Station_System.PL
 			cmbSaleRptType.DataSource = dataSource;
 			cmbSaleRptType.DisplayMember = "theText";
 			cmbSaleRptType.ValueMember = "theValue";
+			InitializeForOpening(InitializeOpeningData);
+		}
+
+		private void InitializeOpeningData()
+		{
 			DataTable dataTable = new DataTable();
 			dataTable = ReferenceData.Accounts("accounttype='فرعي' and accountNumber like '1238%'");
 			DataRow dataRow = dataTable.NewRow();
@@ -187,32 +193,30 @@ namespace Station_System.PL
 
 		private string getWhere()
 		{
-			string text = "";
-			title = cmbShowType.Text;
-			if (cmbShowType.SelectedValue.ToString() == "between")
-			{
-				text = text + " and convert(datetime,ed.thedate) between '" + dtpSale.Value.Date.ToString("M/d/yyyy") + "' and '" + dtpSale_2.Value.Date.ToString("M/d/yyyy") + "' ";
-				title = title + " " + dtpSale.Value.Date.ToString("dd/MM/yyyy") + " الى " + dtpSale_2.Value.Date.ToString("dd/MM/yyyy");
-			}
-			else
-			{
-				text = text + " and " + cmbShowType.SelectedValue.ToString() + ((cmbShowType.SelectedIndex == 3) ? dtpSale.Value.Date.Month.ToString() : ((cmbShowType.SelectedIndex == 4) ? dtpSale.Value.Date.ToString("yyyy") : ("'" + dtpSale.Value.Date.ToString("M/d/yyyy") + "'")));
-				title = title + " " + ((cmbShowType.SelectedIndex == 3) ? dtpSale.Value.Date.Month.ToString() : ((cmbShowType.SelectedIndex == 4) ? dtpSale.Value.Date.ToString("yyyy") : ("'" + dtpSale.Value.Date.ToString("dd/MM/yyyy") + "'")));
-			}
+			var date = dtpSale.Value.Date;
+			var end = dtpSale_2.Value.Date;
+			int mode = cmbShowType.SelectedIndex;
+			var period = ReportDateRange.ForIndex(mode, date, end);
+			string text = " and " + period.Predicate("ed.theDate") + " ";
+			title = new AccountReportTitle(cmbShowType.Text + " " + (mode == 2 ? BusinessDate.Display(date) + " الى " + BusinessDate.Display(end)
+				: mode == 3 ? date.ToString("MM/yyyy", System.Globalization.CultureInfo.InvariantCulture)
+				: mode == 4 ? date.ToString("yyyy", System.Globalization.CultureInfo.InvariantCulture) : BusinessDate.Display(date)));
 			if (cmbMored.SelectedIndex > 0)
 			{
 				text = text + " and  mat.moredAccountID=" + cmbMored.SelectedValue;
-				title = title + " المورد " + cmbMored.Text;
+				title.AppendAccount(" المورد ", cmbMored.SelectedValue, cmbMored.Text);
 			}
 			if (cmbMaterialSale.SelectedIndex > 0)
 			{
 				text = text + " and  mat.materialID=" + cmbMaterialSale.SelectedValue;
-				title = title + " مادة " + cmbMaterialSale.Text;
+				title.Append(" مادة " + cmbMaterialSale.Text);
 			}
 			return text;
 		}
 
-		private void getReport()
+		private void getReport() => _ = RunReportAsync(LoadReportAsync);
+
+		private async Task LoadReportAsync(CancellationToken token)
 		{
 			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
 			if (cmbSaleRptType.SelectedIndex < 0)
@@ -221,8 +225,8 @@ namespace Station_System.PL
 				dataAcess.Presentation.NativeInputState.Focus(cmbSaleRptType);
 				return;
 			}
-			dgvMaterials.DataSource = null;
 			string text = getWhere();
+			const string purchaseDescription = "' فاتورة شراء '+CONVERT(varchar(64), CAST(mat.quantity AS decimal(38,18)))+' لتر '+m.materialName+' من '";
 			if (cmbSaleRptType.SelectedIndex == 0)
 			{
 				query = "select 0 AS [__PetroXSummary], aj.accountName as [اسم الحساب], CONVERT(varchar(64), CAST(sum(ajoor.amount) AS decimal(38,18))) as [اجمالي المبلغ],c.currencyName as [العملة]\r\nfrom tblEntries as ed,tblAccounts as aj,tblAjoor as ajoor,tblBuyMaterials as mat,tblCurrencies as c\r\n where ed.id=ajoor.EntryID and ajoor.accountID=aj.id and  ajoor.EntryID=mat.EntryID and ajoor.currencyID=c.id " + text + " group by aj.accountName,c.currencyName\r\nunion all\r\nselect 1 AS [__PetroXSummary], 'الاجمالي' as [اسم الحساب],  CONVERT(varchar(64), CAST(sum(ajoor.amount) AS decimal(38,18))) as [اجمالي المبلغ],c.currencyName as [العملة]\r\nfrom tblEntries as ed,tblAjoor as ajoor,tblBuyMaterials as mat,tblCurrencies as c\r\n where ed.id=ajoor.EntryID  and ajoor.EntryID=mat.EntryID and ajoor.currencyID=c.id " + text + " group by c.currencyName";
@@ -231,14 +235,14 @@ namespace Station_System.PL
 			{
 				if (chkByInvoice.Enabled && chkByInvoice.Checked)
 				{
-					query = "select * from (select 0 AS [__PetroXSummary], aj.accountName as [اسم الحساب], CONVERT(varchar(64), CAST(ajoor.amount AS decimal(38,18))) as [المبلغ],c.currencyName as [العملة],\r\nconvert(varchar,mat.id) as [رقم الفاتورة],convert(varchar,ed.thedate,103) as [تاريخ الفاتورة],aj.accountName+' فاتورة شراء '+CONVERT(varchar(64), CAST(mat.quantity AS decimal(38,18)))+' لتر '+m.materialName+' من '+mored.accountName as [التفاصيل],ajoor.notes as [البيان],mat.id as sort\r\nfrom tblEntries as ed,tblAccounts as aj,tblAjoor as ajoor,tblMaterials as m,tblAccounts as mored,tblBuyMaterials as mat,tblCurrencies as c\r\n where ed.id=ajoor.EntryID and ajoor.accountID=aj.id and  ajoor.EntryID=mat.EntryID and mat.moredAccountID=mored.id and mat.materialID=m.id and ajoor.currencyID=c.id  " + text + "\r\nunion all\r\nselect 1 AS [__PetroXSummary], 'اجمالي الفاتورة رقم '+convert(varchar,mat.id) as [اسم الحساب], CONVERT(varchar(64), CAST(sum(ajoor.amount) AS decimal(38,18))) as [المبلغ],c.currencyName as [العملة],\r\nconvert(varchar,mat.id) as [رقم الفاتورة],convert(varchar,ed.thedate,103) as [تاريخ الفاتورة],'اجمالي فاتورة تاريخ '+convert(varchar,ed.thedate,103) as [التفاصيل],'' as [البيان],mat.id+1 as sort\r\nfrom tblEntries as ed,tblAjoor as ajoor,tblBuyMaterials as mat,tblCurrencies as c\r\n where ed.id=ajoor.EntryID  and ajoor.EntryID=mat.EntryID and ajoor.currencyID=c.id  " + text + " group by mat.id,ed.thedate,c.currencyName\r\nunion all\r\nselect 1 AS [__PetroXSummary], 'اجمالي الكل' as [اسم الحساب], CONVERT(varchar(64), CAST(sum(ajoor.amount) AS decimal(38,18))) as [المبلغ],c.currencyName as [العملة],\r\n'' as [رقم الفاتورة],'' as [تاريخ الفاتورة],'' as [التفاصيل],'' as [البيان],max(mat.id)+1 as sort\r\nfrom tblEntries as ed,tblAjoor as ajoor,tblBuyMaterials as mat,tblCurrencies as c\r\n where ed.id=ajoor.EntryID  and ajoor.EntryID=mat.EntryID and ajoor.currencyID=c.id  " + text + " group by c.currencyName) as ss\r\n order by sort";
+					query = "select * from (select 0 AS [__PetroXSummary], aj.accountName as [اسم الحساب], CONVERT(varchar(64), CAST(ajoor.amount AS decimal(38,18))) as [المبلغ],c.currencyName as [العملة],\r\nconvert(varchar,mat.id) as [رقم الفاتورة],convert(varchar,ed.thedate,103) as [تاريخ الفاتورة],aj.accountName+" + purchaseDescription + "+mored.accountName as [التفاصيل],ajoor.notes as [البيان],mored.accountName as PrintSupplierName," + purchaseDescription + " as PrintPurchaseDescription,mat.id as sort\r\nfrom tblEntries as ed,tblAccounts as aj,tblAjoor as ajoor,tblMaterials as m,tblAccounts as mored,tblBuyMaterials as mat,tblCurrencies as c\r\n where ed.id=ajoor.EntryID and ajoor.accountID=aj.id and  ajoor.EntryID=mat.EntryID and mat.moredAccountID=mored.id and mat.materialID=m.id and ajoor.currencyID=c.id  " + text + "\r\nunion all\r\nselect 1 AS [__PetroXSummary], 'اجمالي الفاتورة رقم '+convert(varchar,mat.id) as [اسم الحساب], CONVERT(varchar(64), CAST(sum(ajoor.amount) AS decimal(38,18))) as [المبلغ],c.currencyName as [العملة],\r\nconvert(varchar,mat.id) as [رقم الفاتورة],convert(varchar,ed.thedate,103) as [تاريخ الفاتورة],'اجمالي فاتورة تاريخ '+convert(varchar,ed.thedate,103) as [التفاصيل],'' as [البيان],'' as PrintSupplierName,'' as PrintPurchaseDescription,mat.id+1 as sort\r\nfrom tblEntries as ed,tblAjoor as ajoor,tblBuyMaterials as mat,tblCurrencies as c\r\n where ed.id=ajoor.EntryID  and ajoor.EntryID=mat.EntryID and ajoor.currencyID=c.id  " + text + " group by mat.id,ed.thedate,c.currencyName\r\nunion all\r\nselect 1 AS [__PetroXSummary], 'اجمالي الكل' as [اسم الحساب], CONVERT(varchar(64), CAST(sum(ajoor.amount) AS decimal(38,18))) as [المبلغ],c.currencyName as [العملة],\r\n'' as [رقم الفاتورة],'' as [تاريخ الفاتورة],'' as [التفاصيل],'' as [البيان],'' as PrintSupplierName,'' as PrintPurchaseDescription,max(mat.id)+1 as sort\r\nfrom tblEntries as ed,tblAjoor as ajoor,tblBuyMaterials as mat,tblCurrencies as c\r\n where ed.id=ajoor.EntryID  and ajoor.EntryID=mat.EntryID and ajoor.currencyID=c.id  " + text + " group by c.currencyName) as ss\r\n order by sort";
 				}
 				else
 				{
-					query = "select 0 AS [__PetroXSummary], aj.accountName as [اسم الحساب], CONVERT(varchar(64), CAST(ajoor.amount AS decimal(38,18))) as [المبلغ],c.currencyName as [العملة],\r\nconvert(varchar,mat.id) as [رقم الفاتورة],convert(varchar,ed.thedate,103) as [تاريخ الفاتورة],aj.accountName+' فاتورة شراء '+CONVERT(varchar(64), CAST(mat.quantity AS decimal(38,18)))+' لتر '+m.materialName+' من '+mored.accountName as [التفاصيل],ajoor.notes as [البيان]\r\nfrom tblEntries as ed,tblAccounts as aj,tblAjoor as ajoor,tblMaterials as m,tblAccounts as mored,tblBuyMaterials as mat,tblCurrencies as c\r\n where ed.id=ajoor.EntryID and ajoor.accountID=aj.id and  ajoor.EntryID=mat.EntryID and mat.moredAccountID=mored.id and mat.materialID=m.id and ajoor.currencyID=c.id " + text + "\r\nunion all\r\nselect 1 AS [__PetroXSummary], 'الاجمالي' as [اسم الحساب], CONVERT(varchar(64), CAST(sum(ajoor.amount) AS decimal(38,18))) as [المبلغ],c.currencyName as [العملة],\r\n'' as [رقم الفاتورة],'' as [تاريخ الفاتورة],'' as [التفاصيل],'' as [البيان]\r\nfrom tblEntries as ed,tblAjoor as ajoor,tblBuyMaterials as mat,tblCurrencies as c\r\n where ed.id=ajoor.EntryID  and ajoor.EntryID=mat.EntryID and ajoor.currencyID=c.id " + text + " group by c.currencyName\r\n ";
+					query = "select 0 AS [__PetroXSummary], aj.accountName as [اسم الحساب], CONVERT(varchar(64), CAST(ajoor.amount AS decimal(38,18))) as [المبلغ],c.currencyName as [العملة],\r\nconvert(varchar,mat.id) as [رقم الفاتورة],convert(varchar,ed.thedate,103) as [تاريخ الفاتورة],aj.accountName+" + purchaseDescription + "+mored.accountName as [التفاصيل],ajoor.notes as [البيان],mored.accountName as PrintSupplierName," + purchaseDescription + " as PrintPurchaseDescription\r\nfrom tblEntries as ed,tblAccounts as aj,tblAjoor as ajoor,tblMaterials as m,tblAccounts as mored,tblBuyMaterials as mat,tblCurrencies as c\r\n where ed.id=ajoor.EntryID and ajoor.accountID=aj.id and  ajoor.EntryID=mat.EntryID and mat.moredAccountID=mored.id and mat.materialID=m.id and ajoor.currencyID=c.id " + text + "\r\nunion all\r\nselect 1 AS [__PetroXSummary], 'الاجمالي' as [اسم الحساب], CONVERT(varchar(64), CAST(sum(ajoor.amount) AS decimal(38,18))) as [المبلغ],c.currencyName as [العملة],\r\n'' as [رقم الفاتورة],'' as [تاريخ الفاتورة],'' as [التفاصيل],'' as [البيان],'' as PrintSupplierName,'' as PrintPurchaseDescription\r\nfrom tblEntries as ed,tblAjoor as ajoor,tblBuyMaterials as mat,tblCurrencies as c\r\n where ed.id=ajoor.EntryID  and ajoor.EntryID=mat.EntryID and ajoor.currencyID=c.id " + text + " group by c.currencyName\r\n ";
 				}
 			}
-			dgvMaterials.DataSource = dataAcess.Presentation.GridSummaryRows.Extract(Requests.getData(query));
+			dgvMaterials.DataSource = await ReadReportAsync(query, token, extractSummaries: true);
 			if (dgvMaterials.Rows.Count <= 1)
 			{
 				return;
@@ -246,16 +250,12 @@ namespace Station_System.PL
 			if (dgvMaterials.Columns.Contains("التفاصيل"))
 			{
 				dgvMaterials.Columns["التفاصيل"].Width = 200;
+				dgvMaterials.Columns["PrintSupplierName"].Visible = false;
+				dgvMaterials.Columns["PrintPurchaseDescription"].Visible = false;
 			}
 			if (dgvMaterials.Columns.Contains("sort"))
 			{
 				dgvMaterials.Columns["sort"].Visible = false;
-			}
-			if (dgvMaterials.Columns.Contains("اسم الحساب"))
-			{
-				(from DataGridViewRow row in dgvMaterials.Rows
-					where row.Cells[0].FormattedValue != null && row.Cells[0].FormattedValue.ToString().Contains("اجمالي")
-					select row.DefaultCellStyle.BackColor = Color.Lavender).Count();
 			}
 		}
 
@@ -328,6 +328,8 @@ namespace Station_System.PL
 				for (int k = 0; k < num2; k++)
 				{
 					int index2 = ((cellCount <= 0 || type <= 0) ? k : Convert.ToInt32(listBox.Items[k]));
+					var record = dgvMaterials.Rows[index2];
+					string purchase = Convert.ToString(record.Cells["PrintPurchaseDescription"].Value);
 					list.Add(new printModel
 					{
 						param2 = getCellValue(dgvMaterials.Rows[index2].Cells[0]),
@@ -335,19 +337,19 @@ namespace Station_System.PL
 						param0 = getCellValue(dgvMaterials.Rows[index2].Cells[2]),
 						param3 = getCellValue(dgvMaterials.Rows[index2].Cells[3]),
 						param4 = getCellValue(dgvMaterials.Rows[index2].Cells[4]),
-						param5 = getCellValue(dgvMaterials.Rows[index2].Cells[5]),
-						param6 = getCellValue(dgvMaterials.Rows[index2].Cells[6])
+						param5 = purchase.Length == 0 ? getCellValue(record.Cells[5]) : purchase,
+						param6 = getCellValue(record.Cells[6]),
+						param7 = Convert.ToString(record.Cells["PrintSupplierName"].Value),
+						param8 = purchase.Length == 0 ? "" : getCellValue(record.Cells[0])
 					});
 				}
 			}
-			rs.Value = list;
-			rs.Name = "DataSet1";
-			frmShowReport frmShowReport = new frmShowReport(cmbSaleRptType.Text + " " + title, new ReportParameter[1]
+			frmShowReport frmShowReport = title.CreatePreview(cmbSaleRptType.Text, new ReportParameter[1]
 			{
 				new ReportParameter("userName", clsSettings.userName)
 			});
 			frmShowReport.reportViewer1.LocalReport.DataSources.Clear();
-			frmShowReport.reportViewer1.LocalReport.DataSources.Add(rs);
+			frmShowReport.reportViewer1.LocalReport.DataSources.Add(new ReportDataSource("DataSet1", list));
 			if (dgvMaterials.Columns.Count == 3)
 			{
 				frmShowReport.reportViewer1.LocalReport.ReportEmbeddedResource = "Station_System.PL.stationSystem.reports.ajoorRpt1.rdlc";

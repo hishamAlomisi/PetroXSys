@@ -180,7 +180,7 @@ namespace Station_System.PL
 			AddColumn("pumpName", "المضخة", 130f, null);
 			AddColumn("materialName", "المادة", 100f, null);
 			AddColumn("actionName", "العملية", 105f, null);
-			AddColumn("EffectiveAt", "تاريخ ووقت التحويل", 180f, "yyyy/MM/dd HH:mm:ss");
+			AddColumn("EffectiveAt", "تاريخ ووقت التحويل", 180f, "dd/MM/yyyy HH:mm:ss");
 			AddColumn("previousRead", "القراءة السابقة", 120f, "N3");
 			AddColumn("currentRead", "قراءة التحويل", 120f, "N3");
 			gridHistory.Columns.Add(new DataGridViewCheckBoxColumn
@@ -423,6 +423,7 @@ namespace Station_System.PL
 
 		private async void RefreshAsync(bool loadHistory = true)
 		{
+			using var operation = dataAcess.Presentation.OperationProgress.Begin(this);
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			if (busy || editing)
 			{
@@ -523,7 +524,7 @@ namespace Station_System.PL
 			DataRow dataRow = SelectedRow();
 			if (dataRow != null)
 			{
-				DateTime dateTime = Convert.ToDateTime(dataRow["EffectiveAt"], CultureInfo.InvariantCulture);
+				DateTime dateTime = BusinessDate.Read(dataRow["EffectiveAt"]);
 				if (dateTime >= dtpEffectiveAt.MinDate && dateTime <= dtpEffectiveAt.MaxDate)
 				{
 					dtpEffectiveAt.Value = dateTime;
@@ -549,6 +550,7 @@ namespace Station_System.PL
 
 		private async void SaveAsync()
 		{
+			using var operation = dataAcess.Presentation.OperationProgress.Begin(this, "جاري تنفيذ العملية ...");
 			if (busy || !editing || editingLinkId <= 0)
 			{
 				return;
@@ -607,6 +609,7 @@ namespace Station_System.PL
 
 		private async void DeleteAsync()
 		{
+			using var operation = dataAcess.Presentation.OperationProgress.Begin(this, "جاري تنفيذ العملية ...");
 			if (busy || editing || !CanEditSelected())
 			{
 				return;

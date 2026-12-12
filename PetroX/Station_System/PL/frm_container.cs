@@ -6,6 +6,7 @@ using System.Drawing;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using DevComponents.DotNetBar;
 using DevComponents.DotNetBar.Controls;
@@ -14,6 +15,7 @@ using Station_System.PL.stationSystem;
 using Station_System.Properties;
 using Station_System.Settings;
 using dataAcess;
+using dataAcess.Presentation;
 using dataAcess.Properties;
 using dataAcess.forms;
 using special_layout;
@@ -27,12 +29,17 @@ namespace Station_System.PL
 		private sealed class SearchDropDown : ToolStripDropDown, IMessageFilter
 		{
 			private readonly Control input;
+			private readonly ListBox results;
+			private readonly Action<PetroXScreenCommand> open;
+			private PetroXScreenCommand pressed;
 
 			private bool filtering;
 
-			internal SearchDropDown(Control input)
+			internal SearchDropDown(Control input, ListBox results, Action<PetroXScreenCommand> open)
 			{
 				this.input = input;
+				this.results = results;
+				this.open = open;
 				base.AutoClose = false;
 			}
 
@@ -46,8 +53,21 @@ namespace Station_System.PL
 				}
 				else if (!base.Visible)
 				{
+					pressed = null;
 					RemoveFilter();
 				}
+			}
+
+			protected override void WndProc(ref Message message)
+			{
+				const int mouseActivate = 0x21;
+				const int noActivate = 3;
+				if (message.Msg == mouseActivate)
+				{
+					message.Result = new IntPtr(noActivate);
+					return;
+				}
+				base.WndProc(ref message);
 			}
 
 			public bool PreFilterMessage(ref Message message)
@@ -56,11 +76,46 @@ namespace Station_System.PL
 				{
 					return false;
 				}
+				// Keep focus on the search box during a result click. Giving the native
+				// list focus can deactivate the shell and close the popup before MouseClick.
+				if (message.Msg == 0x201 || message.Msg == 0x202)
+				{
+					var hit = ResultAt(message);
+					if (message.Msg == 0x201)
+					{
+						pressed = hit;
+						if (pressed != null)
+						{
+							results.SelectedItem = pressed;
+							return true;
+						}
+					}
+					else if (pressed != null)
+					{
+						bool clicked = ReferenceEquals(hit, pressed);
+						pressed = null;
+						if (clicked)
+						{
+							open(hit);
+							return true;
+						}
+					}
+				}
 				if ((message.Msg == 513 || message.Msg == 516 || message.Msg == 519 || message.Msg == 523 || message.Msg == 161 || message.Msg == 164 || message.Msg == 167 || message.Msg == 171) && !IsWithin(base.Handle, message.HWnd) && !IsWithin(input.Handle, message.HWnd))
 				{
 					Close(ToolStripDropDownCloseReason.CloseCalled);
 				}
 				return false;
+			}
+
+			private PetroXScreenCommand ResultAt(Message message)
+			{
+				if (!results.IsHandleCreated || message.HWnd != results.Handle) return null;
+				int position = unchecked((int)message.LParam.ToInt64());
+				var point = new Point(unchecked((short)position), unchecked((short)(position >> 16)));
+				if (!results.ClientRectangle.Contains(point)) return null;
+				int index = results.IndexFromPoint(point);
+				return index >= 0 && results.GetItemRectangle(index).Contains(point) ? results.Items[index] as PetroXScreenCommand : null;
 			}
 
 			private static bool IsWithin(IntPtr root, IntPtr child)
@@ -355,6 +410,10 @@ namespace Station_System.PL
 
 		private ToolStripMenuItem tankConsumptionStartToolStripMenuItem;
 
+		private const string TankBalanceMenuName = "tankBalanceToolStripMenuItem";
+		private ToolStripMenuItem tankBalanceToolStripMenuItem;
+		private bool tankBalanceInProgress;
+
 		private ToolStripMenuItem tankQuantityReportToolStripMenuItem;
 
 		private ToolStripMenuItem تقاريرالمحطةToolStripMenuItem;
@@ -433,7 +492,67 @@ namespace Station_System.PL
 		{
 			if (sender is ToolStripMenuItem toolStripMenuItem && toolStripMenuItem.Enabled && toolStripMenuItem.Available && المحطاتToolStripMenuItem.Enabled && المحطاتToolStripMenuItem.Available)
 			{
-				openForm(sender, typeof(frm_TankConsumptionStart));
+				openForm(sender, tabScreens[tankConsumptionStartToolStripMenuItem]);
+			}
+		}
+
+		internal static bool CanBalanceTanks => !(BranchDatabase.IsInstalled && clsSettings.IsAdministrationBranch) &&
+			!applayPermissions.IsMenuRestricted(nameof(frm_container), nameof(المحطاتToolStripMenuItem)) &&
+			!applayPermissions.IsMenuRestricted(nameof(frm_container), TankBalanceMenuName);
+
+		private async void TankBalanceToolStripMenuItem_Click(object sender, EventArgs e)
+		{
+			if (tankBalanceInProgress || !tankBalanceToolStripMenuItem.Enabled || !tankBalanceToolStripMenuItem.Available ||
+				!المحطاتToolStripMenuItem.Enabled || !المحطاتToolStripMenuItem.Available) return;
+			if (!CanBalanceTanks)
+			{
+				cls_Messages.Warning_M(BranchDatabase.IsInstalled && clsSettings.IsAdministrationBranch
+					? "تُنفّذ موازنة الخزانات من الفرع الذي تتبعه الخزانات."
+					: "ليس لديك صلاحية لموازنة الخزانات.");
+				return;
+			}
+
+			const string caption = "موازنة الخزانات";
+			if (MessageBox.Show(this, "هل تريد بدء موازنة كميات الخزانات مع إجمالي المخزون حتى اليوم؟", caption,
+				MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2,
+				MessageBoxOptions.RightAlign | MessageBoxOptions.RtlReading) != DialogResult.Yes) return;
+
+			tankBalanceInProgress = true;
+			tankBalanceToolStripMenuItem.Enabled = false;
+			try
+			{
+				var result = await TankCapacityCheck.SaveAsync(this, async approval =>
+				{
+					using var progress = OperationProgress.BeginImmediate(this, "جاري تنفيذ موازنة الخزانات ...");
+					return await Task.Run(() => TankBalanceRepository.Balance(approval));
+				});
+				if (result == null || IsDisposed || Disposing) return;
+
+				string message;
+				if (result.MovementCount > 0)
+				{
+					foreach (var tab in customTabControl1.Tabs.OfType<SuperTabItem>())
+						tab.AttachedControl?.Controls.OfType<frm_TankQuantityReport>().FirstOrDefault()?.RefreshAfterTankBalance();
+					message = "تمت موازنة الخزانات بنجاح.";
+				}
+				else
+				{
+					message = result.UnlinkedMaterials.Count == 0 ? "كميات الخزانات مطابقة للمخزون حتى اليوم."
+						: "لا توجد خزانات مؤهلة للموازنة.";
+				}
+				if (result.UnlinkedMaterials.Count > 0)
+					message += Environment.NewLine + Environment.NewLine + "مواد تحتاج إلى تحديد خزان الاستهلاك لإتمام موازنتها" +
+						Environment.NewLine + string.Join(Environment.NewLine, result.UnlinkedMaterials);
+				cls_Messages.Info_M(message, caption);
+			}
+			catch (Exception error)
+			{
+				if (!IsDisposed && !Disposing) cls_Messages.Error_M(error.Message);
+			}
+			finally
+			{
+				tankBalanceInProgress = false;
+				if (!IsDisposed && !Disposing) tankBalanceToolStripMenuItem.Enabled = true;
 			}
 		}
 
@@ -441,7 +560,7 @@ namespace Station_System.PL
 		{
 			if (sender is ToolStripMenuItem toolStripMenuItem && toolStripMenuItem.Enabled && toolStripMenuItem.Available && تقاريرالمحطةToolStripMenuItem.Enabled && تقاريرالمحطةToolStripMenuItem.Available)
 			{
-				openForm(sender, typeof(frm_TankQuantityReport));
+				openForm(sender, tabScreens[tankQuantityReportToolStripMenuItem]);
 			}
 		}
 
@@ -449,7 +568,7 @@ namespace Station_System.PL
 		{
 			if (sender is ToolStripMenuItem toolStripMenuItem && toolStripMenuItem.Enabled && toolStripMenuItem.Available && المحطاتToolStripMenuItem.Enabled && المحطاتToolStripMenuItem.Available)
 			{
-				openForm(sender, typeof(frm_TankTransfer));
+				openForm(sender, tabScreens[tankTransferToolStripMenuItem]);
 			}
 		}
 
@@ -457,7 +576,7 @@ namespace Station_System.PL
 		{
 			if (sender is ToolStripMenuItem toolStripMenuItem && toolStripMenuItem.Enabled && toolStripMenuItem.Available && المحطاتToolStripMenuItem.Enabled && المحطاتToolStripMenuItem.Available)
 			{
-				openForm(sender, typeof(frm_TanksSetup));
+				openForm(sender, tabScreens[tanksSetupToolStripMenuItem]);
 			}
 		}
 
@@ -580,9 +699,46 @@ namespace Station_System.PL
 			return cls_encryption.getPWD(cls_encryption.getCPUID());
 		}
 
+		private readonly Dictionary<ToolStripMenuItem, Type> tabScreens = new Dictionary<ToolStripMenuItem, Type>();
+		private FormManager formManager;
+
+		private void BindTab(ToolStripMenuItem item, Type screen, EventHandler handler = null)
+		{
+			tabScreens.Add(item, screen);
+			item.Click += handler ?? ((sender, args) =>
+			{
+				for (ToolStripItem parent = item; parent != null; parent = parent.OwnerItem)
+					if (!parent.Enabled || !parent.Available) return;
+				openForm(item, screen);
+			});
+		}
+
+		private FormManager MenuForms
+		{
+			get
+			{
+				if (formManager != null) return formManager;
+				formManager = new FormManager(this, customTabControl1);
+				bool? administrator = null;
+				foreach (var route in tabScreens)
+				{
+					if (route.Key.Owner == null) continue;
+					if (route.Value == typeof(frm_BranshesAccounts) && clsSettings.userGroupName?.Contains("مدراء النظام") != true) continue;
+					if (route.Value == typeof(frm_DashboardItems) || route.Value == typeof(frm_DashboardPermissions))
+					{
+						administrator ??= DashboardConfigurationRepository.IsAdministrator();
+						if (!administrator.Value) continue;
+					}
+					formManager.Register(route.Value, route.Key);
+				}
+				return formManager;
+			}
+		}
+
 		public frm_container()
 		{
-			InitializeComponent();
+			using var timing = dataAcess.Presentation.FormOpeningTiming.Measure("Main shell constructor");
+			using (dataAcess.Presentation.FormOpeningTiming.Measure("Main shell InitializeComponent")) InitializeComponent();
 			InitializeAccountConfigurationMenus();
 			if (!PetroXBrand.IsDesignMode(this))
 			{
@@ -595,67 +751,38 @@ namespace Station_System.PL
 			}
 		}
 
-		public frm_container(int user_id, string user_name, string groupID)
-		{
-			InitializeComponent();
-			InitializeAccountConfigurationMenus();
-			if (!PetroXBrand.IsDesignMode(this))
-			{
-				InitializePetroXSearch();
-				layoutSettings.checkTableLay(this);
-				Control.CheckForIllegalCrossThreadCalls = false;
-				frms = this;
-				Application.EnableVisualStyles();
-				getValues();
-			}
-		}
+		public frm_container(int user_id, string user_name, string groupID) : this() { }
 
 		private void InitializeAccountConfigurationMenus()
 		{
 			dashboardItemsToolStripMenuItem = new ToolStripMenuItem { Name = "dashboardItemsToolStripMenuItem", Text = "تهيئة عناصر الإحصائية" };
 			dashboardPermissionsToolStripMenuItem = new ToolStripMenuItem { Name = "dashboardPermissionsToolStripMenuItem", Text = "صلاحيات الإحصائية" };
-			dashboardItemsToolStripMenuItem.Click += delegate { if (dashboardItemsToolStripMenuItem.Enabled && dashboardItemsToolStripMenuItem.Available && ts9.Enabled && ts9.Available) openForm(dashboardItemsToolStripMenuItem, typeof(frm_DashboardItems)); };
-			dashboardPermissionsToolStripMenuItem.Click += delegate { if (dashboardPermissionsToolStripMenuItem.Enabled && dashboardPermissionsToolStripMenuItem.Available && ts9.Enabled && ts9.Available) openForm(dashboardPermissionsToolStripMenuItem, typeof(frm_DashboardPermissions)); };
+			BindTab(dashboardItemsToolStripMenuItem, typeof(frm_DashboardItems));
+			BindTab(dashboardPermissionsToolStripMenuItem, typeof(frm_DashboardPermissions));
 			DashboardConfigurationRepository.Changed += DashboardConfigurationChanged;
 			basicSystemSettingsToolStripMenuItem = new ToolStripMenuItem
 			{
 				Name = "basicSystemSettingsToolStripMenuItem",
 				Text = "التهيئة الأساسية للنظام"
 			};
-			basicSystemSettingsToolStripMenuItem.Click += delegate
-			{
-				if (basicSystemSettingsToolStripMenuItem.Enabled && basicSystemSettingsToolStripMenuItem.Available && ts9.Enabled && ts9.Available)
-					openForm(basicSystemSettingsToolStripMenuItem, typeof(frm_BasicSystemSettings));
-			};
+			BindTab(basicSystemSettingsToolStripMenuItem, typeof(frm_BasicSystemSettings));
 			ts9.DropDownItems.Insert(0, basicSystemSettingsToolStripMenuItem);
             var displaySettingsMenu = new ToolStripMenuItem
             {
                 Name = "displaySettingsToolStripMenuItem",
                 Text = "إعدادات العرض"
             };
-            displaySettingsMenu.Click += delegate
-            {
-                if (displaySettingsMenu.Enabled && displaySettingsMenu.Available && ts9.Enabled && ts9.Available)
-                    openForm(displaySettingsMenu, typeof(frm_DisplaySettings));
-            };
+            BindTab(displaySettingsMenu, typeof(frm_DisplaySettings));
             ts9.DropDownItems.Insert(1, displaySettingsMenu);
 			ts9.DropDownItems.Insert(2, dashboardItemsToolStripMenuItem);
 			ts9.DropDownItems.Insert(3, dashboardPermissionsToolStripMenuItem);
 			if (clsSettings.IsAdministrationBranch)
 			{
 				var branchDirectoryMenu = new ToolStripMenuItem { Name = "branchDirectoryToolStripMenuItem", Text = "إدارة الفروع" };
-				branchDirectoryMenu.Click += delegate
-				{
-					if (branchDirectoryMenu.Enabled && branchDirectoryMenu.Available && ts5.Enabled && ts5.Available)
-						openForm(branchDirectoryMenu, typeof(frm_BranchDirectory));
-				};
+				BindTab(branchDirectoryMenu, typeof(frm_BranchDirectory));
 				ts5.DropDownItems.Insert(2, branchDirectoryMenu);
 				var userBranchesMenu = new ToolStripMenuItem { Name = "userBranchesToolStripMenuItem", Text = "ربط المستخدمين بالفروع" };
-				userBranchesMenu.Click += delegate
-				{
-					if (userBranchesMenu.Enabled && userBranchesMenu.Available && ts8.Enabled && ts8.Available)
-						openForm(userBranchesMenu, typeof(frm_UserBranches));
-				};
+				BindTab(userBranchesMenu, typeof(frm_UserBranches));
 				ts8.DropDownItems.Insert(3, userBranchesMenu);
 			}
 			accountNotificationsToolStripMenuItem = new ToolStripMenuItem
@@ -663,11 +790,7 @@ namespace Station_System.PL
 				Name = "accountNotificationsToolStripMenuItem",
 				Text = "إشعارات الحسابات"
 			};
-			accountNotificationsToolStripMenuItem.Click += delegate
-			{
-				if (accountNotificationsToolStripMenuItem.Enabled && accountNotificationsToolStripMenuItem.Available && ts5.Enabled && ts5.Available)
-					openForm(accountNotificationsToolStripMenuItem, typeof(frm_AccountNotifications));
-			};
+			BindTab(accountNotificationsToolStripMenuItem, typeof(frm_AccountNotifications));
 			ts5.DropDownItems.Insert(2, accountNotificationsToolStripMenuItem);
 			petroxHeader.RefreshSubmenuIcons();
 		}
@@ -688,19 +811,12 @@ namespace Station_System.PL
 				return;
 			}
 			string name = sender is Button button ? button.Text : ((ToolStripMenuItem)sender).Text;
-			if (customTabControl1.SelectFormTab(name, frmType)) return;
-			Form form = (Form)Activator.CreateInstance(frmType);
-			form.WindowState = FormWindowState.Normal;
-			applayPermissions.getFormPermission(form);
-			form.AccessibleName = name;
-			dataAcess.Presentation.BranchRecordScreen.MarkHosted(form);
-			PetroXDisplay.Apply(form);
-			customTabControl1.addNewTab(this, name, form);
+			MenuForms.Open(name, frmType);
 		}
 
 		public void دليلالحساباتToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frm_accounts));
+			openForm(sender, tabScreens[دليلالحساباتToolStripMenuItem]);
 		}
 
 		private void toolStripMenuItem2_Click(object sender, EventArgs e)
@@ -780,17 +896,17 @@ namespace Station_System.PL
 
 		private void دليلالعملاتToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frm_currencies));
+			openForm(sender, tabScreens[دليلالعملاتToolStripMenuItem]);
 		}
 
 		public void شراءالعملاتToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frmBuyCurrencies));
+			openForm(sender, tabScreens[شراءالعملاتToolStripMenuItem]);
 		}
 
 		public void بيعالعملاتToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frmSellCurrencies));
+			openForm(sender, tabScreens[بيعالعملاتToolStripMenuItem]);
 		}
 
 		private void frm_container_ControlRemoved(object sender, ControlEventArgs e)
@@ -829,67 +945,67 @@ namespace Station_System.PL
 
 		public void القيودالبسيطةToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frmSimpleTies));
+			openForm(sender, tabScreens[القيودالبسيطةToolStripMenuItem]);
 		}
 
 		public void القيودالمزدوجةToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frmMixTies));
+			openForm(sender, tabScreens[القيودالمزدوجةToolStripMenuItem]);
 		}
 
 		private void رصيدافتتاحيToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frmFirstAmounts));
+			openForm(sender, tabScreens[رصيدافتتاحيToolStripMenuItem]);
 		}
 
 		public void كشفحسابToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frmAccountsReports));
+			openForm(sender, tabScreens[كشفحسابToolStripMenuItem]);
 		}
 
 		private void تقاريرالبيعوالشراءToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frm_SellsAndBuyReports));
+			openForm(sender, tabScreens[تقاريرالبيعوالشراءToolStripMenuItem]);
 		}
 
 		private void ميزانالمراجعةToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(dataAcess.forms.frm_TrialBalance));
+			openForm(sender, tabScreens[ميزانالمراجعةToolStripMenuItem]);
 		}
 
 		private void قائمةالمركزالماليToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frm_MoniesCenterMenu));
+			openForm(sender, tabScreens[قائمةالمركزالماليToolStripMenuItem]);
 		}
 
 		public void فوارقصرفالعملاتToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frm_ExchangeDefrent));
+			openForm(sender, tabScreens[فوارقصرفالعملاتToolStripMenuItem]);
 		}
 
 		public void سندقبضعملاءToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frmRecivingFound));
+			openForm(sender, tabScreens[سندقبضعملاءToolStripMenuItem]);
 		}
 
 		public void سندصرفعملاءToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frmSpending));
+			openForm(sender, tabScreens[سندصرفعملاءToolStripMenuItem]);
 		}
 
 		public void قيودالإقفالToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frm_ConstLocks));
+			openForm(sender, tabScreens[قيودالإقفالToolStripMenuItem]);
 		}
 
 		private void دليلالصناديقToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frm_DocumentFound));
+			openForm(sender, tabScreens[دليلالصناديقToolStripMenuItem]);
 		}
 
 		private void جردالصناديقToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frm_Document_inventory));
+			openForm(sender, tabScreens[جردالصناديقToolStripMenuItem]);
 		}
 
 		private void اليــــــوميةToolStripMenuItem_Click(object sender, EventArgs e)
@@ -899,47 +1015,47 @@ namespace Station_System.PL
 
 		private void نقديةالصندوقToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frm_FoundAmounts));
+			openForm(sender, tabScreens[نقديةالصندوقToolStripMenuItem]);
 		}
 
 		private void تقريرالأرصدةالشهريةللحساباتToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frm_MonthAmounts));
+			openForm(sender, tabScreens[تقريرالأرصدةالشهريةللحساباتToolStripMenuItem]);
 		}
 
 		private void تقريرفوارقصرفالعملاتToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frm_CurrenciesExchDeffReport));
+			openForm(sender, tabScreens[تقريرفوارقصرفالعملاتToolStripMenuItem]);
 		}
 
 		private void toolStripMenuItem15_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frm_PersonalInfo));
+			openForm(sender, tabScreens[toolStripMenuItem15]);
 		}
 
 		private void toolStripMenuItem16_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frm_AccountsMatching));
+			openForm(sender, tabScreens[toolStripMenuItem16]);
 		}
 
 		private void toolStripMenuItem17_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frm_AccountsCeiling));
+			openForm(sender, tabScreens[toolStripMenuItem17]);
 		}
 
 		public void مجموعاتالحساباتToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frm_AccountsGroups));
+			openForm(sender, tabScreens[مجموعاتالحساباتToolStripMenuItem]);
 		}
 
 		public void دليلمجموعاتالمستخدمينToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frm_UsersGroups));
+			openForm(sender, tabScreens[دليلمجموعاتالمستخدمينToolStripMenuItem]);
 		}
 
 		private void دليلالمستخدمينToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frm_Users));
+			openForm(sender, tabScreens[دليلالمستخدمينToolStripMenuItem]);
 		}
 
 		private void تغييركلمةالمرورToolStripMenuItem_Click(object sender, EventArgs e)
@@ -953,13 +1069,14 @@ namespace Station_System.PL
 			{
 				frms = null;
 				Application.Exit();
+				formManager?.Dispose();
 				Environment.Exit(0);
 			}
 		}
 
 		private void معلوماتشخصيةToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frm_PersonalInfo));
+			openForm(sender, tabScreens[معلوماتشخصيةToolStripMenuItem]);
 		}
 
 		private void toolStripMenuItem8_Click(object sender, EventArgs e)
@@ -976,9 +1093,9 @@ namespace Station_System.PL
 		{
 		}
 
-		private void toolStripMenuItem5_Click(object sender, EventArgs e)
+		private async void toolStripMenuItem5_Click(object sender, EventArgs e)
 		{
-			dataBase.specialNewDatabase();
+			await dataBase.specialNewDatabase();
 		}
 
 		private void الاعداداتالعامةللنظامToolStripMenuItem_Click(object sender, EventArgs e)
@@ -1005,7 +1122,7 @@ namespace Station_System.PL
 
 		private void toolStripMenuItem20_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frm_Emploies));
+			openForm(sender, tabScreens[toolStripMenuItem20]);
 		}
 
 		private void toolStripMenuItem7_Click(object sender, EventArgs e)
@@ -1015,12 +1132,12 @@ namespace Station_System.PL
 
 		private void toolStripMenuItem2_Click_1(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frm_History));
+			openForm(sender, tabScreens[toolStripMenuItem2]);
 		}
 
 		private void الصلاحياتToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frm_permissions));
+			openForm(sender, tabScreens[الصلاحياتToolStripMenuItem]);
 		}
 
 		private void toolStripMenuItem4_Click(object sender, EventArgs e)
@@ -1066,7 +1183,7 @@ namespace Station_System.PL
 			try
 			{
 				Backups = new DataTable();
-				Backups = Requests.getData("select id from tblBackups where thedate='" + DateTime.Now.ToString("M/d/yyyy") + "'");
+				Backups = Requests.getData("select id from tblBackups where thedate='" + BusinessDate.SqlText(DateTime.Now) + "'");
 				if (Backups.Rows.Count <= 0)
 				{
 					r = MessageBox.Show("لم تقم اليوم بانشاء نسخة احتياطية \n هل تريد انشاء نسخة احتياطية الان ؟", "تنبيه", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
@@ -1089,7 +1206,7 @@ namespace Station_System.PL
 
 		private void toolStripMenuItem5_Click_1(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frm_ProtectedAccountException));
+			openForm(sender, tabScreens[toolStripMenuItem5]);
 		}
 
 		private void ادارةالاصنافToolStripMenuItem_Click(object sender, EventArgs e)
@@ -1108,7 +1225,7 @@ namespace Station_System.PL
 			}
 			else
 			{
-				openForm(sender, typeof(frm_BranshesAccounts));
+				openForm(sender, tabScreens[اعداداتالفروعToolStripMenuItem]);
 			}
 		}
 
@@ -1200,7 +1317,7 @@ namespace Station_System.PL
 
 		public void قيودالاقفالToolStripMenuItem_Click_1(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frm_arbahLock));
+			openForm(sender, tabScreens[قيودالاقفالToolStripMenuItem]);
 		}
 
 		private void progressBar1_Click(object sender, EventArgs e)
@@ -1209,7 +1326,7 @@ namespace Station_System.PL
 
 		private void عرضالمكوناتToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frm_getContent));
+			openForm(sender, tabScreens[عرضالمكوناتToolStripMenuItem]);
 		}
 
 		private void الرئيسيةToolStripMenuItem_Click(object sender, EventArgs e)
@@ -1218,6 +1335,7 @@ namespace Station_System.PL
 
 		private void frm_container_Shown(object sender, EventArgs e)
 		{
+			using var timing = dataAcess.Presentation.FormOpeningTiming.Measure("Main shell Shown");
 			if (!PetroXBrand.IsDesignMode(this))
 			{
 				times = 500;
@@ -1236,6 +1354,7 @@ namespace Station_System.PL
 				applayPermissions.getFormPermission(this);
 				ApplyMultiSpendingPermission();
 				ApplyDashboardPermissions(true);
+				MenuForms.QueuePreload();
 			}
 		}
 
@@ -1326,7 +1445,7 @@ namespace Station_System.PL
 
 		private void تقريردفترالاستاذالعامToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frm_ProfessorNoteBook));
+			openForm(sender, tabScreens[تقريردفترالاستاذالعامToolStripMenuItem]);
 		}
 
 		private void تقريراسعارالأصنافToolStripMenuItem_Click(object sender, EventArgs e)
@@ -1340,7 +1459,7 @@ namespace Station_System.PL
 
 		private void ادارةالفروعToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frm_BranchesGroups));
+			openForm(sender, tabScreens[ادارةالفروعToolStripMenuItem]);
 		}
 
 		private void تقريراسعارالأصنافToolStripMenuItem1_Click(object sender, EventArgs e)
@@ -1363,8 +1482,9 @@ namespace Station_System.PL
 
 		private async void تحديثالبياناتToolStripMenuItem_Click(object sender, EventArgs e)
 		{
+			using var operation = dataAcess.Presentation.OperationProgress.Begin(this);
 			if (!تحديثالبياناتToolStripMenuItem.Enabled) return;
-			if (Program.groupUser_id <= 0)
+			if (clsSettings.BranchID <= 0)
 			{
 				cls_Messages.Error_M("يجب إعادة تسجيل الدخول قبل تحديث البيانات");
 				return;
@@ -1385,7 +1505,7 @@ namespace Station_System.PL
 				applayPermissions.getAllPermissions(Program.Perm_groupID.ToString());
 				ApplyMultiSpendingPermission();
 				getInit();
-				string message = count == 0 ? "قاعدة البيانات محدّثة بالفعل." : "اكتمل تحديث قاعدة البيانات. عدد التحديثات المطبقة: " + count;
+				string message = DatabaseUpdate.ResultMessage(count);
 				if (!branchSchemaWasInstalled && BranchDatabase.IsInstalled)
 					message += "\nأعد تشغيل PetroX حتى تُفتح الشاشات بجلسة الفروع المحدّثة.";
 				cls_Messages.Info_M(message, "تحديث البيانات");
@@ -1425,22 +1545,22 @@ namespace Station_System.PL
 
 		private void sssToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frmAccounts));
+			openForm(sender, tabScreens[sssToolStripMenuItem]);
 		}
 
 		private void dssdToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frmAccountsReports));
+			openForm(sender, tabScreens[dssdToolStripMenuItem]);
 		}
 
 		private void تهيئةنظامالمحطاتToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frmPumps));
+			openForm(sender, tabScreens[تهيئةنظامالمحطاتToolStripMenuItem]);
 		}
 
 		private void العملياتاليوميةToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frmDailySalse2));
+			openForm(sender, tabScreens[العملياتاليوميةToolStripMenuItem]);
 		}
 
 		private void الخدماتToolStripMenuItem_Click(object sender, EventArgs e)
@@ -1449,82 +1569,82 @@ namespace Station_System.PL
 
 		private void فاتورةالمشترياتوالتوريدToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frmBuies));
+			openForm(sender, tabScreens[فاتورةالمشترياتوالتوريدToolStripMenuItem]);
 		}
 
 		private void تقريرحركةالمبيعاتToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frmReports));
+			openForm(sender, tabScreens[تقريرحركةالمبيعاتToolStripMenuItem]);
 		}
 
 		private void تقريرحركةالمشترياتToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frmBuyReports));
+			openForm(sender, tabScreens[تقريرحركةالمشترياتToolStripMenuItem]);
 		}
 
 		private void تقريرالمخزونToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frmStoreReport));
+			openForm(sender, tabScreens[تقريرالمخزونToolStripMenuItem]);
 		}
 
 		private void فاتورةتوريدمشتقاتنفطيةToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frmImportMaterials));
+			openForm(sender, tabScreens[فاتورةتوريدمشتقاتنفطيةToolStripMenuItem]);
 		}
 
 		private void تقريرعامالحركةاليوميةToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frmGeneralReport));
+			openForm(sender, tabScreens[تقريرعامالحركةاليوميةToolStripMenuItem]);
 		}
 
 		private void فاتورةشراءمشتقاتنفطيةToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frmSpecialBuies));
+			openForm(sender, tabScreens[فاتورةشراءمشتقاتنفطيةToolStripMenuItem]);
 		}
 
 		private void شاشةالمبيعات3ToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frmDailySalse3));
+			openForm(sender, tabScreens[شاشةالمبيعات3ToolStripMenuItem]);
 		}
 
 		private void فاتورةمرتجعمبيعاتToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frmReturnsMaterials));
+			openForm(sender, tabScreens[فاتورةمرتجعمبيعاتToolStripMenuItem]);
 		}
 
 		private void اشعاراتتغييراسعاربيعالمشتقاتToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frmChangePrices));
+			openForm(sender, tabScreens[اشعاراتتغييراسعاربيعالمشتقاتToolStripMenuItem]);
 		}
 
 		private void تقريراجوروتكاليفشراءالمشتقاتToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frmAjoorReprt));
+			openForm(sender, tabScreens[تقريراجوروتكاليفشراءالمشتقاتToolStripMenuItem]);
 		}
 
 		private void شاشةتسويةالمخزونToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frmSettlement));
+			openForm(sender, tabScreens[شاشةتسويةالمخزونToolStripMenuItem]);
 		}
 
 		private void رصيدافتتاحيمشتقاتنفطيةToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frmFirstAmountMaterials));
+			openForm(sender, tabScreens[رصيدافتتاحيمشتقاتنفطيةToolStripMenuItem]);
 		}
 
 		private void اضافةكميةاماناتجديدةToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frmIncomMaterials));
+			openForm(sender, tabScreens[اضافةكميةاماناتجديدةToolStripMenuItem]);
 		}
 
 		private void صرفكميةمنالاماناتToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frmSpendMaterial));
+			openForm(sender, tabScreens[صرفكميةمنالاماناتToolStripMenuItem]);
 		}
 
 		private void تقاريرالاماناتToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			openForm(sender, typeof(frmAmanatReport));
+			openForm(sender, tabScreens[تقاريرالاماناتToolStripMenuItem]);
 		}
 
 		private void fffToolStripMenuItem_Click(object sender, EventArgs e)
@@ -1543,19 +1663,26 @@ namespace Station_System.PL
 
 		public void checkAmounts()
 		{
-			DataTable data = Requests.getData("select vewMain.accountName as [اسم الحساب],CONVERT(varchar(64), (CAST(abs(sum(mcamount)) AS decimal(38,18)))) as [المبلغ المبتقي],DATEDIFF(day, max(thed), '" + DateTime.Now.Date.ToString("M/d/yyyy") + "') as [عدد الايام],convert(varchar,max(thed),103) as [تاريخ اخر عملية] from vewMain,tblaccounts where vewMain.accountID=tblaccounts.id and system=0 group by vewMain.accountName having DATEDIFF(day, max(thed), '" + DateTime.Now.Date.ToString("M/d/yyyy") + "')>=" + 30 + " and sum(mcamount)<0");
+			DataTable data = Requests.getData("select vewMain.accountName as [اسم الحساب],CONVERT(varchar(64), (CAST(abs(sum(mcamount)) AS decimal(38,18)))) as [المبلغ المبتقي],DATEDIFF(day, max(thed), '" + BusinessDate.SqlText(DateTime.Now) + "') as [عدد الايام],convert(varchar,max(thed),103) as [تاريخ اخر عملية] from vewMain,tblaccounts where vewMain.accountID=tblaccounts.id and system=0 group by vewMain.accountName having DATEDIFF(day, max(thed), '" + BusinessDate.SqlText(DateTime.Now) + "')>=" + 30 + " and sum(mcamount)<0");
 			if (data.Rows.Count > 0 && data.Columns.Count > 2)
 			{
 				new frm_madeenShow().ShowDialog();
 			}
 		}
 
+		protected override void OnFormClosed(FormClosedEventArgs e)
+		{
+			formManager?.Dispose();
+			base.OnFormClosed(e);
+		}
+
 		protected override void Dispose(bool disposing)
 		{
-			if (disposing) DashboardConfigurationRepository.Changed -= DashboardConfigurationChanged;
-			if (disposing && components != null)
+			if (disposing)
 			{
-				components.Dispose();
+				DashboardConfigurationRepository.Changed -= DashboardConfigurationChanged;
+				formManager?.Dispose();
+				components?.Dispose();
 			}
 			base.Dispose(disposing);
 		}
@@ -1684,6 +1811,7 @@ namespace Station_System.PL
 			this.tanksSetupToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
 			this.tankTransferToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
 			this.tankConsumptionStartToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+			this.tankBalanceToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
 			this.tankQuantityReportToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
 			this.الأماناتToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
 			this.اضافةكميةاماناتجديدةToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
@@ -1795,42 +1923,42 @@ namespace Station_System.PL
 			this.دليلالحساباتToolStripMenuItem.Name = "دليلالحساباتToolStripMenuItem";
 			this.دليلالحساباتToolStripMenuItem.Size = new System.Drawing.Size(256, 22);
 			this.دليلالحساباتToolStripMenuItem.Text = "دليل الحسابات";
-			this.دليلالحساباتToolStripMenuItem.Click += new System.EventHandler(دليلالحساباتToolStripMenuItem_Click);
+			BindTab(دليلالحساباتToolStripMenuItem, typeof(frm_accounts), دليلالحساباتToolStripMenuItem_Click);
 			this.toolStripMenuItem15.Name = "toolStripMenuItem15";
 			this.toolStripMenuItem15.Size = new System.Drawing.Size(256, 22);
 			this.toolStripMenuItem15.Text = "معلومات الحسابات";
-			this.toolStripMenuItem15.Click += new System.EventHandler(toolStripMenuItem15_Click);
+			BindTab(toolStripMenuItem15, typeof(frm_PersonalInfo), toolStripMenuItem15_Click);
 			this.toolStripSeparator11.Name = "toolStripSeparator11";
 			this.toolStripSeparator11.Size = new System.Drawing.Size(253, 6);
 			this.toolStripMenuItem16.Name = "toolStripMenuItem16";
 			this.toolStripMenuItem16.Size = new System.Drawing.Size(256, 22);
 			this.toolStripMenuItem16.Text = "مطابقة الارصدة";
-			this.toolStripMenuItem16.Click += new System.EventHandler(toolStripMenuItem16_Click);
+			BindTab(toolStripMenuItem16, typeof(frm_AccountsMatching), toolStripMenuItem16_Click);
 			this.toolStripMenuItem17.Name = "toolStripMenuItem17";
 			this.toolStripMenuItem17.Size = new System.Drawing.Size(256, 22);
 			this.toolStripMenuItem17.Text = "تسقيف الحسابات";
-			this.toolStripMenuItem17.Click += new System.EventHandler(toolStripMenuItem17_Click);
+			BindTab(toolStripMenuItem17, typeof(frm_AccountsCeiling), toolStripMenuItem17_Click);
 			this.toolStripSeparator12.Name = "toolStripSeparator12";
 			this.toolStripSeparator12.Size = new System.Drawing.Size(253, 6);
 			this.toolStripSeparator12.Visible = false;
 			this.toolStripMenuItem5.Name = "toolStripMenuItem5";
 			this.toolStripMenuItem5.Size = new System.Drawing.Size(256, 22);
 			this.toolStripMenuItem5.Text = "استثاء الحسابات المحمية بمجموعات";
-			this.toolStripMenuItem5.Click += new System.EventHandler(toolStripMenuItem5_Click_1);
+			BindTab(toolStripMenuItem5, typeof(frm_ProtectedAccountException), toolStripMenuItem5_Click_1);
 			this.مجموعاتالحساباتToolStripMenuItem.Name = "مجموعاتالحساباتToolStripMenuItem";
 			this.مجموعاتالحساباتToolStripMenuItem.Size = new System.Drawing.Size(256, 22);
 			this.مجموعاتالحساباتToolStripMenuItem.Text = "مجموعات الحسابات";
-			this.مجموعاتالحساباتToolStripMenuItem.Click += new System.EventHandler(مجموعاتالحساباتToolStripMenuItem_Click);
+			BindTab(مجموعاتالحساباتToolStripMenuItem, typeof(frm_AccountsGroups), مجموعاتالحساباتToolStripMenuItem_Click);
 			this.toolStripSeparator15.Name = "toolStripSeparator15";
 			this.toolStripSeparator15.Size = new System.Drawing.Size(253, 6);
 			this.دليلالصناديقToolStripMenuItem.Name = "دليلالصناديقToolStripMenuItem";
 			this.دليلالصناديقToolStripMenuItem.Size = new System.Drawing.Size(256, 22);
 			this.دليلالصناديقToolStripMenuItem.Text = "دليل الصناديق";
-			this.دليلالصناديقToolStripMenuItem.Click += new System.EventHandler(دليلالصناديقToolStripMenuItem_Click);
+			BindTab(دليلالصناديقToolStripMenuItem, typeof(frm_DocumentFound), دليلالصناديقToolStripMenuItem_Click);
 			this.جردالصناديقToolStripMenuItem.Name = "جردالصناديقToolStripMenuItem";
 			this.جردالصناديقToolStripMenuItem.Size = new System.Drawing.Size(256, 22);
 			this.جردالصناديقToolStripMenuItem.Text = "جرد الصناديق";
-			this.جردالصناديقToolStripMenuItem.Click += new System.EventHandler(جردالصناديقToolStripMenuItem_Click);
+			BindTab(جردالصناديقToolStripMenuItem, typeof(frm_Document_inventory), جردالصناديقToolStripMenuItem_Click);
 			this.ts3.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[4] { this.شراءالعملاتToolStripMenuItem, this.بيعالعملاتToolStripMenuItem, this.تقاريرالبيعوالشراءToolStripMenuItem, this.دليلالعملاتToolStripMenuItem });
 			this.ts3.Font = new System.Drawing.Font("Microsoft Sans Serif", 11f);
 			this.ts3.Image = Station_System.Properties.Resources.new_money64;
@@ -1842,27 +1970,27 @@ namespace Station_System.PL
 			this.شراءالعملاتToolStripMenuItem.Name = "شراءالعملاتToolStripMenuItem";
 			this.شراءالعملاتToolStripMenuItem.Size = new System.Drawing.Size(238, 22);
 			this.شراءالعملاتToolStripMenuItem.Text = "شراء العملات";
-			this.شراءالعملاتToolStripMenuItem.Click += new System.EventHandler(شراءالعملاتToolStripMenuItem_Click);
+			BindTab(شراءالعملاتToolStripMenuItem, typeof(frmBuyCurrencies), شراءالعملاتToolStripMenuItem_Click);
 			this.بيعالعملاتToolStripMenuItem.Name = "بيعالعملاتToolStripMenuItem";
 			this.بيعالعملاتToolStripMenuItem.Size = new System.Drawing.Size(238, 22);
 			this.بيعالعملاتToolStripMenuItem.Text = "بيع العملات";
-			this.بيعالعملاتToolStripMenuItem.Click += new System.EventHandler(بيعالعملاتToolStripMenuItem_Click);
+			BindTab(بيعالعملاتToolStripMenuItem, typeof(frmSellCurrencies), بيعالعملاتToolStripMenuItem_Click);
 			this.تقاريرالبيعوالشراءToolStripMenuItem.Name = "تقاريرالبيعوالشراءToolStripMenuItem";
 			this.تقاريرالبيعوالشراءToolStripMenuItem.Size = new System.Drawing.Size(238, 22);
 			this.تقاريرالبيعوالشراءToolStripMenuItem.Text = "تقارير البيع والشراء";
-			this.تقاريرالبيعوالشراءToolStripMenuItem.Click += new System.EventHandler(تقاريرالبيعوالشراءToolStripMenuItem_Click);
+			BindTab(تقاريرالبيعوالشراءToolStripMenuItem, typeof(frm_SellsAndBuyReports), تقاريرالبيعوالشراءToolStripMenuItem_Click);
 			this.دليلالعملاتToolStripMenuItem.Name = "دليلالعملاتToolStripMenuItem";
 			this.دليلالعملاتToolStripMenuItem.Size = new System.Drawing.Size(238, 22);
 			this.دليلالعملاتToolStripMenuItem.Text = "دليل العملات";
-			this.دليلالعملاتToolStripMenuItem.Click += new System.EventHandler(دليلالعملاتToolStripMenuItem_Click);
+			BindTab(دليلالعملاتToolStripMenuItem, typeof(frm_currencies), دليلالعملاتToolStripMenuItem_Click);
 			this.ts2.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { this.سندقبضعملاءToolStripMenuItem, this.سندصرفعملاءToolStripMenuItem, this.toolStripSeparator6, this.multiReceiptToolStripMenuItem, new ToolStripSeparator { Name="multiReceiptSeparator" }, this.multiSpendingToolStripMenuItem, this.multiSpendingSeparator, this.القيودالبسيطةToolStripMenuItem, this.القيودالمزدوجةToolStripMenuItem, this.toolStripSeparator7, this.رصيدافتتاحيToolStripMenuItem, this.تقاريرالسنداتToolStripMenuItem });
 			this.multiReceiptToolStripMenuItem.Name = "multiReceiptToolStripMenuItem";
 			this.multiReceiptToolStripMenuItem.Text = "سند قبض متعدد";
-			this.multiReceiptToolStripMenuItem.Click += delegate { if (multiReceiptToolStripMenuItem.Enabled && multiReceiptToolStripMenuItem.Available) openForm(multiReceiptToolStripMenuItem, typeof(frmMultiReceipt)); };
+			BindTab(multiReceiptToolStripMenuItem, typeof(frmMultiReceipt));
 			this.multiSpendingToolStripMenuItem.Name = "multiSpendingToolStripMenuItem";
 			this.multiSpendingToolStripMenuItem.Text = "سند صرف متعدد";
 			this.multiSpendingToolStripMenuItem.Available = false;
-			this.multiSpendingToolStripMenuItem.Click += delegate { if (multiSpendingToolStripMenuItem.Enabled && multiSpendingToolStripMenuItem.Available) openForm(multiSpendingToolStripMenuItem, typeof(frmMultiSpending)); };
+			BindTab(multiSpendingToolStripMenuItem, typeof(frmMultiSpending));
 			this.ts2.Font = new System.Drawing.Font("Microsoft Sans Serif", 11f);
 			this.ts2.Image = Station_System.Properties.Resources.new_sellMoney64;
 			this.ts2.Margin = new System.Windows.Forms.Padding(2, 0, 0, 0);
@@ -1873,28 +2001,28 @@ namespace Station_System.PL
 			this.سندقبضعملاءToolStripMenuItem.Name = "سندقبضعملاءToolStripMenuItem";
 			this.سندقبضعملاءToolStripMenuItem.Size = new System.Drawing.Size(170, 22);
 			this.سندقبضعملاءToolStripMenuItem.Text = "سند قبض عملاء";
-			this.سندقبضعملاءToolStripMenuItem.Click += new System.EventHandler(سندقبضعملاءToolStripMenuItem_Click);
+			BindTab(سندقبضعملاءToolStripMenuItem, typeof(frmRecivingFound), سندقبضعملاءToolStripMenuItem_Click);
 			this.سندصرفعملاءToolStripMenuItem.Name = "سندصرفعملاءToolStripMenuItem";
 			this.سندصرفعملاءToolStripMenuItem.Size = new System.Drawing.Size(170, 22);
 			this.سندصرفعملاءToolStripMenuItem.Text = "سند صرف عملاء";
-			this.سندصرفعملاءToolStripMenuItem.Click += new System.EventHandler(سندصرفعملاءToolStripMenuItem_Click);
+			BindTab(سندصرفعملاءToolStripMenuItem, typeof(frmSpending), سندصرفعملاءToolStripMenuItem_Click);
 			this.toolStripSeparator6.Name = "toolStripSeparator6";
 			this.toolStripSeparator6.Size = new System.Drawing.Size(167, 6);
 			this.القيودالبسيطةToolStripMenuItem.Name = "القيودالبسيطةToolStripMenuItem";
 			this.القيودالبسيطةToolStripMenuItem.ShortcutKeys = System.Windows.Forms.Keys.F8;
 			this.القيودالبسيطةToolStripMenuItem.Size = new System.Drawing.Size(170, 22);
 			this.القيودالبسيطةToolStripMenuItem.Text = "القيود البسيطة";
-			this.القيودالبسيطةToolStripMenuItem.Click += new System.EventHandler(القيودالبسيطةToolStripMenuItem_Click);
+			BindTab(القيودالبسيطةToolStripMenuItem, typeof(frmSimpleTies), القيودالبسيطةToolStripMenuItem_Click);
 			this.القيودالمزدوجةToolStripMenuItem.Name = "القيودالمزدوجةToolStripMenuItem";
 			this.القيودالمزدوجةToolStripMenuItem.Size = new System.Drawing.Size(170, 22);
 			this.القيودالمزدوجةToolStripMenuItem.Text = "القيود المزدوجة";
-			this.القيودالمزدوجةToolStripMenuItem.Click += new System.EventHandler(القيودالمزدوجةToolStripMenuItem_Click);
+			BindTab(القيودالمزدوجةToolStripMenuItem, typeof(frmMixTies), القيودالمزدوجةToolStripMenuItem_Click);
 			this.toolStripSeparator7.Name = "toolStripSeparator7";
 			this.toolStripSeparator7.Size = new System.Drawing.Size(167, 6);
 			this.رصيدافتتاحيToolStripMenuItem.Name = "رصيدافتتاحيToolStripMenuItem";
 			this.رصيدافتتاحيToolStripMenuItem.Size = new System.Drawing.Size(170, 22);
 			this.رصيدافتتاحيToolStripMenuItem.Text = "رصيد افتتاحي";
-			this.رصيدافتتاحيToolStripMenuItem.Click += new System.EventHandler(رصيدافتتاحيToolStripMenuItem_Click);
+			BindTab(رصيدافتتاحيToolStripMenuItem, typeof(frmFirstAmounts), رصيدافتتاحيToolStripMenuItem_Click);
 			this.تقاريرالسنداتToolStripMenuItem.Name = "تقاريرالسنداتToolStripMenuItem";
 			this.تقاريرالسنداتToolStripMenuItem.Size = new System.Drawing.Size(170, 22);
 			this.تقاريرالسنداتToolStripMenuItem.Text = "تقارير السندات";
@@ -1912,31 +2040,31 @@ namespace Station_System.PL
 			this.كشفحسابToolStripMenuItem.ShortcutKeys = System.Windows.Forms.Keys.F9;
 			this.كشفحسابToolStripMenuItem.Size = new System.Drawing.Size(270, 22);
 			this.كشفحسابToolStripMenuItem.Text = "تقرير كشف حساب";
-			this.كشفحسابToolStripMenuItem.Click += new System.EventHandler(كشفحسابToolStripMenuItem_Click);
+			BindTab(كشفحسابToolStripMenuItem, typeof(frmAccountsReports), كشفحسابToolStripMenuItem_Click);
 			this.نقديةالصندوقToolStripMenuItem.Name = "نقديةالصندوقToolStripMenuItem";
 			this.نقديةالصندوقToolStripMenuItem.Size = new System.Drawing.Size(270, 22);
 			this.نقديةالصندوقToolStripMenuItem.Text = "نقدية الصناديق";
-			this.نقديةالصندوقToolStripMenuItem.Click += new System.EventHandler(نقديةالصندوقToolStripMenuItem_Click);
+			BindTab(نقديةالصندوقToolStripMenuItem, typeof(frm_FoundAmounts), نقديةالصندوقToolStripMenuItem_Click);
 			this.تقريردفترالاستاذالعامToolStripMenuItem.Name = "تقريردفترالاستاذالعامToolStripMenuItem";
 			this.تقريردفترالاستاذالعامToolStripMenuItem.Size = new System.Drawing.Size(270, 22);
 			this.تقريردفترالاستاذالعامToolStripMenuItem.Text = "تقرير دفتر الاستاذ العام";
-			this.تقريردفترالاستاذالعامToolStripMenuItem.Click += new System.EventHandler(تقريردفترالاستاذالعامToolStripMenuItem_Click);
+			BindTab(تقريردفترالاستاذالعامToolStripMenuItem, typeof(frm_ProfessorNoteBook), تقريردفترالاستاذالعامToolStripMenuItem_Click);
 			this.تقريرالأرصدةالشهريةللحساباتToolStripMenuItem.Name = "تقريرالأرصدةالشهريةللحساباتToolStripMenuItem";
 			this.تقريرالأرصدةالشهريةللحساباتToolStripMenuItem.Size = new System.Drawing.Size(270, 22);
 			this.تقريرالأرصدةالشهريةللحساباتToolStripMenuItem.Text = "تقرير الأرصدة الشهرية للحسابات";
-			this.تقريرالأرصدةالشهريةللحساباتToolStripMenuItem.Click += new System.EventHandler(تقريرالأرصدةالشهريةللحساباتToolStripMenuItem_Click);
+			BindTab(تقريرالأرصدةالشهريةللحساباتToolStripMenuItem, typeof(frm_MonthAmounts), تقريرالأرصدةالشهريةللحساباتToolStripMenuItem_Click);
 			this.toolStripSeparator13.Name = "toolStripSeparator13";
 			this.toolStripSeparator13.Size = new System.Drawing.Size(267, 6);
 			this.toolStripMenuItem2.Name = "toolStripMenuItem2";
 			this.toolStripMenuItem2.Size = new System.Drawing.Size(270, 22);
 			this.toolStripMenuItem2.Text = "محفوظات العمليات";
-			this.toolStripMenuItem2.Click += new System.EventHandler(toolStripMenuItem2_Click_1);
+			BindTab(toolStripMenuItem2, typeof(frm_History), toolStripMenuItem2_Click_1);
 			this.toolStripSeparator14.Name = "toolStripSeparator14";
 			this.toolStripSeparator14.Size = new System.Drawing.Size(267, 6);
 			this.تقريرفوارقصرفالعملاتToolStripMenuItem.Name = "تقريرفوارقصرفالعملاتToolStripMenuItem";
 			this.تقريرفوارقصرفالعملاتToolStripMenuItem.Size = new System.Drawing.Size(270, 22);
 			this.تقريرفوارقصرفالعملاتToolStripMenuItem.Text = "تقرير حسابات الفوارق";
-			this.تقريرفوارقصرفالعملاتToolStripMenuItem.Click += new System.EventHandler(تقريرفوارقصرفالعملاتToolStripMenuItem_Click);
+			BindTab(تقريرفوارقصرفالعملاتToolStripMenuItem, typeof(frm_CurrenciesExchDeffReport), تقريرفوارقصرفالعملاتToolStripMenuItem_Click);
 			this.ts7.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[9] { this.ميزانالمراجعةToolStripMenuItem, this.toolStripSeparator10, this.قيودالاقفالToolStripMenuItem, this.قائمةالمركزالماليToolStripMenuItem, this.toolStripSeparator9, this.فوارقصرفالعملاتToolStripMenuItem, this.قيودالإقفالToolStripMenuItem, this.toolStripSeparator21, this.مخططالاحصائياتلحركةالحساباتToolStripMenuItem });
 			this.ts7.Font = new System.Drawing.Font("Microsoft Sans Serif", 11f);
 			this.ts7.Image = Station_System.Properties.Resources.new_bill64;
@@ -1948,27 +2076,27 @@ namespace Station_System.PL
 			this.ميزانالمراجعةToolStripMenuItem.Name = "ميزانالمراجعةToolStripMenuItem";
 			this.ميزانالمراجعةToolStripMenuItem.Size = new System.Drawing.Size(257, 22);
 			this.ميزانالمراجعةToolStripMenuItem.Text = "ميزان المراجعة";
-			this.ميزانالمراجعةToolStripMenuItem.Click += new System.EventHandler(ميزانالمراجعةToolStripMenuItem_Click);
+			BindTab(ميزانالمراجعةToolStripMenuItem, typeof(dataAcess.forms.frm_TrialBalance), ميزانالمراجعةToolStripMenuItem_Click);
 			this.toolStripSeparator10.Name = "toolStripSeparator10";
 			this.toolStripSeparator10.Size = new System.Drawing.Size(254, 6);
 			this.قيودالاقفالToolStripMenuItem.Name = "قيودالاقفالToolStripMenuItem";
 			this.قيودالاقفالToolStripMenuItem.Size = new System.Drawing.Size(257, 22);
 			this.قيودالاقفالToolStripMenuItem.Text = "حساب الأرباح والخسائر";
-			this.قيودالاقفالToolStripMenuItem.Click += new System.EventHandler(قيودالاقفالToolStripMenuItem_Click_1);
+			BindTab(قيودالاقفالToolStripMenuItem, typeof(frm_arbahLock), قيودالاقفالToolStripMenuItem_Click_1);
 			this.قائمةالمركزالماليToolStripMenuItem.Name = "قائمةالمركزالماليToolStripMenuItem";
 			this.قائمةالمركزالماليToolStripMenuItem.Size = new System.Drawing.Size(257, 22);
 			this.قائمةالمركزالماليToolStripMenuItem.Text = "قائمة المركز المالي";
-			this.قائمةالمركزالماليToolStripMenuItem.Click += new System.EventHandler(قائمةالمركزالماليToolStripMenuItem_Click);
+			BindTab(قائمةالمركزالماليToolStripMenuItem, typeof(frm_MoniesCenterMenu), قائمةالمركزالماليToolStripMenuItem_Click);
 			this.toolStripSeparator9.Name = "toolStripSeparator9";
 			this.toolStripSeparator9.Size = new System.Drawing.Size(254, 6);
 			this.فوارقصرفالعملاتToolStripMenuItem.Name = "فوارقصرفالعملاتToolStripMenuItem";
 			this.فوارقصرفالعملاتToolStripMenuItem.Size = new System.Drawing.Size(257, 22);
 			this.فوارقصرفالعملاتToolStripMenuItem.Text = "فوارق صرف العملات";
-			this.فوارقصرفالعملاتToolStripMenuItem.Click += new System.EventHandler(فوارقصرفالعملاتToolStripMenuItem_Click);
+			BindTab(فوارقصرفالعملاتToolStripMenuItem, typeof(frm_ExchangeDefrent), فوارقصرفالعملاتToolStripMenuItem_Click);
 			this.قيودالإقفالToolStripMenuItem.Name = "قيودالإقفالToolStripMenuItem";
 			this.قيودالإقفالToolStripMenuItem.Size = new System.Drawing.Size(257, 22);
 			this.قيودالإقفالToolStripMenuItem.Text = "قيود الإقفال";
-			this.قيودالإقفالToolStripMenuItem.Click += new System.EventHandler(قيودالإقفالToolStripMenuItem_Click);
+			BindTab(قيودالإقفالToolStripMenuItem, typeof(frm_ConstLocks), قيودالإقفالToolStripMenuItem_Click);
 			this.toolStripSeparator21.Name = "toolStripSeparator21";
 			this.toolStripSeparator21.Size = new System.Drawing.Size(254, 6);
 			this.مخططالاحصائياتلحركةالحساباتToolStripMenuItem.Name = "مخططالاحصائياتلحركةالحساباتToolStripMenuItem";
@@ -1989,19 +2117,19 @@ namespace Station_System.PL
 			this.ادارةالفروعToolStripMenuItem.Visible = false;
 			this.ادارةالفروعToolStripMenuItem.Size = new System.Drawing.Size(215, 22);
 			this.ادارةالفروعToolStripMenuItem.Text = "مجموعات الوصول للحسابات";
-			this.ادارةالفروعToolStripMenuItem.Click += new System.EventHandler(ادارةالفروعToolStripMenuItem_Click);
+			BindTab(ادارةالفروعToolStripMenuItem, typeof(frm_BranchesGroups), ادارةالفروعToolStripMenuItem_Click);
 			this.دليلمجموعاتالمستخدمينToolStripMenuItem.Name = "دليلمجموعاتالمستخدمينToolStripMenuItem";
 			this.دليلمجموعاتالمستخدمينToolStripMenuItem.Size = new System.Drawing.Size(215, 22);
 			this.دليلمجموعاتالمستخدمينToolStripMenuItem.Text = "ادارة مجموعات المستخدمين";
-			this.دليلمجموعاتالمستخدمينToolStripMenuItem.Click += new System.EventHandler(دليلمجموعاتالمستخدمينToolStripMenuItem_Click);
+			BindTab(دليلمجموعاتالمستخدمينToolStripMenuItem, typeof(frm_UsersGroups), دليلمجموعاتالمستخدمينToolStripMenuItem_Click);
 			this.دليلالمستخدمينToolStripMenuItem.Name = "دليلالمستخدمينToolStripMenuItem";
 			this.دليلالمستخدمينToolStripMenuItem.Size = new System.Drawing.Size(215, 22);
 			this.دليلالمستخدمينToolStripMenuItem.Text = "ادارة المستخدمين";
-			this.دليلالمستخدمينToolStripMenuItem.Click += new System.EventHandler(دليلالمستخدمينToolStripMenuItem_Click);
+			BindTab(دليلالمستخدمينToolStripMenuItem, typeof(frm_Users), دليلالمستخدمينToolStripMenuItem_Click);
 			this.الصلاحياتToolStripMenuItem.Name = "الصلاحياتToolStripMenuItem";
 			this.الصلاحياتToolStripMenuItem.Size = new System.Drawing.Size(215, 22);
 			this.الصلاحياتToolStripMenuItem.Text = "ادارة الصلاحيات";
-			this.الصلاحياتToolStripMenuItem.Click += new System.EventHandler(الصلاحياتToolStripMenuItem_Click);
+			BindTab(الصلاحياتToolStripMenuItem, typeof(frm_permissions), الصلاحياتToolStripMenuItem_Click);
 			this.toolStripMenuItem18.Name = "toolStripMenuItem18";
 			this.toolStripMenuItem18.Size = new System.Drawing.Size(215, 22);
 			this.toolStripMenuItem18.Text = "جلسات المستخدمين";
@@ -2028,11 +2156,11 @@ namespace Station_System.PL
 			this.toolStripMenuItem20.Name = "toolStripMenuItem20";
 			this.toolStripMenuItem20.Size = new System.Drawing.Size(162, 22);
 			this.toolStripMenuItem20.Text = "دليل الموظفين";
-			this.toolStripMenuItem20.Click += new System.EventHandler(toolStripMenuItem20_Click);
+			BindTab(toolStripMenuItem20, typeof(frm_Emploies), toolStripMenuItem20_Click);
 			this.معلوماتشخصيةToolStripMenuItem.Name = "معلوماتشخصيةToolStripMenuItem";
 			this.معلوماتشخصيةToolStripMenuItem.Size = new System.Drawing.Size(162, 22);
 			this.معلوماتشخصيةToolStripMenuItem.Text = "معلومات شخصية";
-			this.معلوماتشخصيةToolStripMenuItem.Click += new System.EventHandler(معلوماتشخصيةToolStripMenuItem_Click);
+			BindTab(معلوماتشخصيةToolStripMenuItem, typeof(frm_PersonalInfo), معلوماتشخصيةToolStripMenuItem_Click);
 			this.قفلالعملياتToolStripMenuItem.Name = "قفلالعملياتToolStripMenuItem";
 			this.قفلالعملياتToolStripMenuItem.Size = new System.Drawing.Size(162, 22);
 			this.قفلالعملياتToolStripMenuItem.Text = "قفل العمليات";
@@ -2041,12 +2169,12 @@ namespace Station_System.PL
 			this.sssToolStripMenuItem.Size = new System.Drawing.Size(162, 22);
 			this.sssToolStripMenuItem.Text = "sss";
 			this.sssToolStripMenuItem.Visible = false;
-			this.sssToolStripMenuItem.Click += new System.EventHandler(sssToolStripMenuItem_Click);
+			BindTab(sssToolStripMenuItem, typeof(frmAccounts), sssToolStripMenuItem_Click);
 			this.dssdToolStripMenuItem.Name = "dssdToolStripMenuItem";
 			this.dssdToolStripMenuItem.Size = new System.Drawing.Size(162, 22);
 			this.dssdToolStripMenuItem.Text = "dssd";
 			this.dssdToolStripMenuItem.Visible = false;
-			this.dssdToolStripMenuItem.Click += new System.EventHandler(dssdToolStripMenuItem_Click);
+			BindTab(dssdToolStripMenuItem, typeof(frmAccountsReports), dssdToolStripMenuItem_Click);
 			this.ts9.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[10] { this.الاعداداتالعامةللنظامToolStripMenuItem, this.الاعداداتToolStripMenuItem, this.اعداداتالفروعToolStripMenuItem, this.عرضالمكوناتToolStripMenuItem, this.تحديثالبياناتToolStripMenuItem, this.sQLQUERYToolStripMenuItem, this.toolStripMenuItem7, this.تحديثالبياناتToolStripMenuItem1, this.dashBourdToolStripMenuItem, this.fffToolStripMenuItem });
 			this.ts9.Font = new System.Drawing.Font("Microsoft Sans Serif", 11f);
 			this.ts9.Image = Station_System.Properties.Resources.new_tools64;
@@ -2068,12 +2196,12 @@ namespace Station_System.PL
 			this.اعداداتالفروعToolStripMenuItem.Name = "اعداداتالفروعToolStripMenuItem";
 			this.اعداداتالفروعToolStripMenuItem.Size = new System.Drawing.Size(190, 22);
 			this.اعداداتالفروعToolStripMenuItem.Text = "حسابات مجموعات المستخدمين";
-			this.اعداداتالفروعToolStripMenuItem.Click += new System.EventHandler(اعداداتالفروعToolStripMenuItem_Click);
+			BindTab(اعداداتالفروعToolStripMenuItem, typeof(frm_BranshesAccounts), اعداداتالفروعToolStripMenuItem_Click);
 			this.عرضالمكوناتToolStripMenuItem.Name = "عرضالمكوناتToolStripMenuItem";
 			this.عرضالمكوناتToolStripMenuItem.Size = new System.Drawing.Size(190, 22);
 			this.عرضالمكوناتToolStripMenuItem.Text = "عرض المكونات";
 			this.عرضالمكوناتToolStripMenuItem.Visible = false;
-			this.عرضالمكوناتToolStripMenuItem.Click += new System.EventHandler(عرضالمكوناتToolStripMenuItem_Click);
+			BindTab(عرضالمكوناتToolStripMenuItem, typeof(frm_getContent), عرضالمكوناتToolStripMenuItem_Click);
 			this.تحديثالبياناتToolStripMenuItem.Name = "تحديثالبياناتToolStripMenuItem";
 			this.تحديثالبياناتToolStripMenuItem.Size = new System.Drawing.Size(190, 22);
 			this.تحديثالبياناتToolStripMenuItem.Text = "تحديث البيانات";
@@ -2173,10 +2301,10 @@ namespace Station_System.PL
 			this.menuStrip2.Size = new System.Drawing.Size(1710, 34);
 			this.menuStrip2.TabIndex = 2;
 			this.menuStrip2.Text = "menuStrip2";
-			this.المحطاتToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[19]
+			this.المحطاتToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[20]
 			{
 				this.شاشةالمبيعات3ToolStripMenuItem, this.فاتورةمرتجعمبيعاتToolStripMenuItem, this.شاشةتسويةالمخزونToolStripMenuItem, this.الخدماتToolStripMenuItem, this.toolStripSeparator1, this.فاتورةشراءمشتقاتنفطيةToolStripMenuItem, this.فاتورةتوريدمشتقاتنفطيةToolStripMenuItem, this.فاتورةصرفمشتقاتToolStripMenuItem, this.فاتورةالمشترياتوالتوريدToolStripMenuItem, this.toolStripSeparator8,
-				this.اشعاراتتغييراسعاربيعالمشتقاتToolStripMenuItem, this.toolStripSeparator17, this.رصيدافتتاحيمشتقاتنفطيةToolStripMenuItem, this.toolStripSeparator18, this.العملياتاليوميةToolStripMenuItem, this.تهيئةنظامالمحطاتToolStripMenuItem, this.tanksSetupToolStripMenuItem, this.tankTransferToolStripMenuItem, this.tankConsumptionStartToolStripMenuItem
+				this.اشعاراتتغييراسعاربيعالمشتقاتToolStripMenuItem, this.toolStripSeparator17, this.رصيدافتتاحيمشتقاتنفطيةToolStripMenuItem, this.toolStripSeparator18, this.العملياتاليوميةToolStripMenuItem, this.تهيئةنظامالمحطاتToolStripMenuItem, this.tanksSetupToolStripMenuItem, this.tankTransferToolStripMenuItem, this.tankConsumptionStartToolStripMenuItem, this.tankBalanceToolStripMenuItem
 			});
 			this.المحطاتToolStripMenuItem.Font = new System.Drawing.Font("Microsoft Sans Serif", 11f);
 			this.المحطاتToolStripMenuItem.Image = Station_System.Properties.Resources.station_icon;
@@ -2186,15 +2314,15 @@ namespace Station_System.PL
 			this.شاشةالمبيعات3ToolStripMenuItem.Name = "شاشةالمبيعات3ToolStripMenuItem";
 			this.شاشةالمبيعات3ToolStripMenuItem.Size = new System.Drawing.Size(252, 22);
 			this.شاشةالمبيعات3ToolStripMenuItem.Text = "فاتورة المبيعات اليومية";
-			this.شاشةالمبيعات3ToolStripMenuItem.Click += new System.EventHandler(شاشةالمبيعات3ToolStripMenuItem_Click);
+			BindTab(شاشةالمبيعات3ToolStripMenuItem, typeof(frmDailySalse3), شاشةالمبيعات3ToolStripMenuItem_Click);
 			this.فاتورةمرتجعمبيعاتToolStripMenuItem.Name = "فاتورةمرتجعمبيعاتToolStripMenuItem";
 			this.فاتورةمرتجعمبيعاتToolStripMenuItem.Size = new System.Drawing.Size(252, 22);
 			this.فاتورةمرتجعمبيعاتToolStripMenuItem.Text = "فاتورة مرتجع مبيعات";
-			this.فاتورةمرتجعمبيعاتToolStripMenuItem.Click += new System.EventHandler(فاتورةمرتجعمبيعاتToolStripMenuItem_Click);
+			BindTab(فاتورةمرتجعمبيعاتToolStripMenuItem, typeof(frmReturnsMaterials), فاتورةمرتجعمبيعاتToolStripMenuItem_Click);
 			this.شاشةتسويةالمخزونToolStripMenuItem.Name = "شاشةتسويةالمخزونToolStripMenuItem";
 			this.شاشةتسويةالمخزونToolStripMenuItem.Size = new System.Drawing.Size(252, 22);
 			this.شاشةتسويةالمخزونToolStripMenuItem.Text = "شاشة تسوية المخزون";
-			this.شاشةتسويةالمخزونToolStripMenuItem.Click += new System.EventHandler(شاشةتسويةالمخزونToolStripMenuItem_Click);
+			BindTab(شاشةتسويةالمخزونToolStripMenuItem, typeof(frmSettlement), شاشةتسويةالمخزونToolStripMenuItem_Click);
 			this.الخدماتToolStripMenuItem.Name = "الخدماتToolStripMenuItem";
 			this.الخدماتToolStripMenuItem.Size = new System.Drawing.Size(252, 22);
 			this.الخدماتToolStripMenuItem.Text = "الخدمات";
@@ -2205,12 +2333,12 @@ namespace Station_System.PL
 			this.فاتورةشراءمشتقاتنفطيةToolStripMenuItem.Name = "فاتورةشراءمشتقاتنفطيةToolStripMenuItem";
 			this.فاتورةشراءمشتقاتنفطيةToolStripMenuItem.Size = new System.Drawing.Size(252, 22);
 			this.فاتورةشراءمشتقاتنفطيةToolStripMenuItem.Text = "فاتورة المشتريات";
-			this.فاتورةشراءمشتقاتنفطيةToolStripMenuItem.Click += new System.EventHandler(فاتورةشراءمشتقاتنفطيةToolStripMenuItem_Click);
+			BindTab(فاتورةشراءمشتقاتنفطيةToolStripMenuItem, typeof(frmSpecialBuies), فاتورةشراءمشتقاتنفطيةToolStripMenuItem_Click);
 			this.فاتورةتوريدمشتقاتنفطيةToolStripMenuItem.Name = "فاتورةتوريدمشتقاتنفطيةToolStripMenuItem";
 			this.فاتورةتوريدمشتقاتنفطيةToolStripMenuItem.Visible = false;
 			this.فاتورةتوريدمشتقاتنفطيةToolStripMenuItem.Size = new System.Drawing.Size(252, 22);
 			this.فاتورةتوريدمشتقاتنفطيةToolStripMenuItem.Text = "فاتورة توريد مشتقات نفطية";
-			this.فاتورةتوريدمشتقاتنفطيةToolStripMenuItem.Click += new System.EventHandler(فاتورةتوريدمشتقاتنفطيةToolStripMenuItem_Click);
+			BindTab(فاتورةتوريدمشتقاتنفطيةToolStripMenuItem, typeof(frmImportMaterials), فاتورةتوريدمشتقاتنفطيةToolStripMenuItem_Click);
 			this.فاتورةصرفمشتقاتToolStripMenuItem.Name = "فاتورةصرفمشتقاتToolStripMenuItem";
 			this.فاتورةصرفمشتقاتToolStripMenuItem.Size = new System.Drawing.Size(252, 22);
 			this.فاتورةصرفمشتقاتToolStripMenuItem.Text = "فاتورة صرف مشتقات";
@@ -2218,45 +2346,49 @@ namespace Station_System.PL
 			this.فاتورةالمشترياتوالتوريدToolStripMenuItem.Name = "فاتورةالمشترياتوالتوريدToolStripMenuItem";
 			this.فاتورةالمشترياتوالتوريدToolStripMenuItem.Size = new System.Drawing.Size(252, 22);
 			this.فاتورةالمشترياتوالتوريدToolStripMenuItem.Text = "فاتورة المشتريات بدون اجور";
-			this.فاتورةالمشترياتوالتوريدToolStripMenuItem.Click += new System.EventHandler(فاتورةالمشترياتوالتوريدToolStripMenuItem_Click);
+			BindTab(فاتورةالمشترياتوالتوريدToolStripMenuItem, typeof(frmBuies), فاتورةالمشترياتوالتوريدToolStripMenuItem_Click);
 			this.toolStripSeparator8.Name = "toolStripSeparator8";
 			this.toolStripSeparator8.Size = new System.Drawing.Size(249, 6);
 			this.اشعاراتتغييراسعاربيعالمشتقاتToolStripMenuItem.Name = "اشعاراتتغييراسعاربيعالمشتقاتToolStripMenuItem";
 			this.اشعاراتتغييراسعاربيعالمشتقاتToolStripMenuItem.Size = new System.Drawing.Size(252, 22);
 			this.اشعاراتتغييراسعاربيعالمشتقاتToolStripMenuItem.Text = "تغيير سعر البيع للمواد";
-			this.اشعاراتتغييراسعاربيعالمشتقاتToolStripMenuItem.Click += new System.EventHandler(اشعاراتتغييراسعاربيعالمشتقاتToolStripMenuItem_Click);
+			BindTab(اشعاراتتغييراسعاربيعالمشتقاتToolStripMenuItem, typeof(frmChangePrices), اشعاراتتغييراسعاربيعالمشتقاتToolStripMenuItem_Click);
 			this.toolStripSeparator17.Name = "toolStripSeparator17";
 			this.toolStripSeparator17.Size = new System.Drawing.Size(249, 6);
 			this.رصيدافتتاحيمشتقاتنفطيةToolStripMenuItem.Name = "رصيدافتتاحيمشتقاتنفطيةToolStripMenuItem";
 			this.رصيدافتتاحيمشتقاتنفطيةToolStripMenuItem.Size = new System.Drawing.Size(252, 22);
 			this.رصيدافتتاحيمشتقاتنفطيةToolStripMenuItem.Text = "الارصدة الافتتاحية للمواد";
-			this.رصيدافتتاحيمشتقاتنفطيةToolStripMenuItem.Click += new System.EventHandler(رصيدافتتاحيمشتقاتنفطيةToolStripMenuItem_Click);
+			BindTab(رصيدافتتاحيمشتقاتنفطيةToolStripMenuItem, typeof(frmFirstAmountMaterials), رصيدافتتاحيمشتقاتنفطيةToolStripMenuItem_Click);
 			this.toolStripSeparator18.Name = "toolStripSeparator18";
 			this.toolStripSeparator18.Size = new System.Drawing.Size(249, 6);
 			this.العملياتاليوميةToolStripMenuItem.Name = "العملياتاليوميةToolStripMenuItem";
 			this.العملياتاليوميةToolStripMenuItem.Size = new System.Drawing.Size(252, 22);
 			this.العملياتاليوميةToolStripMenuItem.Text = "فاتورة بيع لمضخة واحدة";
-			this.العملياتاليوميةToolStripMenuItem.Click += new System.EventHandler(العملياتاليوميةToolStripMenuItem_Click);
+			BindTab(العملياتاليوميةToolStripMenuItem, typeof(frmDailySalse2), العملياتاليوميةToolStripMenuItem_Click);
 			this.تهيئةنظامالمحطاتToolStripMenuItem.Name = "تهيئةنظامالمحطاتToolStripMenuItem";
 			this.تهيئةنظامالمحطاتToolStripMenuItem.Size = new System.Drawing.Size(252, 22);
 			this.تهيئةنظامالمحطاتToolStripMenuItem.Text = "تهيئة المواد والمضخات والعمال";
-			this.تهيئةنظامالمحطاتToolStripMenuItem.Click += new System.EventHandler(تهيئةنظامالمحطاتToolStripMenuItem_Click);
+			BindTab(تهيئةنظامالمحطاتToolStripMenuItem, typeof(frmPumps), تهيئةنظامالمحطاتToolStripMenuItem_Click);
 			this.tanksSetupToolStripMenuItem.Name = "tanksSetupToolStripMenuItem";
 			this.tanksSetupToolStripMenuItem.Size = new System.Drawing.Size(252, 22);
 			this.tanksSetupToolStripMenuItem.Text = "تهئية الخزانات";
-			this.tanksSetupToolStripMenuItem.Click += new System.EventHandler(TanksSetupToolStripMenuItem_Click);
+			BindTab(tanksSetupToolStripMenuItem, typeof(frm_TanksSetup), TanksSetupToolStripMenuItem_Click);
 			this.tankTransferToolStripMenuItem.Name = "tankTransferToolStripMenuItem";
 			this.tankTransferToolStripMenuItem.Size = new System.Drawing.Size(252, 22);
 			this.tankTransferToolStripMenuItem.Text = "تفريغ من خزان لآخر";
-			this.tankTransferToolStripMenuItem.Click += new System.EventHandler(TankTransferToolStripMenuItem_Click);
+			BindTab(tankTransferToolStripMenuItem, typeof(frm_TankTransfer), TankTransferToolStripMenuItem_Click);
 			this.tankConsumptionStartToolStripMenuItem.Name = "tankConsumptionStartToolStripMenuItem";
 			this.tankConsumptionStartToolStripMenuItem.Size = new System.Drawing.Size(252, 22);
 			this.tankConsumptionStartToolStripMenuItem.Text = "بدء الاستهلاك من خزان";
-			this.tankConsumptionStartToolStripMenuItem.Click += new System.EventHandler(TankConsumptionStartToolStripMenuItem_Click);
+			BindTab(tankConsumptionStartToolStripMenuItem, typeof(frm_TankConsumptionStart), TankConsumptionStartToolStripMenuItem_Click);
+			this.tankBalanceToolStripMenuItem.Name = TankBalanceMenuName;
+			this.tankBalanceToolStripMenuItem.Size = new System.Drawing.Size(252, 22);
+			this.tankBalanceToolStripMenuItem.Text = "موازنة الخزانات";
+			this.tankBalanceToolStripMenuItem.Click += TankBalanceToolStripMenuItem_Click;
 			this.tankQuantityReportToolStripMenuItem.Name = "tankQuantityReportToolStripMenuItem";
 			this.tankQuantityReportToolStripMenuItem.Size = new System.Drawing.Size(252, 22);
 			this.tankQuantityReportToolStripMenuItem.Text = "تقرير كميات الخزانات";
-			this.tankQuantityReportToolStripMenuItem.Click += new System.EventHandler(TankQuantityReportToolStripMenuItem_Click);
+			BindTab(tankQuantityReportToolStripMenuItem, typeof(frm_TankQuantityReport), TankQuantityReportToolStripMenuItem_Click);
 			this.الأماناتToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[3] { this.اضافةكميةاماناتجديدةToolStripMenuItem, this.صرفكميةمنالاماناتToolStripMenuItem, this.تقاريرالاماناتToolStripMenuItem });
 			this.الأماناتToolStripMenuItem.Font = new System.Drawing.Font("Microsoft Sans Serif", 11f);
 			this.الأماناتToolStripMenuItem.Image = Station_System.Properties.Resources.basket_put;
@@ -2267,15 +2399,15 @@ namespace Station_System.PL
 			this.اضافةكميةاماناتجديدةToolStripMenuItem.Name = "اضافةكميةاماناتجديدةToolStripMenuItem";
 			this.اضافةكميةاماناتجديدةToolStripMenuItem.Size = new System.Drawing.Size(201, 22);
 			this.اضافةكميةاماناتجديدةToolStripMenuItem.Text = "اضافة كمية امانات جديدة";
-			this.اضافةكميةاماناتجديدةToolStripMenuItem.Click += new System.EventHandler(اضافةكميةاماناتجديدةToolStripMenuItem_Click);
+			BindTab(اضافةكميةاماناتجديدةToolStripMenuItem, typeof(frmIncomMaterials), اضافةكميةاماناتجديدةToolStripMenuItem_Click);
 			this.صرفكميةمنالاماناتToolStripMenuItem.Name = "صرفكميةمنالاماناتToolStripMenuItem";
 			this.صرفكميةمنالاماناتToolStripMenuItem.Size = new System.Drawing.Size(201, 22);
 			this.صرفكميةمنالاماناتToolStripMenuItem.Text = "صرف كمية من الامانات";
-			this.صرفكميةمنالاماناتToolStripMenuItem.Click += new System.EventHandler(صرفكميةمنالاماناتToolStripMenuItem_Click);
+			BindTab(صرفكميةمنالاماناتToolStripMenuItem, typeof(frmSpendMaterial), صرفكميةمنالاماناتToolStripMenuItem_Click);
 			this.تقاريرالاماناتToolStripMenuItem.Name = "تقاريرالاماناتToolStripMenuItem";
 			this.تقاريرالاماناتToolStripMenuItem.Size = new System.Drawing.Size(201, 22);
 			this.تقاريرالاماناتToolStripMenuItem.Text = "تقارير الامانات";
-			this.تقاريرالاماناتToolStripMenuItem.Click += new System.EventHandler(تقاريرالاماناتToolStripMenuItem_Click);
+			BindTab(تقاريرالاماناتToolStripMenuItem, typeof(frmAmanatReport), تقاريرالاماناتToolStripMenuItem_Click);
 			this.تقاريرالمحطةToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[6] { this.تقريرحركةالمبيعاتToolStripMenuItem, this.تقريرحركةالمشترياتToolStripMenuItem, this.تقريرعامالحركةاليوميةToolStripMenuItem, this.تقريرالمخزونToolStripMenuItem, this.تقريراجوروتكاليفشراءالمشتقاتToolStripMenuItem, this.tankQuantityReportToolStripMenuItem });
 			this.تقاريرالمحطةToolStripMenuItem.Font = new System.Drawing.Font("Microsoft Sans Serif", 11f);
 			this.تقاريرالمحطةToolStripMenuItem.Image = Station_System.Properties.Resources.printer1;
@@ -2285,23 +2417,23 @@ namespace Station_System.PL
 			this.تقريرحركةالمبيعاتToolStripMenuItem.Name = "تقريرحركةالمبيعاتToolStripMenuItem";
 			this.تقريرحركةالمبيعاتToolStripMenuItem.Size = new System.Drawing.Size(253, 22);
 			this.تقريرحركةالمبيعاتToolStripMenuItem.Text = "تقرير حركة المبيعات";
-			this.تقريرحركةالمبيعاتToolStripMenuItem.Click += new System.EventHandler(تقريرحركةالمبيعاتToolStripMenuItem_Click);
+			BindTab(تقريرحركةالمبيعاتToolStripMenuItem, typeof(frmReports), تقريرحركةالمبيعاتToolStripMenuItem_Click);
 			this.تقريرحركةالمشترياتToolStripMenuItem.Name = "تقريرحركةالمشترياتToolStripMenuItem";
 			this.تقريرحركةالمشترياتToolStripMenuItem.Size = new System.Drawing.Size(253, 22);
 			this.تقريرحركةالمشترياتToolStripMenuItem.Text = "تقرير حركة المشتريات";
-			this.تقريرحركةالمشترياتToolStripMenuItem.Click += new System.EventHandler(تقريرحركةالمشترياتToolStripMenuItem_Click);
+			BindTab(تقريرحركةالمشترياتToolStripMenuItem, typeof(frmBuyReports), تقريرحركةالمشترياتToolStripMenuItem_Click);
 			this.تقريرعامالحركةاليوميةToolStripMenuItem.Name = "تقريرعامالحركةاليوميةToolStripMenuItem";
 			this.تقريرعامالحركةاليوميةToolStripMenuItem.Size = new System.Drawing.Size(253, 22);
 			this.تقريرعامالحركةاليوميةToolStripMenuItem.Text = "تقرير عام الحركة اليومية";
-			this.تقريرعامالحركةاليوميةToolStripMenuItem.Click += new System.EventHandler(تقريرعامالحركةاليوميةToolStripMenuItem_Click);
+			BindTab(تقريرعامالحركةاليوميةToolStripMenuItem, typeof(frmGeneralReport), تقريرعامالحركةاليوميةToolStripMenuItem_Click);
 			this.تقريرالمخزونToolStripMenuItem.Name = "تقريرالمخزونToolStripMenuItem";
 			this.تقريرالمخزونToolStripMenuItem.Size = new System.Drawing.Size(253, 22);
 			this.تقريرالمخزونToolStripMenuItem.Text = "تقرير المخزون";
-			this.تقريرالمخزونToolStripMenuItem.Click += new System.EventHandler(تقريرالمخزونToolStripMenuItem_Click);
+			BindTab(تقريرالمخزونToolStripMenuItem, typeof(frmStoreReport), تقريرالمخزونToolStripMenuItem_Click);
 			this.تقريراجوروتكاليفشراءالمشتقاتToolStripMenuItem.Name = "تقريراجوروتكاليفشراءالمشتقاتToolStripMenuItem";
 			this.تقريراجوروتكاليفشراءالمشتقاتToolStripMenuItem.Size = new System.Drawing.Size(253, 22);
 			this.تقريراجوروتكاليفشراءالمشتقاتToolStripMenuItem.Text = "تقرير اجور وتكاليف شراء المشتقات";
-			this.تقريراجوروتكاليفشراءالمشتقاتToolStripMenuItem.Click += new System.EventHandler(تقريراجوروتكاليفشراءالمشتقاتToolStripMenuItem_Click);
+			BindTab(تقريراجوروتكاليفشراءالمشتقاتToolStripMenuItem, typeof(frmAjoorReprt), تقريراجوروتكاليفشراءالمشتقاتToolStripMenuItem_Click);
 			base.AutoScaleMode = System.Windows.Forms.AutoScaleMode.None;
 			this.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
 			base.ClientSize = new System.Drawing.Size(1710, 510);
@@ -2357,7 +2489,7 @@ namespace Station_System.PL
 				RightToLeft = RightToLeft.Yes,
 				Font = PetroXTypography.Create(11f)
 			};
-			screenSearchPopup = new SearchDropDown(petroxHeader.SearchControl)
+			screenSearchPopup = new SearchDropDown(petroxHeader.SearchControl, screenSearchResults, OpenSearchResult)
 			{
 				AutoSize = false,
 				Padding = new System.Windows.Forms.Padding(1),
@@ -2372,15 +2504,6 @@ namespace Station_System.PL
 			});
 			components.Add(screenSearchPopup);
 			screenSearchResults.DrawItem += DrawSearchResult;
-			screenSearchResults.MouseClick += delegate(object sender, MouseEventArgs e)
-			{
-				int num = screenSearchResults.IndexFromPoint(e.Location);
-				if (num >= 0)
-				{
-					screenSearchResults.SelectedIndex = num;
-					OpenSelectedSearchResult();
-				}
-			};
 			screenSearchResults.KeyDown += delegate(object sender, KeyEventArgs e)
 			{
 				if (e.KeyCode == Keys.Return)
@@ -2481,12 +2604,16 @@ namespace Station_System.PL
 
 		private void OpenSelectedSearchResult()
 		{
-			PetroXScreenCommand petroXScreenCommand = screenSearchResults.SelectedItem as PetroXScreenCommand;
+			OpenSearchResult(screenSearchResults.SelectedItem as PetroXScreenCommand);
+		}
+
+		private void OpenSearchResult(PetroXScreenCommand command)
+		{
 			screenSearchPopup.Close(ToolStripDropDownCloseReason.CloseCalled);
-			if (petroXScreenCommand != null)
+			if (command != null)
 			{
 				petroxHeader.ClearSearch();
-				petroXScreenCommand.Open();
+				command.Open();
 			}
 		}
 

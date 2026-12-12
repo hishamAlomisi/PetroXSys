@@ -105,7 +105,7 @@ namespace dataAcess.forms
 
 		private void button4_Click(object sender, EventArgs e)
 		{
-			if (msg.questionMsg("هل ترغب في ترحيل رواتب الموظفين لشهر " + dtp_date.Value.ToString("MM/yyyy")))
+			if (msg.questionMsg("هل ترغب في ترحيل رواتب الموظفين لشهر " + dtp_date.Value.ToString("MM/yyyy", System.Globalization.CultureInfo.InvariantCulture)))
 			{
 				sendSalary();
 			}
@@ -119,7 +119,7 @@ namespace dataAcess.forms
 			{
 				for (int i = 0; i < dgv_emploees.Rows.Count - 1; i++)
 				{
-					if (Requests.getData("select id from tblSimpleTies where notes like '%مقابل راتب شهر " + dtp_date.Value.Date.ToString("yyyy/M") + "%' and ToAccountID=" + dgv_emploees.Rows[i].Cells["accountid"].FormattedValue).Rows.Count > 0)
+					if (Requests.getData("select id from tblSimpleTies where notes like '%مقابل راتب شهر " + dtp_date.Value.Date.ToString("yyyy/M", System.Globalization.CultureInfo.InvariantCulture) + "%' and ToAccountID=" + dgv_emploees.Rows[i].Cells["accountid"].FormattedValue).Rows.Count > 0)
 					{
 						dgv_emploees.Rows[i].DefaultCellStyle.BackColor = Color.PaleTurquoise;
 						continue;
@@ -136,7 +136,7 @@ namespace dataAcess.forms
 			checkSalary();
 			if (checkSal <= 0 && dgv_emploees.Rows.Count > 1)
 			{
-				msg.infMsg("لقد تم ترحيل رواتب جميع الموظفين لشهر " + dtp_date.Value.ToString("MM/yyyy"));
+				msg.infMsg("لقد تم ترحيل رواتب جميع الموظفين لشهر " + dtp_date.Value.ToString("MM/yyyy", System.Globalization.CultureInfo.InvariantCulture));
 			}
 		}
 
@@ -265,12 +265,12 @@ namespace dataAcess.forms
 								}
 								else
 								{
-									result = Requests.setDataWithTransaction("update tblEmployees set accountid=" + cmb_Emploees.SelectedValue.ToString() + ",jop='" + cmb_jobs.Text + "',salary='" + txt_salaries.Text + "',notes='" + txt_notes.Text + "',entertime='" + DateTime.Now.ToString() + "' where id=" + proc_id);
+									result = Requests.setDataWithTransaction("update tblEmployees set accountid=" + cmb_Emploees.SelectedValue.ToString() + ",jop='" + cmb_jobs.Text + "',salary='" + txt_salaries.Text + "',notes='" + txt_notes.Text + "',entertime='" + BusinessDate.SqlTimestamp(DateTime.Now) + "' where id=" + proc_id);
 								}
 							}
 							else
 							{
-								result = Requests.setDataWithTransaction("update tblEmployees set accountid=" + cmb_Emploees.SelectedValue.ToString() + ",jop='" + cmb_jobs.Text + "',salary='" + txt_salaries.Text + "',notes='" + txt_notes.Text + "',entertime='" + DateTime.Now.ToString() + "' where id=" + proc_id);
+								result = Requests.setDataWithTransaction("update tblEmployees set accountid=" + cmb_Emploees.SelectedValue.ToString() + ",jop='" + cmb_jobs.Text + "',salary='" + txt_salaries.Text + "',notes='" + txt_notes.Text + "',entertime='" + BusinessDate.SqlTimestamp(DateTime.Now) + "' where id=" + proc_id);
 							}
 							if (Convert.ToInt32(result) > 0)
 							{
@@ -288,7 +288,7 @@ namespace dataAcess.forms
 						{
 							return;
 						}
-						string text = Requests.setDataWithTransaction("insert into tblaccounts (FatherNumber,AccountName,AccountNumber,AccountType,AccountReference,GroupID,[System],FatherID,EnterTime,UserID) values(" + fatherNumber + ",'" + cmb_Emploees.Text + "','" + fatherNumber + count + "','فرعي','الميزانية العمومية',1,0," + fatherid + ",'" + DateTime.Now.ToString() + "'," + clsSettings.userID + ")");
+						string text = Requests.setDataWithTransaction("insert into tblaccounts (FatherNumber,AccountName,AccountNumber,AccountType,AccountReference,GroupID,[System],FatherID,EnterTime,UserID) values(" + fatherNumber + ",'" + cmb_Emploees.Text + "','" + fatherNumber + count + "','فرعي','الميزانية العمومية',1,0," + fatherid + ",'" + BusinessDate.SqlTimestamp(DateTime.Now) + "'," + clsSettings.userID + ")");
 						if (!(text != "-1"))
 						{
 							return;
@@ -309,12 +309,12 @@ namespace dataAcess.forms
 							}
 							else
 							{
-								text = Requests.setDataWithTransaction("update tblEmployees set accountid=" + cmb_Emploees.SelectedValue.ToString() + ",jop='" + cmb_jobs.Text + "',salary='" + txt_salaries.Text + "',notes='" + txt_notes.Text + "',entertime='" + DateTime.Now.ToString() + "' where id=" + proc_id);
+								text = Requests.setDataWithTransaction("update tblEmployees set accountid=" + cmb_Emploees.SelectedValue.ToString() + ",jop='" + cmb_jobs.Text + "',salary='" + txt_salaries.Text + "',notes='" + txt_notes.Text + "',entertime='" + BusinessDate.SqlTimestamp(DateTime.Now) + "' where id=" + proc_id);
 							}
 						}
 						else
 						{
-							text = Requests.setDataWithTransaction("update tblEmployees set accountid=" + cmb_Emploees.SelectedValue.ToString() + ",jop='" + cmb_jobs.Text + "',salary='" + txt_salaries.Text + "',notes='" + txt_notes.Text + "',entertime='" + DateTime.Now.ToString() + "' where id=" + proc_id);
+							text = Requests.setDataWithTransaction("update tblEmployees set accountid=" + cmb_Emploees.SelectedValue.ToString() + ",jop='" + cmb_jobs.Text + "',salary='" + txt_salaries.Text + "',notes='" + txt_notes.Text + "',entertime='" + BusinessDate.SqlTimestamp(DateTime.Now) + "' where id=" + proc_id);
 						}
 						if (Convert.ToInt32(text) > 0)
 						{
@@ -414,11 +414,11 @@ namespace dataAcess.forms
 					if (!(dgv_emploees.Rows[i].DefaultCellStyle.BackColor == Color.LightSeaGreen))
 					{
 						AllQuery = insertQuery.q1_declareAll();
-						AllQuery += insertQuery.q2_insertEntries("قيد بسيط", dtp_date.Value, "ترحيل رواتب شهر " + dtp_date.Value.Date.ToString("yyyy-M"));
-						AllQuery += insertQuery.q3_insertDoc("tblSimpleTies", "insert into tblSimpleTies (TheNumber,Amount,CurrencyID,FromAccountID,ToAccountID,TheDate,Notes,UserID,Prints,EnterTime,EntryID,TheYear) values(@EntryID,convert(float," + dataTypes.getDouble(dgv_emploees.Rows[i].Cells[3].Value.ToString()) + ")," + clsSettings.generalCurrencyID + "," + clsSettings.salaryAccountID + "," + dgv_emploees.Rows[i].Cells["accountid"].Value.ToString() + ",'" + dtp_date.Value.Date.ToString("dd/MM/yyyy") + "','مقابل راتب شهر " + dtp_date.Value.Date.ToString("yyyy-M") + "'," + clsSettings.userID + ",0,'" + DateTime.Now.ToString() + "',@EntryID," + dtp_date.Value.Date.ToString("yyyy") + ") ");
+						AllQuery += insertQuery.q2_insertEntries("قيد بسيط", dtp_date.Value, "ترحيل رواتب شهر " + dtp_date.Value.Date.ToString("yyyy-M", System.Globalization.CultureInfo.InvariantCulture));
+						AllQuery += insertQuery.q3_insertDoc("tblSimpleTies", "insert into tblSimpleTies (TheNumber,Amount,CurrencyID,FromAccountID,ToAccountID,TheDate,Notes,UserID,Prints,EnterTime,EntryID,TheYear) values(@EntryID,convert(float," + dataTypes.getDouble(dgv_emploees.Rows[i].Cells[3].Value.ToString()) + ")," + clsSettings.generalCurrencyID + "," + clsSettings.salaryAccountID + "," + dgv_emploees.Rows[i].Cells["accountid"].Value.ToString() + ",'" + BusinessDate.SqlText(dtp_date.Value.Date) + "','مقابل راتب شهر " + dtp_date.Value.Date.ToString("yyyy-M", System.Globalization.CultureInfo.InvariantCulture) + "'," + clsSettings.userID + ",0,'" + BusinessDate.SqlTimestamp(DateTime.Now) + "',@EntryID," + dtp_date.Value.Date.Year.ToString(System.Globalization.CultureInfo.InvariantCulture) + ") ");
 						AllQuery += insertQuery.q4_updateEntries();
-						AllQuery += insertQuery.q5_insertMadeenEntriesDetails(dgv_emploees.Rows[i].Cells[3].Value.ToString(), clsSettings.generalCurrencyID, clsSettings.generalExchangePrice, clsSettings.salaryAccountID, "راتب شهر " + dtp_date.Value.Date.ToString("yyyy-M") + " للموظف " + dgv_emploees.Rows[i].Cells[1].Value.ToString(), plan);
-						AllQuery += insertQuery.q5_insertDaeenEntriesDetails(dgv_emploees.Rows[i].Cells[3].Value.ToString(), clsSettings.generalCurrencyID, clsSettings.generalExchangePrice, dgv_emploees.Rows[i].Cells["accountid"].Value.ToString(), "لكم من حساب مرتبات واجور مقابل راتب شهر " + dtp_date.Value.Date.ToString("yyyy-M"), plan);
+						AllQuery += insertQuery.q5_insertMadeenEntriesDetails(dgv_emploees.Rows[i].Cells[3].Value.ToString(), clsSettings.generalCurrencyID, clsSettings.generalExchangePrice, clsSettings.salaryAccountID, "راتب شهر " + dtp_date.Value.Date.ToString("yyyy-M", System.Globalization.CultureInfo.InvariantCulture) + " للموظف " + dgv_emploees.Rows[i].Cells[1].Value.ToString(), plan);
+						AllQuery += insertQuery.q5_insertDaeenEntriesDetails(dgv_emploees.Rows[i].Cells[3].Value.ToString(), clsSettings.generalCurrencyID, clsSettings.generalExchangePrice, dgv_emploees.Rows[i].Cells["accountid"].Value.ToString(), "لكم من حساب مرتبات واجور مقابل راتب شهر " + dtp_date.Value.Date.ToString("yyyy-M", System.Globalization.CultureInfo.InvariantCulture), plan);
 						AllQuery += insertQuery.q7_end();
 						commands.Add(AllQuery);
 					}
@@ -442,12 +442,12 @@ namespace dataAcess.forms
 		public void sendSalary()
 		{
 			dtsd = new DataTable();
-			dtsd = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + dtp_date.Value.Date.ToString("M/d/yyyy") + "' ORDER BY tblLockProsesses. id DESC");
+			dtsd = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + BusinessDate.SqlText(dtp_date.Value) + "' ORDER BY tblLockProsesses. id DESC");
 			if (dtsd.Rows.Count > 0)
 			{
 				MessageBox.Show(" لايمكن ترحيل قيد رواتب لهذا التاريخ بسبب قيود اقفال العمليات  ", "ترحيل قيد رواتب", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 			}
-			else if (!(DateTime.Now.Date.ToString("M/d/yyyy") != dtp_date.Value.Date.ToString("M/d/yyyy")))
+			else if (!(DateTime.Now.Date != dtp_date.Value.Date))
 			{
 				add_new();
 			}
@@ -465,7 +465,7 @@ namespace dataAcess.forms
 		{
 			salariesAccountid = clsSettings.salaryAccountID;
 			DataTable dataTable = new DataTable();
-			dataTable = Requests.getData("select e.id as accountid,e.accountname as accountname,f.id as fatherid from tblaccounts e,tblaccounts f where f.accountnumber=e.fathernumber and f.accountname like  '%جاري العمال والموظفين%' ");
+			dataTable = dataAcess.AccountListSource.Query("select e.id as accountid,e.accountname as accountname,f.id as fatherid from tblaccounts e,tblaccounts f where f.accountnumber=e.fathernumber and f.accountname like  '%جاري العمال والموظفين%' ");
 			cmb_Emploees.DataSource = dataTable;
 			cmb_Emploees.DisplayMember = "accountname";
 			cmb_Emploees.ValueMember = "accountid";
@@ -542,7 +542,7 @@ namespace dataAcess.forms
 
 		private void dtp_date_ValueChanged(object sender, EventArgs e)
 		{
-			btn_check.Text = "فحص الرواتب لشهر " + dtp_date.Value.Date.ToString("MM/yyyy");
+			btn_check.Text = "فحص الرواتب لشهر " + dtp_date.Value.Date.ToString("MM/yyyy", System.Globalization.CultureInfo.InvariantCulture);
 		}
 
 		private void txt_salaries_KeyPress(object sender, KeyPressEventArgs e)
@@ -569,7 +569,7 @@ namespace dataAcess.forms
 						{
 							MessageBox.Show("هذا الموظف مضاف مسبقا\u064b الى قائمة الموظفين", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
 						}
-						else if (!(Requests.setDataWithTransaction("insert into tblEmployees (AccountID,Jop,Salary,Notes,UserID,EnterTime) values(" + cmb_Emploees.SelectedValue.ToString() + ",'" + cmb_jobs.Text + "',convert(float,'" + txt_salaries.Text + "'),'" + txt_notes.Text + "'," + clsSettings.userID + ",'" + DateTime.Now.ToString() + "')") != "1"))
+						else if (!(Requests.setDataWithTransaction("insert into tblEmployees (AccountID,Jop,Salary,Notes,UserID,EnterTime) values(" + cmb_Emploees.SelectedValue.ToString() + ",'" + cmb_jobs.Text + "',convert(float,'" + txt_salaries.Text + "'),'" + txt_notes.Text + "'," + clsSettings.userID + ",'" + BusinessDate.SqlTimestamp(DateTime.Now) + "')") != "1"))
 						{
 							dgv_emploees.DataSource = Requests.getData("select tblEmployees.id as  [رقم],accountname as [اسم الموظف],jop as[الوظيفة],salary as [الراتب],tblEmployees.notes as [ملاحظات],username as [اسم المستخدم],tblEmployees.entertime as [وقت الادخال] ,tblEmployees.accountid as accountid from tblEmployees,tblusers,tblaccounts where tblaccounts.id=tblEmployees.accountid and tblusers.id=tblEmployees.userid");
 							dgv_emploees.ClearSelection();
@@ -582,7 +582,7 @@ namespace dataAcess.forms
 							cmb_Emploees.Text = "";
 						}
 					}
-					else if (MessageBox.Show("هذا الموظف لاينتمي الى حساب جاري العمال والموظفين \n هل تريد اضافته الى دليل الحسابات ؟", "تعديل", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes && count != 0 && fatherid != 0 && fatherNumber != 0 && Requests.setDataWithTransaction("insert into tblaccounts (FatherNumber,AccountName,AccountNumber,AccountType,AccountReference,GroupID,[System],FatherID,EnterTime,UserID) values(" + fatherNumber + ",'" + cmb_Emploees.Text + "','" + fatherNumber + count + "','فرعي','الميزانية العمومية',1,0," + fatherid + ",'" + DateTime.Now.ToString() + "'," + clsSettings.userID + ")") != "-1")
+					else if (MessageBox.Show("هذا الموظف لاينتمي الى حساب جاري العمال والموظفين \n هل تريد اضافته الى دليل الحسابات ؟", "تعديل", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes && count != 0 && fatherid != 0 && fatherNumber != 0 && Requests.setDataWithTransaction("insert into tblaccounts (FatherNumber,AccountName,AccountNumber,AccountType,AccountReference,GroupID,[System],FatherID,EnterTime,UserID) values(" + fatherNumber + ",'" + cmb_Emploees.Text + "','" + fatherNumber + count + "','فرعي','الميزانية العمومية',1,0," + fatherid + ",'" + BusinessDate.SqlTimestamp(DateTime.Now) + "'," + clsSettings.userID + ")") != "-1")
 					{
 						MessageBox.Show("تمت العملية بنجاح ...\n والان يمكنك اضافة الموظف");
 						get_info();

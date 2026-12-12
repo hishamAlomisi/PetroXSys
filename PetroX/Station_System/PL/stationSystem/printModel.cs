@@ -46,6 +46,7 @@ namespace Station_System.PL.stationSystem
 
 		public string param20 { get; set; }
 
+		[System.ComponentModel.Browsable(false)]
 		public List<ajoorModel> ajoorModel { get; set; }
 	}
 }

@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.Reporting.WinForms;
 using dataAcess.Presentation;
 using dataAcess.Reports;
@@ -38,12 +40,45 @@ namespace dataAcess.forms
         private ReceiptView view;
         private DataTable dtViews=new DataTable();
         private DailySalesPaymentAccount defaultFund;
+        private List<DailySalesPaymentAccount> fundChoices;
+        private (DataTable Accounts, DataTable Funds, DataTable Currencies, long Revision) catalogs;
         private bool ready, canViewOtherUsers;
         private readonly HashSet<string> restricted=new HashSet<string>(StringComparer.Ordinal);
         private DataRow CurrentRow => (view.Page.Records.SelectedItem as DataRowView)?.Row;
         public RecordPage Page => view?.Page;
 
-        public frmRecivingFound() { InitializeComponent(); }
+        public frmRecivingFound()
+        {
+            using var timing = FormOpeningTiming.Measure("Receipt InitializeComponent");
+            InitializeComponent();
+        }
+
+        public override bool ReuseManagedTab => true;
+
+        public override void PrepareManagedOpen(bool reopening)
+        {
+            if (!reopening) return;
+            using var timing = FormOpeningTiming.Measure("Receipt reopen data");
+            view.Filter.Mode.SelectedIndex = view.Filter.Mode.Items.Count > 0 ? 0 : -1;
+            view.Filter.Date.Value = DateTime.Today;
+            view.Filter.Date.ResetText();
+            view.UserOnly.IsChecked = false;
+            LoadLookups(onlyIfChanged: true);
+            if (ready) SelectRecord();
+        }
+
+        public override Task RefreshManagedOpenAsync(bool reopening, CancellationToken cancellationToken) =>
+            reopening ? FocusManagedEditorAsync(view.Amount, cancellationToken) : Task.CompletedTask;
+
+        public override void ReleaseManagedData()
+        {
+            ready = false;
+            var previous = dtViews;
+            dtViews = new DataTable();
+            view.Page.Records.ItemsSource = null;
+            SelectRecord();
+            previous.Dispose();
+        }
 
         private void InitializeComponent()
         {
@@ -55,6 +90,7 @@ namespace dataAcess.forms
             view=new ReceiptView();
             Controls.Add(RecordTemplates.Host(view,"receiptScreen"));
             BranchRecordScreen.Configure(this, FilterChanged, view.Page.Records);
+            AccountDirectoryUpdates.Watch(this, RefreshAccountChoices);
 
             view.Add.Click+=(s,e)=>Save(false);
             view.Edit.Click+=(s,e)=>Save(true);
@@ -84,7 +120,20 @@ namespace dataAcess.forms
             FilterChanged();
         }
 
-        private void LoadLookups()
+        private void RefreshAccountChoices()
+        {
+            var current = ReferenceData.VoucherCatalogs;
+            view.Account.RefreshAccounts(Accounts(AccountVisibility.Filter(current.Accounts,"id",AccountVisibility.Credit),""));
+            fundChoices = Accounts(AccountVisibility.Filter(current.Funds,"id",AccountVisibility.Debit),"");
+            view.Fund.RefreshAccounts(fundChoices);
+            defaultFund = fundChoices.FirstOrDefault(IsDefaultFund);
+            catalogs = current;
+        }
+
+        private static bool IsDefaultFund(DailySalesPaymentAccount fund) => clsSettings.DefaultFundID is long id
+            ? fund.Id == id : fund.Name == clsSettings.FoundName;
+
+        private void LoadLookups(bool onlyIfChanged = false)
         {
             using var timing = FormOpeningTiming.Measure("Receipt LoadData");
             using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
@@ -94,12 +143,18 @@ namespace dataAcess.forms
             {
                 canViewOtherUsers=initialClass.CanViewOtherUsers();
                 view.UserOnly.IsChecked=!canViewOtherUsers || previousUserFilter;
-                view.Account.SetAccounts(Accounts(AccountVisibility.Filter(dataClass.dtAllAccounts,"id",AccountVisibility.Credit),""));
-                var funds=Accounts(AccountVisibility.Filter(dataClass.dtFunds,"id",AccountVisibility.Debit),"");
-                view.Fund.SetAccounts(funds);
-                defaultFund=funds.FirstOrDefault(f=>f.Name==clsSettings.FoundName);
-                view.Fund.Choose(defaultFund ?? funds.FirstOrDefault());
-                Bind(view.Currency,dataClass.dtCurrencies,"currencyName","id");
+                var current = ReferenceData.VoucherCatalogs;
+                if (!onlyIfChanged || !catalogs.Equals(current))
+                {
+                    view.Account.SetAccounts(Accounts(AccountVisibility.Filter(current.Accounts,"id",AccountVisibility.Credit),""));
+                    fundChoices=Accounts(AccountVisibility.Filter(current.Funds,"id",AccountVisibility.Debit),"");
+                    view.Fund.SetAccounts(fundChoices);
+                    Bind(view.Currency,current.Currencies,"currencyName","id");
+                    catalogs = current;
+                }
+                defaultFund=fundChoices.FirstOrDefault(IsDefaultFund);
+                view.Fund.Choose(defaultFund ?? fundChoices.FirstOrDefault());
+                view.Currency.SelectedIndex = view.Currency.Items.Count > 0 ? 0 : -1;
                 if(view.Filter.Mode.ItemsSource==null)
                     Bind(view.Filter.Mode,dataClass.dtShowTypes,"theText","thevalue");
                 ready=true;
@@ -156,7 +211,7 @@ namespace dataAcess.forms
             {
                 view.Fund.SelectId(r["FromAccountID"]);
                 view.Currency.SelectedValue=r["PayCurrencyID"];
-                view.EntryDate.Value=Convert.ToDateTime(r[7]).Date;
+                view.EntryDate.Value=BusinessDate.Read(r[7]).Date;
             }
             else
             {
@@ -206,7 +261,7 @@ namespace dataAcess.forms
             if(view.Fund.SelectedAccount==null){view.Feedback.Text="اختر الصندوق.";view.Fund.Editor.Focus();return;}
             if(view.Account.SelectedAccount==null){view.Feedback.Text="اختر حساب القبض من النتائج.";view.Account.Editor.Focus();return;}
             if(editing && !msg.questionMsg("هل ترغب في تعديل بيانات السجل المحدد؟"))return;
-            DateTime expected=editing?Convert.ToDateTime(r[7]).Date:DateTime.Today;
+            DateTime expected=editing?BusinessDate.Read(r[7]).Date:DateTime.Today;
             if(view.EntryDate.Value!=expected && !msg.questionWarningMsg("تاريخ السند مختلف. هل ترغب بالمتابعة؟")) return;
             if(!editing && r!=null && !msg.questionWarningMsg("قد يكون هذا السند مضافاً مسبقاً. هل ترغب بالإضافة؟")) return;
             try
@@ -242,43 +297,16 @@ namespace dataAcess.forms
 
 		public void prints(int rowIndex)
 		{
+			if (rowIndex >= 0 && rowIndex < dtViews.Rows.Count) PrintVoucher(dtViews.Rows[rowIndex]);
+		}
+
+		private void PrintVoucher(DataRow row)
+		{
 			try
 			{
-				if (rowIndex >= 0 && rowIndex < dtViews.Rows.Count)
-				{
-					List<Cls_PassDataToReport> list = new List<Cls_PassDataToReport>();
-					list.Clear();
-					ToWord toWord = new ToWord(dataAcess.DisplayNumbers.ReadAmount(dtViews.Rows[rowIndex][2]), currencyInf.Currencys(dtViews.Rows[rowIndex][3].ToString()));
-					list.Add(new Cls_PassDataToReport
-					{
-						number = dtViews.Rows[rowIndex][0].ToString(),
-						amount = dataTypes.FormatNumber(Convert.ToDouble(dtViews.Rows[rowIndex][2].ToString())),
-						currency = dtViews.Rows[rowIndex][3].ToString(),
-						accountname = dtViews.Rows[rowIndex][6].ToString(),
-						accountname2 = dtViews.Rows[rowIndex][9].ToString(),
-						notes = dtViews.Rows[rowIndex][8].ToString(),
-						date = dtViews.Rows[rowIndex][7].ToString(),
-						username = dtViews.Rows[rowIndex][11].ToString(),
-						det1 = "استلمنا من الاخ:",
-						det2 = "قبض الى حسابه لدينا",
-						stringAmount = toWord.ConvertToArabic().ToString(),
-						time = dtViews.Rows[rowIndex][13].ToString()
-					});
-					var rs=new ReportDataSource();
-					rs.Name = "DataSet1";
-					rs.Value = list;
-					frmShowReport frmShowReport = new frmShowReport("سند قبض عملاء");
-					frmShowReport.reportViewer1.LocalReport.DataSources.Clear();
-					frmShowReport.reportViewer1.LocalReport.DataSources.Add(rs);
-					frmShowReport.reportViewer1.LocalReport.ReportEmbeddedResource = "dataAcess.Reports.ReceiveFundRpt.rdlc";
-					frmShowReport.reportViewer1.LocalReport.Refresh();
-					frmShowReport.Show();
-				}
+				VoucherNoticePrint.Preview(new[] { VoucherNoticePrint.Cash(row, false) }).Show();
 			}
-			catch (Exception ex)
-			{
-				MessageBox.Show(ex.Message);
-			}
+			catch (Exception ex) { MessageBox.Show(ex.Message); }
 		}
 
     }

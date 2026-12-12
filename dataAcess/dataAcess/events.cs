@@ -65,35 +65,7 @@ namespace dataAcess
 
 		public static DateTime DetectDateTimeFormat(object date, CultureInfo culture = null)
 		{
-			DateTime result;
-			try
-			{
-				if (culture == null)
-				{
-					culture = new CultureInfo("en-US");
-				}
-				string[] array = date.ToString().Split('/');
-				if (DateTime.TryParse(date.ToString(), culture, DateTimeStyles.None, out result))
-				{
-					return Convert.ToDateTime(result.ToString("dd/MM/yyyy"));
-				}
-				if (array.Length < 3)
-				{
-					return Convert.ToDateTime(DateTime.Now.Date.ToString("dd/MM/yyyy"));
-				}
-				array[1] = ((array[1].Length <= 1) ? ("0" + array[1]) : array[1]);
-				array[0] = ((array[0].Length <= 1) ? ("0" + array[0]) : array[0]);
-				if (DateTime.TryParse(array[1] + "/" + array[0] + "/" + array[2], culture, DateTimeStyles.None, out result))
-				{
-					return Convert.ToDateTime(result.ToString("dd/MM/yyyy"));
-				}
-				result = Convert.ToDateTime(DateTime.Now.Date.ToString("dd/MM/yyyy"));
-			}
-			catch
-			{
-				result = Convert.ToDateTime(DateTime.Now.Date.ToString("dd/MM/yyyy"));
-			}
-			return Convert.ToDateTime(result.ToString("dd/MM/yyyy"));
+			return BusinessDate.Read(date);
 		}
 
 		public static DataTable getMybackUpPath(string path)

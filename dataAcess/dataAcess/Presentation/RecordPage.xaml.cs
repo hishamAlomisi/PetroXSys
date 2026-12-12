@@ -34,6 +34,15 @@ namespace dataAcess.Presentation
         public FrameworkElement NavigationContextHost => InputCard;
         public Grid Buttons => Actions;
         public void SetActionsVisible(bool visible) => ActionSeparator.Visibility=Actions.Visibility=visible ? Visibility.Visible : Visibility.Collapsed;
+        public void PlaceActionsIn(Panel panel)
+        {
+            var previous = (Panel)Actions.Parent;
+            previous.Children.Remove(ActionSeparator);
+            previous.Children.Remove(Actions);
+            panel.Children.Add(ActionSeparator);
+            panel.Children.Add(Actions);
+        }
+
         public FrameworkElement CustomLedger { get; private set; }
         public void UseLedger(FrameworkElement content)
         {

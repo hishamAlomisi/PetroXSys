@@ -9,15 +9,18 @@ namespace dataAcess.Presentation
     public sealed class OpeningRecords
     {
         private readonly Dispatcher dispatcher;
+        private readonly System.Windows.Forms.Control owner;
         private CancellationTokenSource pending;
 
-        public OpeningRecords(Dispatcher dispatcher)
+        public OpeningRecords(Dispatcher dispatcher, System.Windows.Forms.Control owner = null)
         {
             this.dispatcher = dispatcher;
+            this.owner = owner;
         }
 
         public async Task LoadAsync(Func<CancellationToken, Task<DataTable>> read, Action<DataTable> bind)
         {
+            using var operation = OperationProgress.Begin(owner);
             Cancel();
             using var request = new CancellationTokenSource();
             pending = request;

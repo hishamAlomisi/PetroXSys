@@ -23,7 +23,7 @@ namespace Station_System.PL
 		{
 			string text = (caption ?? string.Empty).Replace("&", string.Empty).Replace("ـ", string.Empty).Trim();
 			string id = (name ?? string.Empty).ToLowerInvariant();
-            if (id == "btnsend" || text == "ترحيل") return "post";
+            if (id == "btnsend" || text == "ترحيل" || text == "ترحيل الفارق") return "post";
             if (id == "btnunsend" || text.Contains("إلغاء الترحيل") || text.Contains("الغاء الترحيل")) return "unpost";
             if (id == "btnserver") return "edit";
             if (id == "checkconn") return "search";

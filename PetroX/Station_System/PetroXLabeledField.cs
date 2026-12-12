@@ -84,7 +84,7 @@ namespace Station_System
                 child.Dock = DockStyle.None;
                 child.Anchor = AnchorStyles.Top | AnchorStyles.Left;
                 if (child == label) { child.MinimumSize = Size.Empty; child.MaximumSize = Size.Empty; }
-                Controls.Add(child);
+                PetroXCompactFields.AddToFieldHost(this, child);
             }
             foreach (Control child in new[] { label }.Concat(inputs).Concat(editorHost == null ? Enumerable.Empty<Control>() : new[] { editorHost }).Distinct())
             {
@@ -276,6 +276,9 @@ namespace Station_System
             bool changed = false;
             try
             {
+                var periodField = this as PetroXPeriodField;
+                bool fillPeriod = periodField?.FillWidth == true;
+                if (fillPeriod) StackInputs = ClientSize.Width < periodField.MeasurePeriod(false).Width;
                 int actualLabelWidth = IsLocallyVisible(LabelControl) ? Math.Min(labelWidth, Math.Max(0, ClientSize.Width - 18)) : 0;
                 Rectangle content = new Rectangle(1, 1, Math.Max(0, ClientSize.Width - 2), Math.Max(0, ClientSize.Height - 2));
                 Rectangle nextLabelSegment = LabelOnRight ? new Rectangle(content.Right - actualLabelWidth, content.Top, actualLabelWidth, content.Height)
@@ -331,6 +334,8 @@ namespace Station_System
                         : Math.Max(0, (int)Math.Round(usable * widthWeights[visible[index]] / (double)Math.Max(1, totalWeight)));
                     assigned += spans[index];
                 }
+                if (visible.Length > 0 && fillPeriod)
+                    spans[0] = Math.Max(0, usable - (assigned - spans[0]));
                 if (voucherCurrency != null && visible.Length == 2 && visible[1] == voucherCurrency)
                 {
                     int currencyInsets = splitCurrency ? VoucherCurrencyCaptionWidth + voucherCurrency.Padding.Left + 2 : 0;
@@ -340,7 +345,7 @@ namespace Station_System
                 }
                 for (int index = 0; index < visible.Length; index++)
                 {
-                    if (!(visible[index] is DateTimePicker) || receiptVoucherStyle && this is PetroXPeriodField) continue;
+                    if (!(visible[index] is DateTimePicker) || fillPeriod || receiptVoucherStyle && this is PetroXPeriodField) continue;
                     int minimum = PetroXDpi.MinimumInputWidth(visible[index]) + visible[index].Padding.Horizontal;
                     int needed = Math.Max(0, minimum - spans[index]);
                     for (int donor = 0; donor < visible.Length && needed > 0; donor++)

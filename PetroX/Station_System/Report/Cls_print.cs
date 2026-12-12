@@ -56,6 +56,21 @@ namespace Station_System.Report
 			frm_ShowReport2.ShowDialog();
 		}
 
+		internal static void PrintNotices(dataAcess.Reports.VoucherNotice[] notices)
+		{
+			if (Station_System.Properties.Settings.Default.showDoc)
+			{
+				using var preview = dataAcess.Reports.VoucherNoticePrint.Preview(notices);
+				preview.ShowDialog();
+			}
+			else
+			{
+				using var report = new LocalReport();
+				dataAcess.Reports.VoucherNoticePrint.Bind(report, notices);
+				PrintToPrinter(report);
+			}
+		}
+
 		public static Stream CreateStream(string name, string fileNameExtension, Encoding encoding, string mimeType, bool willSeek)
 		{
 			Stream stream = new MemoryStream();

@@ -92,6 +92,8 @@ namespace Station_System
         private readonly List<RecordFieldBoard> boards=new List<RecordFieldBoard>();
         private readonly RecordFieldBoard board;
         private readonly TreeView tree;
+        private readonly CheckBox includeAccountTree;
+        private bool TreeDetached => tree != null && includeAccountTree?.Checked == false;
         private bool reportTreeVisible;
         private readonly Label[] reportMessages = Array.Empty<Label>();
         private readonly bool compactTreeReport;
@@ -102,6 +104,12 @@ namespace Station_System
         private int expandedFilterCardWidth;
         internal bool UsesStandardVoucherLayout { get; }
         internal bool UsesStationEntryLayout => form is PL.frmChangePrices || form is PL.frmFirstAmountMaterials || form is PL.frm_TanksSetup;
+        internal bool UsesAccountMaintenanceLayout => form is PL.frm_AccountsMatching || form is PL.frm_AccountsCeiling ||
+            form is PL.frm_ProtectedAccountException || form is PL.frm_DocumentFound || form is PL.frm_Users;
+        internal bool UsesReportFieldsLayout => form is PL.frm_FoundAmounts || form is PL.frm_History || form is PL.frm_SellsAndBuyReports;
+        internal bool UsesCurrencyAndInventoryLayout => form is PL.frm_currencies || form is PL.frm_Document_inventory;
+        internal bool UsesFinancialReportLayout => form is PL.frm_MoniesCenterMenu || form is PL.frm_ConstLocks || form is PL.frm_arbahLock;
+        internal bool UsesAccountNotificationsLayout => form is PL.frm_AccountNotifications;
         internal bool UsesJournalLayout => form is dataAcess.forms.frmMixTies || form is dataAcess.forms.frmFirstAmounts;
         internal bool IsStationReport => form is PL.frmReports || form is PL.frmBuyReports || form is PL.frmStoreReport ||
             form is PL.frmGeneralReport || form is PL.frmAmanatReport || form is PL.frmAjoorReprt || form is PL.frm_TankQuantityReport || form is PL.frm_TankConsumptionHistory;
@@ -137,7 +145,9 @@ namespace Station_System
             settings=owner is PL.frm_DisplaySettings;
             var nodes=Descendants(root).ToArray();
             dialogContent = root == owner && !settings && !nodes.Any(c => c is DataGridView);
-            popupGrid = root == owner && !settings && !dialogContent && !UsesStationEntryLayout && invoiceHistory == null && IsPopup(owner);
+            popupGrid = root == owner && !settings && !dialogContent && !UsesStationEntryLayout && !UsesAccountMaintenanceLayout &&
+                !UsesReportFieldsLayout && !UsesCurrencyAndInventoryLayout && !UsesFinancialReportLayout && !UsesAccountNotificationsLayout &&
+                invoiceHistory == null && IsPopup(owner);
             originalClient = owner.ClientSize;
             var title=nodes.FirstOrDefault(c=>c is PanelEx && !(owner is PL.messageBoxForm) && !string.IsNullOrWhiteSpace(c.Text)) ??
                 nodes.FirstOrDefault(c=>(c is Label || c is LabelX) && (c.Name.IndexOf("title",StringComparison.OrdinalIgnoreCase)>=0 || c.Text==defaultTitle && !string.IsNullOrWhiteSpace(c.Text)));
@@ -145,6 +155,8 @@ namespace Station_System
                 !string.IsNullOrWhiteSpace(title?.Text)?title.Text:!string.IsNullOrWhiteSpace(defaultTitle)?defaultTitle:owner.Text;
             if(root!=owner && title!=null && !string.IsNullOrWhiteSpace(title.Text)) caption=title.Text;
             if(string.IsNullOrWhiteSpace(caption)) caption=nodes.OfType<GroupBox>().Select(g=>g.Text).FirstOrDefault(t=>!string.IsNullOrWhiteSpace(t))??"";
+            bool plainTitle = UsesCurrencyAndInventoryLayout || UsesFinancialReportLayout;
+            if (plainTitle) caption = caption.Replace("ـ", "");
             titleHost=new System.Windows.Forms.Integration.ElementHost{Name="recordTitle",TabStop=false};
             titleHost.PropertyMap.Clear();titleHost.BackColor=Paper;
             heading.Background=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(237,243,253));titleHost.Child=heading;
@@ -157,7 +169,8 @@ namespace Station_System
                 };
             var titleSource = title ?? owner;
             titleSource.TextChanged += (s,e) => {
-                if (!string.IsNullOrWhiteSpace(titleSource.Text)) heading.Caption.Text = titleSource.Text;
+                if (!string.IsNullOrWhiteSpace(titleSource.Text))
+                    heading.Caption.Text = plainTitle ? titleSource.Text.Replace("ـ", "") : titleSource.Text;
                 if (dialogContent) RequestMeasure();
             };
             viewport.BackColor=fields.BackColor=Paper;
@@ -186,9 +199,15 @@ namespace Station_System
             }
             else
             {
+                if (owner is PL.frm_AccountsMatching) ComposeMatchingFields(root);
+                if (owner is PL.frm_Users) ComposeUserFields(root);
+                if (owner is PL.frm_History) ComposeHistoryDates(root);
+                if (UsesCurrencyAndInventoryLayout) ComposeCurrencyAndInventoryFields(root, owner is PL.frm_currencies);
+                if (UsesAccountNotificationsLayout) ComposeNotificationFields(root);
                 if (UsesReportLayout)
                     foreach (var date in Descendants(root).OfType<DateTimePicker>())
                         PetroXCompactFields.ConfigureReportDate(date);
+                ComposeFinancialReportFields(root, owner);
                 PetroXCompactFields.Apply(root);
                 PetroXPeriodFields.Apply(root);
                 PetroXCompactFields.ReplaceWithComponents(root);
@@ -200,8 +219,14 @@ namespace Station_System
                 if(owner is dataAcess.forms.frm_TrialBalance)
                 {
                     ComposeTrialBalanceSelectors(leaves);
+                    includeAccountTree = leaves.Select(item => item.Control).OfType<CheckBox>()
+                        .FirstOrDefault(option => option.Name == "chkIncludeAccountTree");
+                }
+                if (owner is dataAcess.forms.frm_TrialBalance || UsesFinancialReportLayout)
+                {
                     reportMessages=leaves.Select(i=>i.Control).OfType<Label>()
-                        .Where(label=>label.Name=="balanceStatus" || label.Name=="loadStatus").ToArray();
+                        .Where(label=>UsesFinancialReportLayout ? label.Name=="reportStatus" || label.Name=="profitLoadStatus" :
+                            label.Name=="balanceStatus" || label.Name=="loadStatus").ToArray();
                     foreach(var message in reportMessages)
                     {
                         leaves.RemoveAll(i=>i.Control==message);
@@ -229,19 +254,27 @@ namespace Station_System
                 if(tree!=null) leaves.RemoveAll(i=>i.Control==tree);
                 treeRight=tree!=null && (owner is dataAcess.forms.frmAccountsReports || owner is dataAcess.forms.frm_TrialBalance ||
                     owner is PL.frm_ConstLocks || caption.Contains("كشف") || caption.Contains("ميزان") || caption.Contains("تقرير") || caption.Contains("الإقفال"));
-                side=!IsStationReport && tree==null && results.Count==1 && (owner is PL.frm_MoniesCenterMenu || owner is PL.frm_arbahLock || owner is PL.frm_ProfessorNoteBook || nodes.Any(c=>c.Name=="reportFilters") ||
-                    (caption.Contains("تقرير") || owner.GetType().Name.Contains("Report") || owner.GetType().Name=="frm_ProfessorNoteBook") &&
+                side=!IsStationReport && !UsesFinancialReportLayout && owner is not PL.frm_ProfessorNoteBook &&
+                    tree==null && results.Count==1 && (nodes.Any(c=>c.Name=="reportFilters") ||
+                    (caption.Contains("تقرير") || owner.GetType().Name.Contains("Report")) &&
                     leaves.Any(i=>i.Design.Top<resultDesign[0].Bottom && i.Design.Bottom>resultDesign[0].Top+28 &&
                         (i.Design.Right<=resultDesign[0].Left+8 || i.Design.Left>=resultDesign[0].Right-8)));
                 var byX=results.Select((c,i)=>new{c,x=resultDesign[i].X}).OrderBy(t=>t.x).Select(t=>t.c).ToList();
                 results.Clear(); results.AddRange(byX);
                 foreach(var c in results){Controls.Add(c);c.Dock=DockStyle.None;c.Anchor=AnchorStyles.Top|AnchorStyles.Left;}
-                bool voucher = !UsesJournalLayout && !IsStationReport && !popupGrid && results.Count > 0 && tree == null && !side && RecordFieldBoard.HasVoucherCommands(leaves);
+                bool voucher = !UsesJournalLayout && !IsStationReport && !UsesAccountMaintenanceLayout && !UsesCurrencyAndInventoryLayout && !popupGrid &&
+                    results.Count > 0 && tree == null && !side && RecordFieldBoard.HasVoucherCommands(leaves);
                 UsesStandardVoucherLayout = voucher || UsesStationEntryLayout;
                 board=new RecordFieldBoard(this, leaves, voucher && !UsesStationEntryLayout, compactTreeReport, dialogFooter:dialogContent && IsPopup(owner));boards.Add(board);fields.Controls.Add(board);
                 if(compactTreeReport && leaves.FirstOrDefault(i=>i.Control is SuperTabControl)?.Control is SuperTabControl reportTabs)
                     board.PlaceReportBranch(reportTabs, RequestMeasure);
-                if(tree!=null){fields.Controls.Add(tree);tree.Dock=DockStyle.None;tree.MinimumSize=Size.Empty;tree.Anchor=AnchorStyles.Top|AnchorStyles.Left;}
+                if(tree!=null)
+                {
+                    tree.Dock=DockStyle.None;tree.MinimumSize=Size.Empty;tree.Anchor=AnchorStyles.Top|AnchorStyles.Left;
+                    PositionAccountTree();
+                    if (includeAccountTree != null)
+                        includeAccountTree.CheckedChanged += (s,e) => PositionAccountTree();
+                }
                 if (invoiceHistory != null)
                 {
                     Controls.AddRange(new Control[] { invoiceHistory, invoiceHistory.TabHost });
@@ -267,7 +300,7 @@ namespace Station_System
                         if (tree != null)
                         {
                             if (ReportFiltersCollapsed) reportTreeVisible = LocalVisible(tree);
-                            tree.Visible = !ReportFiltersCollapsed && reportTreeVisible;
+                            tree.Visible = (TreeDetached || !ReportFiltersCollapsed) && reportTreeVisible;
                         }
                         UpdateFilterToggle();
                         foreach (var filterBoard in boards) filterBoard.UpdateFilterVisibility();
@@ -280,6 +313,14 @@ namespace Station_System
             if(root==owner){owner.MinimumSize=Size.Empty;owner.AutoScroll=false;}
             if (dialogContent || popupGrid) owner.Shown += (s,e) => RequestMeasure();
             ApplyStyle(prefs);
+        }
+
+        private void PositionAccountTree()
+        {
+            Control host = TreeDetached ? (Control)this : fields;
+            if (tree.Parent != host) host.Controls.Add(tree);
+            if (ReportFiltersCollapsed) tree.Visible = TreeDetached && reportTreeVisible;
+            PerformLayout();
         }
 
         private static void ComposeTrialBalanceSelectors(List<RecordFieldBoard.Item> items)
@@ -312,6 +353,11 @@ namespace Station_System
 
         private void Collect(Control c,Control root,Point offset,List<Control> parents,List<RecordFieldBoard.Item> items,Control title)
         {
+            if (form is PL.frm_Document_inventory && c == title)
+            {
+                c.Hide();
+                return;
+            }
             var pos=new Point(offset.X+c.Left,offset.Y+c.Top);
             if ((c is Label || c is LabelX) && (c == title || c.Text.Trim() == "." ||
                 parents.Contains(title) && (c.Text.Trim() == caption.Trim() || c.Text.Trim() == title.Text.Trim()))) return;
@@ -351,7 +397,7 @@ namespace Station_System
                 !(dialogContent && c is PanelEx && c != title && !c.HasChildren && !string.IsNullOrWhiteSpace(c.Text)))
             {
                 var gates=new List<Control>{c};gates.AddRange(parents);
-                if(c is GroupBox box && !string.IsNullOrWhiteSpace(box.Text) && box.Text!=caption &&
+                if(c is GroupBox box && !UsesCurrencyAndInventoryLayout && !UsesFinancialReportLayout && !string.IsNullOrWhiteSpace(box.Text) && box.Text!=caption &&
                     !box.Text.StartsWith("groupBox",StringComparison.OrdinalIgnoreCase))
                 {
                     var label=new Label{Text=box.Text,Name=box.Name+"Caption",AutoSize=false,TextAlign=ContentAlignment.MiddleRight};
@@ -498,11 +544,14 @@ namespace Station_System
                     Invalidate();
                     return;
                 }
-                int w=ClientSize.Width,h=ClientSize.Height,gap=S(10),free=Math.Max(1,w-2*gap);
+                bool detachedTree = TreeDetached;
+                int h=ClientSize.Height, w=detachedTree ? Math.Max(1, ClientSize.Width * 4 / 5) : ClientSize.Width;
+                if (detachedTree) tree.SetBounds(w, 0, ClientSize.Width - w, h);
+                int gap=S(10),free=Math.Max(1,w-2*gap);
                 var ts=applied.Title;
                 int titleH=Math.Max(S(42),(int)Math.Ceiling((ts.FontSize*1.9+ts.PaddingTop+ts.PaddingBottom)*DesignScaleFactor));
                 int inset=S(form is PL.frmDailySalse2 ? 6 : 8);
-                bool showTree = tree != null && !ReportFiltersCollapsed;
+                bool showTree = tree != null && !detachedTree && !ReportFiltersCollapsed;
                 bool sidePanel = side && !ReportFiltersCollapsed;
                 bool fit = FitsDialog && board != null;
                 if (popupGrid)
@@ -513,7 +562,7 @@ namespace Station_System
                 if (fit) {gap=0; inset=S(4);}
                 int ideal = fit ? 0 : board?.IdealWidth ?? S(900);
                 if (!fit) board?.ResetDialogColumns();
-                AutoScroll = !fit;
+                AutoScroll = !fit && !detachedTree;
                 int cardW;
                 if (fit)
                 {
@@ -538,9 +587,10 @@ namespace Station_System
                 else if(results.Count==0 && ideal>S(760))cardW=free*90/100;
                 else cardW=Math.Min(free,Math.Max(S(180),Math.Min(S(1100),ideal+2*inset)));
                 int actionWidth = !fit && intact == null ? board?.ActionRowsWidth() ?? 0 : 0;
-                if (actionWidth > 0)
+                int requiredInputWidth = showTree && UsesFinancialReportLayout ? Math.Max(ideal, actionWidth) : actionWidth;
+                if (requiredInputWidth > 0)
                 {
-                    int contentWidth = showTree ? (int)Math.Ceiling((actionWidth + gap + 1) / .65) : actionWidth;
+                    int contentWidth = showTree ? (int)Math.Ceiling((requiredInputWidth + gap + 1) / .65) : requiredInputWidth;
                     int availableWidth = sidePanel ? Math.Max(1, free * 65 / 100) : free;
                     cardW = Math.Min(availableWidth, Math.Max(cardW, contentWidth + 2 * inset));
                 }
@@ -558,12 +608,13 @@ namespace Station_System
                 if(ReportFiltersCollapsed && expandedFilterCardWidth>0)
                     cardW=Math.Min(free,Math.Max(cardW,expandedFilterCardWidth));
                 int inner=Math.Max(1,cardW-2*inset);
-                int x=sidePanel?w-gap-cardW:(w-cardW)/2;
+                int x=sidePanel || detachedTree ? w-gap-cardW : (w-cardW)/2;
                 int TreeWidth(int contentWidth)
                 {
                     if (!showTree) return 0;
                     int width = (int)Math.Round(contentWidth * .35);
-                    return actionWidth == 0 ? width : Math.Min(width, Math.Max(Math.Min(width, S(150)), contentWidth - gap - actionWidth));
+                    return requiredInputWidth == 0 ? width : Math.Min(width,
+                        Math.Max(Math.Min(width, S(150)), contentWidth - gap - requiredInputWidth));
                 }
                 int treeW=TreeWidth(inner);
                 int inputW=Math.Max(1,inner-(showTree?treeW+gap:0));
@@ -600,6 +651,7 @@ namespace Station_System
                 {
                     int messageHeight=ArrangeReportMessages(inner,true);
                     board.SetBounds(showTree && !treeRight?treeW+gap:0,messageHeight,inputW,Math.Max(1,wanted-messageHeight));
+                    if (UsesFinancialReportLayout) board.RefreshFinancialPeriodLayout();
                     if(showTree)
                     {
                         Control tabs=Descendants(board).FirstOrDefault(IsTab);

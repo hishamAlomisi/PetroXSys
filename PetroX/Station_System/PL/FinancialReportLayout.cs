@@ -49,7 +49,8 @@ namespace Station_System.PL
                     editors.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / (row.Length - 1)));
                     row[i].Dock = DockStyle.Top;
                     row[i].MinimumSize = Size.Empty;
-                    editors.Controls.Add(row[i], i - 1, 0);
+                    PetroXCompactFields.AddToFieldHost(editors, row[i]);
+                    editors.SetCellPosition(row[i], new TableLayoutPanelCellPosition(i - 1, 0));
                 }
                 fields.Controls.Add(editors, 1, index);
             }

@@ -243,6 +243,11 @@ namespace Station_System.PL
 			events.addFocus(cmbPump);
 			events.addFocus(txtWorkerPumpNote, autoComplate: false);
 			events.addFocus(cmbStorageAccount);
+			InitializeForOpening(InitializeOpeningData);
+		}
+
+		private void InitializeOpeningData()
+		{
 			cmbWorkTime.DataSource = ReferenceData.Read(ReferenceKind.Shifts, "select * from tblWorkTimes");
 			cmbWorkTime.DisplayMember = "workTime";
 			cmbWorkTime.ValueMember = "id";
@@ -787,10 +792,10 @@ namespace Station_System.PL
 			}
 			if (isEdit)
 			{
-				workerQuery = string.Concat("\r\nupdate tblaccounts set accountName='", txtWorkerName.Text.Trim(), "' where id=", accountID, ";\r\nupdate tblWorkers set workerName='", txtWorkerName.Text.Trim(), "',phone='", txtPhone.Text.Trim(), "',workTime=", cmbWorkTime.SelectedValue, ",note='", txtWorkerNote.Text.Trim(), "',userID=", clsSettings.userID, ",EnterTime='", DateTime.Now.ToString(), "' where id=", workerID, ";\r\n");
+				workerQuery = string.Concat("\r\nupdate tblaccounts set accountName='", txtWorkerName.Text.Trim(), "' where id=", accountID, ";\r\nupdate tblWorkers set workerName='", txtWorkerName.Text.Trim(), "',phone='", txtPhone.Text.Trim(), "',workTime=", cmbWorkTime.SelectedValue, ",note='", txtWorkerNote.Text.Trim(), "',userID=", clsSettings.userID, ",EnterTime='", BusinessDate.SqlTimestamp(DateTime.Now), "' where id=", workerID, ";\r\n");
 				return true;
 			}
-			workerQuery = string.Concat("\r\ndeclare @accountID as varchar(20)\r\nbegin\r\nif not exists (select * from tblaccounts where accountName='", txtWorkerName.Text.Trim(), "')\r\nbegin\r\ninsert into tblaccounts (FatherNumber,AccountName,AccountNumber,AccountType,AccountReference,GroupID,[System],FatherID,EnterTime,UserID) values('12331','", txtWorkerName.Text.Trim(), "',(select case when count(accountNumber)>0 then convert(varchar,max(accountNumber)+1) else '123311' end as accountn from tblaccounts where FatherNumber='12331'),'فرعي','الميزانية العمومية',1,0,0,'", DateTime.Now.ToString(), "',", clsSettings.userID, ");\r\nend\r\nset @accountID=(select id from tblaccounts where accountName='", txtWorkerName.Text.Trim(), "' );\r\n\r\ninsert into tblWorkers (workerName,phone,workTime,accountID,note,userID,EnterTime) values('", txtWorkerName.Text.Trim(), "','", txtPhone.Text.Trim(), "',", cmbWorkTime.SelectedValue, ",@accountID,'", txtWorkerNote.Text.Trim(), "',", clsSettings.userID, ",'", DateTime.Now.ToString(), "');\r\nend\r\n");
+			workerQuery = string.Concat("\r\ndeclare @accountID as varchar(20)\r\nbegin\r\nif not exists (select * from tblaccounts where accountName='", txtWorkerName.Text.Trim(), "')\r\nbegin\r\ninsert into tblaccounts (FatherNumber,AccountName,AccountNumber,AccountType,AccountReference,GroupID,[System],FatherID,EnterTime,UserID) values('12331','", txtWorkerName.Text.Trim(), "',(select case when count(accountNumber)>0 then convert(varchar,max(accountNumber)+1) else '123311' end as accountn from tblaccounts where FatherNumber='12331'),'فرعي','الميزانية العمومية',1,0,0,'", BusinessDate.SqlTimestamp(DateTime.Now), "',", clsSettings.userID, ");\r\nend\r\nset @accountID=(select id from tblaccounts where accountName='", txtWorkerName.Text.Trim(), "' );\r\n\r\ninsert into tblWorkers (workerName,phone,workTime,accountID,note,userID,EnterTime) values('", txtWorkerName.Text.Trim(), "','", txtPhone.Text.Trim(), "',", cmbWorkTime.SelectedValue, ",@accountID,'", txtWorkerNote.Text.Trim(), "',", clsSettings.userID, ",'", BusinessDate.SqlTimestamp(DateTime.Now), "');\r\nend\r\n");
 			return true;
 		}
 

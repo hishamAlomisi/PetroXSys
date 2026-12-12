@@ -118,6 +118,11 @@ namespace Station_System.PL
 			events.addFocus(txtDeffQuantity, autoComplate: false);
 			events.addFocus(cmbPaidAccount);
 			events.addFocus(txtNote, autoComplate: false);
+			InitializeForOpening(InitializeOpeningData);
+		}
+
+		private void InitializeOpeningData()
+		{
 			initalData();
 		}
 
@@ -228,7 +233,7 @@ namespace Station_System.PL
 		{
 			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true);
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
-			dgvPumps.DataSource = Requests.getData("select sett.id as [رقم],materialName as [المادة],CONVERT(varchar(64), (CAST(sysQuantity AS decimal(38,18)))) as [الكمية في النظام],CONVERT(varchar(64), (CAST(currentQuantity AS decimal(38,18)))) as[الكمية في الخزان],CONVERT(varchar(64), (CAST(abs(deffQuantity) AS decimal(38,18)))) as[فارق الكمية],'لتر' as[الوحدة],case when deffQuantity<0 then 'عجز' else case when deffQuantity>0 then 'زيادة' else 'مستاوي' end end as [الحالة],accountName as [حساب الفارق],convert(varchar,ed.thedate,103) as[التاريخ],ed.notes as [ملاحظات],userName as[المستخدم],ed.enterTime as [وقت الادخال],sett.EntryID,sett.deffQuantity\r\nfrom tblSettlement as sett,tblEntries as ed,tblusers as u,tblAccounts,tblMaterials\r\nwhere sett.deffAccountID=tblAccounts.id and ed.userID=u.id and sett.materialID=tblMaterials.id and sett.entryID=ed.id " + (dtp_show.Enabled ? (" and ed.thedate=" + dataTypes.dataBaseDateFormat(dtp_show.Value)) : ""));
+			dgvPumps.DataSource = Requests.getData("select sett.id as [رقم],materialName as [المادة],CONVERT(varchar(64), (CAST(sysQuantity AS decimal(38,18)))) as [الكمية في النظام],CONVERT(varchar(64), (CAST(currentQuantity AS decimal(38,18)))) as[الكمية في الخزان],CONVERT(varchar(64), (CAST(abs(deffQuantity) AS decimal(38,18)))) as[فارق الكمية],'لتر' as[الوحدة],case when deffQuantity<0 then 'عجز' else case when deffQuantity>0 then 'زيادة' else 'مستاوي' end end as [الحالة],accountName as [حساب الفارق],convert(varchar,ed.thedate,103) as[التاريخ],ed.notes as [ملاحظات],userName as[المستخدم],ed.enterTime as [وقت الادخال],sett.EntryID,sett.deffQuantity\r\nfrom tblSettlement as sett,tblEntries as ed,tblusers as u,tblAccounts,tblMaterials\r\nwhere sett.deffAccountID=tblAccounts.id and ed.userID=u.id and sett.materialID=tblMaterials.id and sett.entryID=ed.id " + (dtp_show.Enabled ? (" and " + ReportDateRange.Day(dtp_show.Value).Predicate("ed.thedate")) : ""));
 			if (dgvPumps.Columns.Count > 2)
 			{
 				DataGridViewColumn dataGridViewColumn = dgvPumps.Columns["EntryID"];

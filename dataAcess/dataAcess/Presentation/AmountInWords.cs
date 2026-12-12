@@ -24,8 +24,9 @@ namespace dataAcess.Presentation
         public static bool TryDescribe(decimal amount, string currency, out string words, out string formatted)
         {
             string name = string.IsNullOrWhiteSpace(currency) ? DefaultCurrencyName() : currency.Trim();
+            amount = DisplayNumbers.RoundForDisplay(amount);
             words = ToWord.DescribeAmount(amount, Currency(name), name);
-            formatted = amount.ToString("#,##0.############################", CultureInfo.CurrentCulture);
+            formatted = DisplayNumbers.Format(amount, true, CultureInfo.CurrentCulture);
             return true;
         }
 
@@ -52,7 +53,7 @@ namespace dataAcess.Presentation
                 case "SYP": return new CurrencyInfo(CurrencyInfo.Currencies.Syria);
             }
 
-            if (name.Contains("دولار") || name.Contains("سعودي") || name.Contains("يمني") || name.Contains("ذهب") || name.Contains("فضة"))
+            if (name.Contains("دولار") || name.Contains("سعودي") || name.Contains("يمني") || name.Contains("فضة"))
                 return currencyInf.Currencys(name);
             if (name.Contains("إماراتي") || name.Contains("اماراتي")) return new CurrencyInfo(CurrencyInfo.Currencies.UAE);
             if (name.Contains("سوري")) return new CurrencyInfo(CurrencyInfo.Currencies.Syria);

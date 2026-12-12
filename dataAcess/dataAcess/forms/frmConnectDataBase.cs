@@ -4,7 +4,7 @@ using System.Data;
 using System.Data.Sql;
 using System.Data.SqlClient;
 using System.Drawing;
-using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using DevComponents.DotNetBar;
 using DevComponents.DotNetBar.Controls;
@@ -20,15 +20,12 @@ namespace dataAcess.forms
 
 		private string resul;
 
-		private ThreadStart th;
-
-		private Thread th2;
+		private bool findingServers;
 
 		private string test = "";
 
 		private SqlConnection sqlConnections;
 
-		private DataTable dataSources;
 
 		private DataTable dt = new DataTable();
 
@@ -78,9 +75,9 @@ namespace dataAcess.forms
 			layoutSettings.checkTableLay(this);
 		}
 
-		private void button1_Click(object sender, EventArgs e)
+		private async void button1_Click(object sender, EventArgs e)
 		{
-			getDatabases();
+			await getDatabases();
 		}
 
 		private void button2_Click(object sender, EventArgs e)
@@ -156,24 +153,21 @@ namespace dataAcess.forms
 			cmb_server.Text = Settings.Default.server;
 		}
 
-		private bool getDatabases()
+		private async Task getDatabases()
 		{
 			try
 			{
-				tblButtons.Visible = false;
-				circularProgress1.Visible = true;
-				circularProgress1.Start();
 				if (cmb_server.Text.Trim() == "")
 				{
 					msg.errorMsg("يجب تحديد السرفر اولا\u064b");
 					dataAcess.Presentation.NativeInputState.Focus(cmb_server);
-					return false;
+					return;
 				}
 				if (cmbDatabase.Text.Trim() == "")
 				{
 					msg.errorMsg("يجب تحديد قاعدة البيانات اولا\u064b");
 					dataAcess.Presentation.NativeInputState.Focus(cmbDatabase);
-					return false;
+					return;
 				}
 				test = "true;";
 				if (cmb_auth.SelectedIndex == 0)
@@ -182,28 +176,32 @@ namespace dataAcess.forms
 					{
 						msg.errorMsg("يجب ادخال اسم المستخدم اولا\u064b");
 						dataAcess.Presentation.NativeInputState.Focus(txt_user);
-						return false;
+						return;
 					}
 					if (txt_password.Text.Trim() == "")
 					{
 						msg.errorMsg("يجب ادخال كلمة المرور اولا\u064b");
 						dataAcess.Presentation.NativeInputState.Focus(txt_password);
-						return false;
+						return;
 					}
 					test = "false;User ID=" + txt_user.Text + ";password=" + txt_password.Text + ";";
 				}
 				sqlConnections = new SqlConnection("Data Source=" + cmb_server.Text + ";Initial Catalog=" + cmbDatabase.Text + ";Integrated Security=" + test);
-				new Thread(connectDataBase).Start();
+				tblButtons.Visible = false;
+				circularProgress1.Visible = true;
+				circularProgress1.Start();
+				using var operation = dataAcess.Presentation.OperationProgress.Begin(this, "جاري الاتصال بقاعدة البيانات ...");
+				await Task.Run(connectDataBase);
 			}
 			catch (Exception ex)
 			{
+				if (IsDisposed || Disposing) return;
 				resul = ex.Message;
 				MessageBox.Show(ex.Message + "\n\n getDatabases()");
 			}
-			return false;
 		}
 
-		private async void connectDataBase()
+		private async Task connectDataBase()
 		{
 			try
 			{
@@ -251,6 +249,7 @@ namespace dataAcess.forms
 			}
 			catch (Exception ex)
 			{
+				if (IsDisposed || Disposing) return;
 				Exception ex2 = ex;
 				tblButtons.Invoke((MethodInvoker)delegate
 				{
@@ -262,65 +261,51 @@ namespace dataAcess.forms
 			}
 		}
 
-		private void getDatas()
+		private async void GetDataSources()
 		{
-			dataSources = SqlDataSourceEnumerator.Instance.GetDataSources();
-			cmb_server.Invoke((MethodInvoker)delegate
+			if (findingServers || dt.Rows.Count != 0) return;
+			findingServers = true;
+			using var operation = dataAcess.Presentation.OperationProgress.Begin(this, "جاري البحث عن الخوادم ...");
+			try
 			{
-				foreach (object row in dataSources.Rows)
+				if (dt.Columns.Count == 0) dt.Columns.Add("InstanceName");
+				circularProgress2.Start();
+				circularProgress2.Visible = true;
+				cmb_server.Visible = false;
+				using var sources = await Task.Run(() => SqlDataSourceEnumerator.Instance.GetDataSources());
+				if (IsDisposed || Disposing) return;
+				foreach (DataRow row in sources.Rows)
 				{
-					DataRow dataRow = (DataRow)row;
-					if (dataRow["InstanceName"].ToString() == "")
+					string instance = Convert.ToString(row["InstanceName"]);
+					if (instance.Length == 0)
 					{
 						dt.Rows.Add("(local)");
 						dt.Rows.Add(Environment.MachineName);
 					}
-					else
-					{
-						dt.Rows.Add(Environment.MachineName + "\\" + dataRow["InstanceName"].ToString());
-					}
+					else dt.Rows.Add(Environment.MachineName + "\\" + instance);
 				}
 				cmb_server.DataSource = dt;
 				cmb_server.DisplayMember = "InstanceName";
-				cmb_server.Visible = true;
-				cmb_server.Invoke((MethodInvoker)delegate
+			}
+			catch (Exception error)
+			{
+				if (!IsDisposed && !Disposing) msg.errorMsg(error.Message);
+			}
+			finally
+			{
+				findingServers = false;
+				if (!IsDisposed && !Disposing)
 				{
 					circularProgress2.Stop();
 					circularProgress2.Visible = false;
-				});
-			});
-		}
-
-		private void GetDataSources()
-		{
-			try
-			{
-				if (dt.Columns.Count <= 0)
-				{
-					dt.Columns.Add("InstanceName");
+					cmb_server.Visible = true;
 				}
-				if (dt.Rows.Count <= 0)
-				{
-					circularProgress2.Start();
-					circularProgress2.Visible = true;
-					cmb_server.Visible = false;
-					th = getDatas;
-					th2 = new Thread(th);
-					th2.Start();
-				}
-			}
-			catch (Exception ex)
-			{
-				msg.errorMsg(ex.Message + "\n\n getDatasource");
-				th2.Abort();
-				circularProgress2.Stop();
-				circularProgress2.Visible = false;
-				cmb_server.Visible = true;
 			}
 		}
 
 		private void getDatabases1()
 		{
+			using var operation = dataAcess.Presentation.OperationProgress.Begin(this);
 			string text = "";
 			try
 			{

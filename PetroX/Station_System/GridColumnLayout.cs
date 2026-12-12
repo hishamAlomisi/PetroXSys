@@ -115,6 +115,12 @@ namespace Station_System
         protected virtual void AfterRestore() { }
 
         protected void Forget(T column) { defaults.Remove(column); userHidden.Remove(column); resizedColumns.Remove(column); }
+        protected void ForgetAllColumns() { defaults.Clear(); userHidden.Clear(); resizedColumns.Clear(); }
+        protected GridColumnChoice ChoiceFor(string key)
+        {
+            if (choices == null) choices = GridLayoutStore.Load(identity);
+            return choices.TryGetValue(key, out var choice) ? choice : null;
+        }
         protected void CaptureDefaults(bool refreshUnchanged = false)
         {
             foreach (var col in Columns.Where(Visible))
@@ -137,7 +143,7 @@ namespace Station_System
                 foreach (var col in Columns.Where(Visible).ToArray())
                     if (choices.TryGetValue(Key(col), out var choice))
                     {
-                        SetWidth(col,choice.Width);
+                        if (choice.AutoSize != true) SetWidth(col,choice.Width);
                         ApplyPresentation(col,choice);
                         if (choice.Hidden) { userHidden.Add(col); Show(col,false); }
                     }
@@ -222,7 +228,7 @@ namespace Station_System
                 foreach (var column in Columns.Where(Visible).ToArray())
                     if (choices.TryGetValue(Key(column), out var choice))
                     {
-                        SetWidth(column,choice.Width);
+                        if (choice.AutoSize != true) SetWidth(column,choice.Width);
                         ApplyPresentation(column,choice);
                         if (choice.Hidden) { userHidden.Add(column); Show(column,false); }
                     }

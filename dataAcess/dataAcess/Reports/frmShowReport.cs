@@ -38,15 +38,39 @@ namespace dataAcess.Reports
 
 		private void frmShowReport_Load(object sender, EventArgs e)
 		{
+			string template = reportViewer1.LocalReport.ReportEmbeddedResource ?? "";
 			reportViewer1.LocalReport.DisplayName = PrintFileName.GetDisplayName(reportTitle, reportViewer1.LocalReport);
 			reportViewer1.LocalReport.EnableExternalImages = true;
-			reportViewer1.LocalReport.SetParameters(purl.ToArray());
-			dataAcess.DisplayNumbers.PreparePrintViewer(reportViewer1);
-			reportViewer1.RefreshReport();
-			reportViewer1.SetDisplayMode(DisplayMode.PrintLayout);
-			reportViewer1.RefreshReport();
+			dataAcess.DisplayNumbers.PreparePrintViewer(reportViewer1, purl);
+			if (template.StartsWith("dataAcess.Reports.rpt", StringComparison.Ordinal))
+				AddOrientationSelector();
 			reportViewer1.ZoomMode = ZoomMode.Percent;
 			reportViewer1.ZoomPercent = 150;
+			reportViewer1.SetDisplayMode(DisplayMode.PrintLayout);
+		}
+
+		private void AddOrientationSelector()
+		{
+			var bar = new ToolStrip { Dock = DockStyle.Top, GripStyle = ToolStripGripStyle.Hidden, RightToLeft = RightToLeft.Yes };
+			var choice = new ToolStripComboBox { DropDownStyle = ComboBoxStyle.DropDownList, AccessibleName = "اتجاه الصفحة" };
+			choice.Items.AddRange(new object[] { "عمودي", "أفقي" });
+			choice.SelectedIndex = reportViewer1.LocalReport.GetDefaultPageSettings().IsLandscape ? 1 : 0;
+			reportViewer1.PageSettingsChanged += (sender, args) =>
+				choice.SelectedIndex = reportViewer1.GetPageSettings().Landscape ? 1 : 0;
+			bar.Items.Add(new ToolStripLabel("اتجاه الصفحة"));
+			bar.Items.Add(choice);
+			Controls.Add(bar);
+			bar.SendToBack();
+			choice.SelectedIndexChanged += (sender, args) =>
+			{
+				var page = reportViewer1.GetPageSettings();
+				bool landscape = choice.SelectedIndex == 1;
+				if (page.Landscape == landscape) return;
+				reportViewer1.CancelRendering(0);
+				page.Landscape = landscape;
+				reportViewer1.SetPageSettings(page);
+				reportViewer1.RefreshReport();
+			};
 		}
 
 		protected override void Dispose(bool disposing)

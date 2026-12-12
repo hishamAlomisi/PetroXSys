@@ -16,13 +16,14 @@ namespace dataAcess
         private const long SuspendedGroup = 5;
         private const long SharedBranchGroup = 6;
 
+        internal static string GroupsForUserQuery(string userIdSql) => @"SELECT g.ID AS GroupID, g.AccountsGroupName, g.AccountsList, e.PerName
+FROM dbo.tblAccountsGroups g
+LEFT JOIN dbo.tblProtectedAccountsExceptions e ON e.AccountsGroupID = g.ID AND e.AuthUserID = " + userIdSql;
+
         private static HashSet<long> HiddenIds(params string[] allowedPermissions)
         {
             long.TryParse(clsSettings.userID, NumberStyles.Integer, CultureInfo.InvariantCulture, out long userId);
-            var groups = ReferenceData.Read(ReferenceKind.Permissions, @"SELECT g.ID AS GroupID, g.AccountsGroupName, g.AccountsList, e.PerName
-FROM dbo.tblAccountsGroups g
-LEFT JOIN dbo.tblProtectedAccountsExceptions e ON e.AccountsGroupID = g.ID AND e.AuthUserID = " +
-                userId.ToString(CultureInfo.InvariantCulture));
+            var groups = ReferenceData.Read(ReferenceKind.Permissions, GroupsForUserQuery(userId.ToString(CultureInfo.InvariantCulture)));
             if (groups.Columns.Contains("error"))
                 throw new InvalidOperationException(Convert.ToString(groups.Rows[0][0]));
             return ResolveHiddenIds(groups, allowedPermissions);

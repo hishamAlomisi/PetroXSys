@@ -1,10 +1,11 @@
 using System;
 using System.ComponentModel;
 using System.Drawing;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using Station_System.BL;
 using dataAcess;
-using dataAcess.Properties;
+using DataSettings = dataAcess.Properties.Settings;
 using dataAcess.forms;
 
 namespace Station_System.PL
@@ -36,87 +37,67 @@ namespace Station_System.PL
 			}
 		}
 
-		private void showActive()
+		private async Task<Form> PrepareStartupAsync()
 		{
-			Form form = new frmActiveSys();
-			Hide();
-			form.ShowDialog();
-			Close();
-		}
-
-		private async void checkData()
-		{
-			try
+			if (!registeryClass.checkActivity()) return new frmActiveSys();
+			registeryClass.initalSystemValues();
+			if (DataSettings.Default.database == "master")
 			{
-				if (!registeryClass.checkActivity())
+				if (DataSettings.Default.readyx == "false")
 				{
-					showActive();
-					return;
-				}
-				registeryClass.initalSystemValues();
-				if (dataAcess.Properties.Settings.Default.database == "master" && dataAcess.Properties.Settings.Default.readyx == "false")
-				{
-					if (dataAcess.Properties.Settings.Default.server.StartsWith("."))
+					if (DataSettings.Default.server.StartsWith("."))
 					{
-						dataAcess.Properties.Settings.Default.server = Environment.MachineName + dataAcess.Properties.Settings.Default.server.Replace(".", "");
-						registeryClass.setRegistingValue("server", dataAcess.Properties.Settings.Default.server);
-						dataAcess.Properties.Settings.Default.Save();
+						DataSettings.Default.server = Environment.MachineName + DataSettings.Default.server.Replace(".", "");
+						registeryClass.setRegistingValue("server", DataSettings.Default.server);
+						DataSettings.Default.Save();
 					}
-					if (await dataAccessLayer.databaseConnection())
-					{
-						dataBase.specialAutoNewDatabase();
-						return;
-					}
-					Form form = new frmFirstSettings();
-					Hide();
-					form.ShowDialog();
-					Close();
+					if (await dataAccessLayer.databaseConnection() && await dataBase.specialAutoNewDatabase())
+						return null; // The first-time database setup restarts the application.
 				}
-				else if (dataAcess.Properties.Settings.Default.database == "master")
-				{
-					Form form2 = new frmFirstSettings();
-					Hide();
-					form2.ShowDialog();
-					Close();
-				}
-				else if (!(await dataBase.initailAllData()))
-				{
-					Form form3 = new frmFirstSettings();
-					Hide();
-					form3.ShowDialog();
-					Close();
-				}
-				else
-				{
-					cls_newTables.create2();
-					Form form4 = new frm_login();
-					Hide();
-					form4.ShowDialog();
-					Close();
-				}
+				return new frmFirstSettings();
 			}
-			catch (Exception ex)
-			{
-				Exception ex2 = ex;
-				msg.errorMsg(ex2.Message);
-				Form form5 = new frmFirstSettings();
-				Hide();
-				form5.ShowDialog();
-				Close();
-			}
+			if (!await dataBase.initailAllData()) return new frmFirstSettings();
+			string warning = await Task.Run(cls_newTables.create2);
+			if (warning != null) MessageBox.Show(this, warning);
+			await Task.Run(() => AccountCeilingStore.ApplyDueReductions());
+			return new frm_login();
 		}
 
 		private void frmSplash_Load(object sender, EventArgs e)
 		{
 		}
 
-		private void frmSplash_Shown(object sender, EventArgs e)
+		private async void frmSplash_Shown(object sender, EventArgs e)
 		{
-			if (!PetroXBrand.IsDesignMode(this))
+			if (PetroXBrand.IsDesignMode(this)) return;
+			Form next;
+			using (dataAcess.Presentation.OperationProgress.UseEmbeddedIndicator(this))
 			{
 				circularProgress1.Start();
-				checkData();
+				timer1.Start();
+				Refresh();
+				try { next = await PrepareStartupAsync(); }
+				catch (Exception error)
+				{
+					msg.errorMsg(error.Message);
+					next = new frmFirstSettings();
+				}
+				circularProgress1.Stop();
+				timer1.Stop();
 			}
+			using (next)
+			{
+				if (next == null || IsDisposed || Disposing) return;
+				Hide();
+				try { next.ShowDialog(); }
+				catch (Exception error)
+				{
+					msg.errorMsg(error.Message);
+					using var settings = new frmFirstSettings();
+					settings.ShowDialog();
+				}
+			}
+			Close();
 		}
 
 		private void button1_Click(object sender, EventArgs e)
@@ -169,7 +150,6 @@ namespace Station_System.PL
 			this.label1.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
 			this.label1.Text = "جاري تهيئة البيانات ...";
 			this.label1.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
-			this.timer1.Enabled = true;
 			this.timer1.Interval = 800;
 			this.timer1.Tick += new System.EventHandler(timer1_Tick);
 			base.AutoScaleDimensions = new System.Drawing.SizeF(96f, 96f);

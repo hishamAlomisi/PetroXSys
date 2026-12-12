@@ -86,6 +86,13 @@ namespace dataAcess.forms
 				columnWhare.DisplayMember = "theText";
 				columnWhare.ValueMember = "theValue";
                 dtSearch=Requests.getData(searchQuery);
+                var scope = BranchDataScope.Active;
+                Presentation.AccountDirectoryUpdates.Watch(this, () =>
+                {
+                    using (BranchDataScope.UseOperationBranches(scope?.Branches, scope?.IncludeBranchColumns == true,
+                        scope?.IncludeReferenceRecords == true, scope?.OperationReport == true))
+                        dtSearch = Requests.getData(searchQuery);
+                });
                 var searchFields = headers.Where(name => !Presentation.BranchRecordScreen.IsMetadataColumn(name)).ToArray();
                 if (searchFields.Length == 0 && !dtSearch.Columns.Contains("error"))
                     searchFields = dtSearch.Columns.Cast<DataColumn>()
@@ -103,16 +110,16 @@ namespace dataAcess.forms
 			Close();
 		}
 
-		private void getSearch()
+		private void getSearch(List<Func<DataRow, bool>> datePatterns)
 		{
 			try
 			{
-				if (whereQuery.Trim() == "")
+				if (whereQuery.Trim() == "" && datePatterns.Count == 0)
 				{
 					msg.infMsg("لم تقم بادخال اي بيانات للبحث عنها");
 					return;
 				}
-				DataRow[] array = dtSearch.Select(whereQuery);
+				DataRow[] array = dtSearch.Select(whereQuery).Where(row => datePatterns.All(matches => matches(row))).ToArray();
 				if (array.Length != 0)
 				{
 					showResults(array.CopyToDataTable());
@@ -155,6 +162,7 @@ namespace dataAcess.forms
 
 		private void btnRestoreDb_Click(object sender, EventArgs e)
 		{
+			var datePatterns = new List<Func<DataRow, bool>>();
 			whereQuery = "";
 			for (int i = 0; i < dgvSearch.Rows.Count - 1; i++)
 			{
@@ -164,19 +172,46 @@ namespace dataAcess.forms
 					{
 						msg.errorMsg("يجب تحديد شرط البحث");
 						dgvSearch.CurrentCell = dataAcess.Presentation.GridNavigation.VisibleCell(dgvSearch.Rows[i].Cells[2]);
-						whereQuery = "";
-						break;
+						return;
 					}
 					chechDouble = double.TryParse(dgvSearch.Rows[i].Cells[1].FormattedValue.ToString(), out val);
 					value = (chechDouble ? dgvSearch.Rows[i].Cells[1].FormattedValue.ToString() : ("'" + dgvSearch.Rows[i].Cells[1].FormattedValue.ToString() + "'"));
 					string column="["+dgvSearch.Rows[i].Cells[0].FormattedValue+"]";
                     string condition=getEquals(i,value);
-                    if(condition.IndexOf("like",StringComparison.OrdinalIgnoreCase)>=0)
+                    var sourceColumn = dtSearch.Columns[Convert.ToString(dgvSearch.Rows[i].Cells[0].Value)];
+                    bool pattern = condition.IndexOf("like", StringComparison.OrdinalIgnoreCase) >= 0;
+                    if (sourceColumn?.DataType == typeof(DateTime) && pattern)
+                    {
+                        string term = Presentation.NumberBox.Normalize(Convert.ToString(dgvSearch.Rows[i].Cells[1].Value).Trim());
+                        string op = Convert.ToString(dgvSearch.Rows[i].Cells[2].Value);
+                        datePatterns.Add(row =>
+                        {
+                            string shown = BusinessDate.CellText(row[sourceColumn], sourceColumn.ColumnName) ?? "";
+                            switch (op)
+                            {
+                                case "لايحتوي": return !shown.Contains(term);
+                                case "يبدأ بـ": return shown.StartsWith(term, StringComparison.Ordinal);
+                                case "ينتهي بـ": return shown.EndsWith(term, StringComparison.Ordinal);
+                                default: return shown.Contains(term);
+                            }
+                        });
+                        continue;
+                    }
+                    if (sourceColumn?.DataType == typeof(DateTime))
+                    {
+                        if (!BusinessDate.TryRead(dgvSearch.Rows[i].Cells[1].Value, out var day))
+                        {
+                            msg.errorMsg("أدخل التاريخ بصيغة يوم/شهر/سنة");
+                            return;
+                        }
+                        condition = getEquals(i, "#" + day.ToString("MM/dd/yyyy", System.Globalization.CultureInfo.InvariantCulture) + "#");
+                    }
+                    if(pattern)
                         column="Convert("+column+", 'System.String')";
                     whereQuery+= (whereQuery.Length==0 ? "" : " and ")+column+condition;
 				}
 			}
-			getSearch();
+			getSearch(datePatterns);
 		}
 
 		private void buttonX3_Click(object sender, EventArgs e)

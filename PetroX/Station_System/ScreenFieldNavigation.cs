@@ -32,16 +32,15 @@ namespace Station_System
             if (form.GetType().Name == "frmShowReport" || form.GetType().Name == "frm_ShowReport" ||
                 form.GetType().Name == "TankReportPrintPreview" || form.GetType().Name == "DailySalesPaymentReportDialog") return;
             if (form.GetType().Assembly != typeof(ScreenFieldNavigation).Assembly && form.GetType().Assembly != typeof(dataAcess.BaseForm).Assembly) return;
-            var roots = RecordTabOrder.Describe(form).Any(field => field.IsField)
-                ? RecordFormLayout.NavigationRoots(form) : Array.Empty<Control>();
-            ScreenNavigation.Install(form, () => Collect(form), roots);
+            ScreenNavigation.Install(form, () => Collect(form), RecordFormLayout.NavigationRoots(form));
         }
 
         internal static IReadOnlyList<NavigationField> Collect(Form form)
         {
             var fields = RecordTabOrder.Describe(form).ToList();
             foreach (var host in Descendants(form).OfType<ElementHost>())
-                if (host.Child is System.Windows.FrameworkElement root) fields.AddRange(WpfScreenNavigation.Collect(root, host.Name));
+                if (host.Visible && host.Child is System.Windows.FrameworkElement root)
+                    fields.AddRange(WpfScreenNavigation.Collect(root, host.Name));
             return fields;
         }
 
@@ -59,22 +58,31 @@ namespace Station_System
         {
             var parents = new List<Control>();
             for (Control parent = editor.Parent; parent != null && parent != form; parent = parent.Parent) parents.Add(parent);
-            string caption = parents.OfType<PetroXLabeledField>().FirstOrDefault()?.Caption;
-            if (string.IsNullOrWhiteSpace(caption)) caption = editor.AccessibleName;
+            var compound = parents.OfType<PetroXLabeledField>().FirstOrDefault();
+            string caption = compound?.EditorCaption(editor);
+            object primaryEditor = null;
+            if (field && compound != null && caption == null && compound.Inputs.Contains(editor) &&
+                compound.InputControl.Visible && !ReferenceEquals(compound.InputControl, editor))
+                primaryEditor = compound.InputControl;
             if (string.IsNullOrWhiteSpace(caption) && (editor is ButtonBase || editor is DevComponents.DotNetBar.Controls.CheckBoxX)) caption = editor.Text;
-            if (string.IsNullOrWhiteSpace(caption))
-                caption = editor.Parent?.Controls.OfType<Label>().Where(label => Math.Abs(label.Top - editor.Top) < Math.Max(label.Height, editor.Height))
-                    .OrderBy(label => Math.Abs(label.Right - editor.Left)).Select(label => label.Text).FirstOrDefault();
+            if (string.IsNullOrWhiteSpace(caption) && compound == null)
+                caption = editor.Parent?.Controls.Cast<Control>().Where(label =>
+                    (label is Label || label is DevComponents.DotNetBar.LabelX) && label.Visible &&
+                    !string.IsNullOrWhiteSpace(label.Text) &&
+                    Math.Abs(label.Top - editor.Top) < Math.Max(label.Height, editor.Height))
+                    .OrderBy(label => Math.Min(Math.Abs(label.Left - editor.Right), Math.Abs(label.Right - editor.Left)))
+                    .Select(label => label.Text).FirstOrDefault();
+            if (string.IsNullOrWhiteSpace(caption)) caption = editor.AccessibleName;
+            field = field && primaryEditor == null && ScreenNavigation.HasArabicCaption(caption) &&
+                !ScreenNavigation.IsDisplayFilter(editor.Name, caption);
             if (string.IsNullOrWhiteSpace(caption)) caption = editor.Name;
-            var tab = parents.FirstOrDefault(parent => parent is TabPage || parent is DevComponents.DotNetBar.SuperTabControlPanel);
-            if (tab != null && !string.IsNullOrWhiteSpace(tab.Text)) caption = tab.Text + " / " + caption;
             string name = string.IsNullOrEmpty(editor.Name) ? editor.GetType().Name + "_" + editor.Parent?.Controls.GetChildIndex(editor) : editor.Name;
             if (string.IsNullOrEmpty(editor.Name) || form.Controls.Find(editor.Name, true).Length > 1)
                 name = string.Join("/", parents.AsEnumerable().Reverse().Select(parent => parent.Name).Where(value => !string.IsNullOrEmpty(value))) + "/" + name;
             return new NavigationField(editor, "native:" + name, caption.Replace("&", "").Trim(), field,
                 () => !editor.IsDisposed && editor.Visible && editor.Enabled && editor.CanSelect && (!(editor is DataGridView) || editor.TabStop),
                 () => !editor.IsDisposed && (editor is TabControl || editor is DevComponents.DotNetBar.SuperTabControl ? editor.Focused : editor.ContainsFocus),
-                () => { editor.Select(); return editor.ContainsFocus; }, canLeave);
+                () => { editor.Select(); return editor.ContainsFocus; }, canLeave, primaryEditor);
         }
     }
 }

@@ -84,7 +84,8 @@ namespace dataAcess.Presentation
         public static readonly DependencyProperty ValueProperty = DependencyProperty.Register(nameof(Value), typeof(DateTime), typeof(DateSelector),
             new FrameworkPropertyMetadata(DateTime.Today, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, (d,e) => ((DateSelector)d).OnValueChanged()));
         public DateTime Value { get => (DateTime)GetValue(ValueProperty); set => SetValue(ValueProperty,value.Date); }
-        public bool DayFirst { get; set; } = true;
+        internal DateTime MinDate { get; set; } = System.Data.SqlTypes.SqlDateTime.MinValue.Value.Date;
+        internal DateTime MaxDate { get; set; } = DateTime.MaxValue.Date;
         private DatePeriodFormat periodFormat;
         public DatePeriodFormat PeriodFormat
         {
@@ -104,85 +105,162 @@ namespace dataAcess.Presentation
             ValueChanged?.Invoke(this,EventArgs.Empty);
         }
 
-        private void RenderDate()
+        // The positions are the same for a full date, a month/year filter and a year filter.
+        private enum Part { Day, Month, Year }
+        private Part firstPart => PeriodFormat == DatePeriodFormat.Day ? Part.Day :
+            PeriodFormat == DatePeriodFormat.Month ? Part.Month : Part.Year;
+        private Part selectedPart;
+        private string digits = "";
+        private int Start(Part part) => 3 * ((int)part - (int)firstPart);
+        private static int Width(Part part) => part == Part.Year ? 4 : 2;
+
+        private void SelectPart(Part part)
         {
-            if(editor==null) return;
-            rendering=true;
-            editor.Text=Value.ToString(PeriodFormat == DatePeriodFormat.Year ? "yyyy" :
-                PeriodFormat == DatePeriodFormat.Month ? "MM-yyyy" : DayFirst ? "dd/MM/yyyy" : "yyyy/MM/dd",Invariant);
-            rendering=false;
-            dirty=false;
-            editor.ClearValue(ToolTipProperty);
-            editor.ClearValue(ForegroundProperty);
+            selectedPart = (Part)Math.Max((int)firstPart, Math.Min((int)Part.Year, (int)part));
+            editor.Select(Start(selectedPart), Width(selectedPart));
         }
 
-        public DateSelector() { Value=DateTime.Today; }
-        private void BeginEdit(object sender,KeyboardFocusChangedEventArgs e) => editor.SelectAll();
-        private void FocusEditor(object sender,MouseButtonEventArgs e)
+        private void RenderDate()
         {
-            if(editor.IsKeyboardFocused) return;
-            editor.Focus();
-            e.Handled=true;
+            if (editor == null) return;
+            rendering = true;
+            editor.Text = Value.ToString(PeriodFormat == DatePeriodFormat.Year ? "yyyy" :
+                PeriodFormat == DatePeriodFormat.Month ? "MM-yyyy" : BusinessDate.DisplayFormat, Invariant);
+            rendering = false;
+            digits = "";
+            dirty = false;
+            editor.ClearValue(ToolTipProperty);
+            editor.ClearValue(ForegroundProperty);
+            if (editor.IsKeyboardFocused) SelectPart(selectedPart);
         }
-        private void Edited(object sender,TextChangedEventArgs e) { if(!rendering) dirty=true; }
-        private void LeaveEditor(object sender,KeyboardFocusChangedEventArgs e) => TryCommit();
+
+        public DateSelector() { Value = DateTime.Today; }
+        private void BeginEdit(object sender, KeyboardFocusChangedEventArgs e) => SelectPart(dirty ? selectedPart : firstPart);
+
+        private void FocusEditor(object sender, MouseButtonEventArgs e)
+        {
+            int index = editor.GetCharacterIndexFromPoint(e.GetPosition(editor), true);
+            Part part = (Part)Math.Min((int)Part.Year, (int)firstPart + Math.Max(0, index) / 3);
+            editor.Focus();
+            if (TryCommit()) SelectPart(part);
+            e.Handled = true;
+        }
+
+        private void Edited(object sender, TextChangedEventArgs e)
+        {
+            if (!rendering) { digits = ""; dirty = true; }
+        }
+
+        private void LeaveEditor(object sender, KeyboardFocusChangedEventArgs e) => TryCommit();
+
         public bool TryCommit()
         {
-            if(!dirty || editor==null) return true;
-            string raw=NumberBox.Normalize(editor.Text.Trim()).Replace('-','/');
-            string[] formats = PeriodFormat == DatePeriodFormat.Year ? new[] { "yyyy" } :
-                PeriodFormat == DatePeriodFormat.Month ? new[] { "M/yyyy", "yyyy/M" } : new[] { "yyyy/M/d", "d/M/yyyy" };
-            if(DateTime.TryParseExact(raw,formats,Invariant,DateTimeStyles.None,out var date))
+            if (!dirty || editor == null) return true;
+            string raw = NumberBox.Normalize(editor.Text.Trim()).Replace('-', '/');
+            DateTime date;
+            bool valid = PeriodFormat == DatePeriodFormat.Day ? BusinessDate.TryRead(raw, out date) :
+                DateTime.TryParseExact(raw, PeriodFormat == DatePeriodFormat.Year ? "yyyy" : "M/yyyy",
+                    Invariant, DateTimeStyles.None, out date);
+            if (valid && date >= MinDate && date <= MaxDate && (selectedPart != Part.Year || digits.Length == 0 || digits.Length == 4))
             {
-                SetCurrentValue(ValueProperty,date.Date);
+                SetCurrentValue(ValueProperty, date.Date);
                 RenderDate();
                 return true;
             }
-            editor.ToolTip=PeriodFormat == DatePeriodFormat.Year ? "أدخل سنة صحيحة" :
-                PeriodFormat == DatePeriodFormat.Month ? "أدخل شهراً وسنة صحيحين" :
-                DayFirst ? "أدخل تاريخاً صحيحاً بصيغة يوم/شهر/سنة" : "أدخل تاريخاً صحيحاً بصيغة سنة/شهر/يوم";
-            editor.Foreground=Brushes.Maroon;
+            editor.ToolTip = "أدخل " + (PeriodFormat == DatePeriodFormat.Year ? "سنة صحيحة" :
+                PeriodFormat == DatePeriodFormat.Month ? "شهراً وسنة صحيحين" : "تاريخاً صحيحاً بصيغة يوم/شهر/سنة");
+            editor.Foreground = Brushes.Maroon;
             return false;
         }
 
         public void ResetText() => RenderDate();
 
-        private void EditKey(object sender,KeyEventArgs e)
+        private void TypeDigits(string input)
         {
-            if(e.Key==Key.Escape) { RenderDate(); editor.SelectAll(); e.Handled=true; return; }
-            if(e.Key==Key.F4 || (e.Key==Key.System && e.SystemKey==Key.Down && Keyboard.Modifiers==ModifierKeys.Alt))
-            { popup.SetCurrentValue(Popup.IsOpenProperty,true); e.Handled=true; return; }
-            if(e.Key==Key.Enter) { TryCommit(); e.Handled=true; return; }
-            if((e.Key!=Key.Up && e.Key!=Key.Down && e.Key!=Key.Left && e.Key!=Key.Right) || Keyboard.Modifiers!=ModifierKeys.None) return;
-            if((e.Key==Key.Left || e.Key==Key.Right) && dirty) return;
-            if (PeriodFormat != DatePeriodFormat.Day)
+            if (editor.SelectionLength == editor.Text.Length && firstPart != Part.Year) SelectPart(firstPart);
+            int width = Width(selectedPart);
+            if (digits.Length + input.Length > width) digits = "";
+            digits += input;
+            string partText = digits.PadLeft(width, '0');
+            // Rebuild from the committed date so retrying an invalid segment never changes its neighbours.
+            DateTime date = Value;
+            int day = date.Day, month = date.Month, year = date.Year;
+            int number = int.Parse(digits, Invariant);
+            if (selectedPart == Part.Month && number >= 1 && number <= 12) month = number;
+            if (selectedPart == Part.Year && number >= 1 && number <= 9999) year = number;
+            if (selectedPart != Part.Day) day = Math.Min(day, DateTime.DaysInMonth(year, month));
+            string text = new DateTime(year, month, day).ToString(PeriodFormat == DatePeriodFormat.Day ?
+                BusinessDate.DisplayFormat : PeriodFormat == DatePeriodFormat.Month ? "MM-yyyy" : "yyyy", Invariant);
+            rendering = true;
+            editor.Text = text.Remove(Start(selectedPart), width).Insert(Start(selectedPart), partText);
+            rendering = false;
+            dirty = true;
+            SelectPart(selectedPart);
+            if (digits.Length == width) TryCommit();
+        }
+
+        private void EditText(object sender, TextCompositionEventArgs e)
+        {
+            string input = NumberBox.Normalize(e.Text);
+            e.Handled = true;
+            if (input.Length == 1 && input[0] >= '0' && input[0] <= '9') TypeDigits(input);
+            else if ((input == "/" || input == "-") && TryCommit()) SelectPart(selectedPart + 1);
+        }
+
+        private void PasteDate(object sender, DataObjectPastingEventArgs e)
+        {
+            if (!e.DataObject.GetDataPresent(DataFormats.UnicodeText)) { e.CancelCommand(); return; }
+            string text = NumberBox.Normalize((string)e.DataObject.GetData(DataFormats.UnicodeText)).Trim();
+            e.CancelCommand();
+            if (text.Length > 0 && text.Length <= Width(selectedPart) && text.All(c => c >= '0' && c <= '9'))
             {
-                if (e.Key != Key.Up && e.Key != Key.Down) return;
-                if (TryCommit())
-                {
-                    int offset = e.Key == Key.Up ? 1 : -1;
-                    try { Value = PeriodFormat == DatePeriodFormat.Year ? Value.AddYears(offset) : Value.AddMonths(offset); }
-                    catch (ArgumentOutOfRangeException) { }
-                    editor.SelectAll();
-                }
+                digits = "";
+                TypeDigits(text);
+                return;
+            }
+            editor.Text = text;
+            TryCommit();
+        }
+
+        private void EditKey(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Escape) { RenderDate(); SelectPart(selectedPart); e.Handled = true; return; }
+            if (e.Key == Key.F4 || (e.Key == Key.System && e.SystemKey == Key.Down && Keyboard.Modifiers == ModifierKeys.Alt))
+            { popup.SetCurrentValue(Popup.IsOpenProperty, true); e.Handled = true; return; }
+            if (e.Key == Key.Enter) { TryCommit(); e.Handled = true; return; }
+            if (Keyboard.Modifiers != ModifierKeys.None) return;
+            if (e.Key == Key.Back || e.Key == Key.Delete)
+            {
+                RenderDate();
+                SelectPart(selectedPart);
                 e.Handled = true;
                 return;
             }
-            int caret=editor.SelectionStart;
-            int middle=DayFirst ? 3 : 5;
-            int last=DayFirst ? 6 : 8;
-            int part=caret<middle ? 0 : caret<last ? 1 : 2;
-            if(!TryCommit()) { e.Handled=true; return; }
-            int step=(e.Key==Key.Up || e.Key==Key.Right) ? 1 : -1;
-            if(e.Key==Key.Left || e.Key==Key.Right) part=Math.Max(0,Math.Min(2,part+step));
+            if (e.Key != Key.Up && e.Key != Key.Down && e.Key != Key.Left && e.Key != Key.Right) return;
+            e.Handled = true;
+            if (!TryCommit()) return;
+            if (e.Key == Key.Left || e.Key == Key.Right)
+            {
+                SelectPart(selectedPart + (e.Key == Key.Right ? 1 : -1));
+                return;
+            }
+            int step = e.Key == Key.Up ? 1 : -1;
+            var date = Value;
+            int year = date.Year, month = date.Month, day = date.Day;
+            if (selectedPart == Part.Day)
+            {
+                int days = DateTime.DaysInMonth(year, month);
+                day = (day - 1 + step + days) % days + 1;
+            }
             else
             {
-                int segment=DayFirst ? 2-part : part;
-                try { SetCurrentValue(ValueProperty, segment==0 ? Value.AddYears(step) : segment==1 ? Value.AddMonths(step) : Value.AddDays(step)); }
-                catch(ArgumentOutOfRangeException) { }
+                if (selectedPart == Part.Month) month = (month - 1 + step + 12) % 12 + 1;
+                else year = Math.Max(1, Math.Min(9999, year + step));
+                day = Math.Min(day, DateTime.DaysInMonth(year, month));
             }
-            editor.Select(part==0 ? 0 : part==1 ? middle : last,part==(DayFirst ? 2 : 0) ? 4 : 2);
-            e.Handled=true;
+            var next = new DateTime(year, month, day);
+            if (next >= MinDate && next <= MaxDate) SetCurrentValue(ValueProperty, next);
+            SelectPart(selectedPart);
         }
         private Popup popup;
         public override void OnApplyTemplate()
@@ -200,6 +278,8 @@ namespace dataAcess.Presentation
                 editor.PreviewMouseLeftButtonDown-=FocusEditor;
                 editor.TextChanged-=Edited;
                 editor.PreviewKeyDown-=EditKey;
+                editor.PreviewTextInput -= EditText;
+                DataObject.RemovePastingHandler(editor, PasteDate);
                 editor.LostKeyboardFocus-=LeaveEditor;
             }
             base.OnApplyTemplate();
@@ -208,6 +288,8 @@ namespace dataAcess.Presentation
             editor.PreviewMouseLeftButtonDown+=FocusEditor;
             editor.TextChanged+=Edited;
             editor.PreviewKeyDown+=EditKey;
+            editor.PreviewTextInput += EditText;
+            DataObject.AddPastingHandler(editor, PasteDate);
             editor.LostKeyboardFocus+=LeaveEditor;
             RenderDate();
             calendar = (Calendar)GetTemplateChild("Calendar");
@@ -220,6 +302,8 @@ namespace dataAcess.Presentation
         private void OpenCalendar(object sender, EventArgs e)
         {
             TryCommit();
+            calendar.DisplayDateStart = MinDate;
+            calendar.DisplayDateEnd = MaxDate;
             calendar.DisplayDate = Value;
             calendar.SelectedDate = Value;
             calendar.DisplayMode = PeriodFormat == DatePeriodFormat.Year ? CalendarMode.Decade :
@@ -231,7 +315,7 @@ namespace dataAcess.Presentation
             if (!popup.IsOpen ||
                 !(PeriodFormat == DatePeriodFormat.Year && e.OldMode == CalendarMode.Decade && e.NewMode == CalendarMode.Year ||
                   PeriodFormat == DatePeriodFormat.Month && e.OldMode == CalendarMode.Year && e.NewMode == CalendarMode.Month)) return;
-            Value = calendar.DisplayDate;
+            SetCurrentValue(ValueProperty, calendar.DisplayDate.Date);
             RenderDate();
             popup.SetCurrentValue(Popup.IsOpenProperty, false);
         }
@@ -310,7 +394,7 @@ namespace dataAcess.Presentation
         {
             exact = value;
             formatting = true;
-            Text = value.HasValue ? (IsKeyboardFocused ? dataAcess.DisplayNumbers.Format(value.Value, false, CultureInfo.InvariantCulture) : Format(value.Value)) : "";
+            Text = value.HasValue ? (IsKeyboardFocused ? dataAcess.DisplayNumbers.EditorText(value.Value, "amount") : Format(value.Value)) : "";
             formatting = false;
         }
         protected override void OnTextChanged(TextChangedEventArgs e)

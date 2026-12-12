@@ -9,7 +9,6 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using dataAcess.Properties;
 using dataAcess.classes;
-using forms;
 
 namespace dataAcess
 {
@@ -27,7 +26,7 @@ namespace dataAcess
 		{
 			if (!tables.Keys.Contains("tblUserGroup"))
 			{
-				tables.Add("tblUserGroup", "CREATE TABLE tblUserGroup(\r\n\t[id] [bigint] PRIMARY KEY IDENTITY(1,1) NOT FOR REPLICATION NOT NULL,\r\n    [userGroupName] [varchar](50) NULL,\r\n\t[note] [varchar](255) NULL,\r\n\t[userID] [bigint] NULL,\r\n\t[enterTime] [varchar](50) NULL) ON [PRIMARY];\r\ninsert into tblUserGroup(userGroupName,note,enterTime) values('مدراء النظام','','" + DateTime.Now.ToString() + "');");
+				tables.Add("tblUserGroup", "CREATE TABLE tblUserGroup(\r\n\t[id] [bigint] PRIMARY KEY IDENTITY(1,1) NOT FOR REPLICATION NOT NULL,\r\n    [userGroupName] [varchar](50) NULL,\r\n\t[note] [varchar](255) NULL,\r\n\t[userID] [bigint] NULL,\r\n\t[enterTime] [varchar](50) NULL) ON [PRIMARY];\r\ninsert into tblUserGroup(userGroupName,note,enterTime) values('مدراء النظام','','" + BusinessDate.SqlTimestamp(DateTime.Now) + "');");
 			}
 			// Existing schemas still use this table for nullable legacy foreign keys.
 			if (!tables.Keys.Contains("tblBranches"))
@@ -36,21 +35,22 @@ namespace dataAcess
 			}
 			if (!tables.Keys.Contains("tblUsers"))
 			{
-				tables.Add("tblUsers", "CREATE TABLE tblUsers\r\n\t([id][bigint] PRIMARY KEY IDENTITY(1, 1) NOT FOR REPLICATION NOT NULL,\r\n\t[userName][varchar](150) NULL,\r\n\t[userGroupID][bigint] NULL,\r\n\t[userState][varchar](5) NULL,\r\n\t[note][varchar](255) NULL,\r\n\t[userPassword][varchar](50) NULL,\r\n\t[branchID][bigint] NULL,\r\n\t[userID][bigint] NULL,\r\n\t[enterTime][varchar](50) NULL,\r\n\tconstraint user_branch2 FOREIGN KEY(branchID) references tblBranches(id),\r\n\tconstraint user_UserGroup2 FOREIGN KEY([userGroupID]) references tblUserGroup(id)\r\n\t) ON[PRIMARY];\r\ninsert into tblUsers(userName,userGroupID,userState,note,userPassword,enterTime,userID) values('مدير النظام',1,1,'','0','" + DateTime.Now.ToString() + "',1);\r\nupdate tblUserGroup set userID=1 where id=1;");
+				tables.Add("tblUsers", "CREATE TABLE tblUsers\r\n\t([id][bigint] PRIMARY KEY IDENTITY(1, 1) NOT FOR REPLICATION NOT NULL,\r\n\t[userName][varchar](150) NULL,\r\n\t[userGroupID][bigint] NULL,\r\n\t[userState][varchar](5) NULL,\r\n\t[note][varchar](255) NULL,\r\n\t[userPassword][varchar](50) NULL,\r\n\t[branchID][bigint] NULL,\r\n\t[userID][bigint] NULL,\r\n\t[enterTime][varchar](50) NULL,\r\n\tconstraint user_branch2 FOREIGN KEY(branchID) references tblBranches(id),\r\n\tconstraint user_UserGroup2 FOREIGN KEY([userGroupID]) references tblUserGroup(id)\r\n\t) ON[PRIMARY];\r\ninsert into tblUsers(userName,userGroupID,userState,note,userPassword,enterTime,userID) values('مدير النظام',1,1,'','0','" + BusinessDate.SqlTimestamp(DateTime.Now) + "',1);\r\nupdate tblUserGroup set userID=1 where id=1;");
 			}
 			if (!tables.Keys.Contains("tblAccounts"))
 			{
-				tables.Add("tblAccounts", "CREATE TABLE tblAccounts\r\n\t([id][bigint] PRIMARY KEY IDENTITY(1, 1) NOT FOR REPLICATION NOT NULL,\r\n\t[fatherNumber][varchar](150) NULL,\r\n\t[accountName][varchar](max) NULL,\r\n\t[accountNumber][varchar](150) NULL,\r\n\t[tradingName][varchar](max) NULL,\r\n\t[accountType][varchar](150) NULL,\r\n    [AccountReference][varchar](150) NULL,\r\n    [phone][varchar](150) NULL,\r\n\t[branchID][bigint] NULL,\r\n    [note][varchar](max) NULL,\r\n\t[userID][bigint] NULL,\r\n\t[enterTime][varchar](50) NULL,\r\n    [isSystem][bigint] NULL,\r\n\tconstraint tblAccounts_branch FOREIGN KEY(branchID) references tblBranches(id),\r\n\tconstraint user_tblAccounts FOREIGN KEY([userID]) references tblUsers(id) \r\n\t) ON[PRIMARY];\r\ninsert into tblAccounts values('0','شجرة الحسابات','0','','رئيسي','الميزانية العمومية','',NULL,'',1,'" + DateTime.Now.ToString() + "',1);\r\n\r\n\r\n");
+				tables.Add("tblAccounts", "CREATE TABLE tblAccounts\r\n\t([id][bigint] PRIMARY KEY IDENTITY(1, 1) NOT FOR REPLICATION NOT NULL,\r\n\t[fatherNumber][varchar](150) NULL,\r\n\t[accountName][varchar](max) NULL,\r\n\t[accountNumber][varchar](150) NULL,\r\n\t[tradingName][varchar](max) NULL,\r\n\t[accountType][varchar](150) NULL,\r\n    [AccountReference][varchar](150) NULL,\r\n    [phone][varchar](150) NULL,\r\n\t[branchID][bigint] NULL,\r\n    [note][varchar](max) NULL,\r\n\t[userID][bigint] NULL,\r\n\t[enterTime][varchar](50) NULL,\r\n    [isSystem][bigint] NULL,\r\n\tconstraint tblAccounts_branch FOREIGN KEY(branchID) references tblBranches(id),\r\n\tconstraint user_tblAccounts FOREIGN KEY([userID]) references tblUsers(id) \r\n\t) ON[PRIMARY];\r\ninsert into tblAccounts values('0','شجرة الحسابات','0','','رئيسي','الميزانية العمومية','',NULL,'',1,'" + BusinessDate.SqlTimestamp(DateTime.Now) + "',1);\r\n\r\n\r\n");
 			}
 		}
 
-		public static void specialNewDatabase()
+		public static async Task specialNewDatabase()
 		{
+			SqlConnection originalConnection = dataAccessLayer.con;
 			try
 			{
 				SaveFileDialog saveFileDialog = new SaveFileDialog();
 				saveFileDialog.Filter = " | *.mdf";
-				dataAccessLayer.openConnection();
+				await dataAccessLayer.openConnection();
 				if (saveFileDialog.ShowDialog() != DialogResult.OK || Path.GetFileNameWithoutExtension(saveFileDialog.FileName).Equals(""))
 				{
 					return;
@@ -66,13 +66,12 @@ namespace dataAcess
 				string text3 = num.ToString();
 				if (text3.Contains("percent processed") || text3 == "-1")
 				{
-					new frm_databaseBackUp("جاري انشاء قاعدة بيانات جديدة...").ShowDialog();
 					if (MessageBox.Show("تم انشاء قاعدة بيانات جديدة \n هل ترغب بالاتصال بقاعدة البيانات الجديدة وتعيينها افتراضية؟", "انشاء قاعدة بيانات جديدة", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) == DialogResult.Yes)
 					{
 						Settings.Default.database = fileNameWithoutExtension;
 						Settings.Default.Save();
 						registeryClass.setRegistingValue("database", fileNameWithoutExtension);
-						inital();
+						await inital();
 					}
 				}
 				else
@@ -86,11 +85,11 @@ namespace dataAcess
 			}
 			finally
 			{
-				dataAccessLayer.closeConnection();
+				originalConnection?.Close();
 			}
 		}
 
-		public static void specialAutoNewDatabase()
+		public static async Task<bool> specialAutoNewDatabase()
 		{
 			try
 			{
@@ -126,23 +125,23 @@ namespace dataAcess
 				}
 				string text3 = Directory.GetCurrentDirectory() + "\\New_Db.bak";
 				string text4 = text2;
-				dataAccessLayer.openConnection();
+				using var restoreConnection = dataAccessLayer.CreateConnection();
+				await BranchDatabase.OpenAsync(restoreConnection, System.Threading.CancellationToken.None);
 				string fileNameWithoutExtension = Path.GetFileNameWithoutExtension(text4);
-				DataTable dataTable = new DataTable();
-				dataTable = events.getMybackUpPath(text3);
-				int num = new SqlCommand(string.Concat("use master;CREATE DATABASE [", fileNameWithoutExtension, "] ON  PRIMARY   (NAME = N'", fileNameWithoutExtension, "', FILENAME = N'", text4, ".mdf' , SIZE = 3072KB , FILEGROWTH = 1024KB )  LOG ON (NAME = N'", fileNameWithoutExtension, "_log', FILENAME = N'", text4, "_log.ldf', SIZE = 1024KB, FILEGROWTH = 10 %) ; RESTORE DATABASE ", fileNameWithoutExtension, " FROM  DISK = N'", text3, "' WITH  FILE = 1,  MOVE N'" + ((dataTable.Rows.Count > 0) ? dataTable.Rows[0][0].ToString() : "FOREX_DATA_Data") + "' TO N'", text4, ".mdf',  MOVE N'" + ((dataTable.Rows.Count > 1) ? dataTable.Rows[1][0].ToString() : "FOREX_DATA_Log") + "' TO N'", text4, "_log.ldf',  NOUNLOAD,  REPLACE,  STATS = 10;"), dataAccessLayer.con).ExecuteNonQuery();
-				new SqlCommand("use " + Settings.Default.database + ";", dataAccessLayer.con).ExecuteNonQuery();
+				DataTable dataTable = await Task.Run(() => events.getMybackUpPath(text3));
+				using var restore = new SqlCommand(string.Concat("use master;CREATE DATABASE [", fileNameWithoutExtension, "] ON  PRIMARY   (NAME = N'", fileNameWithoutExtension, "', FILENAME = N'", text4, ".mdf' , SIZE = 3072KB , FILEGROWTH = 1024KB )  LOG ON (NAME = N'", fileNameWithoutExtension, "_log', FILENAME = N'", text4, "_log.ldf', SIZE = 1024KB, FILEGROWTH = 10 %) ; RESTORE DATABASE ", fileNameWithoutExtension, " FROM  DISK = N'", text3, "' WITH  FILE = 1,  MOVE N'" + ((dataTable.Rows.Count > 0) ? dataTable.Rows[0][0].ToString() : "FOREX_DATA_Data") + "' TO N'", text4, ".mdf',  MOVE N'" + ((dataTable.Rows.Count > 1) ? dataTable.Rows[1][0].ToString() : "FOREX_DATA_Log") + "' TO N'", text4, "_log.ldf',  NOUNLOAD,  REPLACE,  STATS = 10;"), restoreConnection);
+				int num = await restore.ExecuteNonQueryAsync();
 				string text5 = num.ToString();
 				if (text5.Contains("percent processed") || text5 == "-1")
 				{
-					new frm_databaseBackUp("جاري انشاء قاعدة بيانات جديدة...").ShowDialog();
 					msg.infMsg("تمت العملية بنجاح", "انشاء قاعدة بيانات");
 					Settings.Default.database = text;
 					registeryClass.setRegistingValue("database", text);
 					registeryClass.setRegistingValue("readyx", "true");
 					Settings.Default.readyx = "true";
 					Settings.Default.Save();
-					inital();
+					await inital();
+					return true;
 				}
 				else
 				{
@@ -153,16 +152,13 @@ namespace dataAcess
 			{
 				MessageBox.Show(ex.Message);
 			}
-			finally
-			{
-				dataAccessLayer.closeConnection();
-			}
+			return false;
 		}
 
-		private static async void inital()
+		private static async Task inital()
 		{
 			await initailAllData();
-			createAllTables();
+			await Task.Run(() => createAllTables());
 			Application.Restart();
 		}
 
@@ -178,7 +174,7 @@ namespace dataAcess
 				}
 				else
 				{
-					initialClass.initalData();
+					await Task.Run(initialClass.initalData);
 					flag = true;
 				}
 			}

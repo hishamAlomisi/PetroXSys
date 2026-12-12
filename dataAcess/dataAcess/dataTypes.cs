@@ -20,16 +20,27 @@ namespace dataAcess
 
 		public static string dataBaseDateFormat(DateTime date)
 		{
-			return "convert(date,'" + date.ToString("dd/MM/yyyy") + "',103)";
+			return "convert(date,'" + BusinessDate.SqlText(date) + "',112)";
 		}
 
 		public static string convertDate_DBFormat(string date, bool toStringFormat = true)
 		{
-			if (toStringFormat)
-			{
-				return "convert(varchar,convert(datetime,case when isdate(" + date + ")=1 then convert(datetime," + date + ",111) else convert(datetime, " + date + ", 103) end),103)";
-			}
-			return "convert(datetime,case when isdate(" + date + ")=1 then convert(datetime," + date + ",111) else convert(datetime, " + date + ", 103) end)";
+			string typed = StoredDateSql(date, 103);
+			return toStringFormat ? "CONVERT(varchar(10)," + typed + ",103)" : typed;
+		}
+
+		// The journal header is authoritative. Vouchers predating a linked journal can
+		// contain the former US text format or one of the year-first storage formats.
+		public static string VoucherDateSql(string table) =>
+			"COALESCE(journal.TheDate," + StoredDateSql(table + ".TheDate", 101) + ")";
+
+		public static string StoredDateSql(string column, int slashStyle)
+		{
+			string raw = "NULLIF(CONVERT(varchar(40)," + column + ",126),'')";
+			string style = "CASE WHEN " + raw + " LIKE '____-%' THEN 126 WHEN " + raw +
+				" LIKE '____/%' THEN 111 WHEN LEN(" + raw + ")=8 AND " + raw + " NOT LIKE '%[^0-9]%' THEN 112 " +
+				"WHEN " + raw + " LIKE '[a-zA-Z]%' THEN 0 ELSE " + slashStyle.ToString(CultureInfo.InvariantCulture) + " END";
+			return "CONVERT(datetime," + raw + "," + style + ")";
 		}
 
 		public static string insertFloat(string value)
@@ -91,12 +102,12 @@ namespace dataAcess
 
 		public static string getDateDatabase_short(DateTime value)
 		{
-			return value.ToString("M/d/yyyy");
+			return BusinessDate.SqlText(value);
 		}
 
 		public static string getDateDatabase_long(DateTime value)
 		{
-			return value.ToString("MM/dd/yyyy");
+			return BusinessDate.SqlText(value);
 		}
 	}
 }

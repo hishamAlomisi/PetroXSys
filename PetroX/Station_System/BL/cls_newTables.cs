@@ -1,6 +1,5 @@
 using System;
 using System.Data;
-using System.Windows.Forms;
 using dataAcess;
 
 namespace Station_System.BL
@@ -25,13 +24,13 @@ namespace Station_System.BL
 		{
 		}
 
-		private static void getNewT()
+		private static string getNewT()
 		{
 			dtC = new DataTable();
 			dtC = Requests.getData("SELECT COL_LENGTH('tblentries', 'notes') AS Result");
 			if (dtC.Rows.Count <= 0 || !(dtC.Rows[0][0].ToString().Trim() == "255"))
 			{
-				return;
+				return null;
 			}
 			qui = "ALTER TABLE tblEntries \r\nALTER COLUMN notes VARCHAR(max);\r\nALTER TABLE tbl_PermissionsGroup \r\nALTER COLUMN Notes VARCHAR(500);\r\n\r\nALTER TABLE tblBuyCurrencies \r\nALTER COLUMN Notes VARCHAR(max);\r\n\r\n\r\nALTER TABLE tblEntriesDetails \r\nALTER COLUMN Notes VARCHAR(max);\r\n\r\n\r\nALTER TABLE tblReceiving \r\nALTER COLUMN Notes VARCHAR(max);\r\n\r\n\r\nALTER TABLE tblReceiving \r\nALTER COLUMN Monawalat VARCHAR(1500);\r\n\r\n\r\nALTER TABLE tblSellCurrencies \r\nALTER COLUMN Notes VARCHAR(max);\r\n\r\n\r\nALTER TABLE tblSimpleTies \r\nALTER COLUMN Notes VARCHAR(max);\r\n\r\n\r\nALTER TABLE tblSpending \r\nALTER COLUMN Notes VARCHAR(max);\r\n\r\n\r\nALTER TABLE tblSpending \r\nALTER COLUMN Monawalat VARCHAR(1500);";
 			Requests.setDataWithTransaction(qui);
@@ -61,11 +60,12 @@ namespace Station_System.BL
 			}
 			catch (Exception ex)
 			{
-				MessageBox.Show(ex.Message + "\n" + ex.StackTrace);
+				return ex.Message + "\n" + ex.StackTrace;
 			}
+			return null;
 		}
 
-		public static void create2()
+		public static string create2()
 		{
 			try
 			{
@@ -129,7 +129,7 @@ namespace Station_System.BL
 					{
 						resul = Requests.setDataWithTransaction("update tblaccounts set accountName='خصم مسموح به' where id=103;update tblaccounts set accountName='خصم مكتسب' where id=102;");
 					}
-					resul = Requests.setDataWithTransaction("IF (NOT EXISTS (SELECT 1 FROM sysobjects WHERE name = 'tbl_newsBar'))  BEGIN      EXECUTE('" + cls_string.tbl_newsBar + "');  insert into tbl_newsBar values('يستخدم هذا الشريط لعرض رسائل مدير النظام لجميع الموظفين','" + DateTime.Now.Date.ToString("M/d/yyyy") + "') ;                  END; ");
+					resul = Requests.setDataWithTransaction("IF (NOT EXISTS (SELECT 1 FROM sysobjects WHERE name = 'tbl_newsBar'))  BEGIN      EXECUTE('" + cls_string.tbl_newsBar + "');  insert into tbl_newsBar values('يستخدم هذا الشريط لعرض رسائل مدير النظام لجميع الموظفين','" + BusinessDate.SqlText(DateTime.Now) + "') ;                  END; ");
 					test++;
 					test++;
 					resul = Requests.setDataWithTransaction("IF (NOT EXISTS (SELECT 1 FROM sysobjects WHERE name = 'tbl_Accounts_permessions'))  BEGIN      EXECUTE('" + cls_string.tbl_Accounts_permessions() + "');                   END; ");
@@ -184,10 +184,11 @@ namespace Station_System.BL
 					}
 				}
 				resul = Requests.setDataWithTransaction("delete from tblEntries where (select count(tblEntriesDetails.ParentID) from tblEntriesDetails where tblEntries.id=tblEntriesDetails.parentID)=0");
-				getNewT();
+				return getNewT();
 			}
 			catch
 			{
+				return null;
 			}
 		}
 

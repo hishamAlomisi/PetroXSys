@@ -6,6 +6,7 @@ using System.Data;
 using System.Data.SqlClient;
 using System.Linq;
 using System.Threading.Tasks;
+using System.Windows.Threading;
 using dataAcess.classes;
 using dataAcess.models;
 using dataAcess.Presentation;
@@ -28,8 +29,9 @@ namespace dataAcess.forms
         private int filterMode;
         private bool filterUser;
         private long historySelection;
+        private DispatcherOperation queuedHistoryRefresh;
         public RecordPage Page => view.Page;
-        public RecordPage HistoryPage => view.HistoryPage;
+        public System.Windows.Controls.DataGrid HistoryRecords => view.HistoryLedger;
         private bool ByDate => view.Filter.Mode.SelectedIndex==0;
         private bool UserOnly => !canViewOtherUsers || view.UserOnly.IsChecked==true;
         private bool Editable => ready && (creating || header!=null && !header.Posted);
@@ -45,11 +47,12 @@ namespace dataAcess.forms
             ClientSize=new System.Drawing.Size(1200,650);
             view=new MultiReceiptView(store.DocumentType);
             Controls.Add(RecordTemplates.Host(view, store==MultiVoucherStore.Receipt ? "multiReceiptScreen" : "multiSpendingScreen"));
-            history=new OpeningRecords(view.Dispatcher);
-            view.HistoryOpened+=(sender,args)=>RefreshHistory();
-            view.HistoryRefreshRequested+=(sender,args)=>RefreshHistory();
+            AccountDirectoryUpdates.Watch(this, RefreshAccountChoices);
+            history=new OpeningRecords(view.Dispatcher, this);
+            view.HistoryRefreshRequested+=(sender,args)=>QueueHistoryRefresh();
+            view.HistoryLeft+=(sender,args)=>CancelHistory();
             view.HistoryDocumentRequested+=OpenFromHistory;
-            Disposed+=(sender,args)=>history.Cancel();
+            Disposed+=(sender,args)=>CancelHistory();
             view.Page.Records.ItemsSource=lines;
             view.New.Click+=(sender,args)=>BeginNew();
             view.Add.Click+=(sender,args)=>SaveHeader(false);
@@ -96,6 +99,16 @@ namespace dataAcess.forms
             }
             catch(Exception exception){Error(exception);}
             finally {restoring=false;ApplyAvailability();}
+        }
+        private void RefreshAccountChoices()
+        {
+            var accounts = Accounts(AccountVisibility.Filter(dataClass.dtAllAccounts,"id",store.AccountPermission),"");
+            view.RefreshAccounts(accounts);
+            var ids = new HashSet<long>(accounts.Select(account => account.Id));
+            foreach (var line in lines)
+                if (line.AccountID > 0 && !ids.Contains(line.AccountID)) line.AccountID = 0;
+            view.Fund.RefreshAccounts(Accounts(AccountVisibility.Filter(dataClass.dtFunds,"id",store.FundPermission),""));
+            if (view.HistorySelected) QueueHistoryRefresh();
         }
         private void FilterChanged()
         {
@@ -210,16 +223,38 @@ namespace dataAcess.forms
             return true;
         }
 
-        private async void RefreshHistory()
+        private void CancelHistory()
         {
-            if(!CanUseHistory || !TryHistoryRange(out DateTime? from,out DateTime? before))return;
-            long request=++historySelection;
+            queuedHistoryRefresh?.Abort();
+            queuedHistoryRefresh=null;
+            historySelection++;
+            history.Cancel();
+        }
+
+        private void QueueHistoryRefresh()
+        {
+            if(!CanUseHistory || queuedHistoryRefresh!=null)return;
+            CancelHistory();
+            view.BindHistory(null);
+            view.HistoryFeedback="جارٍ تحميل السندات المحفوظة...";
+            // Commit and refresh can both be raised by the same click on the date filter.
+            queuedHistoryRefresh=view.Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(()=>
+            {
+                queuedHistoryRefresh=null;
+                _=RefreshHistoryAsync();
+            }));
+        }
+
+        private async Task RefreshHistoryAsync()
+        {
+            if(!CanUseHistory)return;
+            long request=historySelection;
             var session=Session;
             bool userOnly=UserOnly;
             bool IsCurrent()=>CanUseHistory && request==historySelection && session==Session && userOnly==UserOnly;
-            view.HistoryFeedback="جارٍ تحميل السندات المحفوظة...";
             try
             {
+                if(!TryHistoryRange(out DateTime? from,out DateTime? before))return;
                 await history.LoadAsync(token=>store.ListHistoryAsync(from,before,userOnly,token),table=>
                 {
                     if(!IsCurrent()){table.Dispose();return;}
@@ -232,13 +267,15 @@ namespace dataAcess.forms
 
         private async void OpenFromHistory(long entry)
         {
+            using var operation = dataAcess.Presentation.OperationProgress.Begin(this);
             if(!CanUseHistory || entry<=0 || !CanLeave())return;
-            long request=++historySelection;
+            CancelHistory();
+            long request=historySelection;
             var session=Session;
             bool userOnly=UserOnly;
             bool IsCurrent()=>CanUseHistory && request==historySelection && session==Session && userOnly==UserOnly;
-            history.Cancel();
             view.HistoryFeedback="جارٍ تحميل السند...";
+            var dispatcher=view.Dispatcher;
             try
             {
                 var document=await Task.Run(()=>
@@ -250,21 +287,30 @@ namespace dataAcess.forms
                         return (Numbers:numbers,Header:store.Load(entry),Lines:store.Lines(entry));
                     }
                     catch {numbers.Dispose();throw;}
-                });
-                if(!IsCurrent()){document.Numbers.Dispose();return;}
-                if(ByDate)
+                }).ConfigureAwait(false);
+                await dispatcher.InvokeAsync(()=>
                 {
-                    restoring=true;
-                    try {view.Filter.Date.Value=document.Header.Date;}
-                    finally {restoring=false;}
-                    filterDate=document.Header.Date;
-                }
-                BindHeaders(document.Numbers,entry);
-                BindDocument(document.Header,document.Lines);
-                view.HistoryFeedback="";
-                view.ShowEntry();
+                    if(!IsCurrent()){document.Numbers.Dispose();return;}
+                    if(ByDate)
+                    {
+                        restoring=true;
+                        try {view.Filter.Date.Value=document.Header.Date;}
+                        finally {restoring=false;}
+                        filterDate=document.Header.Date;
+                    }
+                    BindHeaders(document.Numbers,entry);
+                    BindDocument(document.Header,document.Lines);
+                    view.HistoryFeedback="";
+                    view.ShowEntry();
+                });
             }
-            catch(Exception exception){if(IsCurrent())view.HistoryFeedback=exception.Message;}
+            catch(Exception exception)
+            {
+                _=dispatcher.InvokeAsync(()=>
+                {
+                    if(IsCurrent())view.HistoryFeedback=exception.Message;
+                });
+            }
         }
 
         public override bool OpenStatementDocument(StatementDocument document)
@@ -288,7 +334,8 @@ namespace dataAcess.forms
             try
             {
                 creating=true;view.Number.SelectedIndex=-1;
-                view.Fund.SelectName(clsSettings.FoundName);
+                if (clsSettings.DefaultFundID is long fundId) view.Fund.SelectId(fundId);
+                else view.Fund.SelectName(clsSettings.FoundName);
                 view.Feedback.Text="حدد الصندوق والتاريخ ثم اضغط إضافة لإنشاء السند قبل إدخال تفاصيله.";
             }
             finally {restoring=false;}ApplyAvailability();view.Fund.Editor.Focus();

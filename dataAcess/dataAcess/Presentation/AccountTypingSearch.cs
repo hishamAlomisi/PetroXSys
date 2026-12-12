@@ -4,11 +4,14 @@ namespace dataAcess.Presentation
 {
     public static class AccountTypingSearch
     {
-        public static bool Matches(string name, string number, string query)
+        public static bool Matches(string name, string number, string query) =>
+            Matches(name, number, query, AccountSearchPreferences.MatchAnywhere);
+
+        internal static bool Matches(string name, string number, string query, bool matchAnywhere)
         {
             if (string.IsNullOrEmpty(query)) return true;
             name = name ?? string.Empty;
-            if (!AccountSearchPreferences.MatchAnywhere)
+            if (!matchAnywhere)
                 return name.StartsWith(query, StringComparison.CurrentCultureIgnoreCase);
 
             return name.IndexOf(query, StringComparison.CurrentCultureIgnoreCase) >= 0 ||

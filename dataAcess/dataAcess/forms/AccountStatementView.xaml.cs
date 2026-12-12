@@ -273,5 +273,34 @@ namespace dataAcess.forms
                 foreach (string id in child.CheckedLeaves()) yield return id;
             }
         }
+
+        internal bool CheckLeaf(string id)
+        {
+            if (Id != id || IsMainAccount) return Children.Any(child => child.CheckLeaf(id));
+            Checked = true;
+            return true;
+        }
+
+        internal void RestoreChoices(StatementAccountNode previous)
+        {
+            var states = new Dictionary<string, (bool Checked, bool Expanded)>();
+            void Remember(StatementAccountNode node)
+            {
+                states[node.Id] = (node.Checked, node.Expanded);
+                foreach (var child in node.Children) Remember(child);
+            }
+            void Restore(StatementAccountNode node)
+            {
+                if (states.TryGetValue(node.Id, out var state))
+                {
+                    node.isChecked = state.Checked;
+                    node.expanded = state.Expanded;
+                }
+                else if (node.parent != null) node.isChecked = node.parent.Checked;
+                foreach (var child in node.Children) Restore(child);
+            }
+            Remember(previous);
+            Restore(this);
+        }
     }
 }

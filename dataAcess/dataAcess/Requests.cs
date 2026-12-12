@@ -525,7 +525,7 @@ namespace dataAcess
 			getColumnsName(dgv);
 			btnName = getButtonName(btn);
 			return AddHistory(docid, btnName, doctype, columnsName, btnName.Contains("تعديل") ? cellValues : description,
-				btnName.Contains("تعديل") ? descriptionNew : "", thedate, clsSettings.userID, DateTime.Now.ToString());
+				btnName.Contains("تعديل") ? descriptionNew : "", thedate, clsSettings.userID, BusinessDate.SqlTimestamp(DateTime.Now));
 		}
 
 		public static string AddHistory(string docId, string opType, string docType, string columnNames,

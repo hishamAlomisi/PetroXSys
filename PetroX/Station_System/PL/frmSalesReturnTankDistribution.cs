@@ -224,18 +224,8 @@ namespace Station_System.PL
         {
             if (readOnly) return;
             var options = tanks.Values.Where(tank => tank.MaterialId == material.Id).ToList();
-            if (options.Count == 1 && material.Quantity <= options[0].RemainingCapacity)
+            if (options.Count == 1)
                 quantities[options[0].TankId] = material.Quantity;
-        }
-
-        private string SingleTankCapacityError(MaterialRow material)
-        {
-            var options = tanks.Values.Where(tank => tank.MaterialId == material.Id).ToList();
-            return options.Count == 1 && material.Quantity > options[0].RemainingCapacity
-                ? "تعذر توزيع مادة «" + material.Name + "» تلقائياً: كمية المرتجع " + FormatQuantity(material.Quantity)
-                    + " لتر تتجاوز السعة المتبقية في خزانها الوحيد «" + options[0].TankName + "» ("
-                    + FormatQuantity(options[0].RemainingCapacity) + " لتر). لا يمكن الحفظ قبل تصحيح الكمية أو السعة."
-                : null;
         }
 
         private Font NewFont(float size, FontStyle style = FontStyle.Regular)
@@ -418,8 +408,6 @@ namespace Station_System.PL
             MaterialRow selected = materials.First(x => x.Id == selectedMaterialId);
             if (!tanks.Values.Any(x => x.MaterialId == selectedMaterialId))
                 SetError("لا توجد خزانات مهيأة لمادة " + selected.Name + ". أغلق الشاشة وأضف خزاناً مناسباً ثم أعد الحفظ.");
-            else if (SingleTankCapacityError(selected) != null)
-                SetError(SingleTankCapacityError(selected));
             else
             {
                 decimal remaining = RemainingFor(selectedMaterialId, previewTankId, previewQuantity);
@@ -445,8 +433,6 @@ namespace Station_System.PL
                 error = "لا يمكن إدخال كمية سالبة.";
             else if (decimal.Round(quantity, QuantityDecimalPlaces) != quantity)
                 error = "الكمية تقبل تسع خانات عشرية كحد أقصى.";
-            else if (quantity > tank.RemainingCapacity)
-                error = "الكمية أكبر من السعة المتبقية في خزان " + tank.TankName + " (" + FormatQuantity(tank.RemainingCapacity) + " لتر).";
             else if (RemainingFor(tank.MaterialId, tank.TankId, quantity) < 0m
                 && !(RemainingFor(tank.MaterialId) < 0m && quantity <= GetQuantity(tank.TankId)))
                 error = "الكمية الموزعة تتجاوز كمية مرتجع المادة. قلّل كمية هذا الخزان أو بقية خزانات المادة.";
@@ -640,9 +626,9 @@ namespace Station_System.PL
                 if (remaining != 0m)
                 {
                     SelectMaterial(material.Id);
-                    ShowValidationError(SingleTankCapacityError(material) ?? (remaining > 0m
+                    ShowValidationError(remaining > 0m
                         ? "لم يكتمل توزيع مادة " + material.Name + ". الكمية غير المخزنة: " + FormatQuantity(remaining) + " لتر."
-                        : "توزيع مادة " + material.Name + " يتجاوز كمية المرتجع. قلّل الكميات قبل الحفظ."));
+                        : "توزيع مادة " + material.Name + " يتجاوز كمية المرتجع. قلّل الكميات قبل الحفظ.");
                     return;
                 }
             }

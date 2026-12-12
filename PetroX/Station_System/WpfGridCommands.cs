@@ -17,7 +17,7 @@ using Forms = System.Windows.Forms;
 
 namespace Station_System
 {
-    internal sealed class WpfGridCommands : GridColumnLayout<DataGridColumn>
+    internal sealed partial class WpfGridCommands : GridColumnLayout<DataGridColumn>
     {
         private static readonly ConditionalWeakTable<DataGrid,WpfGridCommands> tables=new ConditionalWeakTable<DataGrid,WpfGridCommands>();
         private readonly DataGrid grid;
@@ -49,11 +49,17 @@ namespace Station_System
             foreach (var column in commands.presentation.Keys)
                 commands.ApplyCellStyle(column, commands.originalStyles[column].Cell);
             commands.ApplyRowHeight();
+            commands.Queue();
         }
 
         private WpfGridCommands(DataGrid grid,Forms.Form form) : base(form.GetType().FullName+"/"+grid.Name)
         {
             this.grid=grid;this.form=form;
+            if (form is dataAcess.forms.frmAccountsReports statement && grid == statement.Page.Records)
+            {
+                statementWidths = new ConditionalWeakTable<DataTable, StatementWidths>();
+                statement.MeasureLedgerColumnsAsync = MeasureStatementAsync;
+            }
             RecordNumberPresentation.Attach(grid);
             displayRowHeight = grid.RowHeight;
             grid.CanUserResizeColumns=true;
@@ -122,15 +128,28 @@ namespace Station_System
                 EndResize();
             }),true);
             ((INotifyCollectionChanged)grid.Columns).CollectionChanged+=(s,e)=>{
-                if(e.OldItems!=null) foreach(DataGridColumn c in e.OldItems) Forget(c);
+                if (e.Action == NotifyCollectionChangedAction.Reset && grid.Columns.Count == 0)
+                {
+                    ForgetAllColumns();
+                    originalStyles.Clear();
+                    presentation.Clear();
+                }
+                if(e.OldItems!=null) foreach(DataGridColumn c in e.OldItems)
+                {
+                    Forget(c);
+                    originalStyles.Remove(c);
+                    presentation.Remove(c);
+                }
                 Queue();
             };
             grid.Loaded+=(s,e)=>Queue();
             grid.IsVisibleChanged+=(s,e)=>Queue();
             grid.SourceUpdated+=(s,e)=>Queue();
+            grid.TargetUpdated+=(s,e)=>Queue();
             grid.CellEditEnding+=(s,e)=>Queue();
             grid.DataContextChanged+=(s,e)=>Queue();
             grid.SizeChanged+=(s,e)=>Queue();
+            ((INotifyCollectionChanged)grid.Items).CollectionChanged+=RowsChanged;
             DependencyPropertyDescriptor.FromProperty(ItemsControl.ItemsSourceProperty,typeof(DataGrid)).AddValueChanged(grid,(s,e)=>WatchRows());
             WatchRows();
         }
@@ -144,23 +163,39 @@ namespace Station_System
         private void Queue()
         {
             if(queued)return;
-            queued=true;grid.Dispatcher.BeginInvoke(DispatcherPriority.Loaded,new Action(()=>{
+            queued=true;grid.Dispatcher.BeginInvoke(DispatcherPriority.DataBind,new Action(()=>{
                 queued=false;if(grid.IsLoaded && grid.IsVisible)Synchronize();
             }));
         }
-        private INotifyCollectionChanged watchedRows;
         private IBindingList watchedList;
         private void WatchRows()
         {
-            if(watchedRows!=null)watchedRows.CollectionChanged-=RowsChanged;
             if(watchedList!=null)watchedList.ListChanged-=ListChanged;
-            watchedRows=grid.ItemsSource as INotifyCollectionChanged;watchedList=grid.ItemsSource as IBindingList;
-            if(watchedRows!=null)watchedRows.CollectionChanged+=RowsChanged;
+            watchedList=grid.ItemsSource as IBindingList;
             if(watchedList!=null)watchedList.ListChanged+=ListChanged;
-            Queue();
+            // A statement publishes a complete snapshot. Apply its saved settings in the same
+            // dispatcher turn as the source change, before the first layout can draw any rows.
+            if (statementWidths != null && grid.ItemsSource is DataView) Synchronize();
+            else Queue();
         }
         private void RowsChanged(object sender,NotifyCollectionChangedEventArgs args)=>Queue();
-        private void ListChanged(object sender,ListChangedEventArgs args)=>Queue();
+        private void ListChanged(object sender,ListChangedEventArgs args)
+        {
+            if (sender is DataView view && statementWidths != null && statementWidths.TryGetValue(view.Table, out var measured))
+            {
+                if (args.ListChangedType == ListChangedType.ItemChanged && args.PropertyDescriptor != null)
+                {
+                    measured.Widths.Remove(args.PropertyDescriptor.Name);
+                    measured.CanWrap.Remove(args.PropertyDescriptor.Name);
+                }
+                else
+                {
+                    measured.Widths.Clear();
+                    measured.CanWrap.Clear();
+                }
+            }
+            Queue();
+        }
         protected override IEnumerable<DataGridColumn> Columns => grid.Columns;
         private static string PathOf(DataGridColumn c) => ((c as DataGridBoundColumn)?.Binding as Binding)?.Path?.Path ??
             (string.IsNullOrEmpty(c.SortMemberPath) ? null : c.SortMemberPath);
@@ -192,8 +227,13 @@ namespace Station_System
         {
             if(!(column is DataGridTextColumn) || !Visible(column)) return false;
             string field=PathOf(column)?.Trim('[',']');
-            Type type=grid.ItemsSource is DataView view && field!=null && view.Table.Columns.Contains(field) ? view.Table.Columns[field].DataType : null;
-            return GridTextPresentation.TextColumn(type,Values(column));
+            var table = (grid.ItemsSource as DataView)?.Table;
+            var measured = statementWidths != null && table != null && field != null ? WidthsFor(table) : null;
+            if (measured != null && measured.CanWrap.TryGetValue(field, out bool cached)) return cached;
+            Type type = field == null ? null : table?.Columns[field]?.DataType;
+            bool result = GridTextPresentation.TextColumn(type,Values(column));
+            if (measured != null) measured.CanWrap[field] = result;
+            return result;
         }
         protected override void ReadPresentation(DataGridColumn column,GridColumnChoice choice)
         { var value=Presentation(column);choice.Alignment=value.Alignment;choice.Wrap=value.Wrap;choice.AutoSize=value.AutoSize; }
@@ -204,36 +244,16 @@ namespace Station_System
             if(type==null)type=Values(column).FirstOrDefault(value=>!GridNumbers.Empty(value))?.GetType();
             return column is DataGridTextColumn && GridTextPresentation.Automatic(type,Key(column),Convert.ToString(column.Header),grid.IsReadOnly || column.IsReadOnly);
         }
-        private void FitColumn(DataGridColumn column)
-        {
-            var culture=System.Globalization.CultureInfo.CurrentCulture;
-            var family=grid.FontFamily;double fontSize=grid.FontSize;
-            double measure(string text,FontWeight weight,double size)=>new FormattedText(text ?? "",culture,FlowDirection.LeftToRight,new Typeface(family,FontStyles.Normal,weight,FontStretches.Normal),size,Brushes.Black,VisualTreeHelper.GetDpi(grid).PixelsPerDip).WidthIncludingTrailingWhitespace;
-            double headerSize=(double?)(grid.ColumnHeaderStyle?.Setters.OfType<Setter>().LastOrDefault(setter=>setter.Property==Control.FontSizeProperty)?.Value) ?? fontSize;
-            double minimum=Math.Ceiling(measure(Convert.ToString(column.Header),FontWeights.Bold,headerSize))+30;
-            double width=Math.Max(minimum,column.MinWidth);
-            var binding=(column as DataGridBoundColumn)?.Binding as Binding;
-            var displayed=Values(column);
-            foreach(object value in displayed)
-            {
-                object display=value;
-                if(binding?.Converter!=null)display=binding.Converter.Convert(value,typeof(string),binding.ConverterParameter,binding.ConverterCulture ?? culture);
-                else if(!string.IsNullOrEmpty(binding?.StringFormat))display=string.Format(culture,binding.StringFormat.Contains("{0") ? binding.StringFormat : "{0:"+binding.StringFormat+"}",value);
-                else display=dataAcess.DisplayNumbers.CellText(value,Convert.ToString(column.Header)) ?? value;
-                width=Math.Max(width,Math.Ceiling(measure(Convert.ToString(display,culture),grid.FontWeight,fontSize))+24);
-            }
-            width=Math.Min(65536,width);
-            column.MaxWidth=double.PositiveInfinity;column.Width=new DataGridLength(width);column.MaxWidth=width;column.CanUserResize=false;
-        }
         protected override void ApplyPresentation(DataGridColumn column,GridColumnChoice choice)
         {
             var current=Presentation(column);
             string alignment=GridTextPresentation.Alignments.Contains(choice.Alignment) ? choice.Alignment : current.Alignment;
             bool wrap=choice.Wrap.HasValue ? choice.Wrap.Value && CanWrap(column) : current.Wrap==true;
-            bool fit=choice.AutoSize ?? (choice.Wrap==true ? false : DefaultAutomatic(column));
+            var text = column as DataGridTextColumn;
+            bool fit=text!=null && (choice.AutoSize ?? (choice.Wrap==true ? false : DefaultAutomatic(column)));
             if(fit)wrap=false;
             if(presentation.TryGetValue(column,out var previous) && previous.Alignment==alignment && previous.Wrap==wrap && previous.AutoSize==fit)
-            {if(fit)FitColumn(column);return;}
+            {if(fit)FitColumn(text);return;}
             if(!originalStyles.TryGetValue(column,out var originals))
             {
                 var originalText=column as DataGridTextColumn;
@@ -242,20 +262,21 @@ namespace Station_System
                 originalStyles.Add(column,originals);
             }
             presentation[column]=new GridColumnChoice { Alignment=alignment,Wrap=wrap,AutoSize=fit };
-            if(fit)FitColumn(column);
-            else {column.MaxWidth=originals.Maximum;column.MinWidth=originals.Minimum;column.CanUserResize=originals.Resizable;}
             ApplyCellStyle(column, originals.Cell);
-            if(column is DataGridTextColumn text)
+            if(text!=null)
             {
                 var elements=new Style(typeof(TextBlock),originals.Element);
                 elements.Setters.Add(new Setter(TextBlock.TextAlignmentProperty,(TextAlignment)Enum.Parse(typeof(TextAlignment),alignment)));
                 elements.Setters.Add(new Setter(TextBlock.TextWrappingProperty,wrap ? TextWrapping.Wrap : TextWrapping.NoWrap));
+                if (fit) elements.Setters.Add(new Setter(TextBlock.TextTrimmingProperty, TextTrimming.None));
                 text.ElementStyle=elements;
                 var editing=new Style(typeof(TextBox),originals.Editing);
                 editing.Setters.Add(new Setter(TextBox.TextAlignmentProperty,(TextAlignment)Enum.Parse(typeof(TextAlignment),alignment)));
                 editing.Setters.Add(new Setter(TextBox.TextWrappingProperty,wrap ? TextWrapping.Wrap : TextWrapping.NoWrap));
                 text.EditingElementStyle=editing;
             }
+            if(fit)FitColumn(text);
+            else {column.MinWidth=originals.Minimum;column.MaxWidth=originals.Maximum;column.CanUserResize=originals.Resizable;}
             ApplyRowHeight();
         }
 
@@ -288,9 +309,15 @@ namespace Station_System
             double maximum=c.MaxWidth;bool resizable=c.CanUserResize;
             return ()=>{ c.MaxWidth=double.PositiveInfinity;c.MinWidth=minimum;c.Width=original;c.MaxWidth=maximum;c.CanUserResize=resizable; };
         }
+        private static bool IsRecord(DataRow row)
+        {
+            if (GridSummaryRows.Contains(row)) return false;
+            for (int i = 0; i < row.Table.Columns.Count; i++)
+                if (!GridNumbers.Empty(row[i])) return true;
+            return false;
+        }
         private IEnumerable<object> Records() => grid.Items.Cast<object>().Where(item=>
-            item!=null && item!=CollectionView.NewItemPlaceholder && (!(item is DataRowView row) ||
-                !GridSummaryRows.Contains(row.Row) && row.Row.ItemArray.Any(value=>!GridNumbers.Empty(value))));
+            item!=null && item!=CollectionView.NewItemPlaceholder && (!(item is DataRowView row) || IsRecord(row.Row)));
         internal int RecordCount() => Records().Count();
         internal bool Total(DataGridColumn col,out decimal sum)
         {

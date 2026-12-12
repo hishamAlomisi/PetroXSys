@@ -1,22 +1,30 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Data.SqlClient;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using dataAcess;
 
 namespace Station_System.PL
 {
 	public static class DailySalesPaymentJournal
 	{
 		internal const string PaymentDetailsTable = "dbo.tblDailySalesPaymentDetails";
-		private const string EnsurePaymentDetailsSql = @"
-IF OBJECT_ID(N'dbo.tblDailySalesPaymentDetails', N'U') IS NULL
-CREATE TABLE dbo.tblDailySalesPaymentDetails (
-    DetailID bigint NOT NULL PRIMARY KEY REFERENCES dbo.tblEntriesDetails(ID) ON DELETE CASCADE,
-    PaymentKind tinyint NOT NULL CHECK (PaymentKind BETWEEN 0 AND 3),
-    LineNote nvarchar(max) NOT NULL);
-";
+		private const int LegacyDifferenceKind = 3;
+
+		private static readonly Lazy<string> PaymentSchema = new Lazy<string>(() =>
+			DatabaseUpdate.ReadMigration("Accounting/005-daily-sales-payment-details.sql") + "\n" +
+			DatabaseUpdate.ReadMigration("Accounting/011-daily-sales-receipts.sql"));
+
+		internal static void EnsurePaymentSchema(SqlConnection connection, SqlTransaction transaction)
+		{
+			using var check = new SqlCommand("SELECT COL_LENGTH(N'dbo.tblDailySalesPaymentDetails',N'SuggestedPrefix')", connection, transaction);
+			if (check.ExecuteScalar() != DBNull.Value) return;
+			using var upgrade = new SqlCommand(PaymentSchema.Value, connection, transaction);
+			upgrade.ExecuteNonQuery();
+		}
 		public const string CashPrefix = "مقابل تدفيع نقد لفاتورة بيع رقم ";
 
 		public const string BankPrefix = "مقابل تدفيع محافظ وبنوك لفاتورة بيع رقم ";
@@ -51,11 +59,10 @@ CREATE TABLE dbo.tblDailySalesPaymentDetails (
 				throw new ArgumentException("Invalid payment currency, exchange rate, or user.");
 			}
 			StringBuilder stringBuilder = new StringBuilder();
-			stringBuilder.Append(EnsurePaymentDetailsSql);
 			foreach (DailySalesPaymentPosting accountingPosting in plan.GetAccountingPostings())
 			{
 				string value2 = Number(accountingPosting.Amount);
-				string lineNote = (accountingPosting.Note ?? string.Empty).Trim();
+				string lineNote = accountingPosting.Note ?? string.Empty;
 				stringBuilder.Append("insert into tblEntriesDetails (ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime) values(@EntryID,convert(float,").Append(value2).Append("),")
 					.Append(currencyId.ToString(CultureInfo.InvariantCulture))
 					.Append(",convert(float,")
@@ -71,9 +78,11 @@ CREATE TABLE dbo.tblDailySalesPaymentDetails (
 					.Append(",N'")
 					.Append(entryTime.ToString("yyyy-MM-ddTHH:mm:ss.fff", CultureInfo.InvariantCulture))
 					.Append("');\r\nINSERT INTO ").Append(PaymentDetailsTable)
-					.Append(" (DetailID,PaymentKind,LineNote) VALUES (SCOPE_IDENTITY(),")
-					.Append(accountingPosting.IsDifference ? "3" : ((int)accountingPosting.Kind.Value).ToString(CultureInfo.InvariantCulture))
-					.Append(",N'").Append(Quote(lineNote)).Append("');\r\n");
+					.Append(" (DetailID,PaymentKind,LineNote,SuggestedPrefix) VALUES (SCOPE_IDENTITY(),")
+					.Append(((int)accountingPosting.Kind).ToString(CultureInfo.InvariantCulture))
+					.Append(",N'").Append(Quote(lineNote)).Append("',")
+					.Append(string.IsNullOrEmpty(accountingPosting.SuggestedPrefix) ? "NULL" :
+						"N'" + Quote(accountingPosting.SuggestedPrefix) + "'").Append(");\r\n");
 			}
 			return stringBuilder.ToString();
 		}
@@ -97,97 +106,53 @@ CREATE TABLE dbo.tblDailySalesPaymentDetails (
 			{
 				throw new ArgumentNullException("entries");
 			}
-			Dictionary<long, DailySalesPaymentAccount> dictionary = (from a in accounts
-				group a by a.Id).ToDictionary((IGrouping<long, DailySalesPaymentAccount> g) => g.Key, (IGrouping<long, DailySalesPaymentAccount> g) => g.First());
-			DailySalesPaymentPlan dailySalesPaymentPlan = new DailySalesPaymentPlan(invoiceTotal)
-			{
-				DifferenceAccountId = differenceAccountId
-			};
-			decimal num = default(decimal);
-			HashSet<long> hashSet = new HashSet<long>();
+			var catalog = accounts.ToLookup(a => a.Id);
+			var plan = new DailySalesPaymentPlan(invoiceTotal);
+			bool tagged = entries.Columns.Contains("PaymentKind") && entries.AsEnumerable().Any(row => !row.IsNull("PaymentKind"));
 			foreach (DataRow row in entries.Rows)
 			{
-				string text = Convert.ToString(row["Notes"], CultureInfo.InvariantCulture).TrimStart();
-				long num2 = Convert.ToInt64(row["AccountID"], CultureInfo.InvariantCulture);
-				decimal num3 = Convert.ToDecimal(row["Amount"], CultureInfo.InvariantCulture);
-				if (entries.Columns.Contains("PaymentKind") && !row.IsNull("PaymentKind"))
-				{
-					int savedKind = Convert.ToInt32(row["PaymentKind"], CultureInfo.InvariantCulture);
-					string lineNote = Convert.ToString(row["LineNote"], CultureInfo.InvariantCulture);
-					if (savedKind == 3)
-					{
-						dailySalesPaymentPlan.DifferenceAccountId = num2;
-						dailySalesPaymentPlan.ShortageDescription = lineNote;
-						hashSet.Add(num2);
-						num += num3;
-					}
-					else if (num3 < 0m)
-						dailySalesPaymentPlan.Lines.Add(new DailySalesPaymentLine(num2, -num3, (DailySalesPaymentKind)savedKind, lineNote));
-					else
-						throw new InvalidOperationException("إشارة مبلغ التدفيع المحفوظ غير صالحة.");
-					continue;
-				}
-				bool isModernDifference = text.StartsWith(DifferencePrefix, StringComparison.Ordinal);
-				if (isModernDifference || text.StartsWith(LegacyDifferencePrefix, StringComparison.Ordinal))
-				{
-					if (num3 != 0m)
-					{
-						dailySalesPaymentPlan.DifferenceAccountId = num2;
-						hashSet.Add(num2);
-						num += num3;
-						if (isModernDifference && num3 < 0m && dailySalesPaymentPlan.ShortageDescription.Length == 0 &&
-							HasInvoicePrefix(text, DifferencePrefix, invoiceNumber))
-							dailySalesPaymentPlan.ShortageDescription = RestoreLineNote(text, DifferencePrefix, savedInvoiceNote, invoiceNumber);
-					}
-					continue;
-				}
+				long accountId = Convert.ToInt64(row["AccountID"], CultureInfo.InvariantCulture);
+				decimal signedAmount = Convert.ToDecimal(row["Amount"], CultureInfo.InvariantCulture);
 				DailySalesPaymentKind kind;
-				string paymentPrefix;
-				if (text.StartsWith("مقابل تدفيع نقد لفاتورة بيع رقم ", StringComparison.Ordinal))
+				string note;
+				string suggestedPrefix = string.Empty;
+				if (tagged)
 				{
-					kind = DailySalesPaymentKind.Cash;
-					paymentPrefix = CashPrefix;
-				}
-				else if (text.StartsWith("مقابل تدفيع محافظ وبنوك لفاتورة بيع رقم ", StringComparison.Ordinal))
-				{
-					kind = DailySalesPaymentKind.Bank;
-					paymentPrefix = BankPrefix;
-				}
-				else if (text.StartsWith("مقابل تدفيع آجل لفاتورة بيع رقم ", StringComparison.Ordinal))
-				{
-					kind = DailySalesPaymentKind.Credit;
-					paymentPrefix = CreditPrefix;
+					// Automatic sales and inventory postings on a tagged invoice have no allocation detail.
+					if (row.IsNull("PaymentKind")) continue;
+					int savedKind = Convert.ToInt32(row["PaymentKind"], CultureInfo.InvariantCulture);
+					kind = savedKind == LegacyDifferenceKind ? DifferenceKind(signedAmount) : (DailySalesPaymentKind)savedKind;
+					if (!Enum.IsDefined(typeof(DailySalesPaymentKind), kind))
+						throw new InvalidOperationException("نوع التدفيع المحفوظ غير صالح.");
+					note = Convert.ToString(row["LineNote"], CultureInfo.InvariantCulture);
+					if (entries.Columns.Contains("SuggestedPrefix"))
+						suggestedPrefix = Convert.ToString(row["SuggestedPrefix"], CultureInfo.InvariantCulture);
 				}
 				else
 				{
-					if (!text.StartsWith("مقابل قيمة فاتورة بيع رقم ", StringComparison.Ordinal))
-					{
-						continue;
-					}
-					dictionary.TryGetValue(num2, out var value);
-					kind = InferKind(value, legacyPushType);
-					paymentPrefix = LegacyPaymentPrefix;
+					if (signedAmount == 0m) continue;
+					string text = Convert.ToString(row["Notes"], CultureInfo.InvariantCulture).TrimStart();
+					string prefix;
+					if (text.StartsWith(CashPrefix, StringComparison.Ordinal)) { kind = DailySalesPaymentKind.Cash; prefix = CashPrefix; }
+					else if (text.StartsWith(BankPrefix, StringComparison.Ordinal)) { kind = DailySalesPaymentKind.Bank; prefix = BankPrefix; }
+					else if (text.StartsWith(CreditPrefix, StringComparison.Ordinal)) { kind = DailySalesPaymentKind.Credit; prefix = CreditPrefix; }
+					else if (text.StartsWith(DifferencePrefix, StringComparison.Ordinal)) { kind = DifferenceKind(signedAmount); prefix = DifferencePrefix; }
+					else if (text.StartsWith(LegacyDifferencePrefix, StringComparison.Ordinal)) { kind = DifferenceKind(signedAmount); prefix = LegacyDifferencePrefix; }
+					else if (text.StartsWith(LegacyPaymentPrefix, StringComparison.Ordinal)) { kind = InferKind(catalog[accountId].FirstOrDefault(), legacyPushType); prefix = LegacyPaymentPrefix; }
+					else continue;
+					note = RestoreLineNote(text, prefix, savedInvoiceNote, invoiceNumber);
 				}
-				if (!(num3 == 0m))
-				{
-					if (num3 > 0m)
-					{
-						throw new InvalidOperationException("يوجد قيد دفع قديم بعكس الإشارة المتوقعة؛ لا يمكن تجاهله عند تعديل الفاتورة.");
-					}
-					dailySalesPaymentPlan.Lines.Add(new DailySalesPaymentLine(num2, -num3, kind, RestoreLineNote(text, paymentPrefix, savedInvoiceNote, invoiceNumber)));
-				}
+				decimal amount = kind == DailySalesPaymentKind.Receipt ? signedAmount : -signedAmount;
+				if (amount <= 0m) throw new InvalidOperationException("إشارة مبلغ التدفيع المحفوظ غير صالحة.");
+				plan.Lines.Add(new DailySalesPaymentLine(accountId, amount, kind, note, suggestedPrefix));
 			}
-			if (hashSet.Count > 1)
-			{
-				throw new InvalidOperationException("الفاتورة تحتوي على أكثر من حساب فرق؛ لا يمكن اختزال هذه القيود إلى حساب واحد.");
-			}
-			if (DailySalesPaymentPlan.Round(dailySalesPaymentPlan.Remaining + num) != 0m)
-			{
-				throw new InvalidOperationException("قيود الدفع والفرق المحفوظة لا تطابق إجمالي الفاتورة؛ لم يتم تعديلها أو تنفيذ الحفظ.");
-			}
-			if (dailySalesPaymentPlan.Remaining <= 0m) dailySalesPaymentPlan.ShortageDescription = string.Empty;
-			return dailySalesPaymentPlan;
+			if (plan.Remaining != 0m)
+				throw new InvalidOperationException("قيود التدفيع المحفوظة لا تطابق إجمالي الفاتورة والقبوضات.");
+			return plan;
 		}
+
+		private static DailySalesPaymentKind DifferenceKind(decimal signedAmount) =>
+			signedAmount > 0m ? DailySalesPaymentKind.Receipt : DailySalesPaymentKind.Other;
 
 		public static string MergeNotes(string invoiceNote, string lineNote)
 		{
@@ -204,7 +169,8 @@ CREATE TABLE dbo.tblDailySalesPaymentDetails (
 			}
 			string prefix = paymentPrefix + invoiceNumber.Trim();
 			string original = (savedInvoiceNote ?? string.Empty).Trim();
-			if (paymentPrefix == LegacyPaymentPrefix && original.Length > 0 && string.Equals(savedNote.TrimEnd(), prefix + original, StringComparison.Ordinal))
+			if ((paymentPrefix == LegacyPaymentPrefix || paymentPrefix == LegacyDifferencePrefix) && original.Length > 0
+				&& string.Equals(savedNote.TrimEnd(), prefix + original, StringComparison.Ordinal))
 			{
 				return string.Empty;
 			}

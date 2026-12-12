@@ -42,10 +42,8 @@ namespace Station_System.Report
 			purl.Add(new ReportParameter("image_param", dataAcess.Properties.Settings.Default.reportImage));
 			reportViewer1.LocalReport.DisplayName = dataAcess.PrintFileName.GetDisplayName(null, reportViewer1.LocalReport);
 			reportViewer1.LocalReport.EnableExternalImages = true;
-			reportViewer1.LocalReport.SetParameters(purl.ToArray());
-			dataAcess.DisplayNumbers.PreparePrintViewer(reportViewer1);
+			dataAcess.DisplayNumbers.PreparePrintViewer(reportViewer1, purl);
 			reportViewer1.SetDisplayMode(DisplayMode.PrintLayout);
-			reportViewer1.RefreshReport();
 		}
 
 		protected override void Dispose(bool disposing)

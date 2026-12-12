@@ -156,16 +156,13 @@ namespace Station_System.PL
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			try
 			{
-				if (cmb_show.SelectedValue.ToString().Equals("null"))
-				{
-					dgv_currency.DataSource = Requests.getData("select * from viewConfiguring where 1=1" + " AND EXISTS (SELECT 1 FROM dbo.tblConforming c WHERE c.id=viewConfiguring.id" + AccountVisibility.And("c.accountid") + ")" + " order by id");
-					dgv_currency.Columns[0].Visible = false;
-				}
-				else
-				{
-					dgv_currency.DataSource = Requests.getData("select * from viewConfiguring where التاريخ='" + dtp2.Value.Date.ToString("M/d/yyyy") + "'" + " AND EXISTS (SELECT 1 FROM dbo.tblConforming c WHERE c.id=viewConfiguring.id" + AccountVisibility.And("c.accountid") + ")" + " order by id");
-					dgv_currency.Columns[0].Visible = false;
-				}
+				string filter = Convert.ToString(cmb_show.SelectedValue) == "null" ? "" :
+					" AND " + ReportDateRange.Day(dtp2.Value).Predicate(dataTypes.StoredDateSql("viewConfiguring.[التاريخ]", 101));
+				var records = Requests.getData("select * from viewConfiguring where 1=1" + filter +
+					" AND EXISTS (SELECT 1 FROM dbo.tblConforming c WHERE c.id=viewConfiguring.id" + AccountVisibility.And("c.accountid") + ") order by id");
+				BusinessDate.FormatLegacyMonthFirstColumn(records, records.Columns["التاريخ "] ?? records.Columns["التاريخ"]);
+				dgv_currency.DataSource = records;
+				dgv_currency.Columns[0].Visible = false;
 				txt_notes.Text = "";
 				txt_number.Text = "";
 				cmb_Accounts.Text = "";
@@ -239,6 +236,7 @@ namespace Station_System.PL
 					txt_Amount.Text = dgv_currency.CurrentRow.Cells[2].Value.ToString();
 					cmb_currency.Text = dgv_currency.CurrentRow.Cells[3].Value.ToString();
 					cmb_statue.Text = dgv_currency.CurrentRow.Cells[4].Value.ToString();
+					if (BusinessDate.TryRead(dgv_currency.CurrentRow.Cells[5].Value, out var matched)) dtp_Matching.Value = matched;
 					txt_notes.Text = dgv_currency.CurrentRow.Cells[6].Value.ToString();
 					btn_delete.Enabled = true;
 					btn_update.Enabled = true;
@@ -268,7 +266,7 @@ namespace Station_System.PL
 				{
 					if (dialogResult == DialogResult.Yes)
 					{
-						result = Program.dal.ExecuteCommandCustom("update tblConforming set accountid='" + cmb_Accounts.SelectedValue.ToString() + "',balance='" + txt_Amount.Text + "',Currencyid='" + cmb_currency.SelectedValue.ToString() + "',state='" + cmb_statue.Text + "',notes='" + txt_notes.Text + "',userid='" + clsSettings.userID + "',entertime='" + DateTime.Now.ToString() + "',thedate='" + dtp_Matching.Value.Date.ToString("M/d/yyyy") + "' where id='" + process_id + "'");
+						result = Program.dal.ExecuteCommandCustom("update tblConforming set accountid='" + cmb_Accounts.SelectedValue.ToString() + "',balance='" + txt_Amount.Text + "',Currencyid='" + cmb_currency.SelectedValue.ToString() + "',state='" + cmb_statue.Text + "',notes='" + txt_notes.Text + "',userid='" + clsSettings.userID + "',entertime='" + BusinessDate.SqlTimestamp(DateTime.Now) + "',thedate='" + BusinessDate.SqlText(dtp_Matching.Value) + "' where id='" + process_id + "'");
 						if (Convert.ToInt32(result) > 0)
 						{
 							MessageBox.Show("تمت العملية بنجــــــاح", "تعديل", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
@@ -377,7 +375,7 @@ namespace Station_System.PL
 			{
 				if (bl.checkAccountProteced(cmb_Accounts))
 				{
-					if (!(DateTime.Now.Date.ToString("M/d/yyyy") != dtp_Matching.Value.Date.ToString("M/d/yyyy")))
+					if (!(DateTime.Now.Date != dtp_Matching.Value.Date))
 					{
 						edit();
 					}
@@ -600,7 +598,6 @@ namespace Station_System.PL
 			this.dtp_Matching.RightToLeft = System.Windows.Forms.RightToLeft.No;
 			this.dtp_Matching.Size = new System.Drawing.Size(173, 24);
 			this.dtp_Matching.TabIndex = 5;
-			this.dtp_Matching.ValueChanged += new System.EventHandler(dtp2_ValueChanged);
 			this.dtp2.Font = new System.Drawing.Font("Tahoma", 8f);
 			this.dtp2.Location = new System.Drawing.Point(33, 23);
 			this.dtp2.Margin = new System.Windows.Forms.Padding(3, 4, 3, 4);

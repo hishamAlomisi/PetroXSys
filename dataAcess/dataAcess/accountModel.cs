@@ -27,7 +27,7 @@ namespace dataAcess
 
 		public string userID { get; set; } = clsSettings.userID;
 
-		public string enterTime { get; set; } = DateTime.Now.ToString();
+		public string enterTime { get; set; } = BusinessDate.SqlTimestamp(DateTime.Now);
 
 		public string isSystem { get; set; } = "0";
 

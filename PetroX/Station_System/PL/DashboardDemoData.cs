@@ -1,3 +1,4 @@
+using dataAcess;
 using System;
 using System.Drawing;
 
@@ -67,7 +68,7 @@ namespace Station_System.PL
             s.DebtAges.Add(new DashboardDebtAge { Name = "1 - 30 يوم", Amount = 1850000 });
             s.DebtAges.Add(new DashboardDebtAge { Name = "31 - 60 يوم", Amount = 1150000 });
             s.DebtAges.Add(new DashboardDebtAge { Name = "أكثر من 60 يوم", Amount = 450000 });
-            s.Status += " • متاحة من " + FirstDate.ToString("yyyy/MM/dd") + " إلى " + LastDate.ToString("yyyy/MM/dd");
+            s.Status += " • متاحة من " + BusinessDate.Display(FirstDate) + " إلى " + BusinessDate.Display(LastDate);
             return s;
         }
         private static DashboardMetric Metric(string title, decimal value, string unit, string note, Color color)

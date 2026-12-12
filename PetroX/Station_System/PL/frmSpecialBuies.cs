@@ -82,8 +82,6 @@ namespace Station_System.PL
 		private decimal? savedStockPrice;
 		private ButtonX btnViewTankDistribution;
 
-		private ReportDataSource rs = new ReportDataSource();
-
 		private cls_events cls_events = new cls_events();
 
 		private IContainer components;
@@ -221,6 +219,7 @@ namespace Station_System.PL
 			this.readOpeningTable = readOpeningTable;
 			InitializeComponent();
 			dataAcess.Presentation.BranchRecordScreen.Configure(this, () => referesh(reloadEntryLists: false), dgvPumps);
+			dataAcess.Presentation.AccountDirectoryUpdates.Watch(this, RefreshFeeAccounts);
 			layoutSettings.checkTableLay(this);
 			dgvPumps.DataBindingComplete += delegate
 			{
@@ -228,6 +227,11 @@ namespace Station_System.PL
 					dgvPumps.Columns["tankInvoiceQuantity"].Visible = false;
 			};
 
+			InitializeForOpening(InitializeOpeningData);
+		}
+
+		private void InitializeOpeningData()
+		{
 			PerviousPrice = txtPerviousPrice.Text;
 			PerviuosQuantity = txtPerviuosQuantity.Text;
 			DefferentPrice = txtDefferentPrice.Text;
@@ -270,6 +274,40 @@ namespace Station_System.PL
 			dtAjoorAccounts = fees;
 		}
 
+		private void RefreshFeeAccounts()
+		{
+			if (!entryListsReady) return;
+			using var choices = Requests.getData(FeeAccountsSql);
+			if (!choices.Columns.Contains("accountID")) return;
+
+			var previous = dtAjoorAccounts;
+			dtAjoorAccounts = MergeFeeChoices(choices, previous);
+			if (!previous.Columns.Contains("amount")) return;
+			decimal previousTotal = FeeTotal(previous);
+			decimal currentTotal = FeeTotal(dtAjoorAccounts);
+			if (previousTotal == txtAjoor.Value && currentTotal != previousTotal) ApplyFeeTotal(currentTotal);
+		}
+
+		private static DataTable MergeFeeChoices(DataTable choices, DataTable drafts)
+		{
+			if (!drafts.Columns.Contains("accountID")) return choices.Copy();
+			var byAccount = drafts.AsEnumerable().ToLookup(row => Convert.ToInt64(row["accountID"]));
+			var result = choices.Clone();
+			foreach (var account in choices.AsEnumerable().GroupBy(row => Convert.ToInt64(row["accountID"])))
+			{
+				var lines = byAccount[account.Key];
+				if (!lines.Any())
+				{
+					foreach (var choice in account) result.ImportRow(choice);
+					continue;
+				}
+				var current = account.First();
+				foreach (var line in lines)
+					result.Rows.Add(current["accountName"], line["amount"], line["notes"], current["accountID"]);
+			}
+			return result;
+		}
+
 		private void getAjoor(string EntryID)
 		{
 			ajoorAmount = "0";
@@ -300,7 +338,7 @@ namespace Station_System.PL
 			DataTable accounts, DataTable currencies)
 		{
 			var payment = myData.cloneDataTable(accounts, "accountNumber like '1211%' or accountNumber like '1238%'");
-			return (payment, payment.Copy(), myData.cloneDataTable(accounts, "accountNumber like '1238%'"), myData.cloneDataTable(currencies));
+			return (payment, myData.cloneDataTable(payment), myData.cloneDataTable(accounts, "accountNumber like '1238%'"), myData.cloneDataTable(currencies));
 		}
 
 		private void BindAccountLists((DataTable Payment, DataTable FeesPayment, DataTable Suppliers, DataTable Currencies) lists)
@@ -382,7 +420,7 @@ FROM tblBuyMaterials b JOIN tblEntries e ON e.id=b.entryID JOIN tblMaterials m O
 JOIN tblCurrencies c ON c.id=b.currencyID JOIN tblAccounts supplier ON supplier.id=b.moredAccountID
 LEFT JOIN tblAccounts payment ON payment.id=b.invoicePushAccountID LEFT JOIN tblAccounts fees ON fees.id=b.ajoorPushAccountID"
 				+ " WHERE 1=1" + AccountVisibility.DocumentAnd("e.ID") +
-				(dtp_show.Enabled ? " AND e.TheDate=" + dataTypes.dataBaseDateFormat(dtp_show.Value) : ""));
+				(dtp_show.Enabled ? " AND " + ReportDateRange.Day(dtp_show.Value).Predicate("e.TheDate") : ""));
 			if (!invoices.Columns.Contains("EntryID"))
 			{
 				msg.errorMsg(ReadError(invoices, "تعذر تحميل فواتير المشتريات."));
@@ -526,7 +564,7 @@ LEFT JOIN tblAccounts payment ON payment.id=b.invoicePushAccountID LEFT JOIN tbl
 				txtPerviuosQuantity.SetAmount(StoredAmount(row.Cells[15].Value), PerviuosQuantity);
 				txtPerviousPrice.SetAmount(StoredAmount(row.Cells[16].Value), PerviousPrice);
 				txtNote.Text = getCellValue(row.Cells[17]);
-				dtp.Value = events.DetectDateTimeFormat(getCellValue(row.Cells[18]));
+				dtp.Value = BusinessDate.Read(row.Cells[18].Value);
 				txtBuyPrice.SetAmount(txtQuantity.Value > 0 ? txtMaterialAmount.Amount / txtQuantity.Value : savedStockPrice);
 				UpdatePaymentControls();
 				UpdateComparison();
@@ -835,10 +873,10 @@ LEFT JOIN tblAccounts payment ON payment.id=b.invoicePushAccountID LEFT JOIN tbl
 							param14 = dataTypes.FormatNumber(dataTypes.getDouble(dtAjoorAccounts.Rows[i]["amount"].ToString())),
 							param15 = dtAjoorAccounts.Rows[i]["notes"].ToString(),
 							param16 = ((txtInvoiceNumber.Text.Trim() != InvoiceNumber) ? txtInvoiceNumber.Text : dgvPumps.Rows.Count.ToString()),
-							param17 = dtp.Value.Date.ToString("dd/MM/yyyy"),
+							param17 = BusinessDate.Display(dtp.Value),
 							param18 = ((txtAjoor.Text.Trim() != Ajoor && txtAjoor.Text.Trim() != "" && txtAjoor.Text.Trim() != "0" && cmbAjoorType.SelectedIndex == 0) ? ("(" + cmbAjoorType.Text + ")") : ""),
-							param19 = ((txtAjoor.Text.Trim() != Ajoor && txtAjoor.Text.Trim() != "" && txtAjoor.Text.Trim() != "0") ? ("حساب دفع الاجور : " + cmbAjoorAccount.Text) : ""),
-							param20 = ((txtPayAmount.Text.Trim() != "" && txtPayAmount.Text.Trim() != "0") ? ("حساب دفع القيمة : " + cmbInvoiceAccount.Text) : "")
+							param19 = ((txtAjoor.Text.Trim() != Ajoor && txtAjoor.Text.Trim() != "" && txtAjoor.Text.Trim() != "0") ? cmbAjoorAccount.Text : ""),
+							param20 = ((txtPayAmount.Text.Trim() != "" && txtPayAmount.Text.Trim() != "0") ? cmbInvoiceAccount.Text : "")
 						};
 						list.Add(item);
 					}
@@ -875,21 +913,19 @@ LEFT JOIN tblAccounts payment ON payment.id=b.invoicePushAccountID LEFT JOIN tbl
 					param14 = "",
 					param15 = "",
 					param16 = ((txtInvoiceNumber.Text.Trim() != InvoiceNumber) ? txtInvoiceNumber.Text : dgvPumps.Rows.Count.ToString()),
-					param17 = dtp.Value.Date.ToString("dd/MM/yyyy"),
+					param17 = BusinessDate.Display(dtp.Value),
 					param18 = ((txtAjoor.Text.Trim() != Ajoor && txtAjoor.Text.Trim() != "" && txtAjoor.Text.Trim() != "0" && cmbAjoorType.SelectedIndex == 0) ? ("(" + cmbAjoorType.Text + ")") : ""),
-					param19 = ((txtAjoor.Text.Trim() != Ajoor && txtAjoor.Text.Trim() != "" && txtAjoor.Text.Trim() != "0") ? ("حساب دفع الاجور : " + cmbAjoorAccount.Text) : ""),
-					param20 = ((txtPayAmount.Text.Trim() != "" && txtPayAmount.Text.Trim() != "0") ? ("حساب دفع القيمة : " + cmbInvoiceAccount.Text) : "")
+					param19 = ((txtAjoor.Text.Trim() != Ajoor && txtAjoor.Text.Trim() != "" && txtAjoor.Text.Trim() != "0") ? cmbAjoorAccount.Text : ""),
+					param20 = ((txtPayAmount.Text.Trim() != "" && txtPayAmount.Text.Trim() != "0") ? cmbInvoiceAccount.Text : "")
 				};
 				list.Add(item3);
 			}
-			rs.Value = list;
-			rs.Name = "DataSet1";
 			frmShowReport frmShowReport = new frmShowReport("", new ReportParameter[1]
 			{
 				new ReportParameter("userName", clsSettings.userName)
 			});
 			frmShowReport.reportViewer1.LocalReport.DataSources.Clear();
-			frmShowReport.reportViewer1.LocalReport.DataSources.Add(rs);
+			frmShowReport.reportViewer1.LocalReport.DataSources.Add(new ReportDataSource("DataSet1", list));
 			frmShowReport.reportViewer1.LocalReport.ReportEmbeddedResource = "Station_System.PL.stationSystem.reports.specialBuyRpt.rdlc";
 			frmShowReport.reportViewer1.LocalReport.Refresh();
 			frmShowReport.ShowDialog();
@@ -905,6 +941,7 @@ LEFT JOIN tblAccounts payment ON payment.id=b.invoicePushAccountID LEFT JOIN tbl
 
 		private async Task<bool> LoadOpeningListsAsync(bool showError)
 		{
+			using var operation = dataAcess.Presentation.OperationProgress.Begin(this);
 			using var request = new CancellationTokenSource();
 			openingCancellation = request;
 			var session = dataAccessLayer.con;
@@ -912,6 +949,7 @@ LEFT JOIN tblAccounts payment ON payment.id=b.invoicePushAccountID LEFT JOIN tbl
 			{
 				await Dispatcher.Yield(DispatcherPriority.Background);
 				if (request.IsCancellationRequested || IsDisposed || Disposing || !ReferenceEquals(session, dataAccessLayer.con)) return false;
+				long accountRevision = AccountListSource.Revision;
 				var accounts = ReferenceData.Accounts("accounttype='فرعي'");
 				var currencies = dataClass.dtCurrencies;
 				var listsTask = Task.Run(() => ReadAccountLists(accounts, currencies), request.Token);
@@ -936,6 +974,7 @@ LEFT JOIN tblAccounts payment ON payment.id=b.invoicePushAccountID LEFT JOIN tbl
 				BindMaterials(materials);
 				SetFeeAccounts(fees);
 				SetEntryListsReady(true);
+				if (accountRevision != AccountListSource.Revision) RefreshFeeAccounts();
 				return true;
 			}
 			catch (OperationCanceledException) when (request.IsCancellationRequested) { return false; }
@@ -983,9 +1022,18 @@ LEFT JOIN tblAccounts payment ON payment.id=b.invoicePushAccountID LEFT JOIN tbl
 				SetFeeAccounts(Requests.getData(FeeAccountsSql));
 				return;
 			}
-			using (var dialog = new frmAddAjoor(ref dtAjoorAccounts))
+			var drafts = dtAjoorAccounts;
+			using (var dialog = new frmAddAjoor(ref drafts))
 				if (dialog.ShowDialog(this) != DialogResult.OK) return;
-			decimal fees = dtAjoorAccounts.AsEnumerable().Sum(row => StoredAmount(row["amount"]) ?? 0m);
+			if (!ReferenceEquals(dtAjoorAccounts, drafts))
+				dtAjoorAccounts = MergeFeeChoices(dtAjoorAccounts, drafts);
+			ApplyFeeTotal(FeeTotal(dtAjoorAccounts));
+		}
+
+		private static decimal FeeTotal(DataTable fees) => fees.AsEnumerable().Sum(row => StoredAmount(row["amount"]) ?? 0m);
+
+		private void ApplyFeeTotal(decimal fees)
+		{
 			if (fees != txtAjoor.Value) savedStockPrice = null;
 			txtAjoor.SetAmount(fees != 0m ? fees : (decimal?)null, Ajoor);
 			UpdateTotals();

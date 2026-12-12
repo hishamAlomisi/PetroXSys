@@ -63,30 +63,6 @@ BEGIN
     );
 END;";
 
-        private sealed class Movement
-        {
-            public long Id;
-            public DateTime Date;
-            public decimal SignedQuantity;
-        }
-
-        private sealed class TankState
-        {
-            public long TankId;
-            public long MaterialId;
-            public string Name;
-            public decimal Capacity;
-            public List<Movement> Movements;
-        }
-
-        private sealed class PreviousAllocation
-        {
-            public long TankId;
-            public long MaterialId;
-            public long MovementId;
-            public decimal Quantity;
-        }
-
         // These overloads also allow isolated tests to use a separate connection.
         internal static Func<SqlConnection> ConnectionFactory = null;
 
@@ -113,7 +89,11 @@ END;";
 
         private static void EnsureSchema(SqlConnection connection, SqlTransaction transaction)
         {
-            using (SqlCommand command = Command(connection, transaction, CreateSchemaSql)) command.ExecuteNonQuery();
+            using (var command = new SqlCommand(CreateSchemaSql + "\n" + TankRepository.CapacityMigration.Value, connection, transaction))
+            {
+                command.CommandTimeout = Timeout;
+                command.ExecuteNonQuery();
+            }
         }
 
         private static bool HasAllocationSchema(SqlConnection connection)
@@ -182,6 +162,11 @@ WHERE a.entryID=@entry ORDER BY a.tankID;"))
         public static long Save(string invoiceSql, IReadOnlyList<SalesReturnMaterialQuantity> materials,
             IReadOnlyList<SalesReturnTankAllocation> allocations, DateTime invoiceDate, long userId,
             string notes, long existingEntryId = 0, string proposedDebits = null)
+            => Save(invoiceSql, materials, allocations, invoiceDate, userId, notes, existingEntryId, proposedDebits, null);
+
+        internal static long Save(string invoiceSql, IReadOnlyList<SalesReturnMaterialQuantity> materials,
+            IReadOnlyList<SalesReturnTankAllocation> allocations, DateTime invoiceDate, long userId,
+            string notes, long existingEntryId, string proposedDebits, TankCapacityCheck approval)
         {
             if (string.IsNullOrWhiteSpace(invoiceSql)) throw new ArgumentException("لم تجهز بيانات فاتورة المرتجع.");
             if (existingEntryId < 0 || userId <= 0) throw new ArgumentException("بيانات الفاتورة أو المستخدم غير صحيحة.");
@@ -194,20 +179,8 @@ WHERE a.entryID=@entry ORDER BY a.tankID;"))
                     LockPosting(connection, transaction);
                     EnsureSchema(connection, transaction);
                     if (existingEntryId > 0) CheckEntry(connection, transaction, existingEntryId);
-                    List<PreviousAllocation> previous = ReadPrevious(connection, transaction, existingEntryId);
-                    Dictionary<long, TankState> tanks = ReadTanks(connection, transaction,
-                        previous.Select(x => x.TankId).Concat(plan.Select(x => x.TankId)));
-                    foreach (SalesReturnTankAllocation allocation in plan)
-                    {
-                        TankState tank = tanks[allocation.TankId];
-                        if (tank.MaterialId != allocation.MaterialId)
-                            throw new InvalidOperationException("الخزان «" + tank.Name + "» لا يخزن المادة المحددة؛ حدّث التوزيع.");
-                        decimal old = previous.Where(x => x.TankId == tank.TankId).Sum(x => x.Quantity);
-                        decimal balance = tank.Movements.Sum(x => x.SignedQuantity) - old;
-                        if (allocation.Quantity > tank.Capacity - balance)
-                            throw new InvalidOperationException("الكمية تتجاوز السعة المتبقية في الخزان «" + tank.Name + "». حدّث التوزيع ثم أعد الحفظ.");
-                    }
-                    CheckTimelines(tanks, previous, plan, invoiceDate.Date);
+                    Dictionary<long, long> previous = ReadPrevious(connection, transaction, existingEntryId);
+                    TankAllocationBalances.Validate(connection, transaction, previous, plan, invoiceDate.Date, approval);
                     RemovePrevious(connection, transaction, existingEntryId, previous);
                     long entryId;
                     using (SqlCommand command = Command(connection, transaction,
@@ -240,9 +213,8 @@ WHERE a.entryID=@entry ORDER BY a.tankID;"))
                     LockPosting(connection, transaction);
                     EnsureSchema(connection, transaction);
                     CheckEntry(connection, transaction, entryId);
-                    List<PreviousAllocation> previous = ReadPrevious(connection, transaction, entryId);
-                    Dictionary<long, TankState> tanks = ReadTanks(connection, transaction, previous.Select(x => x.TankId));
-                    CheckTimelines(tanks, previous, new List<SalesReturnTankAllocation>(), DateTime.MinValue);
+                    Dictionary<long, long> previous = ReadPrevious(connection, transaction, entryId);
+                    TankAllocationBalances.Validate(connection, transaction, previous, Array.Empty<SalesReturnTankAllocation>(), DateTime.MinValue);
                     RemovePrevious(connection, transaction, entryId, previous);
                     using (SqlCommand command = Command(connection, transaction, invoiceDeleteSql)) command.ExecuteNonQuery();
                     transaction.Commit();
@@ -322,12 +294,12 @@ WHERE e.ID=@entry AND e.DocType=@type;"))
             }
         }
 
-        private static List<PreviousAllocation> ReadPrevious(SqlConnection connection, SqlTransaction transaction, long entryId)
+        private static Dictionary<long, long> ReadPrevious(SqlConnection connection, SqlTransaction transaction, long entryId)
         {
-            var result = new List<PreviousAllocation>();
+            var result = new Dictionary<long, long>();
             if (entryId == 0) return result;
             using (SqlCommand command = Command(connection, transaction, @"
-SELECT a.tankID,a.movementID,m.materialID,m.quantityLiters,m.direction,m.movementMethod
+SELECT a.tankID,a.movementID,m.direction,m.movementMethod
 FROM dbo.tblStation_ReturnTankAllocation a WITH(UPDLOCK,HOLDLOCK)
 INNER JOIN dbo.tblStation_TankMovements m WITH(HOLDLOCK) ON m.id=a.movementID
 WHERE a.entryID=@entry ORDER BY a.tankID;"))
@@ -336,77 +308,15 @@ WHERE a.entryID=@entry ORDER BY a.tankID;"))
                 using (SqlDataReader reader = command.ExecuteReader())
                     while (reader.Read())
                     {
-                        if (reader.GetInt16(4) != 1 || reader.GetString(5) != MovementMethod)
+                        if (reader.GetInt16(2) != 1 || reader.GetString(3) != MovementMethod)
                             throw new InvalidOperationException("حركة خزان المرتجع لا تطابق الفاتورة؛ راجع مسؤول النظام.");
-                        result.Add(new PreviousAllocation
-                        { TankId = reader.GetInt64(0), MovementId = reader.GetInt64(1), MaterialId = reader.GetInt64(2), Quantity = reader.GetDecimal(3) });
+                        result.Add(reader.GetInt64(0), reader.GetInt64(1));
                     }
             }
             return result;
         }
 
-        private static Dictionary<long, TankState> ReadTanks(SqlConnection connection, SqlTransaction transaction, IEnumerable<long> ids)
-        {
-            var result = new Dictionary<long, TankState>();
-            foreach (long id in ids.Distinct().OrderBy(x => x))
-            {
-                TankState tank;
-                using (SqlCommand command = Command(connection, transaction,
-                    "SELECT materialID,tankName,capacityLiters FROM dbo.tblStation_Tanks WITH(UPDLOCK,HOLDLOCK) WHERE id=@id"))
-                {
-                    command.Parameters.Add("@id", SqlDbType.BigInt).Value = id;
-                    using (SqlDataReader reader = command.ExecuteReader())
-                    {
-                        if (!reader.Read()) throw new InvalidOperationException("أحد الخزانات لم يعد موجوداً؛ حدّث التوزيع.");
-                        tank = new TankState { TankId = id, MaterialId = reader.GetInt64(0), Name = reader.GetString(1), Capacity = reader.GetDecimal(2), Movements = new List<Movement>() };
-                    }
-                }
-                using (SqlCommand command = Command(connection, transaction, @"
-SELECT id,movementDate,CASE WHEN direction=1 THEN quantityLiters ELSE -quantityLiters END
-FROM dbo.tblStation_TankMovements WITH(UPDLOCK,HOLDLOCK)
-WHERE tankID=@id ORDER BY movementDate,id;"))
-                {
-                    command.Parameters.Add("@id", SqlDbType.BigInt).Value = id;
-                    using (SqlDataReader reader = command.ExecuteReader())
-                        while (reader.Read()) tank.Movements.Add(new Movement
-                        { Id = reader.GetInt64(0), Date = reader.GetDateTime(1), SignedQuantity = reader.GetDecimal(2) });
-                }
-                result.Add(id, tank);
-            }
-            return result;
-        }
-
-        private static void CheckTimelines(Dictionary<long, TankState> tanks, List<PreviousAllocation> previous,
-            List<SalesReturnTankAllocation> plan, DateTime date)
-        {
-            var removed = new HashSet<long>(previous.Select(x => x.MovementId));
-            foreach (TankState tank in tanks.Values)
-            {
-                decimal added = plan.Where(x => x.TankId == tank.TankId).Sum(x => x.Quantity);
-                var before = tank.Movements.GroupBy(x => x.Date).ToDictionary(x => x.Key, x => x.Sum(m => m.SignedQuantity));
-                var after = tank.Movements.Where(x => !removed.Contains(x.Id)).GroupBy(x => x.Date)
-                    .ToDictionary(x => x.Key, x => x.Sum(m => m.SignedQuantity));
-                if (added > 0)
-                {
-                    decimal value;
-                    after.TryGetValue(date, out value);
-                    after[date] = value + added;
-                }
-                decimal original = 0m, proposed = 0m;
-                foreach (DateTime moment in before.Keys.Concat(after.Keys).Distinct().OrderBy(x => x))
-                {
-                    decimal value;
-                    if (before.TryGetValue(moment, out value)) original += value;
-                    if (after.TryGetValue(moment, out value)) proposed += value;
-                    if (proposed > tank.Capacity && proposed > original)
-                        throw new InvalidOperationException("توزيع المرتجع يتجاوز سعة الخزان «" + tank.Name + "» في تاريخ الفاتورة أو حركة لاحقة؛ راجع التاريخ والتوزيع.");
-                    if (proposed < 0 && proposed < original)
-                        throw new InvalidOperationException("لا يمكن تعديل أو إلغاء توزيع الخزان «" + tank.Name + "»؛ استُهلكت كميات تعتمد على هذا المرتجع.");
-                }
-            }
-        }
-
-        private static void RemovePrevious(SqlConnection connection, SqlTransaction transaction, long entryId, List<PreviousAllocation> previous)
+        private static void RemovePrevious(SqlConnection connection, SqlTransaction transaction, long entryId, Dictionary<long, long> previous)
         {
             if (previous.Count == 0) return;
             using (SqlCommand command = Command(connection, transaction, @"

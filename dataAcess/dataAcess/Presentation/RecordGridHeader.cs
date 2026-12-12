@@ -26,23 +26,30 @@ namespace dataAcess.Presentation
         {
             if (!grid.ColumnHeadersVisible || grid.Columns.Count < 8) return;
             Font font = grid.ColumnHeadersDefaultCellStyle.Font ?? grid.Font;
-            for (int period = 0; period < periods.Length; period++)
+            PaintDebitCreditPairs(grid, graphics, 0, periods);
+            PaintLabel(graphics, font, HeaderBounds(grid, 6), "رقم الحساب");
+            PaintLabel(graphics, font, HeaderBounds(grid, 7), "اسم الحساب");
+        }
+
+        public static void PaintDebitCreditPairs(DataGridView grid, Graphics graphics, int firstColumn, string[] groups)
+        {
+            if (!grid.ColumnHeadersVisible || grid.Columns.Count < firstColumn + 2 * groups.Length) return;
+            Font font = grid.ColumnHeadersDefaultCellStyle.Font ?? grid.Font;
+            for (int period = 0; period < groups.Length; period++)
             {
-                var debit = HeaderBounds(grid, 2 * period);
-                var credit = HeaderBounds(grid, 2 * period + 1);
+                var debit = HeaderBounds(grid, firstColumn + 2 * period);
+                var credit = HeaderBounds(grid, firstColumn + 2 * period + 1);
                 var topDebit = PaintHalf(graphics, font, debit, "مدين");
                 var topCredit = PaintHalf(graphics, font, credit, "دائن");
                 if (!topDebit.IsEmpty && !topCredit.IsEmpty &&
                     (Math.Abs(topDebit.Left - topCredit.Right) <= 1 || Math.Abs(topCredit.Left - topDebit.Right) <= 1))
-                    PaintLabel(graphics, font, Rectangle.Union(topDebit, topCredit), periods[period]);
+                    PaintLabel(graphics, font, Rectangle.Union(topDebit, topCredit), groups[period]);
                 else
                 {
-                    PaintLabel(graphics, font, topDebit, periods[period]);
-                    PaintLabel(graphics, font, topCredit, periods[period]);
+                    PaintLabel(graphics, font, topDebit, groups[period]);
+                    PaintLabel(graphics, font, topCredit, groups[period]);
                 }
             }
-            PaintLabel(graphics, font, HeaderBounds(grid, 6), "رقم الحساب");
-            PaintLabel(graphics, font, HeaderBounds(grid, 7), "اسم الحساب");
         }
 
         private static Rectangle HeaderBounds(DataGridView grid, int column)

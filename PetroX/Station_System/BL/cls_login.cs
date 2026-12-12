@@ -129,7 +129,7 @@ namespace Station_System.BL
 			DataTable dataTable2 = new DataTable();
 			try
 			{
-				dataTable = Requests.getData("select tblUsers.id,tblUsers.userName,tblUserGroup.usergroupName from tblUsers inner join tblUserGroup on tblUserGroup.id=tblUsers.usergroupID");
+				dataTable = Requests.getData("select tblUsers.id,tblUsers.userName,tblUserGroup.usergroupName from tblUsers left join tblUserGroup on tblUserGroup.id=tblUsers.usergroupID");
 				dataTable2 = Requests.getData("select name from sys.servers");
 				if (dataTable2.Rows.Count > 0)
 				{
@@ -222,7 +222,7 @@ namespace Station_System.BL
 				dataTable2 = Requests.getData("SELECT dbo.tblDocumentsFunds.ID, dbo.tblAccounts.AccountName FoundName,tblDocumentsFunds.AccountID\r\nFROM  dbo.tblDocumentsFunds, dbo.tblAccounts where dbo.tblDocumentsFunds.AccountID = dbo.tblAccounts.ID\r\nand tblDocumentsFunds.TheUserID = " + clsSettings.userID);
 				if (dataTable2.Rows.Count > 0)
 				{
-					Program.FoundID = dataTable2.Rows[0][2].ToString();
+					clsSettings.DefaultFundID = Convert.ToInt64(dataTable2.Rows[0][2]);
 					clsSettings.FoundName = dataTable2.Rows[0][1].ToString();
 				}
 			}

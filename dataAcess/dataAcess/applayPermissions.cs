@@ -36,6 +36,14 @@ namespace dataAcess
 			return matches.Length > 0 && matches.All(row => row["statu"] is bool granted ? granted : Convert.ToString(row["statu"]) == "1");
 		}
 
+		public static bool IsMenuRestricted(string formName, string objectName)
+		{
+			return dtAllPermissions.Columns.Contains("statu") && dtAllPermissions.AsEnumerable().Any(row =>
+				string.Equals(Convert.ToString(row["formName"]), formName, StringComparison.Ordinal) &&
+				string.Equals(Convert.ToString(row["objectName"]), objectName, StringComparison.Ordinal) &&
+				Convert.ToString(row["statu"]) != "1");
+		}
+
 		private static void mms_click(object sender, EventArgs e)
 		{
 			msg.errorMsg("ليس لديك صلاحية للقيام بهذه العملية");
@@ -52,13 +60,19 @@ namespace dataAcess
 			return eventHandlerList2;
 		}
 
-		public static void getFormPermission(Control frm)
+		public static void getFormPermission(Control frm) => ApplyFormPermission(frm, false);
+
+		public static void RefreshHostedPermission(Control frm) => ApplyFormPermission(frm, true);
+
+		private static void ApplyFormPermission(Control frm, bool refreshHosted)
 		{
 			try
 			{
-				DataRow[] array = dtAllPermissions.Select("formName='" + frm.GetType().Name + "'");
+				DataRow[] array = dtAllPermissions.Columns.Contains("formName")
+					? dtAllPermissions.Select("formName='" + frm.GetType().Name + "'") : Array.Empty<DataRow>();
 				if (array.Length == 0)
 				{
+					if (refreshHosted && frm is IHostedFormPermissions hostedForm) hostedForm.ApplyRestrictedControls(Array.Empty<string>());
 					return;
 				}
 				DataTable dataTable = array.CopyToDataTable();

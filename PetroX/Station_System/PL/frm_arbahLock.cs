@@ -441,27 +441,10 @@ namespace Station_System.PL
 		{
 			try
 			{
-				if (cmb_showType.SelectedValue.ToString() == "toDay")
-				{
-					date_type = "thed<='" + dtp_selected.Value.Date.ToString("M/d/yyyy") + "'";
-				}
-				else if (cmb_showType.SelectedValue.ToString() == "OneDay")
-				{
-					date_type = "thed='" + dtp_selected.Value.Date.ToString("M/d/yyyy") + "'";
-				}
-				else if (cmb_showType.SelectedValue.ToString() == "between")
-				{
-					dtp_selected2.Visible = true;
-					date_type = "thed between '" + dtp_selected.Value.Date.ToString("M/d/yyyy") + "' and '" + dtp_selected2.Value.Date.ToString("M/d/yyyy") + "'";
-				}
-				else if (cmb_showType.SelectedValue.ToString() == "OneMounth")
-				{
-					date_type = "month(thed)='" + dtp_selected.Value.Date.Month + "'";
-				}
-				else if (cmb_showType.SelectedValue.ToString() == "Oneyear")
-				{
-					date_type = "year(thed)='" + dtp_selected.Value.Date.Year + "'";
-				}
+				string mode = Convert.ToString(cmb_showType.SelectedValue);
+				if (string.IsNullOrEmpty(mode)) { date_type = "1=0"; return; }
+				if (mode == "between") dtp_selected2.Visible = true;
+				date_type = ReportDateRange.ForMode(mode, dtp_selected.Value, dtp_selected2.Value).Predicate("thed");
 			}
 			catch
 			{
@@ -523,7 +506,7 @@ namespace Station_System.PL
 							currency = currency,
 							accountname = dgv_currency.Rows[i].Cells[2].Value.ToString(),
 							username = clsSettings.userName,
-							time = DateTime.Now.ToString("dd/MM/yyyy"),
+							time = BusinessDate.Display(DateTime.Now),
 							type = "كشف حساب الأرباح والخسائر",
 							ExchangeNameA = Program.dal.ExchangeNameA,
 							ExchangeNameE = Program.dal.ExchangeNameE,
@@ -582,8 +565,7 @@ namespace Station_System.PL
 					{
 						dgSite.Rows[i].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
 						dgSite.Rows[i].DefaultCellStyle.Font = profitBoldFont;
-						dgSite.Rows[i].DefaultCellStyle.BackColor = SystemColors.Control;
-						dgSite.Rows[i].DefaultCellStyle.ForeColor = Color.Black;
+						dataAcess.Presentation.GridSummaryRows.ApplyFinancialStyle(dgSite.Rows[i].DefaultCellStyle, subtotal: true);
 					}
 					else if (dgSite.Rows[i].Cells[4].Value.ToString() == "4")
 					{
@@ -592,7 +574,7 @@ namespace Station_System.PL
 					else if (dgSite.Rows[i].Cells[4].Value.ToString() == "15")
 					{
 						dgSite.Rows[i].DefaultCellStyle.Font = profitBoldFont;
-						dgSite.Rows[i].DefaultCellStyle.BackColor = Color.Moccasin;
+						dataAcess.Presentation.GridSummaryRows.ApplyFinancialStyle(dgSite.Rows[i].DefaultCellStyle);
 					}
 				}
 				dgSite.Columns[3].Visible = false;
@@ -852,6 +834,7 @@ namespace Station_System.PL
 
 		private async Task RefreshReportAsync(bool includeValues)
 		{
+			using var loadingIndicator = dataAcess.Presentation.OperationProgress.Begin(this);
 			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
 			if (isBusy || base.IsDisposed || base.Disposing || profitIsClosing || loadCancellation.IsCancellationRequested)
 			{

@@ -34,7 +34,7 @@ namespace Station_System.PL
 
 		private void getData()
 		{
-			dgv_currency.DataSource = Requests.getData("select vewMain.accountName as [اسم الحساب],CONVERT(varchar(64), (CAST(abs(sum(mcamount)) AS decimal(38,18)))) as [المبلغ المبتقي],DATEDIFF(day, max(thed), '" + DateTime.Now.Date.ToString("M/d/yyyy") + "') as [عدد الايام],convert(varchar,max(thed),103) as [تاريخ اخر عملية] from vewMain,tblaccounts where vewMain.accountID=tblaccounts.id and system=0 group by vewMain.accountName having DATEDIFF(day, max(thed), '" + DateTime.Now.Date.ToString("M/d/yyyy") + "')>=" + 30 + " and sum(mcamount)<0");
+			dgv_currency.DataSource = Requests.getData("select vewMain.accountName as [اسم الحساب],CONVERT(varchar(64), (CAST(abs(sum(mcamount)) AS decimal(38,18)))) as [المبلغ المبتقي],DATEDIFF(day, max(thed), '" + BusinessDate.SqlText(DateTime.Now) + "') as [عدد الايام],convert(varchar,max(thed),103) as [تاريخ اخر عملية] from vewMain,tblaccounts where vewMain.accountID=tblaccounts.id and system=0 group by vewMain.accountName having DATEDIFF(day, max(thed), '" + BusinessDate.SqlText(DateTime.Now) + "')>=" + 30 + " and sum(mcamount)<0");
 		}
 
 		private void btn_click(object sender, EventArgs e)

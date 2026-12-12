@@ -1,4 +1,6 @@
 using System;
+using System.Threading.Tasks;
+using System.Threading;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
@@ -97,7 +99,7 @@ namespace Station_System.PL
 		public frm_FoundAmounts()
 		{
 			InitializeComponent();
-			dataAcess.Presentation.BranchRecordScreen.ConfigureReport(this, refresh, dgv_info);
+			dataAcess.Presentation.BranchRecordScreen.ConfigureReport(this, RefreshSelectedGrouping, dgv_info);
 			layoutSettings.checkTableLay(this);
 		}
 
@@ -162,11 +164,11 @@ namespace Station_System.PL
 					cls_SendData_ToReports.param4 = dgv_info.Rows[index].Cells["الصندوق"].Value.ToString();
 					cls_SendData_ToReports.param5 = dgv_info.Rows[index].Cells["المستند"].Value.ToString();
 					cls_SendData_ToReports.param6 = dgv_info.Rows[index].Cells["رقمه"].Value.ToString();
-					cls_SendData_ToReports.param7 = dgv_info.Rows[index].Cells["التاريخ"].Value.ToString();
+					cls_SendData_ToReports.param7 = Convert.ToString(dgv_info.Rows[index].Cells["التاريخ"].FormattedValue);
 					cls_SendData_ToReports.param8 = dgv_info.Rows[index].Cells["ملاحظات"].Value.ToString();
 					cls_SendData_ToReports.username = clsSettings.userName;
-					cls_SendData_ToReports.time = DateTime.Now.ToString("dd/MM/yyyy");
-					cls_SendData_ToReports.type = "نقدية " + cmbFounds.Text + " بـ" + cmbDocuments.Text + " بـ" + cmb_Currency.Text + " " + cmb_showType.Text + " " + dtp_selected.Value.Date.ToString("d");
+					cls_SendData_ToReports.time = BusinessDate.Display(DateTime.Now);
+					cls_SendData_ToReports.type = "نقدية " + cmbFounds.Text + " بـ" + cmbDocuments.Text + " بـ" + cmb_Currency.Text + " " + cmb_showType.Text + " " + BusinessDate.Display(dtp_selected.Value);
 					cls_SendData_ToReports.ExchangeNameA = Program.dal.ExchangeNameA;
 					cls_SendData_ToReports.ExchangeNameE = Program.dal.ExchangeNameE;
 					cls_SendData_ToReports.AddressA = Program.dal.AddressA;
@@ -197,7 +199,6 @@ namespace Station_System.PL
 		public void get_currency_accounts()
 		{
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
-			DataTable dataTable = new DataTable();
 			DataTable dataTable2 = new DataTable();
 			dataTable2 = bl.get_currences("sp_get_currency", "null");
 			DataTable dataTable3 = new DataTable();
@@ -215,20 +216,12 @@ namespace Station_System.PL
 			cmb_Currency.DataSource = dataTable3;
 			cmb_Currency.DisplayMember = "اسم العملة";
 			cmb_Currency.ValueMember = "id";
-			DataTable dataTable4 = new DataTable();
-			dataTable4 = ReferenceData.Funds();
-			dataTable.Columns.Add("id");
-			dataTable.Columns.Add("accountname");
-			dataTable.Rows.Add();
-			dataTable.Rows[0]["id"] = 0;
-			dataTable.Rows[0]["accountname"] = "<<كـافة الصناديق>>";
-			for (int j = 0; j < dataTable4.Rows.Count; j++)
-			{
-				dataTable.Rows.Add();
-				dataTable.Rows[j + 1]["id"] = dataTable4.Rows[j]["id"].ToString();
-				dataTable.Rows[j + 1]["accountname"] = dataTable4.Rows[j]["accountname"].ToString();
-			}
-			cmbFounds.DataSource = dataTable;
+			DataTable funds = ReferenceData.Funds();
+			DataRow allFunds = funds.NewRow();
+			allFunds["id"] = 0;
+			allFunds["accountname"] = "<<كـافة الصناديق>>";
+			funds.Rows.InsertAt(allFunds, 0);
+			cmbFounds.DataSource = funds;
 			cmbFounds.DisplayMember = "accountname";
 			cmbFounds.ValueMember = "id";
 			new cls_login().getDocuments(cmbDocuments);
@@ -267,18 +260,19 @@ namespace Station_System.PL
 		{
 			try
 			{
-				if (!chk_byCurrency.Checked && !chk_byDate.Checked && !chk_byDoc.Checked && !chk_byfound.Checked)
-				{
-					refresh();
-				}
-				else
-				{
-					ref_groupby();
-				}
+				RefreshSelectedGrouping();
 			}
 			catch
 			{
 			}
+		}
+
+		private void RefreshSelectedGrouping()
+		{
+			if (chk_byCurrency.Checked || chk_byDate.Checked || chk_byDoc.Checked || chk_byfound.Checked)
+				ref_groupby();
+			else
+				refresh();
 		}
 
 		private void btn_add_Click(object sender, EventArgs e)
@@ -294,27 +288,10 @@ namespace Station_System.PL
 			date_type = "";
 			try
 			{
-				if (cmb_showType.SelectedValue.ToString() == "toDay")
-				{
-					date_type = "thedate<='" + dtp_selected.Value.Date.ToString("M/d/yyyy") + "'";
-				}
-				else if (cmb_showType.SelectedValue.ToString() == "OneDay")
-				{
-					date_type = "thedate='" + dtp_selected.Value.Date.ToString("M/d/yyyy") + "'";
-				}
-				else if (cmb_showType.SelectedValue.ToString() == "between")
-				{
-					dtp_selected2.Visible = true;
-					date_type = "thedate between '" + dtp_selected.Value.Date.ToString("M/d/yyyy") + "' and '" + dtp_selected2.Value.Date.ToString("M/d/yyyy") + "'";
-				}
-				else if (cmb_showType.SelectedValue.ToString() == "OneMounth")
-				{
-					date_type = "month(thedate)='" + dtp_selected.Value.Date.Month + "'";
-				}
-				else if (cmb_showType.SelectedValue.ToString() == "Oneyear")
-				{
-					date_type = "year(thedate)='" + dtp_selected.Value.Date.Year + "'";
-				}
+				string mode = Convert.ToString(cmb_showType.SelectedValue);
+				if (string.IsNullOrEmpty(mode)) { date_type = "1=0"; return; }
+				if (mode == "between") dtp_selected2.Visible = true;
+				date_type = ReportDateRange.ForMode(mode, dtp_selected.Value, dtp_selected2.Value).Predicate("thedate");
 			}
 			catch
 			{
@@ -331,14 +308,10 @@ namespace Station_System.PL
 			{
 				doc = " and doctype like '%" + cmbDocuments.SelectedValue.ToString() + "%'";
 			}
-			if (cmbFounds.SelectedValue.ToString().Equals("0"))
-			{
-				found = "";
-			}
-			else
-			{
-				found = " and accountid='" + cmbFounds.SelectedValue.ToString() + "'";
-			}
+			string fundId = Convert.ToString(cmbFounds.SelectedValue);
+			if (fundId == "0") found = "";
+			else if (string.IsNullOrEmpty(fundId)) found = " and 1=0";
+			else found = " and accountid='" + fundId + "'";
 			if (cmb_Currency.SelectedValue.ToString().Equals("0"))
 			{
 				curr = "";
@@ -349,7 +322,9 @@ namespace Station_System.PL
 			}
 		}
 
-		public void refresh()
+		public void refresh() => _ = RunReportAsync(LoadDetailsAsync);
+
+		private async Task LoadDetailsAsync(CancellationToken token)
 		{
 			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
@@ -358,11 +333,11 @@ namespace Station_System.PL
 				get_OneShowType();
 				get_select();
 				DataTable dataTable = new DataTable();
-				dataTable = Requests.getData("select case when maden<>'0' then CONVERT(varchar(64), (CAST(abs(maden) AS decimal(38,18)))) else '' end as [وارد],case when daen<>'0' then CONVERT(varchar(64), (CAST(abs(daen) AS decimal(38,18)))) else '' end as [منصرف],\r\n               currencyname as [العملة],accountname as [الصندوق],doctype as [المستند],convert(varchar,docid) as [رقمه],convert(varchar,thedate,103) as [التاريخ],\r\nnotes as [ملاحظات] from vewFoundAmount where " + date_type + doc + found + curr + AccountVisibility.And("vewFoundAmount.accountid") + " and (maden+daen)<>0 ");
+				dataTable = await ReadReportAsync("select case when maden<>'0' then CONVERT(varchar(64), (CAST(abs(maden) AS decimal(38,18)))) else '' end as [وارد],case when daen<>'0' then CONVERT(varchar(64), (CAST(abs(daen) AS decimal(38,18)))) else '' end as [منصرف],\r\n               currencyname as [العملة],accountname as [الصندوق],doctype as [المستند],convert(varchar,docid) as [رقمه],convert(varchar,thedate,103) as [التاريخ],\r\nnotes as [ملاحظات] from vewFoundAmount where " + date_type + doc + found + curr + AccountVisibility.And("vewFoundAmount.accountid") + " and (maden+daen)<>0 ", token);
 				DataTable dataTable2 = new DataTable();
-				dataTable2 = Requests.getData("select CONVERT(varchar(64), (CAST(abs(sum(maden)) AS decimal(38,18)))) as [وارد],CONVERT(varchar(64), (CAST(abs(sum(daen)) AS decimal(38,18)))) as [منصرف],\r\n               currencyname as [العملة],'اجمالي' as [الصندوق],'' as [المستند],'' as [رقمه],'' as [التاريخ],'الاجمالي بالـ'+\r\ncurrencyname as [ملاحظات] from vewFoundAmount where " + date_type + doc + found + curr + AccountVisibility.And("vewFoundAmount.accountid") + " group by currencyName having (sum(maden)+sum(daen))<>0 ");
+				dataTable2 = await ReadReportAsync("select CONVERT(varchar(64), (CAST(abs(sum(maden)) AS decimal(38,18)))) as [وارد],CONVERT(varchar(64), (CAST(abs(sum(daen)) AS decimal(38,18)))) as [منصرف],\r\n               currencyname as [العملة],'اجمالي' as [الصندوق],'' as [المستند],'' as [رقمه],'' as [التاريخ],'الاجمالي بالـ'+\r\ncurrencyname as [ملاحظات] from vewFoundAmount where " + date_type + doc + found + curr + AccountVisibility.And("vewFoundAmount.accountid") + " group by currencyName having (sum(maden)+sum(daen))<>0 ", token);
 				DataTable dataTable3 = new DataTable();
-				dataTable3 = Requests.getData("select case when (sum(daen)-sum(maden))<0 then CONVERT(varchar(64), (CAST(abs((sum(daen)-sum(maden))) AS decimal(38,18)))) else '' end as [وارد],case when (sum(daen)-sum(maden))>0 then CONVERT(varchar(64), (CAST(abs((sum(daen)-sum(maden))) AS decimal(38,18))))else '' end as [منصرف],\r\n               currencyname as [العملة],'الرصيد' as [الصندوق],'' as [المستند],'' as [رقمه],'' as [التاريخ],'الرصيد بالـ'+\r\ncurrencyname as [ملاحظات] from vewFoundAmount where " + date_type + doc + found + curr + AccountVisibility.And("vewFoundAmount.accountid") + " group by currencyName having (sum(daen)-sum(maden))<>0 ");
+				dataTable3 = await ReadReportAsync("select case when (sum(daen)-sum(maden))<0 then CONVERT(varchar(64), (CAST(abs((sum(daen)-sum(maden))) AS decimal(38,18)))) else '' end as [وارد],case when (sum(daen)-sum(maden))>0 then CONVERT(varchar(64), (CAST(abs((sum(daen)-sum(maden))) AS decimal(38,18))))else '' end as [منصرف],\r\n               currencyname as [العملة],'الرصيد' as [الصندوق],'' as [المستند],'' as [رقمه],'' as [التاريخ],'الرصيد بالـ'+\r\ncurrencyname as [ملاحظات] from vewFoundAmount where " + date_type + doc + found + curr + AccountVisibility.And("vewFoundAmount.accountid") + " group by currencyName having (sum(daen)-sum(maden))<>0 ", token);
 				if (dataTable.Rows.Count > 0)
 				{
 					dataAcess.Presentation.GridSummaryRows.MergeSummaries(dataTable,dataTable2);
@@ -381,40 +356,40 @@ namespace Station_System.PL
 				{
 					for (int i = 0; i < dataTable2.Rows.Count; i++)
 					{
-						dgv_info.Rows[dgv_info.Rows.Count - (2 + i + dataTable3.Rows.Count)].DefaultCellStyle.BackColor = Color.Black;
-						dgv_info.Rows[dgv_info.Rows.Count - (2 + i + dataTable3.Rows.Count)].DefaultCellStyle.ForeColor = Color.White;
-						dgv_info.Rows[dgv_info.Rows.Count - (2 + i + dataTable3.Rows.Count)].DefaultCellStyle.Font = new Font("Tahoma", 8f, FontStyle.Bold);
+						dataAcess.Presentation.GridSummaryRows.ApplyFinancialStyle(dgv_info.Rows[dgv_info.Rows.Count - (2 + i + dataTable3.Rows.Count)].DefaultCellStyle);
 					}
 					if (dataTable3.Rows.Count > 0)
 					{
 						for (int j = 0; j < dataTable3.Rows.Count; j++)
 						{
-							dgv_info.Rows[dgv_info.Rows.Count - (2 + j)].DefaultCellStyle.BackColor = Color.LightSkyBlue;
-							dgv_info.Rows[dgv_info.Rows.Count - (2 + j)].DefaultCellStyle.Font = new Font("Tahoma", 8f, FontStyle.Bold);
+							dataAcess.Presentation.GridSummaryRows.ApplyFinancialStyle(dgv_info.Rows[dgv_info.Rows.Count - (2 + j)].DefaultCellStyle, subtotal: true);
 						}
 					}
 				}
 				dgv_info.ClearSelection();
 			}
-			catch (Exception ex)
+			catch (Exception ex) when (!token.IsCancellationRequested)
 			{
 				cls_Messages.Error_M(ex.Message + "\n\n" + ex.StackTrace);
 			}
 		}
 
-		public void ref_groupby()
+		public void ref_groupby() => _ = RunReportAsync(LoadGroupedAsync);
+
+		private async Task LoadGroupedAsync(CancellationToken token)
 		{
+			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
 			try
 			{
 				get_OneShowType();
 				get_select();
 				DataTable dataTable = new DataTable();
-				dataTable = Requests.getData("select case when sum(maden)<>0 then CONVERT(varchar(64), (CAST(abs(sum(maden)) AS decimal(38,18)))) else '' end as [وارد],case when sum(daen)<>0 then CONVERT(varchar(64), (CAST(abs(sum(daen)) AS decimal(38,18)))) else '' end as [منصرف],\r\n               currencyname as [العملة]" + colfound + coldoc + coldate + "\r\nfrom vewFoundAmount where " + date_type + doc + found + curr + AccountVisibility.And("vewFoundAmount.accountid") + " group by currencyname " + byfound + bydoc + bydate);
+				dataTable = await ReadReportAsync("select case when sum(maden)<>0 then CONVERT(varchar(64), (CAST(abs(sum(maden)) AS decimal(38,18)))) else '' end as [وارد],case when sum(daen)<>0 then CONVERT(varchar(64), (CAST(abs(sum(daen)) AS decimal(38,18)))) else '' end as [منصرف],\r\n               currencyname as [العملة]" + colfound + coldoc + coldate + "\r\nfrom vewFoundAmount where " + date_type + doc + found + curr + AccountVisibility.And("vewFoundAmount.accountid") + " group by currencyname " + byfound + bydoc + bydate, token);
 				dgv_info.DataSource = dataTable;
 				dgv_info.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
 				dgv_info.ClearSelection();
 			}
-			catch
+			catch when (!token.IsCancellationRequested)
 			{
 			}
 		}
@@ -563,17 +538,12 @@ namespace Station_System.PL
 			select();
 		}
 
-		private void frm_DocumentsFound_Shown(object sender, EventArgs e)
+		private async void frm_DocumentsFound_Shown(object sender, EventArgs e)
 		{
-			try
+			await RunReportAsync(async token =>
 			{
-				DataTable dataTable = new DataTable();
-				dataTable = Requests.getData("select case when maden<>'0' then convert(varchar,maden) else ' ' end as [وارد],case when daen<>'0' then convert(varchar,daen) else ' ' end as [منصرف],\r\n               currencyname as [العملة],accountname as [الصندوق],doctype as [المستند],docid as [رقمه],thedate as [التاريخ],\r\nnotes as [ملاحظات] from vewFoundAmount where accountid='0'");
-				dgv_info.DataSource = dataTable;
-			}
-			catch
-			{
-			}
+				dgv_info.DataSource = await ReadReportAsync("select case when maden<>'0' then convert(varchar,maden) else ' ' end as [وارد],case when daen<>'0' then convert(varchar,daen) else ' ' end as [منصرف],\r\n               currencyname as [العملة],accountname as [الصندوق],doctype as [المستند],docid as [رقمه],thedate as [التاريخ],\r\nnotes as [ملاحظات] from vewFoundAmount where accountid='0'", token);
+			});
 		}
 
 		private void button7_Click(object sender, EventArgs e)

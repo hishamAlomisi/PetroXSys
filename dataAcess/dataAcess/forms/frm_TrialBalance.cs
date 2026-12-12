@@ -5,7 +5,10 @@ using System.ComponentModel;
 using System.Data;
 using System.Drawing;
 using System.Globalization;
+using System.IO;
+using System.Linq;
 using System.Reflection;
+using System.Security;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -19,6 +22,9 @@ namespace dataAcess.forms
 {
 	public class frm_TrialBalance : BaseForm
 	{
+		private const string LayoutSettingsName = "TrialBalanceLayout";
+		private readonly string layoutSettingsPath;
+
 		private sealed class ReportSnapshot
 		{
 			internal object Source;
@@ -120,7 +126,6 @@ namespace dataAcess.forms
 
 		private string selectedAccounts = "0";
 
-		private ReportDataSource rs = new ReportDataSource();
 
 		private IContainer components;
 
@@ -162,13 +167,25 @@ namespace dataAcess.forms
 
 		private CheckBox chkHideZero;
 
-		public frm_TrialBalance()
+		private CheckBox chkIncludeAccountTree;
+
+		public frm_TrialBalance() : this(AccountTreeLayoutSettings.PathFor(LayoutSettingsName)) { }
+
+		internal frm_TrialBalance(string settingsPath)
 		{
+			layoutSettingsPath = settingsPath;
 			InitializeComponent();
+			chkIncludeAccountTree.Checked = AccountTreeLayoutSettings.Load(layoutSettingsPath);
+			chkIncludeAccountTree.CheckedChanged += IncludeAccountTree_CheckedChanged;
 			dataAcess.Presentation.BranchRecordScreen.ConfigureReport(this, () => _ = getAllAccountReport(), dgv);
 			layoutSettings.checkTableLay(this);
 			typeof(Control).GetProperty("DoubleBuffered", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(dgv, true, null);
 			treeClass = new accountsTreeViewClass(ref treeVew, isCheckBoxes: true, checkGeneral: true, loadImmediately: false);
+			Presentation.AccountDirectoryUpdates.Watch(this, () =>
+			{
+				Presentation.AccountDirectoryUpdates.RefreshTree(treeVew, treeClass.getTreeNode);
+				treeClass.checkedAccounts = treeClass.getCheckedAccounts();
+			});
 			events.addFocus(cmbShowType1, autoComplate: false);
 			events.addFocus(cmbLevel, autoComplate: false);
 			initalData();
@@ -178,6 +195,16 @@ namespace dataAcess.forms
 			InitializeLoadStatus();
 			refreshButtonText = btnRefersh.Text;
 			refreshButtonImage = btnRefersh.Image;
+		}
+
+		private void IncludeAccountTree_CheckedChanged(object sender, EventArgs e)
+		{
+			try { AccountTreeLayoutSettings.Save(layoutSettingsPath, LayoutSettingsName, chkIncludeAccountTree.Checked); }
+			catch (Exception error) when (error is IOException || error is UnauthorizedAccessException || error is SecurityException)
+			{
+				MessageBox.Show(this, "تعذر حفظ خيار تضمين شجرة الحسابات.\n" + error.Message, Text,
+					MessageBoxButtons.OK, MessageBoxIcon.Warning);
+			}
 		}
 
 		private void initalData()
@@ -219,7 +246,7 @@ namespace dataAcess.forms
 			DateTime dateTime = dtp_1.Value.Date;
 			DateTime periodEndExclusive = dateTime.AddDays(1.0);
 			string text = Convert.ToString(cmbShowType1.SelectedValue);
-			title = cmbShowType1.Text + " ";
+			title = "ميزان المراجعة" + dataAcess.Presentation.BranchRecordScreen.ReportBranch(this) + Environment.NewLine + cmbShowType1.Text + " ";
 			switch (text)
 			{
 			case "between":
@@ -228,20 +255,20 @@ namespace dataAcess.forms
 					throw new ArgumentException("تاريخ نهاية الفترة يجب ألا يسبق تاريخ بدايتها.");
 				}
 				periodEndExclusive = dtpTo_1.Value.Date.AddDays(1.0);
-				title = title + dateTime.ToString("dd/MM/yyyy") + " الى " + dtpTo_1.Value.Date.ToString("dd/MM/yyyy");
+				title = title + dateTime.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture) + " الى " + dtpTo_1.Value.Date.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture);
 				break;
 			case "month(theDate)=":
 				dateTime = new DateTime(dateTime.Year, dateTime.Month, 1);
 				periodEndExclusive = dateTime.AddMonths(1);
-				title += dateTime.ToString("MM/yyyy");
+				title += dateTime.ToString("MM/yyyy", System.Globalization.CultureInfo.InvariantCulture);
 				break;
 			case "year(theDate)=":
 				dateTime = new DateTime(dateTime.Year, 1, 1);
 				periodEndExclusive = dateTime.AddYears(1);
-				title += dateTime.ToString("yyyy");
+				title += dateTime.ToString("yyyy", System.Globalization.CultureInfo.InvariantCulture);
 				break;
 			default:
-				title += dateTime.ToString("dd/MM/yyyy");
+				title += dateTime.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture);
 				break;
 			}
 			if (cmbLevel.SelectedIndex > 0)
@@ -254,46 +281,60 @@ namespace dataAcess.forms
 
 		public void styles()
 		{
-			if (dgv.Columns.Count < 9)
-			{
-				return;
-			}
-			foreach (DataGridViewRow item in (IEnumerable)dgv.Rows)
-			{
-				string text = Convert.ToString(item.Cells[8].Value);
-				DataGridViewCellStyle defaultCellStyle = item.DefaultCellStyle;
-				defaultCellStyle.BackColor = Color.White;
-				defaultCellStyle.ForeColor = Color.Black;
-				defaultCellStyle.Font = dgv.Font;
-				defaultCellStyle.SelectionBackColor = Color.FromArgb(55, 93, 140);
-				defaultCellStyle.SelectionForeColor = Color.White;
-				switch (text)
-				{
-				case "1":
-					defaultCellStyle.BackColor = Color.FromArgb(23, 54, 93);
-					defaultCellStyle.ForeColor = Color.White;
-					defaultCellStyle.Font = rootAccountFont;
-					defaultCellStyle.SelectionBackColor = Color.FromArgb(35, 72, 116);
-					item.MinimumHeight = 27;
-					continue;
-				case "2":
-					defaultCellStyle.BackColor = Color.FromArgb(234, 241, 248);
-					defaultCellStyle.Font = mainAccountFont;
-					continue;
-				default:
-					if (!string.IsNullOrEmpty(Convert.ToString(item.Cells[6].Value)))
-					{
-						continue;
-					}
-					break;
-				case "0":
-					break;
-				}
-				defaultCellStyle.BackColor = Color.FromArgb(216, 229, 209);
-				defaultCellStyle.Font = mainAccountFont;
-				item.MinimumHeight = 27;
-			}
+			if (dgv.Columns.Count < 9) return;
+			foreach (DataGridViewRow row in dgv.Rows) StyleBalanceRow(row);
 			dgv.Columns[8].Visible = false;
+		}
+
+		private void StyleBalanceRow(DataGridViewRow item)
+		{
+			string text = Convert.ToString(item.Cells[8].Value);
+			DataGridViewCellStyle defaultCellStyle = item.DefaultCellStyle;
+			defaultCellStyle.BackColor = Color.White;
+			defaultCellStyle.ForeColor = Color.Black;
+			defaultCellStyle.Font = dgv.Font;
+			defaultCellStyle.SelectionBackColor = Color.FromArgb(55, 93, 140);
+			defaultCellStyle.SelectionForeColor = Color.White;
+			switch (text)
+			{
+			case "1":
+				defaultCellStyle.BackColor = Color.FromArgb(23, 54, 93);
+				defaultCellStyle.ForeColor = Color.White;
+				defaultCellStyle.Font = rootAccountFont;
+				defaultCellStyle.SelectionBackColor = Color.FromArgb(35, 72, 116);
+				item.MinimumHeight = 27;
+				return;
+			case "2":
+				dataAcess.Presentation.GridSummaryRows.ApplyFinancialStyle(defaultCellStyle, subtotal: true);
+				defaultCellStyle.Font = mainAccountFont;
+				return;
+			default:
+				if (!string.IsNullOrEmpty(Convert.ToString(item.Cells[6].Value)))
+				{
+					return;
+				}
+				break;
+			case "0":
+				break;
+			}
+			dataAcess.Presentation.GridSummaryRows.ApplyFinancialStyle(defaultCellStyle);
+			defaultCellStyle.Font = mainAccountFont;
+			item.MinimumHeight = 27;
+		}
+
+		private async Task VisitBalanceRowsAsync(Action<DataGridViewRow> visit, CancellationToken token)
+		{
+			var slice = System.Diagnostics.Stopwatch.StartNew();
+			for (int i = 0; i < dgv.Rows.Count; i++)
+			{
+				visit(dgv.Rows[i]);
+				if ((i & 63) == 63 && slice.ElapsedMilliseconds >= 16)
+				{
+					await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+					token.ThrowIfCancellationRequested();
+					slice.Restart();
+				}
+			}
 		}
 
 		private void InitializeBalanceStatus()
@@ -371,7 +412,6 @@ namespace dataAcess.forms
 
 		private void UpdateBalanceStatus(DataTable table)
 		{
-			ValidateReportData(table);
 			balanceStatusText = "";
 			balanceStatus.Visible = false;
 			if (table.Rows.Count == 0)
@@ -390,7 +430,7 @@ namespace dataAcess.forms
 				decimal num = ReportAmount(dataRow[i * 2]) - ReportAmount(dataRow[i * 2 + 1]);
 				if (num != 0m)
 				{
-					list.Add(array[i] + ": فرق " + Math.Abs(num).ToString("N2", CultureInfo.InvariantCulture) + ((num > 0m) ? " لصالح المدين" : " لصالح الدائن"));
+					list.Add(array[i] + ": فرق " + DisplayNumbers.Format(Math.Abs(num)) + ((num > 0m) ? " لصالح المدين" : " لصالح الدائن"));
 				}
 			}
 			bool flag = (reportBalanced = list.Count == 0);
@@ -399,7 +439,7 @@ namespace dataAcess.forms
 			balanceStatus.BackColor = (flag ? Color.FromArgb(232, 242, 227) : Color.FromArgb(252, 232, 230));
 			balanceStatus.ForeColor = (flag ? Color.FromArgb(39, 83, 35) : Color.FromArgb(156, 35, 35));
 			balanceStatus.Visible = true;
-			dgv.Rows[dgv.Rows.Count - 1].DefaultCellStyle.BackColor = (flag ? Color.FromArgb(216, 229, 209) : Color.FromArgb(252, 232, 230));
+			dataAcess.Presentation.GridSummaryRows.ApplyFinancialStyle(dgv.Rows[dgv.Rows.Count - 1].DefaultCellStyle, balanced: flag);
 		}
 
 		private static void ValidateReportData(DataTable table)
@@ -456,7 +496,7 @@ namespace dataAcess.forms
 			dataAcess.Presentation.GridSummaryRows.Mark(table.Rows[table.Rows.Count-1]);
 		}
 
-		private ReportSnapshot CaptureReportSnapshot()
+		private async Task<ReportSnapshot> CaptureReportSnapshotAsync(CancellationToken token)
 		{
 			ReportSnapshot reportSnapshot = new ReportSnapshot
 			{
@@ -483,12 +523,12 @@ namespace dataAcess.forms
 				reportSnapshot.ColumnVisibility.Add(column.Visible);
 				reportSnapshot.ColumnStyles.Add(column.DefaultCellStyle.Clone());
 			}
-			foreach (DataGridViewRow item in (IEnumerable)dgv.Rows)
+			await VisitBalanceRowsAsync(item =>
 			{
 				reportSnapshot.RowStyles.Add(item.DefaultCellStyle.Clone());
 				reportSnapshot.RowMinimumHeights.Add(item.MinimumHeight);
 				reportSnapshot.RowHeights.Add(item.Height);
-			}
+			}, token);
 			foreach (DataGridViewCell selectedCell in dgv.SelectedCells)
 			{
 				reportSnapshot.SelectedCells.Add(new Point(selectedCell.ColumnIndex, selectedCell.RowIndex));
@@ -570,12 +610,14 @@ namespace dataAcess.forms
 
 		private async Task getAllAccountReport()
 		{
+			using var operation = dataAcess.Presentation.OperationProgress.Begin(this);
 			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
 			if (isBusy || base.IsDisposed || base.Disposing)
 			{
 				return;
 			}
-			ReportSnapshot previous = CaptureReportSnapshot();
+			string previousTitle = title;
+			ReportSnapshot previous = null;
 			CancellationTokenSource request = CancellationTokenSource.CreateLinkedTokenSource(loadCancellation.Token);
 			reportRequestCancellation = request;
 			Exception genericError = null;
@@ -584,7 +626,7 @@ namespace dataAcess.forms
 			{
 				query = GetReportQuery();
 				string requestedTitle = title;
-				title = previous.Title;
+				title = previousTitle;
 				if (loadStatus.Visible)
 				{
 					SetLoadStatus("جار\u064d إعادة تحميل التقرير." + PreviousResultMessage(), error: false);
@@ -598,7 +640,10 @@ namespace dataAcess.forms
 					return;
 				}
 				request.Token.ThrowIfCancellationRequested();
-				ValidateReportData(dataTable);
+				await Task.Run(() => ValidateReportData(dataTable), request.Token);
+				request.Token.ThrowIfCancellationRequested();
+				previous = await CaptureReportSnapshotAsync(request.Token);
+				request.Token.ThrowIfCancellationRequested();
 				DataGridViewAutoSizeRowsMode previousRowSizing = dgv.AutoSizeRowsMode;
 				DataGridViewColumnHeadersHeightSizeMode previousHeaderSizing = dgv.ColumnHeadersHeightSizeMode;
 				dgv.SuspendLayout();
@@ -633,16 +678,19 @@ namespace dataAcess.forms
 					{
 						column.SortMode = DataGridViewColumnSortMode.NotSortable;
 					}
-					styles();
+					await VisitBalanceRowsAsync(StyleBalanceRow, request.Token);
 					UpdateBalanceStatus(dataTable);
 					title = requestedTitle;
 					SetLoadStatus(null, error: false);
 				}
 				finally
 				{
-					dgv.AutoSizeRowsMode = previousRowSizing;
-					dgv.ColumnHeadersHeightSizeMode = previousHeaderSizing;
-					dgv.ResumeLayout();
+					if (!dgv.IsDisposed)
+					{
+						dgv.AutoSizeRowsMode = previousRowSizing;
+						dgv.ColumnHeadersHeightSizeMode = previousHeaderSizing;
+						dgv.ResumeLayout();
+					}
 				}
 			}
 			catch (Exception ex)
@@ -650,7 +698,8 @@ namespace dataAcess.forms
 				Exception ex2 = ex;
 				if (!base.IsDisposed && !base.Disposing && !loadCancellation.IsCancellationRequested)
 				{
-					RestoreReportSnapshot(previous);
+					title = previousTitle;
+					if (previous != null) RestoreReportSnapshot(previous);
 					if (request.IsCancellationRequested)
 					{
 						SetLoadStatus("تم إيقاف تحميل التقرير." + PreviousResultMessage(), error: false);
@@ -841,77 +890,34 @@ namespace dataAcess.forms
 
 		private void print(int type)
 		{
-			if (isBusy || dgv.Rows.Count <= 1)
+			if (isBusy || dgv.Rows.Count == 0)
 			{
 				return;
 			}
-			int cellCount = dgv.GetCellCount(DataGridViewElementStates.Selected);
-			ListBox listBox = new ListBox();
-			int num = 0;
-			int count;
-			if (cellCount <= 0 || type <= 0)
+			var selected = new HashSet<int>(dgv.SelectedCells.Cast<DataGridViewCell>().Select(cell => cell.RowIndex));
+			var list = new List<Cls_Send_FullData_ToReports>();
+			foreach (DataGridViewRow row in dgv.Rows)
 			{
-				count = dgv.Rows.Count;
-			}
-			else
-			{
-				for (int num2 = cellCount - 1; num2 >= 0; num2--)
-				{
-					for (int i = 0; i < listBox.Items.Count; i++)
-					{
-						if (listBox.Items[i].Equals(dgv.SelectedCells[num2].RowIndex.ToString()))
-						{
-							num++;
-						}
-					}
-					if (num <= 0)
-					{
-						listBox.Items.Add(dgv.SelectedCells[num2].RowIndex.ToString());
-					}
-					else
-					{
-						num = 0;
-					}
-				}
-				count = listBox.Items.Count;
-			}
-			List<Cls_Send_FullData_ToReports> list = new List<Cls_Send_FullData_ToReports>();
-			for (int j = 0; j < count; j++)
-			{
-				int index = ((cellCount <= 0 || type <= 0) ? j : Convert.ToInt32(listBox.Items[j]));
+				if (row.IsNewRow || type != 0 && !selected.Contains(row.Index)) continue;
+				string Amount(int column) => DisplayNumbers.CellText(row.Cells[column].Value, "المبلغ") ?? Convert.ToString(row.Cells[column].Value);
 				list.Add(new Cls_Send_FullData_ToReports
 				{
-					param0 = dgv.Rows[index].Cells[0].Value.ToString(),
-					param1 = dgv.Rows[index].Cells[1].Value.ToString(),
-					param2 = dgv.Rows[index].Cells[2].Value.ToString(),
-					param3 = dgv.Rows[index].Cells[3].Value.ToString(),
-					param4 = dgv.Rows[index].Cells[4].Value.ToString(),
-					param5 = dgv.Rows[index].Cells[5].Value.ToString(),
-					param6 = dgv.Rows[index].Cells[6].Value.ToString(),
-					param7 = dgv.Rows[index].Cells[7].Value.ToString(),
-					param8 = Convert.ToString(dgv.Rows[index].Cells[8].Value),
-					param9 = (reportBalanced ? "1" : "0"),
-					username = clsSettings.userName
+					param0 = Amount(0), param1 = Amount(1), param2 = Amount(2), param3 = Amount(3),
+					param4 = Amount(4), param5 = Amount(5), param6 = Convert.ToString(row.Cells[6].Value),
+					param7 = Convert.ToString(row.Cells[7].Value), param8 = Convert.ToString(row.Cells[8].Value),
+					param9 = reportBalanced ? "1" : "0", username = clsSettings.userName
 				});
 			}
-			rs.Value = list;
-			rs.Name = "DataSet1";
-			frmShowReport frmShowReport = new frmShowReport("ميزان المراجعة " + title + " — " + balanceStatusText);
+			if (list.Count == 0) return;
+			frmShowReport frmShowReport = new frmShowReport(title + " — " + balanceStatusText);
 			frmShowReport.reportViewer1.LocalReport.DataSources.Clear();
-			frmShowReport.reportViewer1.LocalReport.DataSources.Add(rs);
+			frmShowReport.reportViewer1.LocalReport.DataSources.Add(new ReportDataSource("DataSet1", list));
 			frmShowReport.reportViewer1.LocalReport.ReportEmbeddedResource = "dataAcess.Reports.rptTrialBalance.rdlc";
 			frmShowReport.reportViewer1.LocalReport.Refresh();
 			frmShowReport.Show();
 		}
 
-		private void btnPrintOne1_Click(object sender, EventArgs e)
-		{
-			int cellCount = dgv.GetCellCount(DataGridViewElementStates.Selected);
-			if (dgv.Rows.Count > 1 && cellCount > 0 && !dgv.CurrentRow.Index.Equals(dgv.Rows.Count - 1))
-			{
-				print(1);
-			}
-		}
+		private void btnPrintOne1_Click(object sender, EventArgs e) => print(1);
 
 		private void frm_TrialBalance_Load_1(object sender, EventArgs e)
 		{
@@ -934,6 +940,7 @@ namespace dataAcess.forms
 
 		private async Task InitializeDataAsync()
 		{
+			using var operation = dataAcess.Presentation.OperationProgress.Begin(this);
 			if (isBusy || dataInitialized || base.IsDisposed || base.Disposing)
 			{
 				return;
@@ -942,12 +949,13 @@ namespace dataAcess.forms
 			SetBusy(busy: true, "جار\u064d تحميل الحسابات...");
 			try
 			{
+				long revision = AccountListSource.Revision;
 				DataTable accounts = await Task.Run(() => ReferenceData.TreeAccounts(), loadCancellation.Token);
 				if (base.IsDisposed || base.Disposing)
 				{
 					return;
 				}
-				treeClass.getTreeNode(accounts);
+				if (revision == AccountListSource.Revision) treeClass.getTreeNode(accounts);
 				dataInitialized = true;
 				SetLoadStatus(null, error: false);
 			}
@@ -1181,6 +1189,17 @@ namespace dataAcess.forms
 			this.tableLayoutPanel2.Controls.Add(this.btnPrintOne1, 3, 5);
 			this.tableLayoutPanel2.Controls.Add(this.btnClose, 4, 5);
 			this.tableLayoutPanel2.Controls.Add(this.chkHideZero, 2, 4);
+			this.chkIncludeAccountTree = new System.Windows.Forms.CheckBox
+			{
+				AutoSize = true,
+				Checked = true,
+				Dock = System.Windows.Forms.DockStyle.Top,
+				Name = "chkIncludeAccountTree",
+				TabIndex = 2,
+				Text = "تضمين شجرة الحسابات"
+			};
+			this.tableLayoutPanel2.Controls.Add(this.chkIncludeAccountTree, 5, 4);
+			this.tableLayoutPanel2.SetColumnSpan(this.chkIncludeAccountTree, 2);
 			this.tableLayoutPanel2.Dock = System.Windows.Forms.DockStyle.Fill;
 			this.tableLayoutPanel2.Location = new System.Drawing.Point(0, 0);
 			this.tableLayoutPanel2.Name = "tableLayoutPanel2";

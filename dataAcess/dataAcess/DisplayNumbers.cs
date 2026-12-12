@@ -6,12 +6,19 @@ namespace dataAcess
     public static class DisplayNumbers
     {
         private static int places = 3;
+        private static Func<bool> printWithoutLetterhead;
+
+        public static void ConfigureLetterhead(Func<bool> withoutLetterhead) => printWithoutLetterhead = withoutLetterhead;
+
+        internal static bool PrintWithoutLetterhead => printWithoutLetterhead?.Invoke() == true;
+
         public static event EventHandler PlacesChanged;
         public static int Places
         {
             get => places;
             set
             {
+                value = Math.Min(9, Math.Max(0, value));
                 if (places == value) return;
                 places = value;
                 PlacesChanged?.Invoke(null, EventArgs.Empty);
@@ -41,6 +48,10 @@ namespace dataAcess
 
         public static void PreparePrintViewer(Microsoft.Reporting.WinForms.ReportViewer viewer) => PrintHeaderPresentation.PrepareViewer(viewer);
 
+        public static void PreparePrintViewer(Microsoft.Reporting.WinForms.ReportViewer viewer,
+            System.Collections.Generic.IEnumerable<Microsoft.Reporting.WinForms.ReportParameter> initialParameters) =>
+            PrintHeaderPresentation.PrepareViewer(viewer, initialParameters);
+
         public static void FormatPrintRows(Microsoft.Reporting.WinForms.LocalReport report)
         {
             PrintNumberPresentation.Apply(report);
@@ -50,6 +61,12 @@ namespace dataAcess
             PrintNumberPresentation.LoadDefinition(report, definition);
         }
         public static string PrintResourceName(Microsoft.Reporting.WinForms.LocalReport report)=>PrintNumberPresentation.ResourceName(report);
+        // Some station reports share an RDLC but put different account fields in its positional columns.
+        public static void SetPrintAccountColumn(Microsoft.Reporting.WinForms.LocalReport report, string column) =>
+            PrintNumberPresentation.SetAccountColumn(report, column);
+
+        public static void SetPrintAccountText(Microsoft.Reporting.WinForms.LocalReport report, string column, Func<string> currentText) =>
+            PrintNumberPresentation.SetAccountText(report, column, currentText);
 
         public static string EditorText(object value, string caption)
         {
@@ -57,11 +74,18 @@ namespace dataAcess
             if (value is decimal amount) return amount.ToString("0.############################", CultureInfo.InvariantCulture);
             if (value is double || value is float) return Convert.ToString(value, CultureInfo.InvariantCulture);
             string text = value as string;
-            if (text == null || IsIdentifier(caption) || (!IsQuantity(caption) && !IsProjectedDecimal(text))) return null;
+            if (text == null || IsIdentifier(caption)) return null;
+            return EditorNumberText(text, IsQuantity(caption));
+        }
+
+        // A print projection classifies its column once before walking the rows.
+        internal static string EditorNumberText(string text, bool quantity)
+        {
+            if (!quantity && !IsProjectedDecimal(text)) return null;
             string normalized = Presentation.NumberBox.Normalize(text).Trim();
             if (!System.Text.RegularExpressions.Regex.IsMatch(normalized, @"\A[+-]?(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]+)?\z"))
             {
-                if (IsQuantity(caption) && decimal.TryParse(normalized, NumberStyles.Number, CultureInfo.CurrentCulture, out decimal localized))
+                if (quantity && decimal.TryParse(normalized, NumberStyles.Number, CultureInfo.CurrentCulture, out decimal localized))
                     return localized.ToString("0.############################", CultureInfo.CurrentCulture);
                 return null;
             }
@@ -69,7 +93,7 @@ namespace dataAcess
         }
 
         internal static bool IsIdentifier(string caption) => !IsQuantity(caption) &&
-            System.Text.RegularExpressions.Regex.IsMatch(caption ?? "", "number|code|(^|_)id|name|phone|mobile|description|notes|رقم|كود|معرف|اسم|هاتف|جوال|تلفون|هوية|ملاحظ|البيان", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            System.Text.RegularExpressions.Regex.IsMatch(caption ?? "", "number|code|(^|_)id|name|phone|mobile|description|details|notes|رقم|كود|معرف|اسم|هاتف|جوال|تلفون|هوية|ملاحظ|البيان", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
         public static string CellText(object value, string caption)
         {
@@ -98,13 +122,17 @@ namespace dataAcess
                 System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         }
 
+        internal static decimal RoundForDisplay(decimal value) =>
+            Math.Round(value, Places, MidpointRounding.AwayFromZero);
+
         public static string Format(decimal value, bool grouped = true) => Format(value, grouped, CultureInfo.InvariantCulture);
 
         public static string Format(decimal value, bool grouped, IFormatProvider culture)
         {
-            int places = Math.Min(9, Math.Max(0, Places));
-            decimal rounded = Math.Round(value, places, MidpointRounding.AwayFromZero);
-            string mask = (grouped ? "#,##0" : "0") + (places == 0 ? "" : "." + new string('#', places));
+            int digits = Places;
+            decimal rounded = Math.Round(value, digits, MidpointRounding.AwayFromZero);
+            string mask = grouped ? "#,##0" : "0";
+            if (rounded != decimal.Truncate(rounded)) mask += "." + new string('0', digits);
             return rounded.ToString(mask, culture);
         }
     }

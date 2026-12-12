@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -15,6 +16,7 @@ namespace special_layout
 		private Bitmap closeGlyph;
 		private IntPtr redrawWindow;
 		private int redrawDepth;
+		private readonly Dictionary<Form, Action> detachedTabs = new Dictionary<Form, Action>();
 
 		private const int WmSetRedraw = 0x000B;
 		private const int SwHide = 0;
@@ -138,6 +140,8 @@ namespace special_layout
 
 		protected override void Dispose(bool disposing)
 		{
+			if (disposing)
+				foreach (Form form in detachedTabs.Keys.ToArray()) form.Dispose();
 			base.Dispose(disposing);
 			if (disposing) closeGlyph?.Dispose();
 		}
@@ -288,10 +292,20 @@ namespace special_layout
 
 		public void addNewTab(Form parent, string text, Form frms)
 		{
+			ShowFormTab(parent, text, frms, null);
+		}
+
+		public void AddReusableFormTab(Form parent, string text, Form form, Action onHidden)
+		{
+			ShowFormTab(parent, text, form, onHidden);
+		}
+
+		private void ShowFormTab(Form parent, string text, Form frms, Action onHidden)
+		{
 			Visible = true;
 			if (!SuspendTabRedraw())
 			{
-				AddFormTab(parent, text, frms);
+				AddFormTab(parent, text, frms, onHidden);
 				return;
 			}
 
@@ -306,7 +320,7 @@ namespace special_layout
 			frms.Disposed += Present;
 			try
 			{
-				AddFormTab(parent, text, frms);
+				AddFormTab(parent, text, frms, onHidden);
 				// Use the form's callback queue, after the Shown posted by Form.Show.
 				if (pending) frms.BeginInvoke(new MethodInvoker(() => Present(frms, EventArgs.Empty)));
 			}
@@ -317,8 +331,14 @@ namespace special_layout
 			}
 		}
 
-		private void AddFormTab(Form parent, string text, Form frms)
+		private void AddFormTab(Form parent, string text, Form frms, Action onHidden)
 		{
+			if (onHidden != null && detachedTabs.TryGetValue(frms, out Action reattach))
+			{
+				detachedTabs.Remove(frms);
+				reattach();
+				return;
+			}
 			frms.FormBorderStyle = FormBorderStyle.None;
 			frms.MinimumSize = Size.Empty;
 			frms.MaximumSize = Size.Empty;
@@ -341,17 +361,42 @@ namespace special_layout
 			superTabItem.Text = text;
 			superTabItem.Name = text;
 			superTabControlPanel.TabItem = superTabItem;
-			base.Controls.Add(superTabControlPanel);
-			base.Tabs.Add(superTabItem);
-			frms.FormClosed += (s,e) =>
+
+			void AttachTab()
 			{
-				if (Disposing || IsDisposed) return;
+				superTabItem.FixedTabSize = Size.Empty;
+				superTabItem.CloseButtonVisible = false;
+				base.Controls.Add(superTabControlPanel);
+				base.Tabs.Add(superTabItem);
+				frms.Show();
+				frms.WindowState = FormWindowState.Normal;
+				frms.Bounds = superTabControlPanel.ClientRectangle;
+				if (base.Tabs.Count > 0)
+				{
+					base.SelectedTab = superTabItem;
+				}
+				SizeTab(superTabItem);
+				superTabItem.CloseButtonVisible = true;
+			}
+
+			void DetachTab()
+			{
+				Tabs.Remove(superTabItem);
+				Controls.Remove(superTabControlPanel);
+			}
+
+			void RemoveTab()
+			{
+				frms.FormClosed -= RemoveClosedTab;
+				frms.FormClosing -= HideReusableTab;
+				frms.Disposed -= RemoveDisposedTab;
+				bool wasDetached = detachedTabs.Remove(frms);
+				if ((Disposing || IsDisposed) && !wasDetached) return;
 				bool redrawSuspended = SuspendTabRedraw();
 				try
 				{
-					Tabs.Remove(superTabItem);
 					superTabControlPanel.Controls.Remove(frms);
-					Controls.Remove(superTabControlPanel);
+					if (!wasDetached) DetachTab();
 					superTabControlPanel.Dispose();
 					superTabItem.Dispose();
 				}
@@ -359,16 +404,34 @@ namespace special_layout
 				{
 					if (redrawSuspended) ResumeTabRedraw();
 				}
-			};
-			frms.Show();
-			frms.WindowState = FormWindowState.Normal;
-			frms.Bounds = superTabControlPanel.ClientRectangle;
-			if (base.Tabs.Count > 0)
-			{
-				base.SelectedTab = superTabItem;
 			}
-			SizeTab(superTabItem);
-			superTabItem.CloseButtonVisible = true;
+			void RemoveClosedTab(object sender, FormClosedEventArgs args) => RemoveTab();
+			void RemoveDisposedTab(object sender, EventArgs args) => RemoveTab();
+			void HideReusableTab(object sender, FormClosingEventArgs args)
+			{
+				if (args.Cancel || args.CloseReason != CloseReason.UserClosing || parent.Disposing || parent.IsDisposed) return;
+				args.Cancel = true;
+				if (detachedTabs.ContainsKey(frms)) return;
+				bool redrawSuspended = SuspendTabRedraw();
+				try
+				{
+					frms.Hide();
+					DetachTab();
+					detachedTabs.Add(frms, AttachTab);
+					onHidden();
+				}
+				finally
+				{
+					if (redrawSuspended) ResumeTabRedraw();
+				}
+			}
+			frms.FormClosed += RemoveClosedTab;
+			if (onHidden != null)
+			{
+				frms.FormClosing += HideReusableTab;
+				frms.Disposed += RemoveDisposedTab;
+			}
+			AttachTab();
 		}
 
 	}

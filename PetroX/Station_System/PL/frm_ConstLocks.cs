@@ -1,4 +1,6 @@
 using System;
+using System.Threading.Tasks;
+using System.Threading;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
@@ -38,6 +40,7 @@ namespace Station_System.PL
 		private string accounts;
 
 		private string select_report;
+		private string lastReportAccountFilter;
 
 		private ReportDataSource rs = new ReportDataSource();
 
@@ -124,7 +127,13 @@ namespace Station_System.PL
 		public frm_ConstLocks()
 		{
 			InitializeComponent();
-			dataAcess.Presentation.BranchRecordScreen.ConfigureReport(this, gets, dgv_ExchangeDefferent);
+			dataAcess.Presentation.BranchRecordScreen.ConfigureReport(this, () =>
+			{
+				gets();
+				if (lastReportAccountFilter != null) select_r(lastReportAccountFilter);
+			}, dgv_ExchangeDefferent);
+			dataAcess.Presentation.AccountDirectoryUpdates.Watch(this, () =>
+				dataAcess.Presentation.AccountDirectoryUpdates.RefreshTree(treeView1, get_info));
 			layoutSettings.checkTableLay(this);
 		}
 
@@ -178,7 +187,7 @@ namespace Station_System.PL
 			}
 			else
 			{
-				if (!bl1.checkLoc("insert", send_dtp.Value.Date.ToString("M/d/yyyy"), ""))
+				if (!bl1.checkLoc("insert", BusinessDate.SqlText(send_dtp.Value), ""))
 				{
 					return;
 				}
@@ -484,18 +493,9 @@ namespace Station_System.PL
 			try
 			{
 				Checked_Accounts();
-				string[] array = new string[5] { "thed<='", null, null, null, null };
-				array[1] = dtp_selected.Value.Date.ToString("M/d/yyyy");
-				array[2] = "' and accountnumber in(";
-				array[3] = accounts;
-				array[4] = ")";
-				date_type = string.Concat(array);
-				string[] array2 = new string[5] { " and v.thed<='", null, null, null, null };
-				array2[1] = dtp_selected.Value.Date.ToString("M/d/yyyy");
-				array2[2] = "' and v.accountnumber in(";
-				array2[3] = accounts;
-				array2[4] = ")";
-				date_type2 = string.Concat(array2);
+				var period = ReportDateRange.ThroughDay(dtp_selected.Value);
+				date_type = period.Predicate("thed") + " and accountnumber in(" + accounts + ")";
+				date_type2 = " and " + period.Predicate("v.thed") + " and v.accountnumber in(" + accounts + ")";
 			}
 			catch
 			{
@@ -529,7 +529,7 @@ namespace Station_System.PL
 				dataTable.Columns.Add("عـ4 \n دائن");
 				dataTable.Columns.Add("رقم الحساب");
 				dataTable.Columns.Add("اسم الحساب");
-				string query = " select currencyname as [العملة], case when sum(amount)<0 then abs(sum(amount)) else 0 end as maden, case when sum(amount)>0 then sum(amount) else 0 end as daen, case when sum(mcamount)<0 then abs(sum(mcamount)) else 0 end as mcmaden, case when sum(mcamount)>0 then sum(mcamount) else 0 end as mcdaen, case when sum(exchangeamount)<0 then abs(sum(exchangeamount)) else 0 end as Exmaden, case when sum(exchangeamount)>0 then sum(exchangeamount) else 0 end as Exdaen, case when sum(defferent)<0 then abs(sum(defferent)) else 0 end as defmaden, case when sum(defferent)>0 then sum(defferent) else 0 end as defdaen, accountid as [رقم الحساب], accountname as [اسم الحساب] from vewDefferentExchanges,tblaccounts,tblcurrencies where tblaccounts.id=vewDefferentExchanges.accountid and tblcurrencies.id=vewDefferentExchanges.currencyid and mcamount<>amount and thedate<='" + dtp_selected.Value.Date.ToString("M/d/yyyy") + "' group by accountid,accountname,currencyname";
+				string query = " select currencyname as [العملة], case when sum(amount)<0 then abs(sum(amount)) else 0 end as maden, case when sum(amount)>0 then sum(amount) else 0 end as daen, case when sum(mcamount)<0 then abs(sum(mcamount)) else 0 end as mcmaden, case when sum(mcamount)>0 then sum(mcamount) else 0 end as mcdaen, case when sum(exchangeamount)<0 then abs(sum(exchangeamount)) else 0 end as Exmaden, case when sum(exchangeamount)>0 then sum(exchangeamount) else 0 end as Exdaen, case when sum(defferent)<0 then abs(sum(defferent)) else 0 end as defmaden, case when sum(defferent)>0 then sum(defferent) else 0 end as defdaen, accountid as [رقم الحساب], accountname as [اسم الحساب] from vewDefferentExchanges,tblaccounts,tblcurrencies where tblaccounts.id=vewDefferentExchanges.accountid and tblcurrencies.id=vewDefferentExchanges.currencyid and mcamount<>amount and " + ReportDateRange.ThroughDay(dtp_selected.Value).Predicate("thedate") + " group by accountid,accountname,currencyname";
 				DataTable dataTable2 = new DataTable();
 				dataTable2 = Requests.getData(query);
 				if (dataTable2.Rows.Count > 0)
@@ -588,12 +588,12 @@ namespace Station_System.PL
 					if (dgv_ExchangeDefferent.Rows[i].Cells["Coltypes"].FormattedValue.ToString() == "1")
 					{
 						plan.Append(AccountCeilingPosting.Line(Convert.ToInt64(dgv_ExchangeDefferent.Rows[i].Cells["accountID"].Value), Convert.ToDecimal(dataTypes.getDouble(dgv_ExchangeDefferent.Rows[i].Cells["amount"].FormattedValue.ToString())), Convert.ToDecimal(dataTypes.getDouble(dgv_ExchangeDefferent.Rows[i].Cells["MCamount"].FormattedValue.ToString()))));
-						allQuery.AppendLine("insert into tblEntriesDetails (ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime) values(@EntryID,convert(float," + dataTypes.getDouble(dgv_ExchangeDefferent.Rows[i].Cells["amount"].FormattedValue.ToString()) + ")," + dgv_ExchangeDefferent.Rows[i].Cells["currencyid"].FormattedValue.ToString() + ",convert(float," + dataTypes.getDouble(dgv_ExchangeDefferent.Rows[i].Cells["MCamount"].FormattedValue.ToString()) + ")," + dgv_ExchangeDefferent.Rows[i].Cells["accountID"].FormattedValue.ToString() + ",'قيد اقفال الى حساب " + cmbAccounts.Text + "',0," + clsSettings.userID + ",'" + DateTime.Now.ToString() + "');");
+						allQuery.AppendLine("insert into tblEntriesDetails (ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime) values(@EntryID,convert(float," + dataTypes.getDouble(dgv_ExchangeDefferent.Rows[i].Cells["amount"].FormattedValue.ToString()) + ")," + dgv_ExchangeDefferent.Rows[i].Cells["currencyid"].FormattedValue.ToString() + ",convert(float," + dataTypes.getDouble(dgv_ExchangeDefferent.Rows[i].Cells["MCamount"].FormattedValue.ToString()) + ")," + dgv_ExchangeDefferent.Rows[i].Cells["accountID"].FormattedValue.ToString() + ",'قيد اقفال الى حساب " + cmbAccounts.Text + "',0," + clsSettings.userID + ",'" + BusinessDate.SqlTimestamp(DateTime.Now) + "');");
 					}
 					else if (dgv_ExchangeDefferent.Rows[i].Cells["Coltypes"].FormattedValue.ToString() == "2" && dataTypes.getDouble(dgv_ExchangeDefferent.Rows[i].Cells["MCamount"].FormattedValue.ToString()) != 0.0)
 					{
 						plan.Append(AccountCeilingPosting.Line(Convert.ToInt64(cmbAccounts.SelectedValue), Convert.ToDecimal(dataTypes.getDouble(dgv_ExchangeDefferent.Rows[i].Cells["MCamount"].FormattedValue.ToString())), Convert.ToDecimal(dataTypes.getDouble(dgv_ExchangeDefferent.Rows[i].Cells["MCamount"].FormattedValue.ToString()))));
-						allQuery.AppendLine(string.Concat("insert into tblEntriesDetails (ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime) values(@EntryID,convert(float,", dataTypes.getDouble(dgv_ExchangeDefferent.Rows[i].Cells["MCamount"].FormattedValue.ToString()), "),1,convert(float,", dataTypes.getDouble(dgv_ExchangeDefferent.Rows[i].Cells["MCamount"].FormattedValue.ToString()), "),", cmbAccounts.SelectedValue, ",'قيد اقفال الحسابات',0,", clsSettings.userID, ",'", DateTime.Now.ToString(), "');"));
+						allQuery.AppendLine(string.Concat("insert into tblEntriesDetails (ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime) values(@EntryID,convert(float,", dataTypes.getDouble(dgv_ExchangeDefferent.Rows[i].Cells["MCamount"].FormattedValue.ToString()), "),1,convert(float,", dataTypes.getDouble(dgv_ExchangeDefferent.Rows[i].Cells["MCamount"].FormattedValue.ToString()), "),", cmbAccounts.SelectedValue, ",'قيد اقفال الحسابات',0,", clsSettings.userID, ",'", BusinessDate.SqlTimestamp(DateTime.Now), "');"));
 					}
 				}
 			}
@@ -617,16 +617,16 @@ namespace Station_System.PL
 				if (setLock())
 				{
 					MessageBox.Show("تمت العملية بنجاح", "اقفال الحسابات", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-					if (MessageBox.Show(" هل ترغب في اقفال كافة العمليات التي تمت قبل تاريخ :" + dtp_selected.Text + "م", "الاقفالات", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+					if (MessageBox.Show(" هل ترغب في اقفال كافة العمليات التي تمت قبل تاريخ :" + BusinessDate.Display(dtp_selected.Value) + "م", "الاقفالات", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
 					{
 						object[] array = new object[9] { "insert into tblLockProsesses (LockDate,Notes,UserID,EnterTime) values('", null, null, null, null, null, null, null, null };
-						array[1] = send_dtp.Value.Date.ToString("M/d/yyyy");
+						array[1] = BusinessDate.SqlText(send_dtp.Value);
 						array[2] = "','قيد اقفال الى حساب ";
 						array[3] = cmbAccounts.Text;
 						array[4] = "',";
 						array[5] = clsSettings.userID;
 						array[6] = ",'";
-						array[7] = DateTime.Now.ToString();
+						array[7] = BusinessDate.SqlTimestamp(DateTime.Now);
 						array[8] = "')";
 						result = Program.dal.ExecuteCommandCustom(string.Concat(array));
 						MessageBox.Show("تمت العملية بنجاح", "اقفال العمليات", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
@@ -694,7 +694,7 @@ namespace Station_System.PL
 						notes = dgv_ExchangeDefferent.Rows[index].Cells[4].Value.ToString(),
 						date = dgv_ExchangeDefferent.Rows[index].Cells[5].Value.ToString(),
 						username = clsSettings.userName,
-						time = send_dtp.Value.Date.ToString("dd/MM/yyyy"),
+						time = BusinessDate.Display(send_dtp.Value),
 						type = "كشف اقفال الحسابات",
 						ExchangeNameA = Program.dal.ExchangeNameA,
 						ExchangeNameE = Program.dal.ExchangeNameE,
@@ -719,6 +719,12 @@ namespace Station_System.PL
 
 		public void select_r(string accountID = "")
 		{
+			lastReportAccountFilter = accountID;
+			_ = RunReportAsync(token => LoadLocksAsync(accountID, token));
+		}
+
+		private async Task LoadLocksAsync(string accountID, CancellationToken token)
+		{
 			try
 			{
 				daen = 0.0;
@@ -728,7 +734,8 @@ namespace Station_System.PL
 				MyDatatable.Clear();
 				date_type += accountID;
 				select_report = "select Case When sum(MCAmount)<0 then CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18))))  else '' end as مدين,\r\nCase When sum(MCAmount) > 0 then CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18))))  else '' end as دائن,\r\ncurrency as العملة, accountname as [اسم الحساب],\r\nCase When sum(MCAmount) < 0 then CONVERT(varchar(64), (CAST(abs(sum(MCamount)) AS decimal(38,18))))  else '' end as [المقابل مدين]\r\n, Case When sum(MCAmount) > 0 then CONVERT(varchar(64), (CAST(abs(sum(MCamount)) AS decimal(38,18))))  else '' end as [المقابل دائن],\r\n\r\nconvert(varchar, accountID) as accountID, convert(varchar, currencyid) as currencyid\r\n, -1 * sum(amount) as amount, -1 * sum(MCamount) as MCamount, '1' as Coltypes from vewMain where " + date_type + " group by currency,accountname,accountId,currencyid having SUM(MCAmount)<>0\r\nunion all\r\nselect '' as مدين,\r\n '' as دائن,\r\n'' as العملة, 'الاجمالي' as [اسم الحساب],\r\nCONVERT(varchar(64), (CAST(abs(sum(case when MCamount<0 then MCamount else 0 end)) AS decimal(38,18)))) as [المقابل مدين]\r\n,CONVERT(varchar(64), (CAST(abs(sum(case when MCamount>0 then MCamount else 0 end)) AS decimal(38,18)))) as [المقابل دائن],\r\n0 as accountID,1 as currencyid,-1*sum(MCamount) as amount, -1*sum(MCamount) as MCamount,'0' as Coltypes from (\r\nselect  \r\nsum(MCAmount) as MCAmount,\r\naccountID from vewMain  where " + date_type + " group by accountID having sum(mcamount)<>0 \r\n) as tab \r\nunion all\r\nselect  '' as مدين,\r\n '' as دائن,\r\n'' as العملة, 'الرصيد' as [اسم الحساب],\r\n Case When sum(MCAmount) < 0 then CONVERT(varchar(64), (CAST(abs(sum(MCamount)) AS decimal(38,18)))) else '' end as [المقابل مدين]\r\n, Case When sum(MCAmount) > 0 then  CONVERT(varchar(64), (CAST(abs(sum(MCamount)) AS decimal(38,18)))) else '' end as [المقابل دائن],\r\n\r\n0 as accountID, 0 as currencyid\r\n, sum(amount) as amount, sum(MCamount) as MCamount, '2' as Coltypes from vewMain  where " + date_type + " ";
-				MyDatatable = Requests.getData(select_report);
+				MyDatatable = await ReadReportAsync(select_report, token);
+				token.ThrowIfCancellationRequested();
 				if (MyDatatable.Columns.Contains("Coltypes"))
 					foreach (DataRow row in MyDatatable.Rows)
 						if (row["Coltypes"].ToString() == "0" || row["Coltypes"].ToString() == "2") dataAcess.Presentation.GridSummaryRows.Mark(row);
@@ -757,25 +764,22 @@ namespace Station_System.PL
 				{
 					btn_lock.Enabled = true;
 				}
-				for (int i = 0; i < dgv_ExchangeDefferent.Rows.Count - 1; i++)
+				for (int i = 0; i < MyDatatable.Rows.Count; i++)
 				{
-					if (dgv_ExchangeDefferent.Rows[i].Cells["Coltypes"].FormattedValue != null)
+					if (MyDatatable.Columns.Contains("Coltypes"))
 					{
-						if (dgv_ExchangeDefferent.Rows[i].Cells["Coltypes"].FormattedValue.ToString() == "0")
+						if (MyDatatable.Rows[i]["Coltypes"].ToString() == "0")
 						{
-							dgv_ExchangeDefferent.Rows[i].DefaultCellStyle.BackColor = Color.Black;
-							dgv_ExchangeDefferent.Rows[i].DefaultCellStyle.ForeColor = Color.White;
-							dgv_ExchangeDefferent.Rows[i].DefaultCellStyle.Font = new Font("Tahoma", 8f, FontStyle.Bold);
+							dataAcess.Presentation.GridSummaryRows.ApplyFinancialStyle(dgv_ExchangeDefferent.Rows[i].DefaultCellStyle);
 						}
-						else if (dgv_ExchangeDefferent.Rows[i].Cells["Coltypes"].FormattedValue.ToString() == "2")
+						else if (MyDatatable.Rows[i]["Coltypes"].ToString() == "2")
 						{
-							dgv_ExchangeDefferent.Rows[i].DefaultCellStyle.BackColor = Color.LightSkyBlue;
-							dgv_ExchangeDefferent.Rows[i].DefaultCellStyle.Font = new Font("Tahoma", 8f, FontStyle.Bold);
+							dataAcess.Presentation.GridSummaryRows.ApplyFinancialStyle(dgv_ExchangeDefferent.Rows[i].DefaultCellStyle, subtotal: true);
 						}
 					}
 				}
 			}
-			catch (Exception ex)
+			catch (Exception ex) when (!token.IsCancellationRequested)
 			{
 				MessageBox.Show(ex.Message);
 			}
@@ -814,11 +818,11 @@ namespace Station_System.PL
 					null
 				};
 				DateTime now = DateTime.Now;
-				array[1] = send_dtp.Value.Date.ToString("M/d/yyyy");
+				array[1] = BusinessDate.SqlText(send_dtp.Value);
 				array[2] = "قيد اقفال ارباح وخسائر";
 				array[3] = enID;
-				array[4] = DateTime.Now.ToString();
-				array[5] = DateTime.Now.Year.ToString();
+				array[4] = BusinessDate.SqlTimestamp(DateTime.Now);
+				array[5] = send_dtp.Value.Year.ToString(System.Globalization.CultureInfo.InvariantCulture);
 				array[6] = "Deff";
 				array[7] = MyDatatable.Rows[rowIndex]["amount"].ToString();
 				array[8] = MyDatatable.Rows[rowIndex]["MCamount"].ToString();

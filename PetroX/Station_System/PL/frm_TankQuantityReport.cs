@@ -1,15 +1,19 @@
 using System;
+using System.Collections.Generic;
 using System.Data;
 using System.Drawing;
 using System.Globalization;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using dataAcess;
+using dataAcess.Presentation;
 
 namespace Station_System.PL
 {
 	public sealed class frm_TankQuantityReport : dataAcess.BaseForm
 	{
+		private const string CancelBalanceCaption = "إلغاء الموازنة";
+
 		private readonly ComboBox cmbMaterial;
 
 		private readonly ComboBox cmbTank;
@@ -28,6 +32,8 @@ namespace Station_System.PL
 
 		private readonly DataGridView gridReport;
 
+		private readonly DataGridViewImageColumn cancelBalanceColumn;
+
 		private readonly PetroXButton btnShow;
 
 		private readonly PetroXButton btnRefresh;
@@ -44,6 +50,10 @@ namespace Station_System.PL
 
 		private DataTable report;
 
+		private Dictionary<DataRow, Guid> balanceOperations = new Dictionary<DataRow, Guid>();
+
+		private Bitmap cancelBalanceIcon;
+
 		private bool busy;
 
 		private bool ready;
@@ -53,6 +63,8 @@ namespace Station_System.PL
 		private int operationVersion;
 
 		private bool reportMatchesFilters;
+
+		private bool balanceRefreshPending;
 
 		private int displayedReportKind;
 
@@ -258,6 +270,27 @@ namespace Station_System.PL
 			gridReport.ColumnHeadersDefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
 			gridReport.RowTemplate.Height = 38;
 			gridReport.GridColor = Color.FromArgb(214, 227, 241);
+			cancelBalanceColumn = new DataGridViewImageColumn
+			{
+				Name = "cancelTankBalance",
+				HeaderText = "إلغاء",
+				Description = CancelBalanceCaption,
+				AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
+				Width = 64,
+				ReadOnly = true,
+				SortMode = DataGridViewColumnSortMode.NotSortable,
+				DefaultCellStyle = new DataGridViewCellStyle
+				{
+					Alignment = DataGridViewContentAlignment.MiddleCenter,
+					NullValue = null
+				}
+			};
+			gridReport.CellFormatting += FormatCancellationCell;
+			gridReport.CellContentClick += CancelBalanceAsync;
+			gridReport.CellToolTipTextNeeded += (sender, e) =>
+			{
+				if (TryBalanceOperation(e.ColumnIndex, e.RowIndex, out _)) e.ToolTipText = CancelBalanceCaption;
+			};
 			tableLayoutPanel.Controls.Add(gridReport, 0, 5);
 			cmbMaterial.SelectedIndexChanged += MaterialChanged;
 			cmbTank.SelectedIndexChanged += FiltersChanged;
@@ -367,6 +400,7 @@ namespace Station_System.PL
 
 		private async void LoadChoicesAsync()
 		{
+			using var operation = dataAcess.Presentation.OperationProgress.Begin(this);
 			if (busy)
 			{
 				return;
@@ -506,6 +540,7 @@ namespace Station_System.PL
 				UpdateExplanation();
 				if (ready)
 				{
+					UpdateCancellationColumn(false);
 					ShowStatus("تغيرت خيارات العرض. اضغط عرض التقرير لتحديث النتائج.", error: false);
 				}
 			}
@@ -561,8 +596,8 @@ namespace Station_System.PL
 			try
 			{
 				GetDateRange(cmbPeriod.SelectedIndex, dtpFrom.Value, dtpTo.Value, out var fromInclusive, out var endExclusive);
-				string text = (fromInclusive.HasValue ? ("من " + fromInclusive.Value.ToString("yyyy/MM/dd") + " إلى " + endExclusive.AddDays(-1.0).ToString("yyyy/MM/dd")) : ("حتى " + endExclusive.AddDays(-1.0).ToString("yyyy/MM/dd")));
-				lblExplanation.Text = ((cmbReport.SelectedIndex == 2) ? ("الحركات ضمن الفترة: " + text + ". جميع الكميات باللتر.") : ("الكمية المتبقية هي الرصيد التراكمي حتى نهاية " + endExclusive.AddDays(-1.0).ToString("yyyy/MM/dd") + ((cmbReport.SelectedIndex == 1) ? ("؛ الوارد والمنصرف ضمن الفترة: " + text + ".") : ".") + " جميع الكميات باللتر."));
+				string text = (fromInclusive.HasValue ? ("من " + BusinessDate.Display(fromInclusive.Value) + " إلى " + BusinessDate.Display(endExclusive.AddDays(-1.0))) : ("حتى " + BusinessDate.Display(endExclusive.AddDays(-1.0))));
+				lblExplanation.Text = ((cmbReport.SelectedIndex == 2) ? ("الحركات ضمن الفترة: " + text + ". جميع الكميات باللتر.") : ("الكمية المتبقية هي الرصيد التراكمي حتى نهاية " + BusinessDate.Display(endExclusive.AddDays(-1.0)) + ((cmbReport.SelectedIndex == 1) ? ("؛ الوارد والمنصرف ضمن الفترة: " + text + ".") : ".") + " جميع الكميات باللتر."));
 				lblExplanation.ForeColor = PetroXBrand.Navy;
 			}
 			catch (Exception ex)
@@ -572,13 +607,24 @@ namespace Station_System.PL
 			}
 		}
 
-		private async void LoadReportAsync()
+		internal void RefreshAfterTankBalance()
 		{
-			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
+			if (IsDisposed || Disposing) return;
+			balanceRefreshPending = busy;
+			if (!busy) LoadReportAsync();
+		}
+
+		private async void LoadReportAsync() => await LoadReportAsyncCore();
+
+		private async Task LoadReportAsyncCore(string completion = "")
+		{
 			if (busy || !ready)
 			{
 				return;
 			}
+			balanceRefreshPending = false;
+			using var operation = OperationProgress.Begin(this);
+			using var branchScope = BranchRecordScreen.Use(this);
 			DateTime? from;
 			DateTime end;
 			try
@@ -601,47 +647,27 @@ namespace Station_System.PL
 			ShowStatus("جاري إعداد التقرير…", error: false);
 			try
 			{
-				DataTable dataTable = await Task.Run(() => TankReportRepository.Load(materialId, tankId, from, end, kind));
+				var result = await Task.Run(() => TankReportRepository.Load(materialId, tankId, from, end, kind));
 				if (!IsCurrent(version))
 				{
-					dataTable.Dispose();
+					result.Report.Dispose();
 					return;
 				}
-				DataTable dataTable2 = report;
-				report = dataTable;
 				displayedReportKind = kind;
 				displayedPeriod = periodText;
 				displayedFilters = filterText;
+				BindReport(result.Report, result.BalanceOperations);
 				reportMatchesFilters = true;
-				gridReport.DataSource = report;
-				foreach (DataGridViewColumn column in gridReport.Columns)
-				{
-					column.ReadOnly = true;
-					column.MinimumWidth = 125;
-					if (column.ValueType == typeof(decimal) || column.ValueType == typeof(double))
-					{
-						column.DefaultCellStyle.Format = "N3";
-						column.MinimumWidth = 155;
-					}
-					else if (column.ValueType == typeof(DateTime))
-					{
-						column.DefaultCellStyle.Format = "yyyy/MM/dd HH:mm:ss";
-						column.MinimumWidth = 195;
-					}
-					else if (column.HeaderText == "طريقة الحركة")
-					{
-						column.MinimumWidth = 220;
-					}
-				}
-				dataTable2?.Dispose();
 				UpdateExplanation();
-				ShowStatus((report.Rows.Count == 0) ? "لا توجد حركات تطابق الخيارات المحددة." : ("تم عرض التقرير — عدد السجلات: " + report.Rows.Count.ToString("N0")), error: false);
+				string resultStatus = report.Rows.Count == 0 ? "لا توجد حركات تطابق الخيارات المحددة." :
+					"تم عرض التقرير — عدد السجلات: " + report.Rows.Count.ToString("N0");
+				ShowStatus(completion + resultStatus, error: false);
 			}
 			catch (Exception ex2)
 			{
 				if (IsCurrent(version))
 				{
-					ShowStatus("تعذر إعداد التقرير: " + ex2.Message, error: true);
+					ShowStatus(completion + "تعذر إعداد التقرير: " + ex2.Message, error: true);
 				}
 			}
 			finally
@@ -649,8 +675,106 @@ namespace Station_System.PL
 				if (IsCurrent(version))
 				{
 					SetBusy(value: false);
+					if (balanceRefreshPending) LoadReportAsync();
 				}
 			}
+		}
+
+		private void BindReport(DataTable data, Dictionary<DataRow, Guid> operations)
+		{
+			DataTable previous = report;
+			report = data;
+			balanceOperations = operations;
+			gridReport.DataSource = report;
+			foreach (DataGridViewColumn column in gridReport.Columns)
+			{
+				if (column == cancelBalanceColumn) continue;
+				column.ReadOnly = true;
+				column.MinimumWidth = 125;
+				if (column.ValueType == typeof(decimal) || column.ValueType == typeof(double))
+				{
+					column.DefaultCellStyle.Format = "N3";
+					column.MinimumWidth = 155;
+				}
+				else if (column.ValueType == typeof(DateTime))
+				{
+					column.DefaultCellStyle.Format = "dd/MM/yyyy HH:mm:ss";
+					column.MinimumWidth = 195;
+				}
+				else if (column.HeaderText == "طريقة الحركة")
+				{
+					column.MinimumWidth = 220;
+				}
+			}
+			UpdateCancellationColumn(balanceOperations.Count != 0 && frm_container.CanBalanceTanks);
+			previous?.Dispose();
+		}
+
+		private void UpdateCancellationColumn(bool available)
+		{
+			bool attached = cancelBalanceColumn.DataGridView == gridReport;
+			if (available && !attached)
+			{
+				gridReport.Columns.Add(cancelBalanceColumn);
+				cancelBalanceColumn.DisplayIndex = 0;
+			}
+			else if (!available && attached)
+				gridReport.Columns.Remove(cancelBalanceColumn);
+		}
+
+		private bool TryBalanceOperation(int columnIndex, int rowIndex, out Guid operationId)
+		{
+			operationId = Guid.Empty;
+			return columnIndex >= 0 && columnIndex == cancelBalanceColumn.Index && cancelBalanceColumn.Visible && rowIndex >= 0 &&
+				rowIndex < gridReport.Rows.Count && gridReport.Rows[rowIndex].DataBoundItem is DataRowView view &&
+				balanceOperations.TryGetValue(view.Row, out operationId);
+		}
+
+		private void FormatCancellationCell(object sender, DataGridViewCellFormattingEventArgs e)
+		{
+			if (e.ColumnIndex < 0 || e.ColumnIndex != cancelBalanceColumn.Index || e.RowIndex < 0) return;
+			e.Value = null;
+			if (TryBalanceOperation(e.ColumnIndex, e.RowIndex, out _))
+			{
+				int iconSize = Math.Max(16, 20 * gridReport.DeviceDpi / 96);
+				if (cancelBalanceIcon?.Width != iconSize)
+				{
+					cancelBalanceIcon?.Dispose();
+					cancelBalanceIcon = PetroXIcons.Create("cancel", iconSize, Color.Firebrick);
+				}
+				e.Value = cancelBalanceIcon;
+			}
+			e.FormattingApplied = true;
+		}
+
+		private async void CancelBalanceAsync(object sender, DataGridViewCellEventArgs e)
+		{
+			if (busy || !reportMatchesFilters || !frm_container.CanBalanceTanks ||
+				!TryBalanceOperation(e.ColumnIndex, e.RowIndex, out Guid operationId)) return;
+			if (MessageBox.Show(this, "هل تريد إلغاء عملية الموازنة بالكامل وإزالة حركاتها من جميع الخزانات المرتبطة بها؟",
+				CancelBalanceCaption, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2,
+				MessageBoxOptions.RightAlign | MessageBoxOptions.RtlReading) != DialogResult.Yes) return;
+
+			int version = ++operationVersion;
+			SetBusy(true);
+			ShowStatus("جاري إلغاء عملية الموازنة…", error: false);
+			string completion = null;
+			try
+			{
+				using var operation = OperationProgress.BeginImmediate(this, "جاري إلغاء عملية الموازنة…");
+				int removed = await Task.Run(() => TankBalanceRepository.Cancel(operationId));
+				completion = removed == 0 ? "أُلغيت عملية الموازنة مسبقاً. " : "تم إلغاء عملية الموازنة لكافة الخزانات المرتبطة بها. ";
+			}
+			catch (Exception ex)
+			{
+				if (IsCurrent(version)) ShowStatus("تعذر إلغاء عملية الموازنة: " + ex.Message, error: true);
+			}
+			finally
+			{
+				if (IsCurrent(version)) SetBusy(false);
+			}
+			if (IsCurrent(version) && (completion != null || balanceRefreshPending))
+				await LoadReportAsyncCore(completion ?? "");
 		}
 
 		private void ShowStatus(string text, bool error)
@@ -702,6 +826,9 @@ namespace Station_System.PL
 				{
 					report.Dispose();
 				}
+				balanceOperations.Clear();
+				if (cancelBalanceColumn.DataGridView == null) cancelBalanceColumn.Dispose();
+				cancelBalanceIcon?.Dispose();
 			}
 			base.Dispose(disposing);
 		}

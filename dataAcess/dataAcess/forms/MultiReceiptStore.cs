@@ -131,7 +131,7 @@ namespace dataAcess.forms
         {
             return Read(connection=>
             {
-                using var command=ListCommand(connection,userOnly," AND (@date IS NULL OR e.TheDate=@date)",entry);
+                using var command=ListCommand(connection,userOnly," AND (@date IS NULL OR (e.TheDate>=@date AND e.TheDate<DATEADD(day,1,@date)))",entry);
                 command.Parameters.Add("@date",SqlDbType.DateTime).Value=(object)date??DBNull.Value;
                 var table=new DataTable(); using(var reader=command.ExecuteReader())table.Load(reader); return table;
             });
@@ -177,7 +177,7 @@ namespace dataAcess.forms
             {
                 if(!reader.Read())throw new InvalidOperationException("السند غير موجود أو ليس لديك صلاحية عرضه.");
                 return new MultiReceiptHeader {EntryID=entry,Number=Convert.ToInt64(reader["Number"]),
-                    Date=Convert.ToDateTime(reader["TheDate"]).Date,Notes=Convert.ToString(reader["Notes"]),
+                    Date=BusinessDate.Read(reader["TheDate"]).Date,Notes=Convert.ToString(reader["Notes"]),
                     UserID=Convert.ToInt64(reader["UserID"]),Posted=Convert.ToInt32(reader["Debited"])!=0,
                     FundID=Convert.ToInt64(reader["FundID"]),
                     Version=(byte[])reader["Version"],FundName=Convert.ToString(reader["FundName"]),UserName=Convert.ToString(reader["UserName"]),
@@ -198,7 +198,7 @@ namespace dataAcess.forms
                 {
                     var line=new MultiReceiptLine {ID=Convert.ToInt64(reader["ID"]),EntryID=entry,
                         DebitDetailID=Convert.ToInt64(reader["DebitDetailID"]),CreditDetailID=Convert.ToInt64(reader["CreditDetailID"]),
-                        EnterTime=Convert.ToDateTime(reader["EnterTime"]),UserID=Convert.ToInt64(reader["UserID"]),Version=(byte[])reader["Version"]};
+                        EnterTime=BusinessDate.Read(reader["EnterTime"]),UserID=Convert.ToInt64(reader["UserID"]),Version=(byte[])reader["Version"]};
                     line.Restore(Convert.ToDecimal(reader["Amount"]),Convert.ToInt64(reader["CurrencyID"]),Convert.ToDecimal(reader["ExchangePrice"]),
                         Convert.ToDecimal(reader["AccountAmount"]),Convert.ToInt64(reader["AccountCurrencyID"]),Convert.ToDecimal(reader["AccountExchangePrice"]),
                         Convert.ToInt64(reader["AccountID"]),Convert.ToString(reader["Notes"]));

@@ -24,6 +24,7 @@ namespace Station_System.PL
             var body=(FrameworkElement)Content;
             Content=null;
             Page=new RecordPage { Title="عمليات البيع اليومية – إدخال سريع", PreferredCardWidth=940, Fields=body };
+            Page.PlaceActionsIn(EntryPane);
             Content=Page;
             Exit=RecordTemplates.AddAction(Page,RecordAction.Exit,"خروج");
             Cancel=RecordTemplates.AddAction(Page,RecordAction.Cancel,"إلغاء");
@@ -42,10 +43,9 @@ namespace Station_System.PL
             Tabs.SelectionChanged+=(s,e)=>
             {
                 bool entering=Tabs.SelectedIndex==0;
-                // A hidden entry pane keeps the history area as tall as the actual input rows.
-                EntryFields.Visibility=entering ? Visibility.Visible : Visibility.Hidden;
-                History.Visibility=entering ? Visibility.Collapsed : Visibility.Visible;
-                Page.SetActionsVisible(entering);
+                // Keep both panes measured so switching tabs leaves the card and detail ledger in place.
+                EntryPane.Visibility=entering ? Visibility.Visible : Visibility.Hidden;
+                History.Visibility=entering ? Visibility.Hidden : Visibility.Visible;
             };
         }
 
@@ -58,8 +58,10 @@ namespace Station_System.PL
             InvoiceHeader.ColumnDefinitions[1].Width = new GridLength(4);
         }
 
-        internal void FitInvoiceDate(DisplayPreferences preferences, IEnumerable<InputField> fields)
+        internal void FitFields(DisplayPreferences preferences, IEnumerable<InputField> fields)
         {
+            // A WindowsFormsHost measured inside the card's scroll viewer otherwise requests the full native grid height.
+            HistoryHost.Height = RecordDisplay.ColumnHeaderHeight(preferences.GridHeader) + 3 * RecordDisplay.RowHeight(preferences.GridCell);
             if (!dailySalesLayout) return;
             string captionGroup = ((InputField)InvoiceDate.Parent).CaptionGroup;
             double captionWidth = fields.Where(field => field.CaptionGroup == captionGroup)

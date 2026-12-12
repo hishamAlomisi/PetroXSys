@@ -38,7 +38,7 @@ namespace Station_System.PL
 
 		private DataTable dtsd;
 
-		private string Ser = "SELECT     dbo.tblSimpleTies.ID, dbo.tblSimpleTies.TheNumber AS الرقم,Round(dbo.tblSimpleTies.Amount,3) AS المبلغ, dbo.tblCurrencies.CurrencyName AS العملة,                        dbo.tblAccounts.AccountName AS [من حساب], tblAccounts_1.AccountName AS [إلى حساب], convert(varchar,convert(datetime,dbo.tblSimpleTies.TheDate),103)   AS التاريخ, dbo.tblSimpleTies.Notes AS ملاحظات, dbo.tblUsers.UserName AS المستخدم, dbo.tblSimpleTies.Prints AS الطبعات,                        dbo.tblSimpleTies.EnterTime AS [وقت الإدخال],tblSimpleTies.entryid AS [رقم العملية] FROM         dbo.tblSimpleTies INNER JOIN                       dbo.tblCurrencies ON dbo.tblSimpleTies.CurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblAccounts ON dbo.tblSimpleTies.FromAccountID = dbo.tblAccounts.ID INNER JOIN                       dbo.tblAccounts tblAccounts_1 ON dbo.tblSimpleTies.ToAccountID = tblAccounts_1.ID INNER JOIN                       dbo.tblUsers ON dbo.tblSimpleTies.UserID = dbo.tblUsers.ID                                                             order by  dbo.tblSimpleTies.ID  ";
+		private string Ser = "SELECT     dbo.tblSimpleTies.ID, dbo.tblSimpleTies.TheNumber AS الرقم,Round(dbo.tblSimpleTies.Amount,3) AS المبلغ, dbo.tblCurrencies.CurrencyName AS العملة,                        dbo.tblAccounts.AccountName AS [من حساب], tblAccounts_1.AccountName AS [إلى حساب], " + dataTypes.VoucherDateSql("dbo.tblSimpleTies") + "   AS التاريخ, dbo.tblSimpleTies.Notes AS ملاحظات, dbo.tblUsers.UserName AS المستخدم, dbo.tblSimpleTies.Prints AS الطبعات,                        dbo.tblSimpleTies.EnterTime AS [وقت الإدخال],tblSimpleTies.entryid AS [رقم العملية] FROM         dbo.tblSimpleTies LEFT JOIN dbo.tblEntries AS journal ON journal.ID=dbo.tblSimpleTies.EntryID INNER JOIN                       dbo.tblCurrencies ON dbo.tblSimpleTies.CurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblAccounts ON dbo.tblSimpleTies.FromAccountID = dbo.tblAccounts.ID INNER JOIN                       dbo.tblAccounts tblAccounts_1 ON dbo.tblSimpleTies.ToAccountID = tblAccounts_1.ID INNER JOIN                       dbo.tblUsers ON dbo.tblSimpleTies.UserID = dbo.tblUsers.ID                                                             order by  dbo.tblSimpleTies.ID  ";
 
 		private string s;
 
@@ -180,7 +180,7 @@ namespace Station_System.PL
 					string[] array = new string[13]
 					{
 						clsSettings.userID.ToString(),
-						dtp_date.Value.Date.ToString("M/d/yyyy"),
+						BusinessDate.SqlText(dtp_date.Value),
 						txt_notes.Text,
 						"insert",
 						null,
@@ -193,9 +193,9 @@ namespace Station_System.PL
 						null,
 						null
 					};
-					currentTime = DateTime.Now.ToString();
+					currentTime = BusinessDate.SqlTimestamp(DateTime.Now);
 					array[4] = currentTime;
-					array[5] = DateTime.Now.Year.ToString();
+					array[5] = dtp_date.Value.Year.ToString(System.Globalization.CultureInfo.InvariantCulture);
 					array[6] = txt_amount.Text;
 					array[7] = cmb_currency.SelectedValue.ToString();
 					array[8] = cmb_from_account.SelectedValue.ToString();
@@ -246,12 +246,12 @@ namespace Station_System.PL
 					return;
 				}
 				dtsd = new DataTable();
-				dtsd = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + dtp_date.Value.Date.ToString("M/d/yyyy") + "' ORDER BY tblLockProsesses. id DESC");
+				dtsd = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + BusinessDate.SqlText(dtp_date.Value) + "' ORDER BY tblLockProsesses. id DESC");
 				if (dtsd.Rows.Count > 0 && dtsd.Columns.Count > 1)
 				{
 					MessageBox.Show(" لايمكن الاضافة بهذا التاريخ بسبب قيود اقفال العمليات  ", " قيد بسيط", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 				}
-				else if (DateTime.Now.Date.ToString("M/d/yyyy") == dtp_date.Value.Date.ToString("M/d/yyyy"))
+				else if (DateTime.Now.Date == dtp_date.Value.Date)
 				{
 					add_new();
 				}
@@ -298,10 +298,10 @@ namespace Station_System.PL
 					string columnsName = colName;
 					string description = cellsValue;
 					string descriptionNew = cellsNewValues;
-					string thedate = DateTime.Now.ToString("M/d/yyyy", culturez);
+					string thedate = BusinessDate.SqlText(DateTime.Now);
 					string userid = clsSettings.userID.ToString();
 					DateTime now = DateTime.Now;
-					Program.dal.insertAll_intoHistory(docid, "حذف", "قيد بسيط", columnsName, description, descriptionNew, thedate, userid, now.ToString());
+					Program.dal.insertAll_intoHistory(docid, "حذف", "قيد بسيط", columnsName, description, descriptionNew, thedate, userid, BusinessDate.SqlTimestamp(now));
 					if (!(result != "-1") || !(result != "0"))
 					{
 						MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b", " قيد بسيط", MessageBoxButtons.OK, MessageBoxIcon.Hand);
@@ -350,12 +350,12 @@ namespace Station_System.PL
 				dtsd = new DataTable();
 				dtsd2 = new DataTable();
 				dtsd = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + dgv_currency.CurrentRow.Cells[6].Value?.ToString() + "' ORDER BY tblLockProsesses. id DESC");
-				dtsd2 = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + dtp_date.Value.ToString("M/d/yyyy") + "' ORDER BY tblLockProsesses. id DESC");
+				dtsd2 = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + BusinessDate.SqlText(dtp_date.Value) + "' ORDER BY tblLockProsesses. id DESC");
 				if ((dtsd.Rows.Count > 0 && dtsd.Columns.Count > 1) || (dtsd2.Rows.Count > 0 && dtsd2.Columns.Count > 1))
 				{
 					MessageBox.Show(" لايمكن اتمام عملية التعديل بسبب قيود اقفال العمليات  ", "تعديل ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 				}
-				else if (events.DetectDateTimeFormat(dgv_currency.CurrentRow.Cells[6].Value, culturez).ToString("M/d/yyyy") == dtp_date.Value.ToString("M/d/yyyy"))
+				else if (events.DetectDateTimeFormat(dgv_currency.CurrentRow.Cells[6].Value, culturez).Date == dtp_date.Value.Date)
 				{
 					edit();
 				}
@@ -683,11 +683,11 @@ namespace Station_System.PL
 					string[] parameters = new string[13]
 					{
 						clsSettings.userID.ToString(),
-						dtp_date.Value.Date.ToString("M/d/yyyy"),
+						BusinessDate.SqlText(dtp_date.Value),
 						txt_notes.Text,
 						"update",
-						DateTime.Now.ToString(),
-						DateTime.Now.Year.ToString(),
+						BusinessDate.SqlTimestamp(DateTime.Now),
+						dtp_date.Value.Year.ToString(System.Globalization.CultureInfo.InvariantCulture),
 						txt_amount.Text,
 						cmb_currency.SelectedValue.ToString(),
 						cmb_from_account.SelectedValue.ToString(),
@@ -710,10 +710,10 @@ namespace Station_System.PL
 					string columnsName = colName;
 					string description = cellsValue;
 					string descriptionNew = cellsNewValues;
-					string thedate = DateTime.Now.ToString("M/d/yyyy", culturez);
+					string thedate = BusinessDate.SqlText(DateTime.Now);
 					string userid = clsSettings.userID.ToString();
 					DateTime now = DateTime.Now;
-					Program.dal.insertAll_intoHistory(docid, "تعديل", "قيد بسيط", columnsName, description, descriptionNew, thedate, userid, now.ToString());
+					Program.dal.insertAll_intoHistory(docid, "تعديل", "قيد بسيط", columnsName, description, descriptionNew, thedate, userid, BusinessDate.SqlTimestamp(now));
 					MessageBox.Show("تمت العملية بنجــــــاح", "تعديل  ", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 					clear();
 				}
@@ -847,7 +847,7 @@ namespace Station_System.PL
 		{
 			try
 			{
-				string query = "SELECT     dbo.tblSimpleTies.ID, dbo.tblSimpleTies.TheNumber AS الرقم, Round(dbo.tblSimpleTies.Amount,3) AS المبلغ, dbo.tblCurrencies.CurrencyName AS العملة,                        dbo.tblAccounts.AccountName AS [من حساب], tblAccounts_1.AccountName AS [إلى حساب], convert(varchar,convert(datetime,dbo.tblSimpleTies.TheDate),103)                        AS التاريخ, dbo.tblSimpleTies.Notes AS ملاحظات, dbo.tblUsers.UserName AS المستخدم, dbo.tblSimpleTies.Prints AS الطبعات,                        dbo.tblSimpleTies.EnterTime AS [وقت الإدخال],tblSimpleTies.entryid AS [رقم العملية] FROM         dbo.tblSimpleTies INNER JOIN                       dbo.tblCurrencies ON dbo.tblSimpleTies.CurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblAccounts ON dbo.tblSimpleTies.FromAccountID = dbo.tblAccounts.ID INNER JOIN                       dbo.tblAccounts tblAccounts_1 ON dbo.tblSimpleTies.ToAccountID = tblAccounts_1.ID INNER JOIN                       dbo.tblUsers ON dbo.tblSimpleTies.UserID = dbo.tblUsers.ID where dbo.tblSimpleTies.entryid=" + process_id;
+				string query = "SELECT     dbo.tblSimpleTies.ID, dbo.tblSimpleTies.TheNumber AS الرقم, Round(dbo.tblSimpleTies.Amount,3) AS المبلغ, dbo.tblCurrencies.CurrencyName AS العملة,                        dbo.tblAccounts.AccountName AS [من حساب], tblAccounts_1.AccountName AS [إلى حساب], " + dataTypes.VoucherDateSql("dbo.tblSimpleTies") + "                        AS التاريخ, dbo.tblSimpleTies.Notes AS ملاحظات, dbo.tblUsers.UserName AS المستخدم, dbo.tblSimpleTies.Prints AS الطبعات,                        dbo.tblSimpleTies.EnterTime AS [وقت الإدخال],tblSimpleTies.entryid AS [رقم العملية] FROM         dbo.tblSimpleTies LEFT JOIN dbo.tblEntries AS journal ON journal.ID=dbo.tblSimpleTies.EntryID INNER JOIN                       dbo.tblCurrencies ON dbo.tblSimpleTies.CurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblAccounts ON dbo.tblSimpleTies.FromAccountID = dbo.tblAccounts.ID INNER JOIN                       dbo.tblAccounts tblAccounts_1 ON dbo.tblSimpleTies.ToAccountID = tblAccounts_1.ID INNER JOIN                       dbo.tblUsers ON dbo.tblSimpleTies.UserID = dbo.tblUsers.ID where dbo.tblSimpleTies.entryid=" + process_id;
 				dtsd = new DataTable();
 				dtsd = Requests.getData(query);
 			}
@@ -878,65 +878,29 @@ namespace Station_System.PL
 		{
 			try
 			{
-				List<Cls_PassDataToReport> list = new List<Cls_PassDataToReport>();
-				list.Clear();
-				ToWord toWord = new ToWord(dataAcess.DisplayNumbers.ReadAmount(dgv_currency.CurrentRow.Cells[2].Value), Program.dal.Currencys(dgv_currency.CurrentRow.Cells[3].Value.ToString()));
-				ToWord toWord2 = new ToWord(dataAcess.DisplayNumbers.ReadAmount(dgv_currency.CurrentRow.Cells[2].Value), Program.dal.Currencys(dgv_currency.CurrentRow.Cells[3].Value.ToString()));
-				list.Add(new Cls_PassDataToReport
-				{
-					number = dgv_currency.CurrentRow.Cells[11].Value.ToString(),
-					amount = FormatNumber(Convert.ToDouble(dgv_currency.CurrentRow.Cells[2].Value.ToString())),
-					currency = dgv_currency.CurrentRow.Cells[3].Value.ToString(),
-					currency2 = dgv_currency.CurrentRow.Cells[3].Value.ToString(),
-					accountname = dgv_currency.CurrentRow.Cells[4].Value.ToString(),
-					mcamount = dgv_currency.CurrentRow.Cells[2].Value.ToString(),
-					notes = dgv_currency.CurrentRow.Cells[7].Value.ToString(),
-					price = "سند قيد بسيط",
-					accountname2 = dgv_currency.CurrentRow.Cells[5].Value.ToString(),
-					date = dgv_currency.CurrentRow.Cells[6].Value.ToString(),
-					username = dgv_currency.CurrentRow.Cells[8].Value.ToString(),
-					det1 = "نود إشعاركم اننا قد خصمنا من حسابكم لدينا ",
-					det2 = "نود إشعاركم اننا قد اضفنا الى حسابكم لدينا ",
-					time = dgv_currency.CurrentRow.Cells[10].Value.ToString(),
-					type = "سند قيد بسيط",
-					stringAmount = toWord.ConvertToArabic().ToString(),
-					stringAmount2 = toWord2.ConvertToArabic().ToString(),
-					ExchangeNameA = Program.dal.ExchangeNameA,
-					ExchangeNameE = Program.dal.ExchangeNameE,
-					AddressA = Program.dal.AddressA,
-					AddressE = Program.dal.AddressE,
-					Tell = Program.dal.Tell,
-					prints = printsCounts
-				});
-				rs.Name = "DataSet1";
-				rs.Value = list;
-				if (!Station_System.Properties.Settings.Default.showDoc)
-				{
-					Cls_print cls_print = new Cls_print();
-					p++;
-					result = Program.dal.ExecuteCommandCustom("update tblSimpleties set prints='" + p + "' where id ='" + dgv_currency.CurrentRow.Cells[0].Value.ToString() + "'");
-					cls_print.PrintWithoutShow("Station_System." + Station_System.Properties.Settings.Default.RptName + ".BuyCurrencyRpt.rdlc", rs);
-				}
-				else
-				{
-					frm_ShowReport frm_ShowReport = new frm_ShowReport();
-					frm_ShowReport.reportViewer1.LocalReport.DataSources.Clear();
-					frm_ShowReport.reportViewer1.LocalReport.DataSources.Add(rs);
-					frm_ShowReport.reportViewer1.LocalReport.ReportEmbeddedResource = "Station_System." + Station_System.Properties.Settings.Default.RptName + ".BuyCurrencyRpt.rdlc";
-					p++;
-					result = Program.dal.ExecuteCommandCustom("update tblSimpleties set prints='" + p + "' where id ='" + dgv_currency.CurrentRow.Cells[0].Value.ToString() + "'");
-					frm_ShowReport.ShowDialog();
-				}
+				var cells = dgv_currency.CurrentRow.Cells;
+				long entry = Convert.ToInt64(cells[11].Value, CultureInfo.InvariantCulture);
+				using var numbers = Requests.getData("SELECT d.AccountNumber AS DebitNumber,c.AccountNumber AS CreditNumber " +
+					"FROM dbo.tblSimpleTies s JOIN dbo.tblAccounts d ON s.FromAccountID=d.ID JOIN dbo.tblAccounts c ON s.ToAccountID=c.ID " +
+					"WHERE s.EntryID=" + entry.ToString(CultureInfo.InvariantCulture));
+				if (numbers.Rows.Count != 1 || !numbers.Columns.Contains("DebitNumber")) throw new InvalidOperationException("تعذر قراءة حسابي القيد.");
+				var notices = dataAcess.Reports.VoucherNoticePrint.Journal(Convert.ToString(cells[1].Value), cells[6].Value,
+					DisplayNumbers.ReadAmount(cells[2].Value), Convert.ToString(cells[3].Value), Convert.ToString(cells[4].Value),
+					Convert.ToString(numbers.Rows[0]["DebitNumber"]), Convert.ToString(cells[5].Value), Convert.ToString(numbers.Rows[0]["CreditNumber"]),
+					Convert.ToString(cells[7].Value), Convert.ToString(cells[8].Value), printsCounts);
+				p++;
+				result = Program.dal.ExecuteCommandCustom("update tblSimpleties set prints='" + p + "' where id ='" + cells[0].Value + "'");
+				Cls_print.PrintNotices(notices);
 				s = cmb_show.SelectedValue.ToString();
 				getColumnsName();
 				string docid = dgv_currency.CurrentRow.Cells[0].Value.ToString();
 				string columnsName = colName;
 				string description = cellsValue;
 				string descriptionNew = cellsNewValues;
-				string thedate = DateTime.Now.ToString("M/d/yyyy", culturez);
+				string thedate = BusinessDate.SqlText(DateTime.Now);
 				string userid = clsSettings.userID.ToString();
 				DateTime now = DateTime.Now;
-				Program.dal.insertAll_intoHistory(docid, "طباعة", "قيد بسيط", columnsName, description, descriptionNew, thedate, userid, now.ToString());
+				Program.dal.insertAll_intoHistory(docid, "طباعة", "قيد بسيط", columnsName, description, descriptionNew, thedate, userid, BusinessDate.SqlTimestamp(now));
 				refresh();
 			}
 			catch
@@ -963,7 +927,7 @@ namespace Station_System.PL
 						notes = dgv_currency.Rows[i].Cells[7].Value.ToString(),
 						price = dgv_currency.Rows[i].Cells[8].Value.ToString(),
 						accountname2 = dgv_currency.Rows[i].Cells[5].Value.ToString(),
-						date = dgv_currency.Rows[i].Cells[6].Value.ToString(),
+						date = dgv_currency.Rows[i].Cells[6].FormattedValue.ToString(),
 						username = clsSettings.userName,
 						time = dgv_currency.Rows[i].Cells[10].Value.ToString(),
 						type = "القيود البسيطة",
@@ -1038,7 +1002,7 @@ namespace Station_System.PL
 						notes = dgv_currency.Rows[index].Cells[7].Value.ToString(),
 						price = dgv_currency.Rows[index].Cells[8].Value.ToString(),
 						accountname2 = dgv_currency.Rows[index].Cells[5].Value.ToString(),
-						date = dgv_currency.Rows[index].Cells[6].Value.ToString(),
+						date = dgv_currency.Rows[index].Cells[6].FormattedValue.ToString(),
 						username = clsSettings.userName,
 						time = DateTime.Now.ToString("T"),
 						type = "القيود البسيطة",
@@ -1065,7 +1029,7 @@ namespace Station_System.PL
 
 		private string getLast()
 		{
-			return "SELECT     dbo.tblSimpleTies.ID, dbo.tblSimpleTies.TheNumber AS الرقم,  Round(dbo.tblSimpleTies.Amount ,3) AS  المبلغ, dbo.tblCurrencies.CurrencyName AS العملة, \r\n                      dbo.tblAccounts.AccountName AS [من حساب], tblAccounts_1.AccountName AS [إلى حساب], convert(varchar,convert(datetime,dbo.tblSimpleTies.TheDate),103)\r\n                      AS التاريخ, dbo.tblSimpleTies.Notes AS ملاحظات, dbo.tblUsers.UserName AS المستخدم, dbo.tblSimpleTies.Prints AS الطبعات, \r\n                      dbo.tblSimpleTies.EnterTime AS [وقت الإدخال],tblSimpleTies.entryid AS [رقم العملية]\r\nFROM         dbo.tblSimpleTies INNER JOIN\r\n                      dbo.tblCurrencies ON dbo.tblSimpleTies.CurrencyID = dbo.tblCurrencies.ID INNER JOIN\r\n                      dbo.tblAccounts ON dbo.tblSimpleTies.FromAccountID = dbo.tblAccounts.ID INNER JOIN\r\n                      dbo.tblAccounts tblAccounts_1 ON dbo.tblSimpleTies.ToAccountID = tblAccounts_1.ID INNER JOIN\r\n                      dbo.tblUsers ON dbo.tblSimpleTies.UserID = dbo.tblUsers.ID " + currentTime + "\r\norder by  dbo.tblSimpleTies.ID";
+			return "SELECT     dbo.tblSimpleTies.ID, dbo.tblSimpleTies.TheNumber AS الرقم,  Round(dbo.tblSimpleTies.Amount ,3) AS  المبلغ, dbo.tblCurrencies.CurrencyName AS العملة, \r\n                      dbo.tblAccounts.AccountName AS [من حساب], tblAccounts_1.AccountName AS [إلى حساب], " + dataTypes.VoucherDateSql("dbo.tblSimpleTies") + "\r\n                      AS التاريخ, dbo.tblSimpleTies.Notes AS ملاحظات, dbo.tblUsers.UserName AS المستخدم, dbo.tblSimpleTies.Prints AS الطبعات, \r\n                      dbo.tblSimpleTies.EnterTime AS [وقت الإدخال],tblSimpleTies.entryid AS [رقم العملية]\r\nFROM         dbo.tblSimpleTies LEFT JOIN dbo.tblEntries AS journal ON journal.ID=dbo.tblSimpleTies.EntryID INNER JOIN\r\n                      dbo.tblCurrencies ON dbo.tblSimpleTies.CurrencyID = dbo.tblCurrencies.ID INNER JOIN\r\n                      dbo.tblAccounts ON dbo.tblSimpleTies.FromAccountID = dbo.tblAccounts.ID INNER JOIN\r\n                      dbo.tblAccounts tblAccounts_1 ON dbo.tblSimpleTies.ToAccountID = tblAccounts_1.ID INNER JOIN\r\n                      dbo.tblUsers ON dbo.tblSimpleTies.UserID = dbo.tblUsers.ID " + currentTime + "\r\norder by  dbo.tblSimpleTies.ID";
 		}
 
 		private void getshow()
@@ -1077,7 +1041,7 @@ namespace Station_System.PL
 			}
 			if (cmb_show.SelectedIndex == 0)
 			{
-				s = s + " and tblSimpleTies.thedate='" + dtp2.Value.Date.ToString("M/d/yyyy") + "' ";
+				s = s + " and " + ReportDateRange.Day(dtp2.Value).Predicate(dataTypes.VoucherDateSql("dbo.tblSimpleTies")) + " ";
 			}
 		}
 
@@ -1087,7 +1051,7 @@ namespace Station_System.PL
 			try
 			{
 				getshow();
-				string query = "SELECT  dbo.tblSimpleTies.ID, dbo.tblSimpleTies.TheNumber AS الرقم,  Round(dbo.tblSimpleTies.Amount ,3) AS  المبلغ, dbo.tblCurrencies.CurrencyName AS العملة, \r\n                      dbo.tblAccounts.AccountName AS [من حساب], tblAccounts_1.AccountName AS [إلى حساب],convert(varchar,convert(datetime,dbo.tblSimpleTies.TheDate),103)\r\n                      AS التاريخ, dbo.tblSimpleTies.Notes AS ملاحظات, dbo.tblUsers.UserName AS المستخدم, dbo.tblSimpleTies.Prints AS الطبعات, \r\n                      dbo.tblSimpleTies.EnterTime AS [وقت الإدخال],tblSimpleTies.entryid AS [رقم العملية]\r\nFROM         dbo.tblSimpleTies INNER JOIN\r\n                      dbo.tblCurrencies ON dbo.tblSimpleTies.CurrencyID = dbo.tblCurrencies.ID INNER JOIN\r\n                      dbo.tblAccounts ON dbo.tblSimpleTies.FromAccountID = dbo.tblAccounts.ID INNER JOIN\r\n                      dbo.tblAccounts tblAccounts_1 ON dbo.tblSimpleTies.ToAccountID = tblAccounts_1.ID INNER JOIN\r\n                      dbo.tblUsers ON dbo.tblSimpleTies.UserID = dbo.tblUsers.ID where tblSimpleTies.id<>0 " + s + "\r\norder by  dbo.tblSimpleTies.ID";
+				string query = "SELECT  dbo.tblSimpleTies.ID, dbo.tblSimpleTies.TheNumber AS الرقم,  Round(dbo.tblSimpleTies.Amount ,3) AS  المبلغ, dbo.tblCurrencies.CurrencyName AS العملة, \r\n                      dbo.tblAccounts.AccountName AS [من حساب], tblAccounts_1.AccountName AS [إلى حساب]," + dataTypes.VoucherDateSql("dbo.tblSimpleTies") + "\r\n                      AS التاريخ, dbo.tblSimpleTies.Notes AS ملاحظات, dbo.tblUsers.UserName AS المستخدم, dbo.tblSimpleTies.Prints AS الطبعات, \r\n                      dbo.tblSimpleTies.EnterTime AS [وقت الإدخال],tblSimpleTies.entryid AS [رقم العملية]\r\nFROM         dbo.tblSimpleTies LEFT JOIN dbo.tblEntries AS journal ON journal.ID=dbo.tblSimpleTies.EntryID INNER JOIN\r\n                      dbo.tblCurrencies ON dbo.tblSimpleTies.CurrencyID = dbo.tblCurrencies.ID INNER JOIN\r\n                      dbo.tblAccounts ON dbo.tblSimpleTies.FromAccountID = dbo.tblAccounts.ID INNER JOIN\r\n                      dbo.tblAccounts tblAccounts_1 ON dbo.tblSimpleTies.ToAccountID = tblAccounts_1.ID INNER JOIN\r\n                      dbo.tblUsers ON dbo.tblSimpleTies.UserID = dbo.tblUsers.ID where tblSimpleTies.id<>0 " + s + "\r\norder by  dbo.tblSimpleTies.ID";
 				if (currentTime != "")
 				{
 					if (dtRows.Columns.Count > 2)

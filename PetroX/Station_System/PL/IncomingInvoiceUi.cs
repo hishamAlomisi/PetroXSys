@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Data.SqlClient;
 using System.Globalization;
 using System.Linq;
 using System.Windows.Forms;
@@ -50,6 +51,10 @@ namespace Station_System.PL
 
         internal static long Save(Form owner, string sql, IReadOnlyList<SalesReturnMaterialQuantity> materials,
             DateTime date, string notes, string documentType, long existingEntryId = 0, string proposedDebits = null)
+            => SaveBound(owner, sql, materials, date, notes, documentType, existingEntryId, proposedDebits, null);
+
+        internal static long SaveBound(Form owner, string sql, IReadOnlyList<SalesReturnMaterialQuantity> materials,
+            DateTime date, string notes, string documentType, long existingEntryId, string proposedDebits, SqlParameter[] parameters)
         {
             IReadOnlyList<SalesReturnTankAllocation> allocations = Array.Empty<SalesReturnTankAllocation>();
             if (materials.Count > 0)
@@ -62,8 +67,8 @@ namespace Station_System.PL
                     allocations = distribution.Allocations;
                 }
             }
-            return IncomingTankPosting.Save(sql, materials, allocations, date,
-                long.Parse(clsSettings.userID, CultureInfo.InvariantCulture), notes, documentType, existingEntryId, proposedDebits);
+            return TankCapacityCheck.Save(owner, approval => IncomingTankPosting.SaveBound(sql, materials, allocations, date,
+                long.Parse(clsSettings.userID, CultureInfo.InvariantCulture), notes, documentType, existingEntryId, proposedDebits, approval, parameters));
         }
 
         internal static bool Delete(string sql, long entryId, string documentType)

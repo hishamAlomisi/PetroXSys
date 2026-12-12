@@ -76,7 +76,7 @@ namespace Station_System.BL
 						currency2 = FormatNumber(Convert.ToDouble(dgv_billDetails.Rows[i]["price"].ToString())),
 						accountname = dgv_billDetails.Rows[i]["customerName"].ToString()
 					};
-					cls_PassDataToReport.date = events.DetectDateTimeFormat(dgv_billDetails.Rows[i]["theDate"].ToString(), culturez).ToString("yyyy/MM/dd");
+					cls_PassDataToReport.date = BusinessDate.Display(BusinessDate.Read(dgv_billDetails.Rows[i]["theDate"]));
 					cls_PassDataToReport.stringAmount = toWord.ConvertToArabic().ToString();
 					cls_PassDataToReport.type = "فاتورة " + billType + " " + dgv_billDetails.Rows[i]["BillType"].ToString();
 					cls_PassDataToReport.stringAmount2 = dgv_billDetails.Rows[i]["UnitName_Arabic"].ToString();

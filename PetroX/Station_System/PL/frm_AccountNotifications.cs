@@ -63,12 +63,12 @@ namespace Station_System.PL
             var heading = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, Margin = new Padding(0) };
             heading.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 52));
             heading.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            var picture = new PictureBox { Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.CenterImage, Image = AccountNotificationIcon.Create(38), Margin = new Padding(0, 5, 0, 5) };
+            var picture = new PictureBox { Name = "notificationIcon", Dock = DockStyle.Fill, SizeMode = PictureBoxSizeMode.CenterImage, Image = AccountNotificationIcon.Create(38), Margin = new Padding(0, 5, 0, 5) };
             picture.Disposed += delegate { if (picture.Image != null) picture.Image.Dispose(); };
             heading.Controls.Add(picture, 0, 0);
             heading.Controls.Add(new Label { Text = Text, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Font = PetroXTypography.Create(20f, FontStyle.Bold) }, 1, 0);
             root.Controls.Add(heading, 0, 0);
-            root.Controls.Add(new Label { Text = "اختر الحساب وأرقام الهاتف والمستندات التي تريد إشعاراتها.", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft }, 0, 1);
+            root.Controls.Add(new Label { Name = "notificationPrompt", Text = "اختر الحساب وأرقام الهاتف والمستندات التي تريد إشعاراتها.", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft }, 0, 1);
 
             // Keep the document list physically to the left of the account fields.
             var top = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, RightToLeft = RightToLeft.No, Margin = new Padding(0, 4, 0, 4) };
@@ -76,7 +76,7 @@ namespace Station_System.PL
             top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             root.Controls.Add(top, 0, 2);
 
-            var documentBox = new GroupBox { Text = "المستندات", Dock = DockStyle.Fill, RightToLeft = RightToLeft.Yes, Padding = new Padding(12, 24, 12, 10), Margin = new Padding(0, 0, 10, 0) };
+            var documentBox = new GroupBox { Name = "notificationDocuments", Text = "المستندات", Dock = DockStyle.Fill, RightToLeft = RightToLeft.Yes, Padding = new Padding(12, 24, 12, 10), Margin = new Padding(0, 0, 10, 0) };
             lstDocuments = new CheckedListBox { Name = "lstDocuments", AccessibleName = "المستندات المحددة للإشعارات", Dock = DockStyle.Fill, CheckOnClick = true, IntegralHeight = false, BorderStyle = BorderStyle.None, BackColor = Color.White, RightToLeft = RightToLeft.Yes, Font = PetroXTypography.Create(10.5f) };
             lstDocuments.Items.Add("كافة المستندات");
             foreach (var choice in AccountNotificationsRepository.DocumentChoices) lstDocuments.Items.Add(choice);
@@ -84,7 +84,7 @@ namespace Station_System.PL
             documentBox.Controls.Add(lstDocuments);
             top.Controls.Add(documentBox, 0, 0);
 
-            var fieldsBox = new GroupBox { Text = "بيانات الحساب", Dock = DockStyle.Fill, RightToLeft = RightToLeft.Yes, Padding = new Padding(12, 24, 12, 10), Margin = new Padding(0) };
+            var fieldsBox = new GroupBox { Dock = DockStyle.Fill, RightToLeft = RightToLeft.Yes, Padding = new Padding(12, 24, 12, 10), Margin = new Padding(0) };
             var fields = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 4, RightToLeft = RightToLeft.Yes };
             fields.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 125));
             fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -99,7 +99,7 @@ namespace Station_System.PL
             RecordAccountSuggestions.Attach(cmbAccount, "الحساب الفرعي");
             AddField(fields, "الحساب الفرعي", cmbAccount, 0);
 
-            var phoneEntry = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, RightToLeft = RightToLeft.Yes, Margin = new Padding(0) };
+            var phoneEntry = new TableLayoutPanel { Name = "phoneEntry", Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, RightToLeft = RightToLeft.Yes, Margin = new Padding(0) };
             phoneEntry.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             phoneEntry.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 44));
             txtPhone = new TextBox { Name = "txtPhone", AccessibleName = "رقم الهاتف", Dock = DockStyle.Fill, RightToLeft = RightToLeft.No, MaxLength = 40, Margin = new Padding(4, 7, 4, 6) };
@@ -111,7 +111,7 @@ namespace Station_System.PL
             phoneEntry.Controls.Add(btnAddPhone, 1, 0);
             AddField(fields, "رقم الهاتف", phoneEntry, 1);
 
-            var phoneList = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, RightToLeft = RightToLeft.Yes, Margin = new Padding(0) };
+            var phoneList = new TableLayoutPanel { Name = "phoneList", Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1, RightToLeft = RightToLeft.Yes, Margin = new Padding(0) };
             phoneList.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             phoneList.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 90));
             lstPhones = new ListBox { Name = "lstPhones", AccessibleName = "أرقام الهواتف قبل الحفظ", Dock = DockStyle.Fill, IntegralHeight = false, RightToLeft = RightToLeft.No, Margin = new Padding(4, 3, 4, 3), BackColor = Color.White };
@@ -150,7 +150,7 @@ namespace Station_System.PL
             btnRefresh.Click += delegate { RunAction(delegate { ReloadRecords(); ClearDraft(); }, "تم تحديث السجلات."); };
             btnClose.Click += delegate { Close(); };
             root.Controls.Add(actions, 0, 4);
-            root.Controls.Add(new Label { Text = "السجلات المحفوظة — اختر سجلاً لاستعراضه وتعديله، أو اضغط تحديث لإدخال سجل جديد.", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Font = PetroXTypography.Create(10.5f, FontStyle.Bold) }, 0, 5);
+            root.Controls.Add(new Label { Name = "notificationRecordsCaption", Text = "السجلات المحفوظة — اختر سجلاً لاستعراضه وتعديله، أو اضغط تحديث لإدخال سجل جديد.", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, Font = PetroXTypography.Create(10.5f, FontStyle.Bold) }, 0, 5);
 
             gridNotifications = new DataGridView { Name = "gridNotifications", AccessibleName = "سجلات إعدادات إشعارات الحسابات", Dock = DockStyle.Fill, ReadOnly = true, AllowUserToAddRows = false, AllowUserToDeleteRows = false, AllowUserToResizeRows = false, MultiSelect = false, RowHeadersVisible = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect, AutoGenerateColumns = false, BackgroundColor = Color.White, BorderStyle = BorderStyle.FixedSingle, EnableHeadersVisualStyles = false, ColumnHeadersHeight = 42, ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing, RightToLeft = RightToLeft.Yes, Margin = new Padding(0, 2, 0, 3) };
             gridNotifications.DefaultCellStyle.Font = PetroXTypography.Create(10f);
@@ -181,6 +181,17 @@ namespace Station_System.PL
             ClearDraft();
             PetroXMenuLayout.Install(this, root, gridNotifications, 1000);
             dataAcess.Presentation.BranchRecordScreen.Configure(this, LoadNotificationRows, gridNotifications);
+            dataAcess.Presentation.AccountDirectoryUpdates.Watch(this, () =>
+            {
+                binding = true;
+                try
+                {
+                    accounts = AccountNotificationsRepository.GetPostingAccounts();
+                    dataAcess.Presentation.AccountDirectoryUpdates.ReplaceChoices(cmbAccount, accounts);
+                    LoadNotificationRows();
+                }
+                finally { binding = false; }
+            });
         }
 
         protected override void OnLoad(EventArgs e)
@@ -201,7 +212,7 @@ namespace Station_System.PL
 
         private static void AddField(TableLayoutPanel panel, string text, Control control, int row)
         {
-            panel.Controls.Add(new Label { Text = text, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, RightToLeft = RightToLeft.Yes, Font = PetroXTypography.Create(10.5f, FontStyle.Bold) }, 0, row);
+            panel.Controls.Add(new Label { Name = "lbl_" + control.Name, Text = text, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, RightToLeft = RightToLeft.Yes, Font = PetroXTypography.Create(10.5f, FontStyle.Bold) }, 0, row);
             panel.Controls.Add(control, 1, row);
         }
 

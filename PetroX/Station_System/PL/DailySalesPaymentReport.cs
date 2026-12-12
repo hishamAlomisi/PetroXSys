@@ -13,7 +13,7 @@ namespace Station_System.PL
 {
     internal sealed class DailySalesPaymentReport
     {
-        internal static readonly string[] TotalCaptions = { "النقد", "المحافظ والبنوك", "الآجل", "العجز" };
+        internal static readonly string[] TotalCaptions = { "النقد", "المحافظ والبنوك", "الآجل", "القبوضات النقدية", "حسابات أخرى" };
         internal string Description { get; }
         internal DataTable Rows { get; } = new DataTable("PaymentRows");
         internal IReadOnlyList<decimal> Totals { get; }
@@ -22,23 +22,28 @@ namespace Station_System.PL
             IEnumerable<DailySalesPaymentAccount> accounts, DataTable pumpRows)
         {
             Description = Describe(invoiceNumber, date, currency, plan.InvoiceTotal, pumpRows);
-            Totals = Array.AsReadOnly(new[] { plan.CashTotal, plan.BankTotal, plan.CreditTotal, Math.Max(0m, plan.Remaining) });
+            Totals = Array.AsReadOnly(new[] { plan.CashTotal, plan.BankTotal, plan.CreditTotal, plan.ReceiptTotal, plan.OtherTotal });
             Rows.Columns.Add("Account");
             Rows.Columns.Add("Amount", typeof(decimal));
             Rows.Columns.Add("Kind");
             Rows.Columns.Add("Note");
+            Rows.Columns.Add("IsReceipt", typeof(bool));
 
             var accountNames = accounts.ToLookup(account => account.Id, account => account.Name);
             string NameFor(long id) => accountNames[id].FirstOrDefault() ?? id.ToString(CultureInfo.InvariantCulture);
             foreach (var line in plan.Lines)
             {
-                string kind = line.Kind == DailySalesPaymentKind.Cash ? "نقد" :
-                    line.Kind == DailySalesPaymentKind.Bank ? "محافظ وبنوك" : "آجل";
-                Rows.Rows.Add(NameFor(line.AccountId), line.Amount, kind, line.Note);
+                string kind = line.Kind switch
+                {
+                    DailySalesPaymentKind.Cash => "نقد",
+                    DailySalesPaymentKind.Bank => "محافظ وبنوك",
+                    DailySalesPaymentKind.Credit => "آجل",
+                    DailySalesPaymentKind.Receipt => "قبض نقدي (دائن)",
+                    DailySalesPaymentKind.Other => "حسابات أخرى",
+                    _ => throw new InvalidOperationException("نوع التدفيع المحفوظ غير صالح.")
+                };
+                Rows.Rows.Add(NameFor(line.AccountId), line.Amount, kind, line.Note, line.Kind == DailySalesPaymentKind.Receipt);
             }
-            if (plan.Remaining != 0m && plan.DifferenceAccountId.HasValue)
-                Rows.Rows.Add(NameFor(plan.DifferenceAccountId.Value), Math.Abs(plan.Remaining),
-                    plan.Remaining > 0m ? "عجز" : "زيادة", plan.ShortageDescription);
         }
 
         internal static string Format(decimal value) => DisplayNumbers.Format(value);
@@ -70,7 +75,8 @@ namespace Station_System.PL
             report.DataSources.Add(new ReportDataSource("PaymentRows", Rows));
             report.SetParameters(new[] { new ReportParameter("Description", Description),
                 new ReportParameter("Cash", Format(Totals[0])), new ReportParameter("Bank", Format(Totals[1])),
-                new ReportParameter("Credit", Format(Totals[2])), new ReportParameter("Shortage", Format(Totals[3])) });
+                new ReportParameter("Credit", Format(Totals[2])), new ReportParameter("Receipts", Format(Totals[3])),
+                new ReportParameter("Other", Format(Totals[4])) });
         }
     }
 
@@ -78,7 +84,7 @@ namespace Station_System.PL
     {
         internal DailySalesPaymentReportDialog(string invoiceNumber, DailySalesPaymentReport report)
         {
-            Text = "تقرير التدفيع والعجز – فاتورة " + invoiceNumber;
+            Text = "تقرير التدفيع والقبوضات – فاتورة " + invoiceNumber;
             Icon = PetroXBrand.Icon;
             Font = PetroXTypography.Create(10f);
             BackColor = Color.FromArgb(239, 245, 253);
@@ -104,22 +110,33 @@ namespace Station_System.PL
                 AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.DisplayedCellsExceptHeaders, Margin = Padding.Empty };
             grid.Columns["Account"].HeaderText = "الحساب";
             grid.Columns["Amount"].HeaderText = "المبلغ";
-            grid.Columns["Amount"].DefaultCellStyle.Format = "#,##0.################";
+            grid.Columns["Amount"].DefaultCellStyle.Format = DisplayNumbers.Mask;
             grid.Columns["Amount"].DefaultCellStyle.FormatProvider = CultureInfo.InvariantCulture;
             grid.Columns["Kind"].HeaderText = "النوع";
             grid.Columns["Note"].HeaderText = "البيان";
             grid.Columns["Note"].FillWeight = 180;
             grid.Columns["Note"].DefaultCellStyle.WrapMode = DataGridViewTriState.True;
+            grid.Columns["IsReceipt"].Visible = false;
+            grid.CellFormatting += (sender, e) =>
+            {
+                if (e.RowIndex >= 0 && grid.Rows[e.RowIndex].DataBoundItem is DataRowView row && row.Row.Field<bool>("IsReceipt"))
+                {
+                    e.CellStyle.BackColor = Color.FromArgb(219, 242, 234);
+                    e.CellStyle.ForeColor = Color.FromArgb(22, 76, 62);
+                    e.CellStyle.SelectionBackColor = Color.FromArgb(40, 105, 87);
+                    e.CellStyle.SelectionForeColor = Color.White;
+                }
+            };
             body.Controls.Add(grid, 0, 1);
 
             var totals = new TableLayoutPanel { Name = "paymentTotals", Dock = DockStyle.Top, AutoSize = true,
-                ColumnCount = 4, RowCount = 1, Margin = new Padding(0, 8, 0, 4) };
+                ColumnCount = DailySalesPaymentReport.TotalCaptions.Length, RowCount = 1, Margin = new Padding(0, 8, 0, 4) };
             for (int i = 0; i < DailySalesPaymentReport.TotalCaptions.Length; i++)
             {
-                totals.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25f));
+                totals.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / totals.ColumnCount));
                 totals.Controls.Add(new Label { Name = "paymentTotal" + i, Dock = DockStyle.Fill, AutoSize = true,
                     Padding = new Padding(4, 7, 4, 7), TextAlign = ContentAlignment.MiddleCenter,
-                    ForeColor = PetroXBrand.Navy, BackColor = i == 3 ? Color.FromArgb(255, 233, 233) : Color.FromArgb(217, 232, 253),
+                    ForeColor = PetroXBrand.Navy, BackColor = i == 3 ? Color.FromArgb(219, 242, 234) : Color.FromArgb(217, 232, 253),
                     Text = DailySalesPaymentReport.TotalCaptions[i] + "\n" + DailySalesPaymentReport.Format(report.Totals[i]) }, i, 0);
             }
             body.Controls.Add(totals, 0, 2);

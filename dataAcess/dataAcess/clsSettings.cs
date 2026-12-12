@@ -53,6 +53,7 @@ namespace dataAcess
 		}
 
 		public static string FoundName = "";
+		public static long? DefaultFundID;
 
 		public static string userGroupName = "";
 

@@ -117,28 +117,71 @@
         <TablixBody>
           <TablixColumns>
             <TablixColumn>
-              <Width>6.3cm</Width>
+              <Width>3.9cm</Width>
             </TablixColumn>
             <TablixColumn>
-              <Width>5.3cm</Width>
-            </TablixColumn>
-            <TablixColumn>
-              <Width>3.8cm</Width>
-            </TablixColumn>
-            <TablixColumn>
-              <Width>3.4cm</Width>
-            </TablixColumn>
-            <TablixColumn>
-              <Width>3.8cm</Width>
+              <Width>4.6cm</Width>
             </TablixColumn>
             <TablixColumn>
               <Width>4.9cm</Width>
+            </TablixColumn>
+            <TablixColumn>
+              <Width>3.25cm</Width>
+            </TablixColumn>
+            <TablixColumn>
+              <Width>2.95cm</Width>
+            </TablixColumn>
+            <TablixColumn>
+              <Width>3.5cm</Width>
+            </TablixColumn>
+            <TablixColumn>
+              <Width>4.4cm</Width>
             </TablixColumn>
           </TablixColumns>
           <TablixRows>
             <TablixRow>
               <Height>0.9cm</Height>
               <TablixCells>
+                <TablixCell>
+                  <CellContents>
+                    <Textbox Name="HeaderExcess">
+                      <CanGrow>true</CanGrow>
+                      <KeepTogether>true</KeepTogether>
+                      <Paragraphs>
+                        <Paragraph>
+                          <TextRuns>
+                            <TextRun>
+                              <Value>الزيادة عن سعة الخزان (لتر)</Value>
+                              <Style>
+                                <FontFamily>Arial</FontFamily>
+                                <FontSize>11pt</FontSize>
+                                <FontWeight>Bold</FontWeight>
+                                <Color>#FFFFFF</Color>
+                              </Style>
+                            </TextRun>
+                          </TextRuns>
+                          <Style>
+                            <TextAlign>Right</TextAlign>
+                          </Style>
+                        </Paragraph>
+                      </Paragraphs>
+                      <Style>
+                        <Border>
+                          <Color>#D6E3F1</Color>
+                          <Style>Solid</Style>
+                          <Width>0.5pt</Width>
+                        </Border>
+                        <BackgroundColor>#183A5A</BackgroundColor>
+                        <VerticalAlign>Middle</VerticalAlign>
+                        <PaddingLeft>6pt</PaddingLeft>
+                        <PaddingRight>6pt</PaddingRight>
+                        <PaddingTop>4pt</PaddingTop>
+                        <PaddingBottom>4pt</PaddingBottom>
+                        <Direction>RTL</Direction>
+                      </Style>
+                    </Textbox>
+                  </CellContents>
+                </TablixCell>
                 <TablixCell>
                   <CellContents>
                     <Textbox Name="Header0">
@@ -386,6 +429,48 @@
               <TablixCells>
                 <TablixCell>
                   <CellContents>
+                    <Textbox Name="ValueExcess">
+                      <CanGrow>true</CanGrow>
+                      <KeepTogether>true</KeepTogether>
+                      <Paragraphs>
+                        <Paragraph>
+                          <TextRuns>
+                            <TextRun>
+                              <Value>=Fields!Excess.Value</Value>
+                              <Style>
+                                <FontFamily>Arial</FontFamily>
+                                <FontSize>10.5pt</FontSize>
+                                <FontWeight>Normal</FontWeight>
+                                <Color>#183A5A</Color>
+                                <Format>N3</Format>
+                                <Language>en-US</Language>
+                              </Style>
+                            </TextRun>
+                          </TextRuns>
+                          <Style>
+                            <TextAlign>Right</TextAlign>
+                          </Style>
+                        </Paragraph>
+                      </Paragraphs>
+                      <Style>
+                        <Border>
+                          <Color>#D6E3F1</Color>
+                          <Style>Solid</Style>
+                          <Width>0.5pt</Width>
+                        </Border>
+                        <BackgroundColor>=IIf(RowNumber(Nothing) Mod 2 = 0, "#F3F7FB", "#FFFFFF")</BackgroundColor>
+                        <VerticalAlign>Middle</VerticalAlign>
+                        <PaddingLeft>6pt</PaddingLeft>
+                        <PaddingRight>6pt</PaddingRight>
+                        <PaddingTop>4pt</PaddingTop>
+                        <PaddingBottom>4pt</PaddingBottom>
+                        <Direction>LTR</Direction>
+                      </Style>
+                    </Textbox>
+                  </CellContents>
+                </TablixCell>
+                <TablixCell>
+                  <CellContents>
                     <Textbox Name="Value0">
                       <CanGrow>true</CanGrow>
                       <KeepTogether>true</KeepTogether>
@@ -439,7 +524,7 @@
                                 <FontSize>10.5pt</FontSize>
                                 <FontWeight>Normal</FontWeight>
                                 <Color>#183A5A</Color>
-                                <Format>yyyy/MM/dd HH:mm:ss</Format>
+                                <Format>dd/MM/yyyy HH:mm:ss</Format>
                                 <Language>en-US</Language>
                               </Style>
                             </TextRun>
@@ -640,6 +725,7 @@
             <TablixMember />
             <TablixMember />
             <TablixMember />
+            <TablixMember />
           </TablixMembers>
         </TablixColumnHierarchy>
         <TablixRowHierarchy>
@@ -745,6 +831,10 @@
         <CommandText>/* Local Query */</CommandText>
       </Query>
       <Fields>
+        <Field Name="Excess">
+          <DataField>Excess</DataField>
+          <rd:TypeName>System.Decimal</rd:TypeName>
+        </Field>
         <Field Name="MovementMethod">
           <DataField>MovementMethod</DataField>
           <rd:TypeName>System.String</rd:TypeName>

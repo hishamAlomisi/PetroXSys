@@ -2,6 +2,8 @@ using System;
 using System.Data;
 using System.Data.SqlClient;
 using System.Globalization;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace dataAcess
 {
@@ -16,9 +18,30 @@ namespace dataAcess
 
         public static bool IsSuspended(object value)
         {
-            if (!long.TryParse(Convert.ToString(value, CultureInfo.InvariantCulture), out long id) || id <= 0) return false;
-            var result = Requests.GetDataWithParameters("SELECT CAST(CASE WHEN " + Exclusion("@account") +
-                " THEN 0 ELSE 1 END AS bit) AS Suspended", new SqlParameter("@account", SqlDbType.BigInt) { Value = id });
+            var account = AccountParameter(value);
+            if (account == null) return false;
+            using var result = Requests.GetDataWithParameters(SuspensionQuery, account);
+            return ReadSuspended(result);
+        }
+
+        internal static async Task<bool> IsSuspendedAsync(object value, CancellationToken token)
+        {
+            var account = AccountParameter(value);
+            if (account == null) return false;
+            using var result = await Requests.ReadOpeningRecordsAsync(SuspensionQuery, token, account).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            return ReadSuspended(result);
+        }
+
+        private static readonly string SuspensionQuery = "SELECT CAST(CASE WHEN " + Exclusion("@account") +
+            " THEN 0 ELSE 1 END AS bit) AS Suspended";
+
+        private static SqlParameter AccountParameter(object value) =>
+            long.TryParse(Convert.ToString(value, CultureInfo.InvariantCulture), out long id) && id > 0 ?
+                new SqlParameter("@account", SqlDbType.BigInt) { Value = id } : null;
+
+        private static bool ReadSuspended(DataTable result)
+        {
             if (result.Columns.Contains("error")) throw new InvalidOperationException(Convert.ToString(result.Rows[0][0]));
             return Convert.ToBoolean(result.Rows[0]["Suspended"]);
         }

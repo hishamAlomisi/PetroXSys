@@ -80,8 +80,16 @@ namespace dataAcess.Presentation
         public void SetAccounts(List<DailySalesPaymentAccount> accounts)
         {
             Choose(null);
+            RefreshAccounts(accounts);
+        }
+
+        public void RefreshAccounts(List<DailySalesPaymentAccount> accounts)
+        {
+            var selected = SelectedAccount;
             items = new ListCollectionView(accounts) { Filter = IsMatch };
             Matches.ItemsSource = items;
+            if (selected != null) Choose(accounts.FirstOrDefault(account => account.Id == selected.Id));
+            else if (Results.IsOpen) ShowMatches(Query.Text.Trim());
         }
 
         private bool IsMatch(object value)

@@ -183,7 +183,7 @@ namespace Station_System.PL
 				{
 					if (dialogResult == DialogResult.Yes)
 					{
-						result = Program.dal.ExecuteCommandCustom("update tblProtectedAccountsExceptions set authuserid=" + cmb_users.SelectedValue.ToString() + ",pername='" + cmb_UserStatu.SelectedValue.ToString() + "',Accountsgroupid=" + cmb_UserGroup.SelectedValue.ToString() + ",notes='" + txt_notes.Text + "',entertime='" + DateTime.Now.ToString() + "' where id=" + proc_id + "  ", dataAcess.ReferenceKind.Permissions);
+						result = Program.dal.ExecuteCommandCustom("update tblProtectedAccountsExceptions set authuserid=" + cmb_users.SelectedValue.ToString() + ",pername='" + cmb_UserStatu.SelectedValue.ToString() + "',Accountsgroupid=" + cmb_UserGroup.SelectedValue.ToString() + ",notes='" + txt_notes.Text + "',entertime='" + BusinessDate.SqlTimestamp(DateTime.Now) + "' where id=" + proc_id + "  ", dataAcess.ReferenceKind.Permissions);
 						if (Convert.ToInt32(result) > 0)
 						{
 							MessageBox.Show("تمت العملية بنجــــــاح", "تعديل", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
@@ -386,7 +386,7 @@ namespace Station_System.PL
 			{
 				if (cmb_users.SelectedIndex > -1 && cmb_UserGroup.SelectedIndex > -1 && cmb_UserStatu.SelectedIndex > -1)
 				{
-					string query = string.Concat("insert into tblProtectedAccountsExceptions (AuthUserid,pername,AccountsGroupID,Notes,UserID,EnterTime) values(", cmb_users.SelectedValue, ",'", cmb_UserStatu.SelectedValue.ToString(), "','", cmb_UserGroup.SelectedValue.ToString(), "','", txt_notes.Text, "','", clsSettings.userID, "','", DateTime.Now.ToString(), "')");
+					string query = string.Concat("insert into tblProtectedAccountsExceptions (AuthUserid,pername,AccountsGroupID,Notes,UserID,EnterTime) values(", cmb_users.SelectedValue, ",'", cmb_UserStatu.SelectedValue.ToString(), "','", cmb_UserGroup.SelectedValue.ToString(), "','", txt_notes.Text, "','", clsSettings.userID, "','", BusinessDate.SqlTimestamp(DateTime.Now), "')");
 					result = Program.dal.ExecuteCommandCustom(query, dataAcess.ReferenceKind.Permissions);
 					if (Convert.ToInt16(result) > 0)
 					{

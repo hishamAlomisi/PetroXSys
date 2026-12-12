@@ -4,8 +4,7 @@
     <LiveMigrations Condition="Exists('$(ApiSource)\Infrastructure\SchemaMigrationRunner.cs')">true</LiveMigrations>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Condition="'$(LiveMigrations)' == 'true'" Include="$(ApiSource)\Infrastructure\SchemaMigrationRunner.cs" Link="Database\SchemaMigrationRunner.cs" />
-    <Compile Condition="'$(LiveMigrations)' != 'true'" Include="..\database\versioned\SchemaMigrationRunner.cs" Link="Database\SchemaMigrationRunner.cs" />
+    <Compile Include="..\database\versioned\SchemaMigrationRunner.cs" Link="Database\SchemaMigrationRunner.cs" />
     <DesktopMigration Include="..\database\versioned\**\*.sql" MigrationKey="%(RecursiveDir)%(Filename)%(Extension)" />
     <DesktopMigration Include="..\database\Install-DisplaySettings.sql" MigrationKey="003-display-settings.sql" />
     <DesktopMigration Include="..\database\Install-TankDailySales.sql" MigrationKey="Station/002-station-tank-daily-sales.sql" />

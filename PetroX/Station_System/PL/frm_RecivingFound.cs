@@ -217,7 +217,7 @@ namespace Station_System.PL
 					string[] array = new string[14]
 					{
 						clsSettings.userID.ToString(),
-						dtp_date.Value.Date.ToString("M/d/yyyy"),
+						BusinessDate.SqlText(dtp_date.Value),
 						txt_notes.Text,
 						"insert",
 						null,
@@ -231,9 +231,9 @@ namespace Station_System.PL
 						null,
 						null
 					};
-					currentTime = DateTime.Now.ToString();
+					currentTime = BusinessDate.SqlTimestamp(DateTime.Now);
 					array[4] = currentTime;
-					array[5] = DateTime.Now.Year.ToString();
+					array[5] = dtp_date.Value.Year.ToString(System.Globalization.CultureInfo.InvariantCulture);
 					array[6] = txt_amount.Text;
 					array[7] = cmb_currency.SelectedValue.ToString();
 					array[8] = txt_from_acco_id.Text;
@@ -311,12 +311,12 @@ namespace Station_System.PL
 						return;
 					}
 					dtsd2 = new DataTable();
-					dtsd2 = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + dtp_date.Value.ToString("M/d/yyyy") + "' ORDER BY tblLockProsesses. id DESC");
+					dtsd2 = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + BusinessDate.SqlText(dtp_date.Value) + "' ORDER BY tblLockProsesses. id DESC");
 					if (dtsd2.Rows.Count > 0 && dtsd2.Columns.Count > 1)
 					{
 						MessageBox.Show(" لايمكن الاضافة بهذا التاريخ بسبب قيود اقفال العمليات  ", "سند قبض ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 					}
-					else if (DateTime.Now.Date.ToString("M/d/yyyy") == dtp_date.Value.Date.ToString("M/d/yyyy"))
+					else if (DateTime.Now.Date == dtp_date.Value.Date)
 					{
 						add_new();
 					}
@@ -355,10 +355,10 @@ namespace Station_System.PL
 					string columnsName = colName;
 					string description = cellsValue;
 					string descriptionNew = cellsNewValues;
-					string thedate = dtp_date.Value.Date.ToString("M/d/yyyy");
+					string thedate = BusinessDate.SqlText(dtp_date.Value);
 					string userid = clsSettings.userID.ToString();
 					DateTime now = DateTime.Now;
-					Program.dal.insertAll_intoHistory(docid, "حذف", "سند قبض عملاء", columnsName, description, descriptionNew, thedate, userid, now.ToString());
+					Program.dal.insertAll_intoHistory(docid, "حذف", "سند قبض عملاء", columnsName, description, descriptionNew, thedate, userid, BusinessDate.SqlTimestamp(now));
 					if (!(result != "-1") || !(result != "0"))
 					{
 						MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b", "سند قبض", MessageBoxButtons.OK, MessageBoxIcon.Hand);
@@ -414,12 +414,12 @@ namespace Station_System.PL
 					dtsd = new DataTable();
 					dtsd2 = new DataTable();
 					dtsd = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + dgv_currency.CurrentRow.Cells[7].Value?.ToString() + "' ORDER BY tblLockProsesses. id DESC");
-					dtsd2 = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + dtp_date.Value.ToString("M/d/yyyy") + "' ORDER BY tblLockProsesses. id DESC");
+					dtsd2 = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + BusinessDate.SqlText(dtp_date.Value) + "' ORDER BY tblLockProsesses. id DESC");
 					if ((dtsd.Rows.Count > 0 && dtsd.Columns.Count > 1) || (dtsd2.Rows.Count > 0 && dtsd2.Columns.Count > 1))
 					{
 						MessageBox.Show(" لايمكن اتمام عملية التعديل بسبب قيود اقفال العمليات  ", "تعديل سند قبض عملاء", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 					}
-					else if (events.DetectDateTimeFormat(dgv_currency.CurrentRow.Cells[7].Value, culturez).ToString("M/d/yyyy") == dtp_date.Value.Date.ToString("M/d/yyyy"))
+					else if (events.DetectDateTimeFormat(dgv_currency.CurrentRow.Cells[7].Value, culturez).Date == dtp_date.Value.Date)
 					{
 						edit();
 					}
@@ -452,7 +452,7 @@ namespace Station_System.PL
 				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
 				return;
 			}
-			string searsh = "SELECT     dbo.tblReceiving.entryid  AS الرقم, dbo.tblReceiving.ThePay AS الدفع,round( dbo.tblReceiving.PayAmount,3)  AS [مبلغ الدفع],                        dbo.tblCurrencies.CurrencyName AS [عملة الدفع], Round(dbo.tblReceiving.AccountAmount,3) AS [مبلغ الحساب], tblCurrencies_1.CurrencyName AS [عملة الحساب],                        dbo.tblAccounts.AccountName AS [اسم الحساب],  convert(varchar,convert(datetime,dbo.tblReceiving.TheDate),103)  AS التاريخ, dbo.tblReceiving.Notes AS ملاحظات,                        dbo.tblReceiving.Monawalat AS مناولة, tblAccounts_1.AccountName AS الصندوق, dbo.tblReceiving.ChequeNumber AS [رقم الشيك],                        dbo.tblReceiving.ChequeDate AS [تاريخ الشيك], dbo.tblReceiving.ChequeBank AS [اسم البنك], dbo.tblUsers.UserName AS المستخدم,                        dbo.tblReceiving.Prints AS الطبعات, dbo.tblReceiving.EnterTime AS [وقت الإدخال] FROM         dbo.tblReceiving INNER JOIN                       dbo.tblCurrencies ON dbo.tblReceiving.PayCurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblCurrencies tblCurrencies_1 ON dbo.tblReceiving.AccountCurrencyID = tblCurrencies_1.ID INNER JOIN                       dbo.tblAccounts ON dbo.tblReceiving.ToAccountID = dbo.tblAccounts.ID INNER JOIN                       dbo.tblAccounts tblAccounts_1 ON dbo.tblReceiving.FromAccountID = tblAccounts_1.ID INNER JOIN                       dbo.tblUsers ON dbo.tblReceiving.UserID = dbo.tblUsers.ID  where tblReceiving.id<>0 " + AccountVisibility.And("tblReceiving.FromAccountID") + AccountVisibility.And("tblReceiving.ToAccountID") + " order by tblReceiving.id";
+			string searsh = "SELECT     dbo.tblReceiving.entryid  AS الرقم, dbo.tblReceiving.ThePay AS الدفع,round( dbo.tblReceiving.PayAmount,3)  AS [مبلغ الدفع],                        dbo.tblCurrencies.CurrencyName AS [عملة الدفع], Round(dbo.tblReceiving.AccountAmount,3) AS [مبلغ الحساب], tblCurrencies_1.CurrencyName AS [عملة الحساب],                        dbo.tblAccounts.AccountName AS [اسم الحساب],  " + dataTypes.VoucherDateSql("dbo.tblReceiving") + "  AS التاريخ, dbo.tblReceiving.Notes AS ملاحظات,                        dbo.tblReceiving.Monawalat AS مناولة, tblAccounts_1.AccountName AS الصندوق, dbo.tblReceiving.ChequeNumber AS [رقم الشيك],                        dbo.tblReceiving.ChequeDate AS [تاريخ الشيك], dbo.tblReceiving.ChequeBank AS [اسم البنك], dbo.tblUsers.UserName AS المستخدم,                        dbo.tblReceiving.Prints AS الطبعات, dbo.tblReceiving.EnterTime AS [وقت الإدخال] FROM         dbo.tblReceiving LEFT JOIN dbo.tblEntries AS journal ON journal.ID=dbo.tblReceiving.EntryID INNER JOIN                       dbo.tblCurrencies ON dbo.tblReceiving.PayCurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblCurrencies tblCurrencies_1 ON dbo.tblReceiving.AccountCurrencyID = tblCurrencies_1.ID INNER JOIN                       dbo.tblAccounts ON dbo.tblReceiving.ToAccountID = dbo.tblAccounts.ID INNER JOIN                       dbo.tblAccounts tblAccounts_1 ON dbo.tblReceiving.FromAccountID = tblAccounts_1.ID INNER JOIN                       dbo.tblUsers ON dbo.tblReceiving.UserID = dbo.tblUsers.ID  where tblReceiving.id<>0 " + AccountVisibility.And("tblReceiving.FromAccountID") + AccountVisibility.And("tblReceiving.ToAccountID") + " order by tblReceiving.id";
 			new frm_Searsh(dgv_currency, searsh, Text).ShowDialog();
 		}
 
@@ -659,11 +659,11 @@ namespace Station_System.PL
 						string[] parameters = new string[14]
 						{
 							clsSettings.userID.ToString(),
-							dtp_date.Value.Date.ToString("M/d/yyyy"),
+							BusinessDate.SqlText(dtp_date.Value),
 							txt_notes.Text,
 							"update",
-							DateTime.Now.ToString(),
-							DateTime.Now.Year.ToString(),
+							BusinessDate.SqlTimestamp(DateTime.Now),
+							dtp_date.Value.Year.ToString(System.Globalization.CultureInfo.InvariantCulture),
 							txt_amount.Text,
 							cmb_currency.SelectedValue.ToString(),
 							txt_from_acco_id.Text,
@@ -688,10 +688,10 @@ namespace Station_System.PL
 					string columnsName = colName;
 					string description = cellsValue;
 					string descriptionNew = cellsNewValues;
-					string thedate = DateTime.Now.ToString("M/d/yyyy", culturez);
+					string thedate = BusinessDate.SqlText(DateTime.Now);
 					string userid = clsSettings.userID.ToString();
 					DateTime now = DateTime.Now;
-					Program.dal.insertAll_intoHistory(docid, "تعديل", "سند قبض عملاء", columnsName, description, descriptionNew, thedate, userid, now.ToString());
+					Program.dal.insertAll_intoHistory(docid, "تعديل", "سند قبض عملاء", columnsName, description, descriptionNew, thedate, userid, BusinessDate.SqlTimestamp(now));
 					MessageBox.Show("تمت العملية بنجــــــاح", "تعديل سند قبض", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 					clrar();
 				}
@@ -844,7 +844,7 @@ namespace Station_System.PL
 		{
 			try
 			{
-				string query = "SELECT     dbo.tblReceiving.entryid  AS الرقم, dbo.tblReceiving.ThePay AS الدفع,round( dbo.tblReceiving.PayAmount,3)  AS [مبلغ الدفع],                        dbo.tblCurrencies.CurrencyName AS [عملة الدفع], Round(dbo.tblReceiving.AccountAmount,3) AS [مبلغ الحساب], tblCurrencies_1.CurrencyName AS [عملة الحساب],                        dbo.tblAccounts.AccountName AS [اسم الحساب], convert(varchar,convert(datetime,dbo.tblReceiving.TheDate),103)  AS التاريخ, dbo.tblReceiving.Notes AS ملاحظات,                        dbo.tblReceiving.Monawalat AS مناولة, tblAccounts_1.AccountName AS الصندوق, dbo.tblReceiving.ChequeNumber AS [رقم الشيك],                        dbo.tblReceiving.ChequeDate AS [تاريخ الشيك], dbo.tblReceiving.ChequeBank AS [اسم البنك], dbo.tblUsers.UserName AS المستخدم,                        dbo.tblReceiving.Prints AS الطبعات, dbo.tblReceiving.EnterTime AS [وقت الإدخال] FROM         dbo.tblReceiving INNER JOIN                       dbo.tblCurrencies ON dbo.tblReceiving.PayCurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblCurrencies tblCurrencies_1 ON dbo.tblReceiving.AccountCurrencyID = tblCurrencies_1.ID INNER JOIN                       dbo.tblAccounts ON dbo.tblReceiving.ToAccountID = dbo.tblAccounts.ID INNER JOIN                       dbo.tblAccounts tblAccounts_1 ON dbo.tblReceiving.FromAccountID = tblAccounts_1.ID INNER JOIN                       dbo.tblUsers ON dbo.tblReceiving.UserID = dbo.tblUsers.ID where dbo.tblReceiving.entryid=" + process_id;
+				string query = "SELECT     dbo.tblReceiving.entryid  AS الرقم, dbo.tblReceiving.ThePay AS الدفع,round( dbo.tblReceiving.PayAmount,3)  AS [مبلغ الدفع],                        dbo.tblCurrencies.CurrencyName AS [عملة الدفع], Round(dbo.tblReceiving.AccountAmount,3) AS [مبلغ الحساب], tblCurrencies_1.CurrencyName AS [عملة الحساب],                        dbo.tblAccounts.AccountName AS [اسم الحساب], " + dataTypes.VoucherDateSql("dbo.tblReceiving") + "  AS التاريخ, dbo.tblReceiving.Notes AS ملاحظات,                        dbo.tblReceiving.Monawalat AS مناولة, tblAccounts_1.AccountName AS الصندوق, dbo.tblReceiving.ChequeNumber AS [رقم الشيك],                        dbo.tblReceiving.ChequeDate AS [تاريخ الشيك], dbo.tblReceiving.ChequeBank AS [اسم البنك], dbo.tblUsers.UserName AS المستخدم,                        dbo.tblReceiving.Prints AS الطبعات, dbo.tblReceiving.EnterTime AS [وقت الإدخال] FROM         dbo.tblReceiving LEFT JOIN dbo.tblEntries AS journal ON journal.ID=dbo.tblReceiving.EntryID INNER JOIN                       dbo.tblCurrencies ON dbo.tblReceiving.PayCurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblCurrencies tblCurrencies_1 ON dbo.tblReceiving.AccountCurrencyID = tblCurrencies_1.ID INNER JOIN                       dbo.tblAccounts ON dbo.tblReceiving.ToAccountID = dbo.tblAccounts.ID INNER JOIN                       dbo.tblAccounts tblAccounts_1 ON dbo.tblReceiving.FromAccountID = tblAccounts_1.ID INNER JOIN                       dbo.tblUsers ON dbo.tblReceiving.UserID = dbo.tblUsers.ID where dbo.tblReceiving.entryid=" + process_id;
 				dtsd = new DataTable();
 				dtsd = Requests.getData(query);
 			}
@@ -895,7 +895,7 @@ namespace Station_System.PL
 
 		private string getLast()
 		{
-			return "SELECT     dbo.tblReceiving.entryid  AS الرقم, dbo.tblReceiving.ThePay AS الدفع,round( dbo.tblReceiving.PayAmount,3)  AS [مبلغ الدفع],                        dbo.tblCurrencies.CurrencyName AS [عملة الدفع], Round(dbo.tblReceiving.AccountAmount,3) AS [مبلغ الحساب], tblCurrencies_1.CurrencyName AS [عملة الحساب],                        dbo.tblAccounts.AccountName AS [اسم الحساب],  convert(varchar,convert(datetime,dbo.tblReceiving.TheDate),103)   AS التاريخ, dbo.tblReceiving.Notes AS ملاحظات,                        dbo.tblReceiving.Monawalat AS مناولة, tblAccounts_1.AccountName AS الصندوق, dbo.tblReceiving.ChequeNumber AS [رقم الشيك],                        dbo.tblReceiving.ChequeDate AS [تاريخ الشيك], dbo.tblReceiving.ChequeBank AS [اسم البنك], dbo.tblUsers.UserName AS المستخدم,                        dbo.tblReceiving.Prints AS الطبعات, dbo.tblReceiving.EnterTime AS [وقت الإدخال] FROM         dbo.tblReceiving INNER JOIN                       dbo.tblCurrencies ON dbo.tblReceiving.PayCurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblCurrencies tblCurrencies_1 ON dbo.tblReceiving.AccountCurrencyID = tblCurrencies_1.ID INNER JOIN   dbo.tblAccounts ON dbo.tblReceiving.ToAccountID = dbo.tblAccounts.ID INNER JOIN  dbo.tblAccounts tblAccounts_1 ON dbo.tblReceiving.FromAccountID = tblAccounts_1.ID INNER JOIN     dbo.tblUsers ON dbo.tblReceiving.UserID = dbo.tblUsers.ID  " + currentTime + " order by tblReceiving.id";
+			return "SELECT     dbo.tblReceiving.entryid  AS الرقم, dbo.tblReceiving.ThePay AS الدفع,round( dbo.tblReceiving.PayAmount,3)  AS [مبلغ الدفع],                        dbo.tblCurrencies.CurrencyName AS [عملة الدفع], Round(dbo.tblReceiving.AccountAmount,3) AS [مبلغ الحساب], tblCurrencies_1.CurrencyName AS [عملة الحساب],                        dbo.tblAccounts.AccountName AS [اسم الحساب],  " + dataTypes.VoucherDateSql("dbo.tblReceiving") + "   AS التاريخ, dbo.tblReceiving.Notes AS ملاحظات,                        dbo.tblReceiving.Monawalat AS مناولة, tblAccounts_1.AccountName AS الصندوق, dbo.tblReceiving.ChequeNumber AS [رقم الشيك],                        dbo.tblReceiving.ChequeDate AS [تاريخ الشيك], dbo.tblReceiving.ChequeBank AS [اسم البنك], dbo.tblUsers.UserName AS المستخدم,                        dbo.tblReceiving.Prints AS الطبعات, dbo.tblReceiving.EnterTime AS [وقت الإدخال] FROM         dbo.tblReceiving LEFT JOIN dbo.tblEntries AS journal ON journal.ID=dbo.tblReceiving.EntryID INNER JOIN                       dbo.tblCurrencies ON dbo.tblReceiving.PayCurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblCurrencies tblCurrencies_1 ON dbo.tblReceiving.AccountCurrencyID = tblCurrencies_1.ID INNER JOIN   dbo.tblAccounts ON dbo.tblReceiving.ToAccountID = dbo.tblAccounts.ID INNER JOIN  dbo.tblAccounts tblAccounts_1 ON dbo.tblReceiving.FromAccountID = tblAccounts_1.ID INNER JOIN     dbo.tblUsers ON dbo.tblReceiving.UserID = dbo.tblUsers.ID  " + currentTime + " order by tblReceiving.id";
 		}
 
 		public void refresh()
@@ -905,7 +905,7 @@ namespace Station_System.PL
 			{
 				showType();
 				where = usersType + dateType + AccountVisibility.And("tblReceiving.FromAccountID") + AccountVisibility.And("tblReceiving.ToAccountID");
-				string query = "SELECT     dbo.tblReceiving.entryid  AS الرقم, dbo.tblReceiving.ThePay AS الدفع,round( dbo.tblReceiving.PayAmount,3)  AS [مبلغ الدفع],                        dbo.tblCurrencies.CurrencyName AS [عملة الدفع], Round(dbo.tblReceiving.AccountAmount,3) AS [مبلغ الحساب], tblCurrencies_1.CurrencyName AS [عملة الحساب],                        dbo.tblAccounts.AccountName AS [اسم الحساب],  convert(varchar,convert(datetime,dbo.tblReceiving.TheDate),103)  AS التاريخ, dbo.tblReceiving.Notes AS ملاحظات,                        dbo.tblReceiving.Monawalat AS مناولة, tblAccounts_1.AccountName AS الصندوق, dbo.tblReceiving.ChequeNumber AS [رقم الشيك],                        dbo.tblReceiving.ChequeDate AS [تاريخ الشيك], dbo.tblReceiving.ChequeBank AS [اسم البنك], dbo.tblUsers.UserName AS المستخدم,                        dbo.tblReceiving.Prints AS الطبعات, dbo.tblReceiving.EnterTime AS [وقت الإدخال] FROM         dbo.tblReceiving INNER JOIN                       dbo.tblCurrencies ON dbo.tblReceiving.PayCurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblCurrencies tblCurrencies_1 ON dbo.tblReceiving.AccountCurrencyID = tblCurrencies_1.ID INNER JOIN                       dbo.tblAccounts ON dbo.tblReceiving.ToAccountID = dbo.tblAccounts.ID INNER JOIN                       dbo.tblAccounts tblAccounts_1 ON dbo.tblReceiving.FromAccountID = tblAccounts_1.ID INNER JOIN                       dbo.tblUsers ON dbo.tblReceiving.UserID = dbo.tblUsers.ID  where tblReceiving.id<>0 " + where + " order by tblReceiving.id";
+				string query = "SELECT     dbo.tblReceiving.entryid  AS الرقم, dbo.tblReceiving.ThePay AS الدفع,round( dbo.tblReceiving.PayAmount,3)  AS [مبلغ الدفع],                        dbo.tblCurrencies.CurrencyName AS [عملة الدفع], Round(dbo.tblReceiving.AccountAmount,3) AS [مبلغ الحساب], tblCurrencies_1.CurrencyName AS [عملة الحساب],                        dbo.tblAccounts.AccountName AS [اسم الحساب],  " + dataTypes.VoucherDateSql("dbo.tblReceiving") + "  AS التاريخ, dbo.tblReceiving.Notes AS ملاحظات,                        dbo.tblReceiving.Monawalat AS مناولة, tblAccounts_1.AccountName AS الصندوق, dbo.tblReceiving.ChequeNumber AS [رقم الشيك],                        dbo.tblReceiving.ChequeDate AS [تاريخ الشيك], dbo.tblReceiving.ChequeBank AS [اسم البنك], dbo.tblUsers.UserName AS المستخدم,                        dbo.tblReceiving.Prints AS الطبعات, dbo.tblReceiving.EnterTime AS [وقت الإدخال] FROM         dbo.tblReceiving LEFT JOIN dbo.tblEntries AS journal ON journal.ID=dbo.tblReceiving.EntryID INNER JOIN                       dbo.tblCurrencies ON dbo.tblReceiving.PayCurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblCurrencies tblCurrencies_1 ON dbo.tblReceiving.AccountCurrencyID = tblCurrencies_1.ID INNER JOIN                       dbo.tblAccounts ON dbo.tblReceiving.ToAccountID = dbo.tblAccounts.ID INNER JOIN                       dbo.tblAccounts tblAccounts_1 ON dbo.tblReceiving.FromAccountID = tblAccounts_1.ID INNER JOIN                       dbo.tblUsers ON dbo.tblReceiving.UserID = dbo.tblUsers.ID  where tblReceiving.id<>0 " + where + " order by tblReceiving.id";
 				if (currentTime != "")
 				{
 					if (dtRows.Columns.Count > 2)
@@ -973,40 +973,42 @@ namespace Station_System.PL
 		{
 			try
 			{
-				List<Cls_PassDataToReport> list = new List<Cls_PassDataToReport>();
-				list.Clear();
-				ToWord toWord = new ToWord(Convert.ToDecimal(dtRows.Rows[rowIndex][2].ToString()), Program.dal.Currencys(dtRows.Rows[rowIndex][3].ToString()));
-				list.Add(new Cls_PassDataToReport
-				{
-					number = dtRows.Rows[rowIndex][0].ToString(),
-					amount = FormatNumber(Convert.ToDouble(dtRows.Rows[rowIndex][2].ToString())),
-					currency = dtRows.Rows[rowIndex][3].ToString(),
-					accountname = dtRows.Rows[rowIndex][6].ToString(),
-					accountname2 = dtRows.Rows[rowIndex][9].ToString(),
-					notes = dtRows.Rows[rowIndex][8].ToString(),
-					date = dtRows.Rows[rowIndex][7].ToString(),
-					username = dtRows.Rows[rowIndex][14].ToString(),
-					det1 = "استلمنا من الاخ:",
-					det2 = "قــيد في حسابه لدينا ",
-					stringAmount = toWord.ConvertToArabic().ToString(),
-					time = dtRows.Rows[rowIndex][16].ToString(),
-					type = "سند قبض عملاء نقدا\u064b",
-					ExchangeNameA = Program.dal.ExchangeNameA,
-					ExchangeNameE = Program.dal.ExchangeNameE,
-					AddressA = Program.dal.AddressA,
-					AddressE = Program.dal.AddressE,
-					Tell = Program.dal.Tell,
-					prints = printsCounts
-				});
-				rs.Name = "DataSet1";
-				rs.Value = list;
 				if (Station_System.Properties.Settings.Default.bondsRptSmall)
 				{
+					List<Cls_PassDataToReport> list = new List<Cls_PassDataToReport>();
+					list.Clear();
+					ToWord toWord = new ToWord(Convert.ToDecimal(dtRows.Rows[rowIndex][2].ToString()), Program.dal.Currencys(dtRows.Rows[rowIndex][3].ToString()));
+					list.Add(new Cls_PassDataToReport
+					{
+						number = dtRows.Rows[rowIndex][0].ToString(),
+						amount = FormatNumber(Convert.ToDouble(dtRows.Rows[rowIndex][2].ToString())),
+						currency = dtRows.Rows[rowIndex][3].ToString(),
+						accountname = dtRows.Rows[rowIndex][6].ToString(),
+						accountname2 = dtRows.Rows[rowIndex][9].ToString(),
+						notes = dtRows.Rows[rowIndex][8].ToString(),
+						date = BusinessDate.CellText(dtRows.Rows[rowIndex][7], "التاريخ"),
+						username = dtRows.Rows[rowIndex][14].ToString(),
+						det1 = "استلمنا من الاخ:",
+						det2 = "قــيد في حسابه لدينا ",
+						stringAmount = toWord.ConvertToArabic().ToString(),
+						time = dtRows.Rows[rowIndex][16].ToString(),
+						type = "سند قبض عملاء نقدا\u064b",
+						ExchangeNameA = Program.dal.ExchangeNameA,
+						ExchangeNameE = Program.dal.ExchangeNameE,
+						AddressA = Program.dal.AddressA,
+						AddressE = Program.dal.AddressE,
+						Tell = Program.dal.Tell,
+						prints = printsCounts
+					});
+					rs.Name = "DataSet1";
+					rs.Value = list;
 					Cls_print.prints(rs, "Station_System." + Station_System.Properties.Settings.Default.RptName + ".ReceiveFundRpt_Small.rdlc");
 				}
 				else
 				{
-					Cls_print.prints(rs, "Station_System." + Station_System.Properties.Settings.Default.RptName + ".ReceiveFundRpt.rdlc");
+					long entry = Convert.ToInt64(dtRows.Rows[rowIndex]["الرقم"], CultureInfo.InvariantCulture);
+					var notice = dataAcess.Reports.VoucherNoticePrint.SavedCash(entry, false, printsCounts);
+					Cls_print.PrintNotices(new[] { notice });
 				}
 				p++;
 				result = Program.dal.ExecuteCommandCustom("update tblReceiving set prints=" + p + " where entryID ='" + dtRows.Rows[rowIndex][0].ToString() + "'");
@@ -1017,10 +1019,10 @@ namespace Station_System.PL
 				string columnsName = colName;
 				string description = cellsValue;
 				string descriptionNew = cellsNewValues;
-				string thedate = dtp_date.Value.Date.ToString("M/d/yyyy");
+				string thedate = BusinessDate.SqlText(dtp_date.Value);
 				string userid = clsSettings.userID.ToString();
 				DateTime now = DateTime.Now;
-				Program.dal.insertAll_intoHistory(docid, "طباعة", "سند قبض عملاء", columnsName, description, descriptionNew, thedate, userid, now.ToString());
+				Program.dal.insertAll_intoHistory(docid, "طباعة", "سند قبض عملاء", columnsName, description, descriptionNew, thedate, userid, BusinessDate.SqlTimestamp(now));
 				clrar();
 			}
 			catch (Exception ex)
@@ -1094,7 +1096,7 @@ namespace Station_System.PL
 			}
 			if (cmb_show.SelectedIndex == 0)
 			{
-				dateType = " and tblReceiving.TheDate='" + dtp2.Value.Date.ToString("M/d/yyyy") + "' ";
+				dateType = " and " + ReportDateRange.Day(dtp2.Value).Predicate(dataTypes.VoucherDateSql("dbo.tblReceiving")) + " ";
 			}
 		}
 
@@ -2096,7 +2098,8 @@ namespace Station_System.PL
 			foreach (Control control in controls)
 			{
 				control.Dock = DockStyle.None; control.Anchor = AnchorStyles.Top | AnchorStyles.Left;
-				control.Margin = new System.Windows.Forms.Padding(3, 1, 3, 1); flow.Controls.Add(control);
+				control.Margin = new System.Windows.Forms.Padding(3, 1, 3, 1);
+				PetroXCompactFields.AddToFieldHost(flow, control);
 			}
 			return flow;
 		}

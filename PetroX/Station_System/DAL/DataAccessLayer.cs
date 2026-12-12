@@ -155,7 +155,7 @@ namespace Station_System.DAL
 
 		public string insertAll_intoHistory(string docid, string optype, string doctype, string columnsName, string description, string descriptionNew, string thedate, string userid, string entryTime)
 		{
-			if (!DateTime.TryParse(thedate, CultureInfo.GetCultureInfo("en-US"), DateTimeStyles.None, out DateTime date))
+			if (!BusinessDate.TryRead(thedate, out DateTime date))
 				return "تاريخ سجل الحركة غير صالح.";
 			return Requests.AddHistory(docid, optype, doctype, columnsName, description, descriptionNew, date, userid, entryTime);
 		}

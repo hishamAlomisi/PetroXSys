@@ -12,6 +12,12 @@ namespace dataAcess
 
 		public static DataTable cloneDataTable(DataTable dtSource, string where = "")
 		{
+			dtSource = AccountListSource.Current(dtSource);
+			return AccountListSource.Derived(dtSource, CopyRows(dtSource, where), where);
+		}
+
+		internal static DataTable CopyRows(DataTable dtSource, string where)
+		{
 			try
 			{
 				if (dtSource == null)

@@ -140,27 +140,10 @@ namespace Station_System.PL
 		{
 			try
 			{
-				if (cmb_showType.SelectedValue.ToString() == "toDay")
-				{
-					date_type = "thed<='" + dtp_selected.Value.Date.ToString("M/d/yyyy") + "'";
-				}
-				else if (cmb_showType.SelectedValue.ToString() == "OneDay")
-				{
-					date_type = "thed='" + dtp_selected.Value.Date.ToString("M/d/yyyy") + "'";
-				}
-				else if (cmb_showType.SelectedValue.ToString() == "between")
-				{
-					dtp_selected2.Visible = true;
-					date_type = "thed between '" + dtp_selected.Value.Date.ToString("M/d/yyyy") + "' and '" + dtp_selected2.Value.Date.ToString("M/d/yyyy") + "'";
-				}
-				else if (cmb_showType.SelectedValue.ToString() == "OneMounth")
-				{
-					date_type = "month(thed)='" + dtp_selected.Value.Date.Month + "'";
-				}
-				else if (cmb_showType.SelectedValue.ToString() == "Oneyear")
-				{
-					date_type = "year(thed)='" + dtp_selected.Value.Date.Year + "'";
-				}
+				string mode = Convert.ToString(cmb_showType.SelectedValue);
+				if (string.IsNullOrEmpty(mode)) { date_type = "1=0"; return; }
+				if (mode == "between") dtp_selected2.Visible = true;
+				date_type = ReportDateRange.ForMode(mode, dtp_selected.Value, dtp_selected2.Value).Predicate("thed");
 			}
 			catch
 			{
@@ -359,7 +342,7 @@ namespace Station_System.PL
 						param7 = dgv_currency.Rows[index].Cells[6].Value.ToString(),
 						param8 = dgv_currency.Rows[index].Cells[7].Value.ToString(),
 						username = clsSettings.userName,
-						time = DateTime.Now.ToString("dd/MM/yyyy"),
+						time = BusinessDate.Display(DateTime.Now),
 						type = "ميـــــزان المراجعة",
 						ExchangeNameA = Program.dal.ExchangeNameA,
 						ExchangeNameE = Program.dal.ExchangeNameE,

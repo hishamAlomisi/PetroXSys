@@ -22,13 +22,14 @@ namespace dataAcess.Presentation
         private readonly List<Func<bool>> commit = new List<Func<bool>>();
         private readonly List<Action> pullChoices = new List<Action>();
         private bool bindingChoices;
+        private (DataTable Accounts, DataTable Funds, DataTable Currencies, long Revision) catalogs;
         private static readonly BindingFlags eventFlags = BindingFlags.Instance | BindingFlags.NonPublic;
 
         internal VoucherControlBindings(Forms.Form form, FrameworkElement view, RecordPage recordPage,
             string hostName = "customerVoucherScreen")
         {
             using var timing = FormOpeningTiming.Measure("Voucher source reparenting and ElementHost");
-            OpeningRecords = new OpeningRecords(view.Dispatcher);
+            OpeningRecords = new OpeningRecords(view.Dispatcher, form);
             page = recordPage;
             var sources = new Forms.Control { Name = "voucherDataSources", Visible = false, TabStop = false,
                 BindingContext = form.BindingContext };
@@ -100,6 +101,8 @@ namespace dataAcess.Presentation
 
         internal void Date(Forms.DateTimePicker source, DateSelector editor)
         {
+            editor.MinDate = source.MinDate.Date;
+            editor.MaxDate = source.MaxDate.Date;
             bool updating = false;
             source.ValueChanged += (sender, args) =>
             {
@@ -158,6 +161,14 @@ namespace dataAcess.Presentation
                 bindingChoices = false;
                 foreach (var pull in pullChoices) pull();
             }
+        }
+
+        internal void BindCatalogs(Action bind, bool onlyIfChanged)
+        {
+            var current = ReferenceData.VoucherCatalogs;
+            if (onlyIfChanged && catalogs.Equals(current)) return;
+            BindChoices(bind);
+            catalogs = current;
         }
 
         private void WatchChoice(Forms.ComboBox source, Action pull)

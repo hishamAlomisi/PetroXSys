@@ -22,6 +22,7 @@ namespace Station_System.PL
 	public class frm_accounts : dataAcess.BaseForm
 	{
 		private cls_getAccounts bl = new cls_getAccounts();
+		private bool refreshingDirectory;
 
 		private string acco_id;
 
@@ -186,8 +187,9 @@ namespace Station_System.PL
 		{
 			InitializeComponent();
 			dataAcess.Presentation.BranchRecordScreen.Configure(this, LoadDirectoryRecords, dgv_accounts);
+			dataAcess.Presentation.AccountDirectoryUpdates.Watch(this, RefreshDirectory);
 			layoutSettings.checkTableLay(this);
-			frms = this;
+			InitializeForOpening(() => frms = this);
 		}
 
         private void InstallAccountLayout()
@@ -306,10 +308,10 @@ namespace Station_System.PL
 					null,
 					null
 				};
-				array[5] = DateTime.Now.ToString();
+				array[5] = BusinessDate.SqlTimestamp(DateTime.Now);
 				array[6] = clsSettings.userID.ToString();
 				result = "0";
-				result = bl.add_new_account(array);
+				result = bl.add_new_account(array, this);
 				if (result != "1")
 				{
 					MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b\n" + result, "اضافة حساب", MessageBoxButtons.OK, MessageBoxIcon.Hand);
@@ -377,10 +379,10 @@ namespace Station_System.PL
 					null,
 					null
 				};
-				array[5] = DateTime.Now.ToString();
+				array[5] = BusinessDate.SqlTimestamp(DateTime.Now);
 				array[6] = clsSettings.userID.ToString();
 				result = "0";
-				result = bl.add_new_account(array);
+				result = bl.add_new_account(array, this);
 				if (result != "1")
 				{
 					MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b\n" + result, "اضافة حساب", MessageBoxButtons.OK, MessageBoxIcon.Hand);
@@ -514,7 +516,7 @@ namespace Station_System.PL
 					{
 						accountCurrentId = dgv_accounts.Rows[dgv_accounts.CurrentRow.Index - 1].Cells[0].Value.ToString();
 					}
-					result = bl.deleted(accountNumber, "account");
+					result = bl.deleted(accountNumber, "account", this);
 					if (result == "1")
 					{
 						getColumnsName();
@@ -522,10 +524,10 @@ namespace Station_System.PL
 						string columnsName = colName;
 						string description = cellsValue;
 						string descriptionNew = cellsNewValues;
-						string thedate = DateTime.Now.ToString("M/d/yyyy", culturez);
+						string thedate = BusinessDate.SqlText(DateTime.Now);
 						string userid = clsSettings.userID.ToString();
 						DateTime now = DateTime.Now;
-						Program.dal.insertAll_intoHistory(docid, "حذف", "دليل الحسابات", columnsName, description, descriptionNew, thedate, userid, now.ToString());
+						Program.dal.insertAll_intoHistory(docid, "حذف", "دليل الحسابات", columnsName, description, descriptionNew, thedate, userid, BusinessDate.SqlTimestamp(now));
 						MessageBox.Show("تمت العملية بنجاح", "حذف حساب", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 						get_infotest();
 						clear();
@@ -706,6 +708,7 @@ namespace Station_System.PL
 
 		private void dgv_accounts_SelectionChanged(object sender, EventArgs e)
 		{
+			if (refreshingDirectory) return;
 			if (dgv_accounts.GetCellCount(DataGridViewElementStates.Selected) > 0 && dgv_accounts.CurrentRow.Index != dgv_accounts.Rows.Count - 1)
 			{
 				GetSelect(dgv_accounts.CurrentRow.Cells[0].Value.ToString());
@@ -813,6 +816,42 @@ WHERE a.FatherNumber IS NOT NULL ORDER BY a.FatherNumber");
 			dgv_accounts.Columns[1].Width = 160;
 			dgv_accounts.Columns[2].Width = 250;
 			dgv_accounts.Columns[5].Width = 180;
+		}
+
+		private void RefreshDirectory()
+		{
+			string selected = acco_id;
+			string accountNumberText = txt_acco_id.Text;
+			object parent = cmb_g_accounts.SelectedValue;
+			string parentLabel = cmb_g_accounts.Text;
+			var prior = dtRows.AsEnumerable().FirstOrDefault(row => Convert.ToString(row["id"]) == selected);
+			bool followName = prior != null && txt_acco_name.Text == Convert.ToString(prior["accountname"]);
+			refreshingDirectory = true;
+			try
+			{
+				dataAcess.Presentation.AccountDirectoryUpdates.RefreshTree(treeView1, get_infotest);
+				cmb_g_accounts.SelectedValue = parent ?? DBNull.Value;
+				if (parent == null) cmb_g_accounts.Text = parentLabel;
+				txt_acco_id.Text = accountNumberText;
+				if (prior == null) return;
+				var current = dtRows.AsEnumerable().FirstOrDefault(row => Convert.ToString(row["id"]) == selected);
+				if (current == null)
+				{
+					clear();
+					btn_delete.Enabled = btn_update.Enabled = false;
+					return;
+				}
+				if (followName) txt_acco_name.Text = Convert.ToString(current["accountname"]);
+				var node = treeView1.Nodes.Find(selected, true).FirstOrDefault();
+				if (node != null) treeView1.SelectedNode = node;
+				foreach (DataGridViewRow row in dgv_accounts.Rows)
+					if (!row.IsNewRow && Convert.ToString(row.Cells[0].Value) == selected)
+					{
+						dgv_accounts.CurrentCell = dataAcess.Presentation.GridNavigation.VisibleCell(row.Cells[2]);
+						break;
+					}
+			}
+			finally { refreshingDirectory = false; }
 		}
 
 		public void get_infotest()
@@ -1229,6 +1268,7 @@ WHERE a.FatherNumber IS NOT NULL ORDER BY a.FatherNumber");
 
 		private void treeView1_AfterSelect_1(object sender, TreeViewEventArgs e)
 		{
+			if (refreshingDirectory) return;
 			try
 			{
 				y = 0;
@@ -1433,10 +1473,10 @@ WHERE a.FatherNumber IS NOT NULL ORDER BY a.FatherNumber");
 				}
 				array[3] = cmb_acco_type.Text;
 				array[4] = cmb_acco_refrences.Text;
-				array[5] = DateTime.Now.ToString();
+				array[5] = BusinessDate.SqlTimestamp(DateTime.Now);
 				array[6] = clsSettings.userID.ToString();
 				array[7] = acco_id.ToString();
-				result = bl.Edit_account(array);
+				result = bl.Edit_account(array, this);
 				getColumnsName();
 				if (result != "1")
 				{
@@ -1448,10 +1488,10 @@ WHERE a.FatherNumber IS NOT NULL ORDER BY a.FatherNumber");
 				string columnsName = colName;
 				string description = cellsValue;
 				string descriptionNew = cellsNewValues;
-				string thedate = DateTime.Now.ToString("M/d/yyyy", culturez);
+				string thedate = BusinessDate.SqlText(DateTime.Now);
 				string userid = clsSettings.userID.ToString();
 				DateTime now = DateTime.Now;
-				Program.dal.insertAll_intoHistory(docid, "تعديل", "دليل الحسابات", columnsName, description, descriptionNew, thedate, userid, now.ToString());
+				Program.dal.insertAll_intoHistory(docid, "تعديل", "دليل الحسابات", columnsName, description, descriptionNew, thedate, userid, BusinessDate.SqlTimestamp(now));
 				MessageBox.Show(" تمت العملية بنجاح", "تعديل حساب", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 				get_infotest();
 				dataAcess.Presentation.NativeInputState.Focus(cmb_g_accounts);

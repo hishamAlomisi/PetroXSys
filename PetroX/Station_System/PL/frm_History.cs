@@ -1,6 +1,10 @@
 using System;
 using System.ComponentModel;
 using System.Data;
+using System.Data.SqlClient;
+using System.Threading;
+using System.Threading.Tasks;
+using dataAcess.Presentation;
 using System.Drawing;
 using System.Windows.Forms;
 using DevComponents.DotNetBar;
@@ -14,6 +18,19 @@ namespace Station_System.PL
 	public class frm_History : dataAcess.BaseForm
 	{
 		private cls_getAccounts bl = new cls_getAccounts();
+
+		// SQL Server 2008 compatible. Normalize the historical audit text to style 112 before
+		// validation so one malformed timestamp cannot prevent other history rows from loading.
+		private const string EntryDaySource = @"
+			CROSS APPLY (SELECT REPLACE(LTRIM(RTRIM(CONVERT(varchar(60), tblhistory.EnterTime,126))), 'T',' ') AS stamp) h
+			CROSS APPLY (SELECT REPLACE(REPLACE(LEFT(h.stamp,CHARINDEX(' ',h.stamp+' ')-1),'/','.'),'-','.') AS token) t
+			CROSS APPLY (SELECT PARSENAME(t.token,3) AS a, PARSENAME(t.token,2) AS b, PARSENAME(t.token,1) AS c) p
+			CROSS APPLY (SELECT CASE WHEN LEN(p.a)=4 THEN p.a+RIGHT('0'+p.b,2)+RIGHT('0'+p.c,2)
+				WHEN LEN(p.c)=4 AND RIGHT(h.stamp,2) IN ('AM','PM') THEN p.c+RIGHT('0'+p.a,2)+RIGHT('0'+p.b,2)
+				WHEN LEN(p.c)=4 THEN p.c+RIGHT('0'+p.b,2)+RIGHT('0'+p.a,2)
+				WHEN LEN(t.token)=8 THEN t.token END AS compact) ymd
+			CROSS APPLY (SELECT CONVERT(date,CASE WHEN ymd.compact NOT LIKE '%[^0-9]%' AND ISDATE(ymd.compact)=1
+				THEN ymd.compact END,112) AS Value) entryDay ";
 
 		private string date_type;
 
@@ -32,6 +49,12 @@ namespace Station_System.PL
 		private string process;
 
 		private string date;
+
+		private readonly OpeningRecords detailRecords;
+		private DataGridViewRow detailRow;
+		private Font detailFont;
+		private bool bindingHistory;
+		private bool hasDetailSelection;
 
 		private IContainer components;
 
@@ -81,12 +104,15 @@ namespace Station_System.PL
 
 		public frm_History()
 		{
+			detailRecords = new OpeningRecords(System.Windows.Threading.Dispatcher.CurrentDispatcher, this);
 			InitializeComponent();
 			dataAcess.Presentation.BranchRecordScreen.Configure(this, get_Histories, dgv_history);
 			layoutSettings.checkTableLay(this);
 		}
 
-		public void get_accounts2()
+		public void get_accounts2() => _ = RunReportAsync(LoadFiltersAsync);
+
+		private async Task LoadFiltersAsync(CancellationToken token)
 		{
 			DataTable dataTable = new DataTable();
 			dataTable.Columns.Add("id");
@@ -122,13 +148,13 @@ namespace Station_System.PL
 			cmb_showType.DataSource = dataTable2;
 			cmb_showType.DisplayMember = "sho_diplay";
 			cmb_showType.ValueMember = "sho_type";
-			DataTable dataTable3 = new DataTable();
-			dataTable3 = Requests.getData("select id ,username from tblusers");
-			cmb_users.DataSource = dataTable3;
+			cmb_users.DataSource = await ReadReportAsync("select id ,username from tblusers", token);
 			cmb_users.DisplayMember = "username";
 			cmb_users.ValueMember = "id";
 			cmb_users.Text = "";
 			bl1.getDocuments(cmb_Documents);
+			cmb_Documents.Text = "";
+			cmb_processType.Text = "";
 		}
 
 		private void btn_allAccounts_Click(object sender, EventArgs e)
@@ -154,10 +180,6 @@ namespace Station_System.PL
 			dtp_selected2.CustomFormat = "dd/MM/yyyy";
 			dtp_selected.Format = DateTimePickerFormat.Custom;
 			dtp_selected.CustomFormat = "dd/MM/yyyy";
-			get_accounts2();
-			cmb_Documents.Text = "";
-			cmb_processType.Text = "";
-			cmb_users.Text = "";
 		}
 
 		public void get_Doucment()
@@ -176,27 +198,10 @@ namespace Station_System.PL
 		{
 			try
 			{
-				if (cmb_showType.SelectedValue.ToString() == "toDay")
-				{
-					date_type = " CONVERT(datetime,SUBSTRING(tblhistory.entertime,0,11),103)<=" + dataTypes.dataBaseDateFormat(dtp_selected.Value);
-				}
-				else if (cmb_showType.SelectedValue.ToString() == "OneDay")
-				{
-					date_type = " CONVERT(datetime,SUBSTRING(tblhistory.entertime,0,11),103)=" + dataTypes.dataBaseDateFormat(dtp_selected.Value);
-				}
-				else if (cmb_showType.SelectedValue.ToString() == "between")
-				{
-					dtp_selected2.Visible = true;
-					date_type = " CONVERT(datetime,SUBSTRING(tblhistory.entertime,0,11),103) between " + dataTypes.dataBaseDateFormat(dtp_selected.Value) + " and " + dataTypes.dataBaseDateFormat(dtp_selected2.Value) + "";
-				}
-				else if (cmb_showType.SelectedValue.ToString() == "OneMounth")
-				{
-					date_type = " month(CONVERT(datetime,SUBSTRING(tblhistory.entertime,0,11),103))=" + dtp_selected.Value.Date.Month;
-				}
-				else if (cmb_showType.SelectedValue.ToString() == "Oneyear")
-				{
-					date_type = " year(CONVERT(datetime,SUBSTRING(tblhistory.entertime,0,11),103))=" + dtp_selected.Value.Date.Year;
-				}
+				string mode = Convert.ToString(cmb_showType.SelectedValue);
+				if (string.IsNullOrEmpty(mode)) { date_type = "1=0"; return; }
+				if (mode == "between") dtp_selected2.Visible = true;
+				date_type = ReportDateRange.ForMode(mode, dtp_selected.Value, dtp_selected2.Value).Predicate("entryDay.Value");
 			}
 			catch
 			{
@@ -209,7 +214,7 @@ namespace Station_System.PL
 
 		private void cmb_showType_SelectedIndexChanged(object sender, EventArgs e)
 		{
-			if (cmb_showType.SelectedValue.ToString() == "between")
+			if (Convert.ToString(cmb_showType.SelectedValue) == "between")
 			{
 				dtp_selected2.Visible = true;
 				lblTo.Visible = true;
@@ -344,24 +349,22 @@ namespace Station_System.PL
 		{
 		}
 
-		public void get_Histories()
+		public void get_Histories() => _ = RunReportAsync(LoadHistoriesAsync);
+
+		private async Task LoadHistoriesAsync(CancellationToken token)
 		{
-			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true);
+			using var branchScope = BranchRecordScreen.Use(this, includeBranchColumns: true);
+			checkItems();
+			var rows = await ReadReportAsync("select tblhistory.id,docid,columnsname,Description,DescriptionNew,optype as [نوع العملية],doctype as [نوع المستند],thedate as [تاريخ العملية], username as [اسم المستخدم] from tblhistory JOIN tblusers ON tblusers.id=tblhistory.userid " + (chk_date.Checked ? EntryDaySource : "") + " where 1=1 " + doc + user + process + date + " order by tblhistory.id", token);
+			bindingHistory = true;
 			try
 			{
-				checkItems();
-				dgv_history.DataSource = Requests.getData("select tblhistory.id,docid,columnsname,Description,DescriptionNew,optype as [نوع العملية],doctype as [نوع المستند],thedate as [تاريخ العملية], username as [اسم المستخدم] from tblhistory,tblusers where tblusers.id=tblhistory.userid " + doc + user + process + date + " order by tblhistory.id");
-				dgv_history.Columns[0].Visible = false;
-				dgv_history.Columns[1].Visible = false;
-				dgv_history.Columns[2].Visible = false;
-				dgv_history.Columns[3].Visible = false;
-				dgv_history.Columns[4].Visible = false;
+				dgv_history.DataSource = rows;
+				for (int i = 0; i < 5; i++) dgv_history.Columns[i].Visible = false;
 				dgv_history.ClearSelection();
 			}
-			catch (Exception ex)
-			{
-				MessageBox.Show(ex.Message);
-			}
+			finally { bindingHistory = false; }
+			await LoadSelectionAsync();
 		}
 
 		public void checkItems()
@@ -422,68 +425,68 @@ namespace Station_System.PL
 			}
 		}
 
-		public void select()
+		public void select() => _ = LoadSelectionAsync();
+
+		private async Task LoadSelectionAsync()
 		{
+			if (bindingHistory || Disposing || IsDisposed) return;
+			var row = dgv_history.CurrentRow;
+			if (row?.IsNewRow != false || dgv_history.GetCellCount(DataGridViewElementStates.Selected) == 0) row = null;
+			if (hasDetailSelection && ReferenceEquals(row, detailRow)) return;
+			detailRow = row;
+			hasDetailSelection = true;
+			string fields = row == null ? null : Convert.ToString(row.Cells[2].Value);
+			string before = row == null ? null : Convert.ToString(row.Cells[3].Value);
+			string after = row == null ? null : Convert.ToString(row.Cells[4].Value);
 			try
 			{
-				int cellCount = dgv_history.GetCellCount(DataGridViewElementStates.Selected);
-				if (dgv_history.Rows.Count > 0 && cellCount > 0 && dgv_history.CurrentRow.Index != dgv_history.Rows.Count - 1)
-				{
-					DataTable dataTable = new DataTable();
-					dataTable.Columns.Add("");
-					DataTable dataTable2 = new DataTable();
-					DataTable dataTable3 = new DataTable();
-					if (dgv_history.CurrentRow.Cells[4].Value.Equals(""))
-					{
-						dataTable = Requests.getData("select value as [الحقل],'' as [القيمة] from fn_split('" + dgv_history.CurrentRow.Cells[2].Value.ToString() + "','$')");
-						dataTable2 = Requests.getData("select value as [القيمة] from fn_split('" + dgv_history.CurrentRow.Cells[3].Value?.ToString() + "','$')");
-						for (int i = 0; i < dataTable.Rows.Count; i++)
-						{
-							dataTable.Rows[i][1] = dataTable2.Rows[i][0];
-						}
-						dgv_HistoryDetails.DataSource = dataTable;
-					}
-					else
-					{
-						dataTable = Requests.getData("select value as [الحقل],'' as [القيمة],'' as [القيمة الجديدة] from fn_split('" + dgv_history.CurrentRow.Cells[2].Value.ToString() + "','$')");
-						dataTable2 = Requests.getData("select value as [القيمة] from fn_split('" + dgv_history.CurrentRow.Cells[3].Value?.ToString() + "','$')");
-						dataTable3 = Requests.getData("select value as [القيمة] from fn_split('" + dgv_history.CurrentRow.Cells[4].Value?.ToString() + "','$')");
-						for (int j = 0; j < dataTable.Rows.Count; j++)
-						{
-							dataTable.Rows[j][1] = dataTable2.Rows[j][0];
-							dataTable.Rows[j][2] = dataTable3.Rows[j][0];
-						}
-						dgv_HistoryDetails.DataSource = dataTable;
-						for (int k = 0; k < dataTable.Rows.Count; k++)
-						{
-							if (!dataTable.Rows[k][1].Equals(dataTable.Rows[k][2]))
-							{
-								dgv_HistoryDetails.Rows[k].DefaultCellStyle.ForeColor = Color.Red;
-								dgv_HistoryDetails.Rows[k].DefaultCellStyle.Font = new Font("Tahoma", 11f, FontStyle.Bold);
-							}
-							else
-							{
-								dgv_HistoryDetails.Rows[k].DefaultCellStyle.ForeColor = Color.Black;
-							}
-						}
-						dgv_HistoryDetails.Columns[0].DefaultCellStyle.Font = new Font("Tahoma", 11f, FontStyle.Bold);
-					}
-					dgv_HistoryDetails.Columns[0].DefaultCellStyle.Font = new Font("Tahoma", 11f, FontStyle.Bold);
-					dgv_HistoryDetails.Columns[0].Width = 180;
-					dgv_HistoryDetails.Columns[1].Width = (dgv_HistoryDetails.Size.Width - 185) / 2;
-					dgv_HistoryDetails.Columns[2].Width = (dgv_HistoryDetails.Size.Width - 185) / 2;
-					dgv_HistoryDetails.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
-				}
-				else
-				{
-					DataTable dataTable4 = new DataTable();
-					dataTable4 = Requests.getData("select value as [الحقل],'' as [القيمة],'' as [القيمة الجديدة] from fn_split('null','$')");
-					dgv_HistoryDetails.DataSource = dataTable4;
-				}
+				await detailRecords.LoadAsync(token => ReadDetailsAsync(fields, before, after, token), BindDetails);
 			}
-			catch
+			catch (Exception error)
 			{
+				hasDetailSelection = false;
+				if (!IsDisposed && !Disposing) msg.errorMsg(error.Message);
 			}
+		}
+
+		private static async Task<DataTable> ReadDetailsAsync(string fields, string before, string after, CancellationToken token)
+		{
+			bool showChange = fields == null || !string.IsNullOrEmpty(after);
+			const string split = " from fn_split(@value,'$')";
+			string columns = "select value as [الحقل],'' as [القيمة]" + (showChange ? ",'' as [القيمة الجديدة]" : "");
+			Task<DataTable> ReadValues(string projection, string value) => ReadReportAsync(projection + split, token,
+				false, new SqlParameter("@value", SqlDbType.NVarChar, -1) { Value = value });
+			var details = await ReadValues(columns, fields ?? "null").ConfigureAwait(false);
+			if (fields == null) return details;
+			using var oldValues = await ReadValues("select value", before).ConfigureAwait(false);
+			using var newValues = showChange ? await ReadValues("select value", after).ConfigureAwait(false) : null;
+			for (int i = 0; i < details.Rows.Count; i++)
+			{
+				if (i < oldValues.Rows.Count) details.Rows[i][1] = oldValues.Rows[i][0];
+				if (newValues != null && i < newValues.Rows.Count) details.Rows[i][2] = newValues.Rows[i][0];
+			}
+			return details;
+		}
+
+		private void BindDetails(DataTable details)
+		{
+			dgv_HistoryDetails.DataSource = details;
+			detailFont ??= new Font("Tahoma", 11f, FontStyle.Bold);
+			dgv_HistoryDetails.Columns[0].DefaultCellStyle.Font = detailFont;
+			dgv_HistoryDetails.Columns[0].Width = 180;
+			for (int column = 1; column < details.Columns.Count; column++)
+				dgv_HistoryDetails.Columns[column].Width = Math.Max(2, (dgv_HistoryDetails.Width - 185) / 2);
+			if (details.Columns.Count > 2)
+			{
+				for (int i = 0; i < details.Rows.Count; i++)
+				{
+					if (Equals(details.Rows[i][1], details.Rows[i][2])) continue;
+					var style = dgv_HistoryDetails.Rows[i].DefaultCellStyle;
+					style.ForeColor = Color.Red;
+					style.Font = detailFont;
+				}
+			}
+			dgv_HistoryDetails.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
 		}
 
 		private void dgv_history_Click(object sender, EventArgs e)
@@ -500,7 +503,7 @@ namespace Station_System.PL
 			select();
 		}
 
-		private void frm_History_Shown(object sender, EventArgs e)
+		private async void frm_History_Shown(object sender, EventArgs e)
 		{
 			DataTable dataTable = new DataTable();
 			dataTable.Columns.Add("الحقل");
@@ -510,14 +513,20 @@ namespace Station_System.PL
 			dgv_HistoryDetails.Columns[0].Width = 180;
 			dgv_HistoryDetails.Columns[1].Width = (dgv_HistoryDetails.Size.Width - 185) / 2;
 			dgv_HistoryDetails.Columns[2].Width = (dgv_HistoryDetails.Size.Width - 185) / 2;
-			get_Histories();
+			await RunReportAsync(async token =>
+			{
+				await LoadFiltersAsync(token);
+				await LoadHistoriesAsync(token);
+			});
 		}
 
 		protected override void Dispose(bool disposing)
 		{
-			if (disposing && components != null)
+			if (disposing)
 			{
-				components.Dispose();
+				detailRecords?.Cancel();
+				detailFont?.Dispose();
+				components?.Dispose();
 			}
 			base.Dispose(disposing);
 		}

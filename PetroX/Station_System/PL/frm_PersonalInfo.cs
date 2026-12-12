@@ -230,13 +230,20 @@ namespace Station_System.PL
 			}
 		}
 
+		internal static DataTable ReadCards(string query)
+		{
+			DataTable records = Requests.getData(query);
+			BusinessDate.FormatLegacyMonthFirstColumn(records, records.Columns["تاريخ الإصدار"]);
+			return records;
+		}
+
 		public DataTable gets()
 		{
 			try
 			{
 				string query = "  SELECT * from vewPersonalInformation where id=" + rowsIndex;
 				dtsd = new DataTable();
-				dtsd = Requests.getData(query);
+				dtsd = ReadCards(query);
 			}
 			catch (Exception ex)
 			{
@@ -277,11 +284,11 @@ namespace Station_System.PL
 				if (txt_name.Text != "" && txt_cardID.Text != "" && cmb_cardtype.Text != "" && cmb_styeType.Text != "" && cmb_type.Text != "")
 				{
 					getColumnsName();
-					string text = ",cardnumber='" + txt_cardID.Text + "',cardtype='" + cmb_cardtype.Text + "',cardsource='" + cmb_ProduceTarget.Text + "',carddate='" + dtp_product.Value.Date.ToString("M/d/yyyy") + "',nationality='" + cmb_nationality.Text + "',identifier='" + txt_identfy.Text + "',notes='" + txt_notes.Text + "',entertime='" + DateTime.Now.ToString() + "',resident='" + cmb_styeType.Text + "',country='" + cmb_country.Text + "' where id=" + process_id;
+					string text = ",cardnumber='" + txt_cardID.Text + "',cardtype='" + cmb_cardtype.Text + "',cardsource='" + cmb_ProduceTarget.Text + "',carddate='" + BusinessDate.SqlText(dtp_product.Value) + "',nationality='" + cmb_nationality.Text + "',identifier='" + txt_identfy.Text + "',notes='" + txt_notes.Text + "',entertime='" + BusinessDate.SqlTimestamp(DateTime.Now) + "',resident='" + cmb_styeType.Text + "',country='" + cmb_country.Text + "' where id=" + process_id;
 					if (Program.dal.ExecuteCommandCustom("update tblPersonalInformation set thetype='" + cmb_type.Text + "',thename='" + txt_name.Text + "',mobile='" + txt_Tell.Text + "',phone='" + txt_phone.Text + "',fax='" + txt_fax.Text + "',address='" + txt_Address.Text + "',email='" + txt_Email.Text + "'" + text) != "0")
 					{
 						getNewValue();
-						Program.dal.insertAll_intoHistory(rowsIndex, "تعديل", "معلومات شخصية", colName, cellsValue, cellsNewValues, DateTime.Now.ToString("M/d/yyyy", culturez), clsSettings.userID.ToString(), DateTime.Now.ToString());
+						Program.dal.insertAll_intoHistory(rowsIndex, "تعديل", "معلومات شخصية", colName, cellsValue, cellsNewValues, BusinessDate.SqlText(DateTime.Now), clsSettings.userID.ToString(), BusinessDate.SqlTimestamp(DateTime.Now));
 						MessageBox.Show("تمت العملية بنجــــــاح", "تعديل معلومات شخصية", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 						clear();
 					}
@@ -303,7 +310,7 @@ namespace Station_System.PL
 			{
 				if (txt_name.Text != "" && txt_cardID.Text != "" && cmb_cardtype.Text != "" && cmb_styeType.Text != "" && cmb_type.Text != "")
 				{
-					string text = ",'" + txt_cardID.Text + "','" + cmb_cardtype.Text + "','" + cmb_ProduceTarget.Text + "','" + dtp_product.Value.Date.ToString("M/d/yyyy") + "','" + cmb_nationality.Text + "','" + txt_identfy.Text + "','" + txt_notes.Text + "','" + clsSettings.userID + "','" + DateTime.Now.ToString() + "','" + cmb_styeType.Text + "','" + cmb_country.Text + "'";
+					string text = ",'" + txt_cardID.Text + "','" + cmb_cardtype.Text + "','" + cmb_ProduceTarget.Text + "','" + BusinessDate.SqlText(dtp_product.Value) + "','" + cmb_nationality.Text + "','" + txt_identfy.Text + "','" + txt_notes.Text + "','" + clsSettings.userID + "','" + BusinessDate.SqlTimestamp(DateTime.Now) + "','" + cmb_styeType.Text + "','" + cmb_country.Text + "'";
 					if (Program.dal.ExecuteCommandCustom("insert into tblPersonalInformation (TheType,TheName,Mobile,Phone,Fax,Address,Email,CardNumber,CardType,CardSource,CardDate,Nationality,Identifier,Notes,UserID,EnterTime,Resident,Country) values('" + cmb_type.Text + "','" + txt_name.Text + "','" + txt_Tell.Text + "','" + txt_phone.Text + "','" + txt_fax.Text + "','" + txt_Address.Text + "','" + txt_Email.Text + "'" + text + ")") != "0")
 					{
 						MessageBox.Show("تمت العملية بنجاح");
@@ -344,7 +351,7 @@ namespace Station_System.PL
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			try
 			{
-				dgv_currency.DataSource = Requests.getData("select * from vewPersonalInformation order by id");
+				dgv_currency.DataSource = frm_PersonalInfo.ReadCards("select * from vewPersonalInformation order by id");
 				dgv_currency.Columns[0].Visible = false;
 				dgv_currency.ClearSelection();
 			}
@@ -384,7 +391,7 @@ namespace Station_System.PL
 						txt_cardID.Text = dgv_currency.CurrentRow.Cells[10].Value.ToString();
 						cmb_cardtype.Text = dgv_currency.CurrentRow.Cells[11].Value.ToString();
 						cmb_ProduceTarget.Text = dgv_currency.CurrentRow.Cells[12].Value.ToString();
-						dtp_product.Value = events.DetectDateTimeFormat(dgv_currency.CurrentRow.Cells[13].Value, culturez);
+						if (BusinessDate.TryRead(dgv_currency.CurrentRow.Cells[13].Value, out var issued)) dtp_product.Value = issued;
 						txt_identfy.Text = dgv_currency.CurrentRow.Cells[14].Value.ToString();
 						cmb_styeType.Text = dgv_currency.CurrentRow.Cells[17].Value.ToString();
 						cmb_country.Text = dgv_currency.CurrentRow.Cells[18].Value.ToString();
@@ -454,7 +461,7 @@ namespace Station_System.PL
 			{
 				result = Program.dal.ExecuteCommandCustom("delete from tblPersonalInformation where id=" + process_id);
 				getColumnsName();
-				Program.dal.insertAll_intoHistory(dgv_currency.CurrentRow.Cells[0].Value.ToString(), "حذف", "المعلومات الشخصية", colName, cellsValue, cellsNewValues, DateTime.Now.ToString("M/d/yyyy", culturez), clsSettings.userID.ToString(), DateTime.Now.ToString());
+				Program.dal.insertAll_intoHistory(dgv_currency.CurrentRow.Cells[0].Value.ToString(), "حذف", "المعلومات الشخصية", colName, cellsValue, cellsNewValues, BusinessDate.SqlText(DateTime.Now), clsSettings.userID.ToString(), BusinessDate.SqlTimestamp(DateTime.Now));
 				if (result != "-1" && result != "0")
 				{
 					MessageBox.Show("  تمت العملية بنجاح", "حذف ", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);

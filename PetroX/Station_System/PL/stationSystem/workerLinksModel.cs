@@ -18,7 +18,7 @@ namespace Station_System.PL.stationSystem
 
 		public string userID { get; set; } = clsSettings.userID.ToString();
 
-		public string EnterTime { get; set; } = DateTime.Now.ToString();
+		public string EnterTime { get; set; } = BusinessDate.SqlTimestamp(DateTime.Now);
 
 		public static DataTable getData()
 		{

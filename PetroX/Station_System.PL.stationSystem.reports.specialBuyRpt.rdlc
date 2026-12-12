@@ -1504,7 +1504,7 @@
               <Paragraph>
                 <TextRuns>
                   <TextRun>
-                    <Value>=First(Fields!param19.Value, "DataSet1")</Value>
+                    <Value>=IIf(First(Fields!param19.Value, "DataSet1") = "", "", "حساب دفع الاجور : " &amp; First(Fields!param19.Value, "DataSet1"))</Value>
                     <Style>
                       <FontSize>9pt</FontSize>
                       <FontWeight>Bold</FontWeight>
@@ -1541,7 +1541,7 @@
               <Paragraph>
                 <TextRuns>
                   <TextRun>
-                    <Value>=First(Fields!param20.Value, "DataSet1")</Value>
+                    <Value>=IIf(First(Fields!param20.Value, "DataSet1") = "", "", "حساب دفع القيمة : " &amp; First(Fields!param20.Value, "DataSet1"))</Value>
                     <Style>
                       <FontSize>9pt</FontSize>
                       <FontWeight>Bold</FontWeight>

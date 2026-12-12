@@ -72,5 +72,40 @@ namespace Station_System.PL
             }
             return result;
         }
+
+        internal static List<DataRow> InvoiceRows(DataTable visible, DataTable saved, string invoiceNumber)
+        {
+            var edits = (visible?.AsEnumerable() ?? Enumerable.Empty<DataRow>())
+                .Where(row => row.RowState != DataRowState.Deleted && ReadId(row["pumpID"]) > 0).ToList();
+            if (saved == null) return edits;
+            // رقم is the row number within this invoice, including separate sales by the same pump.
+            var byPosition = edits.ToDictionary(row => ReadId(row["رقم"]));
+            var result = new List<DataRow>();
+            foreach (var row in saved.AsEnumerable().Where(row => row.RowState != DataRowState.Deleted &&
+                Convert.ToString(row["st_EntryID"], CultureInfo.InvariantCulture) == invoiceNumber && ReadId(row["pumpID"]) > 0))
+            {
+                long position = ReadId(row["رقم"]);
+                if (byPosition.TryGetValue(position, out var edited))
+                {
+                    result.Add(edited);
+                    byPosition.Remove(position);
+                }
+                else result.Add(row);
+            }
+            result.AddRange(edits.Where(row => byPosition.ContainsKey(ReadId(row["رقم"]))));
+            return result;
+        }
+
+        internal static decimal Number(object value)
+        {
+            if (value == null || value == DBNull.Value) return 0m;
+            if (!(value is string text)) return Convert.ToDecimal(value, CultureInfo.InvariantCulture);
+            if (string.IsNullOrWhiteSpace(text)) return 0m;
+            return decimal.Parse(dataAcess.Presentation.NumberBox.Normalize(text), NumberStyles.Number | NumberStyles.AllowExponent,
+                CultureInfo.InvariantCulture);
+        }
+
+        internal static bool HasSale(DataRow row) => !string.IsNullOrWhiteSpace(Convert.ToString(row["القراءة الحالية"])) &&
+            Number(row["فارق القراءة"]) != 0m;
     }
 }

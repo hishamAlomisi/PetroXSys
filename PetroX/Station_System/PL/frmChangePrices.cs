@@ -152,6 +152,11 @@ namespace Station_System.PL
 			events.addFocus(txtDeptAmount, autoComplate: false);
 			events.addFocus(txtPaidAmount, autoComplate: false);
 			events.addFocus(cmbCurrencies);
+			InitializeForOpening(InitializeOpeningData);
+		}
+
+		private void InitializeOpeningData()
+		{
 			initalData();
 		}
 
@@ -252,7 +257,7 @@ namespace Station_System.PL
 		{
 			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true);
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
-			dgvPumps.DataSource = Requests.getData("select chP.id as [رقم],mored.accountName as [جهة الاشعار],m.materialName as [المادة],CONVERT(varchar(64), (cast(chP.currentprice AS decimal(38,18)))) as [السعر السابق],\r\nnewPrice as [السعر الجديد],CONVERT(varchar(64), (cast(chP.deffPrice AS decimal(38,18)))) as [فارق السعر],CONVERT(varchar(64), (cast(chP.quantity AS decimal(38,18)))) as[الكمية],CONVERT(varchar(64), (cast(chP.deffAmount AS decimal(38,18)))) as [فارق القيمة],\r\nCONVERT(varchar(64), (cast(chP.deptAmount AS decimal(38,18)))) as [القيمة المعتمدة],account.accountName as[حساب المبلغ],CONVERT(varchar(64), (cast(chP.paidAmount AS decimal(38,18)))) as[الباقي],paidAccount.accountName as[حساب الباقي]\r\n,c.currencyName as[العملة],convert(varchar,en.thedate,103) as [التاريخ],en.notes as[ملاحظات],userName as[المستخدم],en.EnterTime as [وقت الادخال],chp.EntryID from tblChangePrice as chP,tblaccounts as mored,tblaccounts as account,tblaccounts as paidAccount,tblcurrencies as c,tblentries as en,tblmaterials as m,tblUsers as u\r\nwhere chP.currencyId=c.id and chP.moredID=mored.id and chP.entryID=en.id and chP.paidAccount=paidAccount.id \r\nand chP.materialID=m.id and en.userId=u.id and chP.deptAccountID=account.id " + (dtp_show.Enabled ? (" and en.thedate=" + dataTypes.dataBaseDateFormat(dtp_show.Value)) : ""));
+			dgvPumps.DataSource = Requests.getData("select chP.id as [رقم],mored.accountName as [جهة الاشعار],m.materialName as [المادة],CONVERT(varchar(64), (cast(chP.currentprice AS decimal(38,18)))) as [السعر السابق],\r\nnewPrice as [السعر الجديد],CONVERT(varchar(64), (cast(chP.deffPrice AS decimal(38,18)))) as [فارق السعر],CONVERT(varchar(64), (cast(chP.quantity AS decimal(38,18)))) as[الكمية],CONVERT(varchar(64), (cast(chP.deffAmount AS decimal(38,18)))) as [فارق القيمة],\r\nCONVERT(varchar(64), (cast(chP.deptAmount AS decimal(38,18)))) as [القيمة المعتمدة],account.accountName as[حساب المبلغ],CONVERT(varchar(64), (cast(chP.paidAmount AS decimal(38,18)))) as[الباقي],paidAccount.accountName as[حساب الباقي]\r\n,c.currencyName as[العملة],convert(varchar,en.thedate,103) as [التاريخ],en.notes as[ملاحظات],userName as[المستخدم],en.EnterTime as [وقت الادخال],chp.EntryID from tblChangePrice as chP,tblaccounts as mored,tblaccounts as account,tblaccounts as paidAccount,tblcurrencies as c,tblentries as en,tblmaterials as m,tblUsers as u\r\nwhere chP.currencyId=c.id and chP.moredID=mored.id and chP.entryID=en.id and chP.paidAccount=paidAccount.id \r\nand chP.materialID=m.id and en.userId=u.id and chP.deptAccountID=account.id " + (dtp_show.Enabled ? (" and " + ReportDateRange.Day(dtp_show.Value).Predicate("en.thedate")) : ""));
 			pumpsClear();
 		}
 
@@ -425,7 +430,7 @@ namespace Station_System.PL
 			}
 			rs.Value = list;
 			rs.Name = "DataSet1";
-			frmShowReport frmShowReport = new frmShowReport("عمليات البيع اليومية " + (dtp_show.Enabled ? ("خلال يوم " + dtp_show.Value.Date.ToString("dd/MM/yyyy")) : ""));
+			frmShowReport frmShowReport = new frmShowReport("عمليات البيع اليومية " + (dtp_show.Enabled ? ("خلال يوم " + BusinessDate.Display(dtp_show.Value)) : ""));
 			frmShowReport.reportViewer1.LocalReport.DataSources.Clear();
 			frmShowReport.reportViewer1.LocalReport.DataSources.Add(rs);
 			frmShowReport.reportViewer1.LocalReport.ReportEmbeddedResource = "Station_System.PL.stationSystem.reports.rptDailyRows.rdlc";

@@ -2,20 +2,15 @@
   <DisplaySettingsJson>{"ScreenBackArgb":-986896,"GridBackArgb":-1,"FieldBorderArgb":-6115398,"ButtonColorsConfigured":false,"ButtonFillAvailableSpace":true,"ScreenDesignPercent":80,"FieldLabelAlignment":0,"Title":{"FontFamily":"Segoe UI","FontSize":13.5,"FontStyle":1,"ForeArgb":-16777216,"BackArgb":16777215,"MarginLeft":0,"MarginTop":0,"MarginRight":0,"MarginBottom":0,"PaddingLeft":0,"PaddingTop":0,"PaddingRight":0,"PaddingBottom":0},"Label":{"FontFamily":"Segoe UI","FontSize":9.75,"FontStyle":1,"ForeArgb":-16364466,"BackArgb":-723713,"MarginLeft":0,"MarginTop":0,"MarginRight":0,"MarginBottom":0,"PaddingLeft":0,"PaddingTop":0,"PaddingRight":0,"PaddingBottom":0},"TextBox":{"FontFamily":"Segoe UI","FontSize":9.75,"FontStyle":0,"ForeArgb":-16777216,"BackArgb":-1,"MarginLeft":0,"MarginTop":0,"MarginRight":0,"MarginBottom":0,"PaddingLeft":0,"PaddingTop":0,"PaddingRight":0,"PaddingBottom":0},"ComboBox":{"FontFamily":"Segoe UI","FontSize":9.75,"FontStyle":0,"ForeArgb":-16777216,"BackArgb":-1,"MarginLeft":0,"MarginTop":0,"MarginRight":0,"MarginBottom":0,"PaddingLeft":0,"PaddingTop":0,"PaddingRight":0,"PaddingBottom":0},"GridHeader":{"FontFamily":"Segoe UI","FontSize":11,"FontStyle":1,"ForeArgb":-16777216,"BackArgb":-986896,"MarginLeft":0,"MarginTop":0,"MarginRight":0,"MarginBottom":0,"PaddingLeft":0,"PaddingTop":0,"PaddingRight":0,"PaddingBottom":0},"GridCell":{"FontFamily":"Segoe UI","FontSize":9.75,"FontStyle":1,"ForeArgb":-16777216,"BackArgb":-1,"MarginLeft":0,"MarginTop":0,"MarginRight":0,"MarginBottom":0,"PaddingLeft":0,"PaddingTop":5,"PaddingRight":0,"PaddingBottom":5},"DateTime":{"FontFamily":"Segoe UI","FontSize":10.5,"FontStyle":0,"ForeArgb":-16777216,"BackArgb":-1,"MarginLeft":0,"MarginTop":0,"MarginRight":0,"MarginBottom":0,"PaddingLeft":0,"PaddingTop":0,"PaddingRight":0,"PaddingBottom":0},"MainMenu":{"FontFamily":"Tajawal","FontSize":10.5,"FontStyle":1,"ForeArgb":-1,"BackArgb":-16706490,"MarginLeft":0,"MarginTop":0,"MarginRight":0,"MarginBottom":0,"PaddingLeft":0,"PaddingTop":0,"PaddingRight":0,"PaddingBottom":0},"Button":{"FontFamily":"Segoe UI","FontSize":9.75,"FontStyle":0,"ForeArgb":-16777216,"BackArgb":-986896,"MarginLeft":2,"MarginTop":0,"MarginRight":2,"MarginBottom":0,"PaddingLeft":0,"PaddingTop":0,"PaddingRight":0,"PaddingBottom":0}}</DisplaySettingsJson>
   <Navigation>
     <screen key="dataAcess.forms.frmBuyCurrencies">
-      <field key="native:txtAmount" position="0" />
-      <field key="native:cmbAccount" position="1" />
-      <field key="native:txtNote" position="2" />
-      <field key="native:cmbCurrencies" position="3" />
-      <field key="native:txtPrice" position="4" />
-      <field key="native:cmbValueCurrency" position="5" />
-      <field key="native:txtValueAmount" position="6" />
-      <field key="native:txtNumber" position="7" />
-      <field key="native:dtpDate" position="8" />
-      <field key="native:cmbBranch" position="9" />
-      <field key="native:cmbCustomer" position="10" />
-      <field key="native:cmbShowType" position="11" />
-      <field key="native:dtpShow" position="12" />
-      <field key="native:chkUser" position="13" />
+      <field key="wpf:currencyVoucherScreen/record/Amount" position="0" />
+      <field key="wpf:currencyVoucherScreen/record/Account" position="1" />
+      <field key="wpf:currencyVoucherScreen/record/Notes" position="2" />
+      <field key="wpf:currencyVoucherScreen/record/Currency" position="3" />
+      <field key="wpf:currencyVoucherScreen/record/Price" position="4" />
+      <field key="wpf:currencyVoucherScreen/record/ValueCurrency" position="5" />
+      <field key="wpf:currencyVoucherScreen/record/ValueAmount" position="6" />
+      <field key="wpf:currencyVoucherScreen/record/EntryDate" position="7" />
+      <field key="wpf:currencyVoucherScreen/record/Customer" position="8" />
     </screen>
     <screen key="dataAcess.forms.frmRecivingFound">
       <field key="wpf:receiptScreen/record/MoneyRow/Amount" position="0" />
@@ -25,10 +20,6 @@
       <field key="wpf:receiptScreen/record/Notes" position="4" />
       <field key="wpf:receiptScreen/record/EntryDate" position="5" />
       <field key="wpf:receiptScreen/record/Handler" position="6" />
-      <field key="wpf:receiptScreen/record/Branch" position="7" />
-      <field key="wpf:receiptScreen/record/Filter/Parts/ModeBorder/ModeControl" position="8" />
-      <field key="wpf:receiptScreen/record/Filter/Parts/DateBorder/DateControl" position="9" />
-      <field key="wpf:receiptScreen/record/UserOnly" position="10" />
     </screen>
     <screen key="dataAcess.forms.frmSimpleTies">
       <field key="wpf:customerVoucherScreen/record/MoneyRow/Amount" position="0" />
@@ -36,48 +27,16 @@
       <field key="wpf:customerVoucherScreen/record/FirstAccountField/FirstAccount" position="2" />
       <field key="wpf:customerVoucherScreen/record/SecondAccountField/SecondAccount" position="3" />
       <field key="wpf:customerVoucherScreen/record/Notes" position="4" />
-      <field key="native:dtpDate" position="5" />
-      <field key="wpf:customerVoucherScreen/record/EntryDate" position="6" />
-      <field key="native:cmbFromAccount" position="7" />
-      <field key="native:cmbToAccount" position="8" />
-      <field key="native:cmbShowType" position="9" />
-      <field key="native:txtAmount" position="10" />
-      <field key="native:txtNote" position="11" />
-      <field key="native:dtpShow" position="12" />
-      <field key="native:cmbCurrencies" position="13" />
-      <field key="native:cmbBranch" position="14" />
-      <field key="native:txtNumber" position="15" />
-      <field key="native:chkUser" position="16" />
-      <field key="wpf:customerVoucherScreen/record/Branch" position="17" />
-      <field key="wpf:customerVoucherScreen/record/HandlerField/Handler" position="18" />
-      <field key="wpf:customerVoucherScreen/record/Filter/Parts/ModeBorder/ModeControl" position="19" />
-      <field key="wpf:customerVoucherScreen/record/Filter/Parts/DateBorder/DateControl" position="20" />
-      <field key="wpf:customerVoucherScreen/record/UserOnly" position="21" />
+      <field key="wpf:customerVoucherScreen/record/EntryDate" position="5" />
     </screen>
     <screen key="dataAcess.forms.frmSpending">
       <field key="wpf:customerVoucherScreen/record/MoneyRow/Amount" position="0" />
       <field key="wpf:customerVoucherScreen/record/MoneyRow/Currency" position="1" />
       <field key="wpf:customerVoucherScreen/record/FirstAccountField/FirstAccount" position="2" />
       <field key="wpf:customerVoucherScreen/record/SecondAccountField/SecondAccount" position="3" />
-      <field key="native:txtMnawlat" position="4" />
-      <field key="wpf:customerVoucherScreen/record/HandlerField/Handler" position="5" />
-      <field key="wpf:customerVoucherScreen/record/Notes" position="6" />
-      <field key="native:txtNumber" position="7" />
-      <field key="native:dtpDate" position="8" />
-      <field key="wpf:customerVoucherScreen/record/EntryDate" position="9" />
-      <field key="native:cmbFund" position="10" />
-      <field key="native:cmbAccount" position="11" />
-      <field key="native:cmbShowType" position="12" />
-      <field key="native:txtAmount" position="13" />
-      <field key="native:txtNote" position="14" />
-      <field key="native:dtpShow" position="15" />
-      <field key="native:cmbCurrencies" position="16" />
-      <field key="native:cmbBranch" position="17" />
-      <field key="native:chkUser" position="18" />
-      <field key="wpf:customerVoucherScreen/record/Branch" position="19" />
-      <field key="wpf:customerVoucherScreen/record/Filter/Parts/ModeBorder/ModeControl" position="20" />
-      <field key="wpf:customerVoucherScreen/record/Filter/Parts/DateBorder/DateControl" position="21" />
-      <field key="wpf:customerVoucherScreen/record/UserOnly" position="22" />
+      <field key="wpf:customerVoucherScreen/record/HandlerField/Handler" position="4" />
+      <field key="wpf:customerVoucherScreen/record/Notes" position="5" />
+      <field key="wpf:customerVoucherScreen/record/EntryDate" position="6" />
     </screen>
   </Navigation>
   <Grids>

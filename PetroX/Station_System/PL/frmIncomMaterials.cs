@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Data;
 using System.Globalization;
 using System.Linq;
@@ -25,15 +26,39 @@ namespace Station_System.PL
         {
             InitializeComponent();
             BranchRecordScreen.Configure(this, RefreshLedger, view.Ledger, nameof(IncomeRecord.BranchName));
-            DataTable table=ReferenceData.Accounts("accounttype='فرعي'");
-            accounts=table.Rows.Count==0 ? new List<DailySalesPaymentAccount>() : DailySalesPaymentAccountCatalog.FromDataTable(table);
-            view.Account.SetAccounts(accounts);
+            AccountDirectoryUpdates.Watch(this, RefreshAccounts);
+            InitializeForOpening(InitializeOpeningData);
+        }
+
+        private void InitializeOpeningData()
+        {
+            RefreshAccounts();
             view.FilterMode.ItemsSource=dataClass.dtShowTypes.Rows.Cast<DataRow>().Select(r=>Convert.ToString(r["theText"])).ToArray();
             view.FilterMode.SelectedIndex=0;
             LoadMaterials();
             ResetEntry();
             view.FilterMode.SelectionChanged+=(s,e)=>RefreshLedger();
             view.FilterDate.ValueChanged+=(s,e)=> { if(ByDate) RefreshLedger(); };
+        }
+
+        private void RefreshAccounts()
+        {
+            DataTable table = ReferenceData.Accounts();
+            accounts = DailySalesPaymentAccountCatalog.FromDataTable(myData.cloneDataTable(table, "accounttype='فرعي'"));
+            view.Account.RefreshAccounts(accounts);
+
+            if (!(view.Ledger.ItemsSource is ObservableCollection<IncomeRecord> records)) return;
+            var names = table.AsEnumerable().ToDictionary(row => Convert.ToInt64(row["id"]), row => Convert.ToString(row["accountName"]));
+            for (int i = records.Count - 1; i >= 0; i--)
+            {
+                IncomeRecord record = records[i];
+                if (names.TryGetValue(record.AccountId, out var name)) record.SetAccountName(name);
+                else
+                {
+                    if (record == CurrentRecord) view.Ledger.SelectedItem = null;
+                    records.RemoveAt(i);
+                }
+            }
         }
 
         private void InitializeComponent()
@@ -124,9 +149,9 @@ namespace Station_System.PL
                 from tblIncomAmanat a join tblAmanatStore s on a.storeEntryID=s.id
                 join tblMaterials m on s.materialID=m.id join " + AccountVisibility.ReportSource("dbo.tblAccounts","ac","ID") + @" on s.accountID=ac.id
                 join tblUsers u on s.userID=u.id";
-            var table=Requests.getData(query+(ByDate ? " where s.thedate="+dataTypes.dataBaseDateFormat(view.FilterDate.Value) : ""));
+            var table=Requests.getData(query+(ByDate ? " where " + ReportDateRange.Day(view.FilterDate.Value).Predicate("s.thedate") : ""));
             if(HasError(table)) return;
-            view.Ledger.ItemsSource=table.Rows.Cast<DataRow>().Select(row=>new IncomeRecord(row)).ToList();
+            view.Ledger.ItemsSource = new ObservableCollection<IncomeRecord>(table.AsEnumerable().Select(row => new IncomeRecord(row)));
             ResetEntry();
         }
 
@@ -208,7 +233,7 @@ namespace Station_System.PL
                   thedate={date},userID={clsSettings.userID} where id={record.StoreId};
                   update tblIncomAmanat set notes=N'{note}',percents={percent} where storeEntryID={record.StoreId};")
                 : FormattableString.Invariant($@"declare @storeEntryID bigint;
-                  insert into tblAmanatStore (materialID,quantity,accountID,thedate,userID,EnterTime) values({materialId},{quantity},{accountId},{date},{clsSettings.userID},'{DateTime.Now.ToString(CultureInfo.CurrentCulture).Replace("'","''")}');
+                  insert into tblAmanatStore (materialID,quantity,accountID,thedate,userID,EnterTime) values({materialId},{quantity},{accountId},{date},{clsSettings.userID},'{BusinessDate.SqlTimestamp(DateTime.Now)}');
                   set @storeEntryID=scope_identity();
                   insert into tblIncomAmanat (storeEntryID,percents,notes) values(@storeEntryID,{percent},N'{note}');");
             var result=Requests.setDataWithTransaction(query);

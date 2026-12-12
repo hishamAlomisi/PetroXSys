@@ -1,4 +1,6 @@
 using System;
+using System.Threading.Tasks;
+using System.Threading;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
@@ -26,13 +28,11 @@ namespace Station_System.PL
 
 		private string query = "";
 
-		private string title = "";
+		private AccountReportTitle title = new AccountReportTitle();
 
 		private string where = "";
 
 		private string where2 = "";
-
-		private ReportDataSource rs = new ReportDataSource();
 
 		private IContainer components;
 
@@ -104,6 +104,11 @@ namespace Station_System.PL
 			cmbSaleRptType.DataSource = dataSource;
 			cmbSaleRptType.DisplayMember = "theText";
 			cmbSaleRptType.ValueMember = "theValue";
+			InitializeForOpening(InitializeOpeningData);
+		}
+
+		private void InitializeOpeningData()
+		{
 			DataTable dataTable = new DataTable();
 			dataTable = ReferenceData.Accounts("fatherNumber='1237' and accounttype='فرعي'");
 			DataRow dataRow = dataTable.NewRow();
@@ -189,35 +194,32 @@ namespace Station_System.PL
 
 		private string getWhere()
 		{
-			string text = "";
-			where2 = " ";
-			title = cmbShowType.Text;
-			if (cmbShowType.SelectedValue.ToString() == "between")
-			{
-				text = text + " and convert(datetime,en.thedate) between '" + dtpSale.Value.Date.ToString("M/d/yyyy") + "' and '" + dtpSale_2.Value.Date.ToString("M/d/yyyy") + "' ";
-				title = title + " " + dtpSale.Value.Date.ToString("dd/MM/yyyy") + " الى " + dtpSale_2.Value.Date.ToString("dd/MM/yyyy");
-			}
-			else
-			{
-				text = text + " and " + cmbShowType.SelectedValue.ToString() + ((cmbShowType.SelectedIndex == 3) ? dtpSale.Value.Date.Month.ToString() : ((cmbShowType.SelectedIndex == 4) ? dtpSale.Value.Date.ToString("yyyy") : ("'" + dtpSale.Value.Date.ToString("M/d/yyyy") + "'")));
-				title = title + " " + ((cmbShowType.SelectedIndex == 3) ? dtpSale.Value.Date.Month.ToString() : ((cmbShowType.SelectedIndex == 4) ? dtpSale.Value.Date.ToString("yyyy") : ("'" + dtpSale.Value.Date.ToString("dd/MM/yyyy") + "'")));
-			}
-			where2 = text.Replace("en.", "inS.");
+			var date = dtpSale.Value.Date;
+			var end = dtpSale_2.Value.Date;
+			int mode = cmbShowType.SelectedIndex;
+			var period = ReportDateRange.ForIndex(mode, date, end);
+			string text = " and " + period.Predicate("en.theDate") + " ";
+			title = new AccountReportTitle(cmbShowType.Text + " " + (mode == 2 ? BusinessDate.Display(date) + " الى " + BusinessDate.Display(end)
+				: mode == 3 ? date.ToString("MM/yyyy", System.Globalization.CultureInfo.InvariantCulture)
+				: mode == 4 ? date.ToString("yyyy", System.Globalization.CultureInfo.InvariantCulture) : BusinessDate.Display(date)));
+			where2 = " and " + period.Predicate("inS.theDate") + " ";
 			if (cmbStorageAccount.SelectedIndex > 0)
 			{
 				text = text + " and  ed.storageID=" + cmbStorageAccount.SelectedValue;
-				title = title + " مخزون " + cmbStorageAccount.Text;
+				title.AppendAccount(" مخزون ", cmbStorageAccount.SelectedValue, cmbStorageAccount.Text);
 			}
 			if (cmbMaterialSale.SelectedIndex > 0)
 			{
 				text = text + " and  ed.materialID=" + cmbMaterialSale.SelectedValue;
 				where2 = where2 + " and  inS.materialID=" + cmbMaterialSale.SelectedValue;
-				title = title + " مادة " + cmbMaterialSale.Text;
+				title.Append(" مادة " + cmbMaterialSale.Text);
 			}
 			return text;
 		}
 
-		private void getReport()
+		private void getReport() => _ = RunReportAsync(LoadReportAsync);
+
+		private async Task LoadReportAsync(CancellationToken token)
 		{
 			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
 			if (cmbSaleRptType.SelectedIndex < 0)
@@ -227,30 +229,48 @@ namespace Station_System.PL
 				return;
 			}
 			where = getWhere();
-			dgvMaterials.DataSource = null;
 			if (cmbSaleRptType.SelectedIndex == 0)
 			{
 				query = "select CASE WHEN id=3 THEN 1 ELSE 0 END AS [__PetroXSummary], [المادة],[اجمالي الكمية],[الوحدة],[اجمالي القيمة],[العملة] from (\r\nselect * from (select id,[المادة],[اجمالي الكمية],[الوحدة],[اجمالي القيمة],[العملة]\r\n from (select 1 as id,materialName as [المادة], CONVERT(varchar(64), CAST(sum(quitity) AS decimal(38,18))) as [اجمالي الكمية]\r\n,'لتر' as [الوحدة], CONVERT(varchar(64), CAST(sum(quitity*price) AS decimal(38,18))) as[اجمالي القيمة],case when sum(quitity*price)<0 then (select currencyName from tblcurrencies,tblStation_Entries where tblStation_Entries.entryID=max(ed.EntryID) and tblStation_Entries.currencyID=tblcurrencies.id) else (select currencyName from tblcurrencies,tblBuiesEntries where tblBuiesEntries.entryID=max(ed.EntryID ) and tblBuiesEntries.currencyID=tblcurrencies.id) end as [العملة] \r\nfrom tblStation_EntriesDetails as ed,tblMaterials,tblEntries as en\r\n where ed.entryID=en.id and ed.materialID=tblMaterials.id " + where + " group by materialName\r\n union all\r\n select 2 as id ,'امانات ' + ac.accountName + ' ' + m.materialName as [المادة],CONVERT(varchar(64), cast(sum(inS.quantity) AS decimal(38,18))) as [اجمالي الكمية],'لتر' as [الوحدة],'' as[اجمالي القيمة],'' as [العملة]\r\nfrom tblAmanatStore as inS,tblMaterials as m\r\n,tblAccounts as ac\r\nwhere inS.materialID = m.id and inS.accountID = ac.id " + where2 + "\r\ngroup by accountName,materialName having sum(inS.quantity)<>0) as am) as vv\r\nunion all\r\nselect 3 as id,'اجمالي '+[المادة] as [المادة],CONVERT(varchar(64), CAST(sum([اجمالي الكمية])AS decimal(38,18))) as [اجمالي الكمية],[الوحدة],CONVERT(varchar(64), CAST(sum([اجمالي القيمة])AS decimal(38,18))) as [اجمالي القيمة],[العملة]\r\n from(select materialName as [المادة], sum(quitity) as [اجمالي الكمية]\r\n,'لتر' as [الوحدة],sum(quitity* price) as[اجمالي القيمة],case when sum(quitity* price)<0 then(select currencyName from tblcurrencies, tblStation_Entries where tblStation_Entries.entryID= max(ed.EntryID) and tblStation_Entries.currencyID= tblcurrencies.id) else (select currencyName from tblcurrencies, tblBuiesEntries where tblBuiesEntries.entryID=max(ed.EntryID ) and tblBuiesEntries.currencyID=tblcurrencies.id) end as [العملة]\r\n        from tblStation_EntriesDetails as ed,tblMaterials,tblEntries as en\r\n         where ed.entryID=en.id and ed.materialID=tblMaterials.id " + where + " group by materialName\r\n         union all\r\n         select m.materialName as [المادة],sum(inS.quantity) as [اجمالي الكمية],'لتر' as [الوحدة],0 as[اجمالي القيمة],'يمني' as [العملة]\r\n        from tblAmanatStore as inS,tblMaterials as m\r\n,tblAccounts as ac\r\nwhere  inS.materialID=m.id and inS.accountID=ac.id " + where2 + "\r\ngroup by accountName,materialName having sum(inS.quantity)<>0) as ff group by[المادة],[الوحدة],[العملة]\r\n ) as ddd\r\n order by id";
 				DataTable dataTable = new DataTable();
-				dataTable = dataAcess.Presentation.GridSummaryRows.Extract(Requests.getData(query));
+				dataTable = await ReadReportAsync(query, token, extractSummaries: true);
 				dgvMaterials.DataSource = dataTable;
 			}
 			else if (cmbSaleRptType.SelectedIndex == 1)
 			{
-				query = "select CASE WHEN id=3 THEN 1 ELSE 0 END AS [__PetroXSummary], [المادة],[حساب المخزون],[اجمالي الكمية],'لتر' as [الوحدة] from \r\n(select 1 as id,materialName as [المادة],ac.accountName as [حساب المخزون], CONVERT(varchar(64), CAST(sum(quitity) AS decimal(38,18))) as [اجمالي الكمية]\r\nfrom tblStation_EntriesDetails as ed,tblMaterials,tblEntries as en,tblAccounts as ac\r\n where ed.entryID=en.id and ed.materialID=tblMaterials.id and ed.storageID=ac.id " + where + " group by ac.accountName,materialName\r\n union all\r\n select 2 as id ,'امانات ' + ac.accountName + ' ' + m.materialName as [المادة],'مخزون الامانات' as [حساب المخزون],CONVERT(varchar(64), cast(sum(inS.quantity) AS decimal(38,18))) as [اجمالي الكمية]\r\nfrom tblAmanatStore as inS,tblMaterials as m\r\n,tblAccounts as ac\r\nwhere inS.materialID = m.id and inS.accountID = ac.id " + where2 + "\r\ngroup by accountName,materialName having sum(inS.quantity)<>0\r\nunion all\r\nselect 3 as id,('اجمالي '+[المادة]) as [المادة],'' as [حساب المخزون],CONVERT(varchar(64), CAST(sum([اجمالي الكمية])AS decimal(38,18))) as [اجمالي الكمية]\r\n from(select materialName as [المادة] ,sum(quitity) as [اجمالي الكمية]\r\n        from tblStation_EntriesDetails as ed,tblMaterials,tblEntries as en \r\n         where ed.entryID=en.id and ed.materialID=tblMaterials.id  " + where + " group by materialName\r\n         union all\r\n         select m.materialName as [المادة],sum(inS.quantity) as [اجمالي الكمية]\r\n        from tblAmanatStore as inS,tblMaterials as m\r\n,tblAccounts as ac\r\nwhere  inS.materialID=m.id and inS.accountID=ac.id " + where2 + "\r\ngroup by accountName,materialName having sum(inS.quantity)<>0) as ff group by [المادة]\r\n \r\n)\r\n as vv\r\norder by id";
+				query = @"SELECT CASE WHEN id=3 THEN 1 ELSE 0 END AS [__PetroXSummary],
+    [المادة],[حساب المخزون],[اجمالي الكمية],'لتر' AS [الوحدة]
+FROM (
+    SELECT 1 AS id,materialName AS [المادة],ac.accountName AS [حساب المخزون],
+        CONVERT(varchar(64),CAST(SUM(quitity) AS decimal(38,18))) AS [اجمالي الكمية]
+    FROM tblStation_EntriesDetails ed,tblMaterials,tblEntries en,tblAccounts ac
+    WHERE ed.entryID=en.id AND ed.materialID=tblMaterials.id AND ed.storageID=ac.id " + where + @"
+    GROUP BY ac.accountName,materialName
+    UNION ALL
+    SELECT 2,'امانات ' + ac.accountName + ' ' + m.materialName,'مخزون الامانات',
+        CONVERT(varchar(64),CAST(SUM(inS.quantity) AS decimal(38,18)))
+    FROM tblAmanatStore inS,tblMaterials m,tblAccounts ac
+    WHERE inS.materialID=m.id AND inS.accountID=ac.id " + where2 + @"
+    GROUP BY accountName,materialName HAVING SUM(inS.quantity)<>0
+    UNION ALL
+    SELECT 3,'اجمالي '+materialName,'',CONVERT(varchar(64),CAST(SUM(quantity) AS decimal(38,18)))
+    FROM (" + StockReportQuantities.Sources(where, where2) + @") AS stock
+    GROUP BY materialName
+) AS report
+ORDER BY id";
 				DataTable dataTable2 = new DataTable();
-				dataTable2 = dataAcess.Presentation.GridSummaryRows.Extract(Requests.getData(query));
+				dataTable2 = await ReadReportAsync(query, token, extractSummaries: true);
 				dgvMaterials.DataSource = dataTable2;
 			}
 			else if (cmbSaleRptType.SelectedIndex == 2)
 			{
 				query = " select sto.accountName as [حساب المخزن],materialName as [المادة], CONVERT(varchar(64), CAST(ABS(sum(case when quitity>0 then abs(quitity) else 0 end)) AS decimal(38,18))) as [كمية الوارد],CONVERT(varchar(64), CAST(ABS(sum(case when quitity<0 then abs(quitity) else 0 end)) AS decimal(38,18))) as [كمية المنصرف]\r\n ,CONVERT(varchar(64), CAST(sum(quitity) AS decimal(38,18))) as [الكمية المتوفرة],'لتر' as [الوحدة]\r\nfrom tblStation_EntriesDetails as ed,tblMaterials,tblEntries as en,tblAccounts as sto\r\n where ed.entryID=en.id and ed.materialID=tblMaterials.id and tblMaterials.storageID=sto.id " + getWhere() + " group by materialName,sto.accountName ";
 				DataTable dataTable3 = new DataTable();
-				dataTable3 = Requests.getData(query);
+				dataTable3 = await ReadReportAsync(query, token);
 				if (dataTable3.Rows.Count > 0)
 				{
 					query = "select '' as [حساب المخزن],'الاجمالي' as [المادة], CONVERT(varchar(64), CAST(ABS(sum(case when quitity>0 then abs(quitity) else 0 end)) AS decimal(38,18))) as [كمية الوارد],CONVERT(varchar(64), CAST(ABS(sum(case when quitity<0 then abs(quitity) else 0 end)) AS decimal(38,18))) as [كمية المنصرف]\r\n ,CONVERT(varchar(64), CAST(sum(quitity) AS decimal(38,18))) as [الكمية المتوفرة],'لتر' as [الوحدة]\r\nfrom tblStation_EntriesDetails as ed,tblMaterials,tblEntries as en\r\n where ed.entryID=en.id and ed.materialID=tblMaterials.id " + getWhere() + " ";
-					dataAcess.Presentation.GridSummaryRows.MergeSummaries(dataTable3,Requests.getData(query));
+					dataAcess.Presentation.GridSummaryRows.MergeSummaries(dataTable3,await ReadReportAsync(query, token));
 				}
 				dgvMaterials.DataSource = dataTable3;
 			}
@@ -366,14 +386,12 @@ namespace Station_System.PL
 					});
 				}
 			}
-			rs.Value = list;
-			rs.Name = "DataSet1";
-			frmShowReport frmShowReport = new frmShowReport(cmbSaleRptType.Text + " " + title, new ReportParameter[1]
+			frmShowReport frmShowReport = title.CreatePreview(cmbSaleRptType.Text, new ReportParameter[1]
 			{
 				new ReportParameter("userName", clsSettings.userName)
 			});
 			frmShowReport.reportViewer1.LocalReport.DataSources.Clear();
-			frmShowReport.reportViewer1.LocalReport.DataSources.Add(rs);
+			frmShowReport.reportViewer1.LocalReport.DataSources.Add(new ReportDataSource("DataSet1", list));
 			if (dgvMaterials.Columns.Count == 6)
 			{
 				frmShowReport.reportViewer1.LocalReport.ReportEmbeddedResource = "Station_System.PL.stationSystem.reports.storeRpt1.rdlc";

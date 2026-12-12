@@ -32,7 +32,7 @@ namespace Station_System.PL
 
 		private string s;
 
-		private string query = "SELECT     dbo.tblFundsInventory.entryid AS الرقم, dbo.tblFundsInventory.TheDate AS التاريخ, \r\n                      tblAccounts_1.AccountName AS الصندوق, tblCurrencies_CurrencyID.CurrencyName AS العملة, Round(dbo.tblFundsInventory.Amount ,3)AS [رصيد النظام], \r\n                   Round(   dbo.tblFundsInventory.Inventory,3) AS [رصيد الجرد],  Round(dbo.tblFundsInventory.Difference ,3) AS الفارق, tblAccounts_FundAccountID.AccountName AS [حساب الجرد], '' AS الفئات, \r\n                      dbo.tblFundsInventory.Notes AS ملاحظات, tblUsers_UserID.UserName AS المستخدم, '' AS التوقيع, dbo.tblFundsInventory.EnterTime AS [وقت الإدخال],\r\ncase when tblEntries.debited>0 then 'مرحل' else  'غير مرحل' end as [حالة القيد]\r\n,tblEntries.Debited\r\nFROM     tblEntries,    dbo.tblFundsInventory INNER JOIN\r\n                      dbo.tblAccounts tblAccounts_FundAccountID ON dbo.tblFundsInventory.FundAccountID = tblAccounts_FundAccountID.ID INNER JOIN\r\n                      dbo.tblCurrencies tblCurrencies_CurrencyID ON dbo.tblFundsInventory.CurrencyID = tblCurrencies_CurrencyID.ID INNER JOIN\r\n                      dbo.tblUsers tblUsers_UserID ON dbo.tblFundsInventory.UserID = tblUsers_UserID.ID LEFT OUTER JOIN\r\n                      dbo.tblAccounts tblAccounts_1 ON dbo.tblFundsInventory.InventoryAccountID = tblAccounts_1.ID\r\nwhere tblEntries.id=tblFundsInventory.EntryID";
+		private string query = "SELECT     dbo.tblFundsInventory.entryid AS الرقم, tblEntries.TheDate AS التاريخ, \r\n                      tblAccounts_1.AccountName AS الصندوق, tblCurrencies_CurrencyID.CurrencyName AS العملة, Round(dbo.tblFundsInventory.Amount ,3)AS [رصيد النظام], \r\n                   Round(   dbo.tblFundsInventory.Inventory,3) AS [رصيد الجرد],  Round(dbo.tblFundsInventory.Difference ,3) AS الفارق, tblAccounts_FundAccountID.AccountName AS [حساب الجرد], '' AS الفئات, \r\n                      dbo.tblFundsInventory.Notes AS ملاحظات, tblUsers_UserID.UserName AS المستخدم, '' AS التوقيع, dbo.tblFundsInventory.EnterTime AS [وقت الإدخال],\r\ncase when tblEntries.debited>0 then 'مرحل' else  'غير مرحل' end as [حالة القيد]\r\n,tblEntries.Debited\r\nFROM     tblEntries,    dbo.tblFundsInventory INNER JOIN\r\n                      dbo.tblAccounts tblAccounts_FundAccountID ON dbo.tblFundsInventory.FundAccountID = tblAccounts_FundAccountID.ID INNER JOIN\r\n                      dbo.tblCurrencies tblCurrencies_CurrencyID ON dbo.tblFundsInventory.CurrencyID = tblCurrencies_CurrencyID.ID INNER JOIN\r\n                      dbo.tblUsers tblUsers_UserID ON dbo.tblFundsInventory.UserID = tblUsers_UserID.ID LEFT OUTER JOIN\r\n                      dbo.tblAccounts tblAccounts_1 ON dbo.tblFundsInventory.InventoryAccountID = tblAccounts_1.ID\r\nwhere tblEntries.id=tblFundsInventory.EntryID";
 
 		private CultureInfo culturez = new CultureInfo("en-US");
 
@@ -241,11 +241,11 @@ namespace Station_System.PL
 						string[] array = new string[15]
 						{
 							clsSettings.userID.ToString(),
-							dtp_date.Value.Date.ToString("M/d/yyyy"),
+							BusinessDate.SqlText(dtp_date.Value),
 							txt_notes.Text,
 							"insert",
-							DateTime.Now.ToString(),
-							DateTime.Now.Year.ToString(),
+							BusinessDate.SqlTimestamp(DateTime.Now),
+							dtp_date.Value.Year.ToString(System.Globalization.CultureInfo.InvariantCulture),
 							null,
 							cmb_currency.SelectedValue.ToString(),
 							null,
@@ -318,12 +318,12 @@ namespace Station_System.PL
 						return;
 					}
 					dtsd2 = new DataTable();
-					dtsd2 = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + dtp_date.Value.ToString("M/d/yyyy") + "' ORDER BY tblLockProsesses. id DESC");
+					dtsd2 = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + BusinessDate.SqlText(dtp_date.Value) + "' ORDER BY tblLockProsesses. id DESC");
 					if (dtsd2.Rows.Count > 0)
 					{
 						MessageBox.Show(" لايمكن اتمام عملية الاضافة  بسبب قيود اقفال العمليات  ", "اضافة ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 					}
-					else if (!(DateTime.Now.Date.ToString("M/d/yyyy") != dtp_date.Value.Date.ToString("M/d/yyyy")))
+					else if (!(DateTime.Now.Date != dtp_date.Value.Date))
 					{
 						add_new();
 					}
@@ -352,7 +352,7 @@ namespace Station_System.PL
 				}
 				else
 				{
-					dgv_currency.DataSource = Requests.getData(query + AccountVisibility.And("tblAccounts_FundAccountID.id") + AccountVisibility.And("tblAccounts_1.id") + " and dbo.tblFundsInventory.TheDate='" + dtp2.Value.Date.ToString("M/d/yyyy") + "' order by dbo.tblFundsInventory.entryid");
+					dgv_currency.DataSource = Requests.getData(query + AccountVisibility.And("tblAccounts_FundAccountID.id") + AccountVisibility.And("tblAccounts_1.id") + " and " + ReportDateRange.Day(dtp2.Value).Predicate("tblEntries.TheDate") + " order by dbo.tblFundsInventory.entryid");
 				}
 				txt_DeffAmount.Text = "0";
 				txt_number.Text = "";
@@ -482,11 +482,11 @@ namespace Station_System.PL
 						string[] array = new string[15]
 						{
 							clsSettings.userID.ToString(),
-							dtp_date.Value.Date.ToString("M/d/yyyy"),
+							BusinessDate.SqlText(dtp_date.Value),
 							txt_notes.Text,
 							"update",
-							DateTime.Now.ToString(),
-							DateTime.Now.Year.ToString(),
+							BusinessDate.SqlTimestamp(DateTime.Now),
+							dtp_date.Value.Year.ToString(System.Globalization.CultureInfo.InvariantCulture),
 							null,
 							cmb_currency.SelectedValue.ToString(),
 							null,
@@ -514,7 +514,7 @@ namespace Station_System.PL
 							s = "not";
 							refresh();
 							getNewValue();
-							Program.dal.insertAll_intoHistory(rowIndex.ToString(), "تعديل", "جرد الصندوق", colName, cellsValue, cellsNewValues, dtp_date.Value.Date.ToString("M/d/yyyy"), clsSettings.userID.ToString(), DateTime.Now.ToString());
+							Program.dal.insertAll_intoHistory(rowIndex.ToString(), "تعديل", "جرد الصندوق", colName, cellsValue, cellsNewValues, BusinessDate.SqlText(dtp_date.Value), clsSettings.userID.ToString(), BusinessDate.SqlTimestamp(DateTime.Now));
 						}
 						else
 						{
@@ -596,7 +596,7 @@ namespace Station_System.PL
 						result = Program.dal.ExecuteCommandCustom("delete from tblFundsInventory where entryid=" + process_id + "; delete from tblentries where id=" + process_id);
 						if (result != "-1" && result != "0")
 						{
-							Program.dal.insertAll_intoHistory(dgv_currency.CurrentRow.Cells[0].Value.ToString(), "حذف", "جرد الصندوق", colName, cellsValue, cellsNewValues, dtp_date.Value.Date.ToString("M/d/yyyy"), clsSettings.userID.ToString(), DateTime.Now.ToString());
+							Program.dal.insertAll_intoHistory(dgv_currency.CurrentRow.Cells[0].Value.ToString(), "حذف", "جرد الصندوق", colName, cellsValue, cellsNewValues, BusinessDate.SqlText(dtp_date.Value), clsSettings.userID.ToString(), BusinessDate.SqlTimestamp(DateTime.Now));
 							MessageBox.Show("  تمت العملية بنجاح", "حذف", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 							refresh();
 						}
@@ -693,12 +693,12 @@ namespace Station_System.PL
 					dtsd = new DataTable();
 					dtsd2 = new DataTable();
 					dtsd = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + dgv_currency.CurrentRow.Cells[1].Value?.ToString() + "' ORDER BY tblLockProsesses. id DESC");
-					dtsd2 = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + dtp_date.Value.ToString("M/d/yyyy") + "' ORDER BY tblLockProsesses. id DESC");
+					dtsd2 = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + BusinessDate.SqlText(dtp_date.Value) + "' ORDER BY tblLockProsesses. id DESC");
 					if (dtsd.Rows.Count > 0 || dtsd2.Rows.Count > 0)
 					{
 						MessageBox.Show(" لايمكن اتمام عملية التعديل بسبب قيود اقفال العمليات  ", "تعديل ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 					}
-					else if (!(DateTime.Now.Date.ToString("M/d/yyyy") != dtp_date.Value.Date.ToString("M/d/yyyy")))
+					else if (!(DateTime.Now.Date != dtp_date.Value.Date))
 					{
 						edit();
 					}

@@ -1,8 +1,10 @@
 using System;
 using System.Data;
+using System.Drawing;
 using System.Globalization;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Windows.Forms;
 
 namespace dataAcess.Presentation
 {
@@ -16,6 +18,23 @@ namespace dataAcess.Presentation
             return row;
         }
         public static bool Contains(DataRow row) => row != null && marked.TryGetValue(row, out _);
+
+        private static readonly Color subtotalFill = Color.FromArgb(234, 241, 248);
+        private static readonly Color totalFill = Color.FromArgb(216, 229, 209);
+        private static readonly Color unbalancedFill = Color.FromArgb(252, 232, 230);
+        private static readonly Color selectedFill = Color.FromArgb(55, 93, 140);
+
+        public static void ApplyFinancialStyle(DataGridViewCellStyle style, bool subtotal = false, bool balanced = true)
+        {
+            style.BackColor = subtotal ? subtotalFill : balanced ? totalFill : unbalancedFill;
+            style.ForeColor = Color.Black;
+            style.SelectionBackColor = selectedFill;
+            style.SelectionForeColor = Color.White;
+        }
+
+        public static bool HasFinancialStyle(DataGridViewCellStyle style) => style.SelectionBackColor == selectedFill &&
+            (style.BackColor == subtotalFill || style.BackColor == totalFill || style.BackColor == unbalancedFill);
+
         // SQL UNION reports mark the extra totals in the projection, before binding or printing by ordinal.
         public static DataTable Extract(DataTable table)
         {

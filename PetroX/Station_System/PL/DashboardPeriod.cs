@@ -1,3 +1,4 @@
+using dataAcess;
 using System;
 using System.Drawing;
 using System.Globalization;
@@ -31,11 +32,11 @@ namespace Station_System.PL
             get
             {
                 var c = CultureInfo.InvariantCulture;
-                if (Kind == DashboardPeriodKind.ThroughDay) return "حتى يوم " + End.ToString("yyyy/MM/dd", c);
+                if (Kind == DashboardPeriodKind.ThroughDay) return "حتى يوم " + BusinessDate.Display(End);
                 if (Kind == DashboardPeriodKind.Month) return "خلال شهر " + Date.ToString("yyyy/MM", c);
                 if (Kind == DashboardPeriodKind.Year) return "خلال سنة " + Date.ToString("yyyy", c);
-                if (Kind == DashboardPeriodKind.Range) return "من " + Start.ToString("yyyy/MM/dd", c) + " إلى " + End.ToString("yyyy/MM/dd", c);
-                return "خلال يوم " + Date.ToString("yyyy/MM/dd", c);
+                if (Kind == DashboardPeriodKind.Range) return "من " + BusinessDate.Display(Start) + " إلى " + BusinessDate.Display(End);
+                return "خلال يوم " + BusinessDate.Display(Date);
             }
         }
     }
@@ -100,14 +101,14 @@ namespace Station_System.PL
         }
         private static DateTimePicker Picker(string name, int top, DateTime value)
         {
-            return new DateTimePicker { Name = name, Format = DateTimePickerFormat.Custom, CustomFormat = "yyyy/MM/dd", Bounds = new Rectangle(22, top, 376, 30), Value = value < new DateTime(1753, 1, 1) ? DateTime.Today : value };
+            return new DateTimePicker { Name = name, Format = DateTimePickerFormat.Custom, CustomFormat = "dd/MM/yyyy", Bounds = new Rectangle(22, top, 376, 30), Value = value < new DateTime(1753, 1, 1) ? DateTime.Today : value };
         }
         private void SetDateMode()
         {
             bool range = kind.SelectedIndex == (int)DashboardPeriodKind.Range;
             date.Visible = dateLabel.Visible = !range;
             from.Visible = to.Visible = fromLabel.Visible = toLabel.Visible = range;
-            date.CustomFormat = kind.SelectedIndex == 2 ? "yyyy/MM" : kind.SelectedIndex == 3 ? "yyyy" : "yyyy/MM/dd";
+            date.CustomFormat = kind.SelectedIndex == 2 ? "yyyy/MM" : kind.SelectedIndex == 3 ? "yyyy" : "dd/MM/yyyy";
             date.ShowUpDown = kind.SelectedIndex == 2 || kind.SelectedIndex == 3;
             error.Text = "";
         }

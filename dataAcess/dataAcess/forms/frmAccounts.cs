@@ -108,7 +108,23 @@ namespace dataAcess.forms
 		{
 			InitializeComponent();
 			dataAcess.Presentation.BranchRecordScreen.Configure(this, referesh, dgv);
+			Presentation.AccountDirectoryUpdates.Watch(this, () =>
+			{
+				isClicked = false;
+				if (treeClass != null) Presentation.AccountDirectoryUpdates.RefreshTree(treeView1, treeClass.getTreeNode);
+				var existing = dtGridData.AsEnumerable().FirstOrDefault(row => Convert.ToString(row["رقم"]) == accountID);
+				bool followName = existing != null && txtAccountName.Text == Convert.ToString(existing["اسم الحساب"]);
+				LoadAccountRecords();
+				var selected = dtGridData.AsEnumerable().FirstOrDefault(row => Convert.ToString(row["رقم"]) == accountID);
+				if (selected != null && followName) txtAccountName.Text = Convert.ToString(selected["اسم الحساب"]);
+				if (existing != null && selected == null) clear();
+			});
 			layoutSettings.checkTableLay(this);
+			InitializeForOpening(InitializeOpeningData);
+		}
+
+		private void InitializeOpeningData()
+		{
 			treeClass = new accountsTreeViewClass(ref treeView1);
 			events.addFocus(cmbParentAccount);
 			events.addFocus(cmbAccountType);
@@ -183,6 +199,7 @@ namespace dataAcess.forms
 
 		private void frmAccounts_Load(object sender, EventArgs e)
 		{
+			referesh();
 		}
 
 		private void dgv_currency_SelectionChanged(object sender, EventArgs e)
@@ -255,6 +272,13 @@ namespace dataAcess.forms
 		{
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			refereshParentsAccount();
+			LoadAccountRecords();
+			isClicked = false;
+			clear();
+		}
+
+		private void LoadAccountRecords()
+		{
 			using (dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true, includeReferenceRecords: true))
 				dtGridData = AccountVisibility.Filter(Requests.getData(accountModel.DirectoryQuery), "رقم");
 			dgv.DataSource = dtGridData;
@@ -265,8 +289,6 @@ namespace dataAcess.forms
 				dataGridViewColumn.Width = num;
 				dgv.Columns["hasAccouts"].Visible = false;
 			}
-			isClicked = false;
-			clear();
 		}
 
 		private void clear()
@@ -328,7 +350,7 @@ namespace dataAcess.forms
 				parentAccount = cmbParentAccount.Text;
 				if (Requests.insertDataModel(model, "accountName"))
 				{
-					initialClass.RefreshAccounts();
+					initialClass.AccountDirectorySaved(this);
 					referesh();
 				}
 			}
@@ -341,7 +363,7 @@ namespace dataAcess.forms
 				parentAccount = cmbParentAccount.Text;
 				if (Requests.editAllDataModel(model, new string[1] { "id" }, new string[1] { accountID }, "accountName"))
 				{
-					initialClass.RefreshAccounts();
+					initialClass.AccountDirectorySaved(this);
 					referesh();
 				}
 			}
@@ -363,7 +385,7 @@ namespace dataAcess.forms
 			}
 			else if (Requests.deleteWithParam(accountModel.tableName, new string[1] { "id" }, new string[1] { accountID }))
 			{
-				initialClass.RefreshAccounts();
+				initialClass.AccountDirectorySaved(this);
 				referesh();
 			}
 		}

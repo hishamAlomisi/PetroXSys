@@ -5,7 +5,11 @@ using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Forms.Integration;
+using System.Windows.Media;
+using System.Windows.Media.Media3D;
 using Forms = System.Windows.Forms;
 
 namespace dataAcess.Presentation
@@ -20,12 +24,19 @@ namespace dataAcess.Presentation
         public Func<bool> Focused { get; }
         public Func<bool> Focus { get; }
         public Func<bool, bool> CanLeave { get; }
+        internal object PrimaryEditor { get; }
 
         public NavigationField(object editor, string key, string caption, bool isField,
             Func<bool> available, Func<bool> focused, Func<bool> focus, Func<bool, bool> canLeave = null)
+            : this(editor, key, caption, isField, available, focused, focus, canLeave, null)
+        {
+        }
+
+        public NavigationField(object editor, string key, string caption, bool isField,
+            Func<bool> available, Func<bool> focused, Func<bool> focus, Func<bool, bool> canLeave, object primaryEditor)
         {
             Editor = editor; Key = StableKey(key); Caption = caption; IsField = isField;
-            Available = available; Focused = focused; Focus = focus; CanLeave = canLeave;
+            Available = available; Focused = focused; Focus = focus; CanLeave = canLeave; PrimaryEditor = primaryEditor;
         }
 
         private static string StableKey(string key)
@@ -39,6 +50,38 @@ namespace dataAcess.Presentation
 
     public static class ScreenNavigation
     {
+        public static bool HasArabicCaption(string caption) => caption?.Any(c => c >= '\u0621' && c <= '\u064a' && c != '\u0640') == true;
+
+        public static bool IsDisplayFilter(string name, string caption)
+        {
+            switch ((name ?? "").Replace("_", "").ToLowerInvariant())
+            {
+                case "dtp2":
+                case "dtp1":
+                case "dtpto1":
+                case "dtpshow":
+                case "dtpsale":
+                case "dtpsale2":
+                case "dtpselected":
+                case "dtpselected2":
+                case "dtponeselected":
+                case "dtponeselected2":
+                case "showdate":
+                case "filterdate":
+                case "modecontrol":
+                case "datecontrol":
+                case "historyenddate":
+                case "historymode":
+                case "historydate":
+                case "chkuser":
+                case "chkwithmydata":
+                case "useronly":
+                    return true;
+            }
+            string label = (caption ?? "").Replace("ـ", "").Trim();
+            return label.Contains("تاريخ العرض") || label.Contains("نوع العرض") || label.Contains("بيانات المستخدم");
+        }
+
         private sealed class NativeFilter : Forms.IMessageFilter
         {
             internal Forms.Form Form;
@@ -75,8 +118,6 @@ namespace dataAcess.Presentation
         {
             if (form == null || form.IsDisposed || states.TryGetValue(form, out _)) return;
             var state = new State { Form = form, Collect = collect, Read = read, Write = write };
-            var targets = collect();
-            if (!targets.Any(target => target.IsField)) return;
             states.Add(form, state);
             if (!(form is BaseForm))
             {
@@ -84,20 +125,39 @@ namespace dataAcess.Presentation
                 Forms.Application.AddMessageFilter(filter);
                 form.Disposed += (sender, args) => Forms.Application.RemoveMessageFilter(filter);
             }
-            foreach (var root in roots.Distinct()) InstallNativeMenu(root, state);
-            foreach (var host in NativeDescendants(form).OfType<System.Windows.Forms.Integration.ElementHost>())
+            var nativeControls = NativeDescendants(form).ToArray();
+            var menu = new Forms.ContextMenuStrip { RightToLeft = Forms.RightToLeft.Yes };
+            form.Disposed += (sender, args) => menu.Dispose();
+            AddNativeCommands(menu, state);
+            menu.Opening += (sender, args) =>
             {
-                if (host.Child == null) continue;
-                var pages = WpfScreenNavigation.Pages(host.Child).ToArray();
+                if (IsNativeGrid(menu.SourceControl) || IsNativeGrid(MouseTarget(form))) args.Cancel = true;
+            };
+            foreach (var control in new[] { form }.Concat(roots).Concat(nativeControls).Distinct())
+            {
+                if (IsNativeGrid(control)) continue;
+                if (control.ContextMenuStrip == null) control.ContextMenuStrip = menu;
+                else AddNativeCommands(control.ContextMenuStrip, state);
+            }
+            foreach (var host in nativeControls.OfType<ElementHost>())
+            {
+                if (!(host.Child is FrameworkElement root)) continue;
+                var wpfMenu = root.ContextMenu ?? new ContextMenu
+                    { FlowDirection = FlowDirection.RightToLeft, Placement = PlacementMode.MousePoint };
+                AddWpfCommands(wpfMenu, state);
+                root.AddHandler(UIElement.PreviewMouseRightButtonUpEvent, new MouseButtonEventHandler((sender, args) =>
+                    OpenWpfMenu(root, wpfMenu, state, args)), true);
+                var pages = WpfScreenNavigation.Pages(root).ToArray();
                 foreach (var page in pages)
                 {
                     states.Remove(page); states.Add(page, state);
-                    InstallWpfMenu(page.NavigationContextHost, state);
+                    var card = page.NavigationContextHost;
+                    if (card.ContextMenu == null) card.ContextMenu = wpfMenu;
+                    else AddWpfCommands(card.ContextMenu, state);
                 }
                 if (pages.Length == 0)
                 {
-                    if (host.Child is FrameworkElement root) InstallWpfMenu(root, state);
-                    host.Child.KeyDown += (sender, args) =>
+                    root.KeyDown += (sender, args) =>
                     {
                         if (!args.Handled && args.Key == Key.Tab && (Keyboard.Modifiers & ~ModifierKeys.Shift) == 0 &&
                             Move(form, (Keyboard.Modifiers & ModifierKeys.Shift) != 0)) args.Handled = true;
@@ -124,17 +184,30 @@ namespace dataAcess.Presentation
             }
         }
 
-        private static void InstallNativeMenu(Forms.Control root, State state)
+        private static Forms.Control MouseTarget(Forms.Form form)
         {
-            var menu = root.ContextMenuStrip;
-            if (menu?.Items["screenNavigationOrder"] != null) return;
-            if (menu == null)
+            var location = Forms.Control.MousePosition;
+            if (!form.RectangleToScreen(form.ClientRectangle).Contains(location)) return null;
+            Forms.Control current = form;
+            while (true)
             {
-                menu = new Forms.ContextMenuStrip { RightToLeft = Forms.RightToLeft.Yes };
-                root.ContextMenuStrip = menu;
-                state.Form.Disposed += (sender, args) => menu.Dispose();
+                var child = current.GetChildAtPoint(current.PointToClient(location), Forms.GetChildAtPointSkip.Invisible);
+                if (child == null) return current;
+                current = child;
             }
-            else if (menu.Items.Count > 0) menu.Items.Add(new Forms.ToolStripSeparator());
+        }
+
+        private static bool IsNativeGrid(Forms.Control control)
+        {
+            for (; control != null; control = control.Parent)
+                if (control is Forms.DataGridView) return true;
+            return false;
+        }
+
+        private static void AddNativeCommands(Forms.ContextMenuStrip menu, State state)
+        {
+            if (menu.Items["screenNavigationOrder"] != null) return;
+            if (menu.Items.Count > 0) menu.Items.Add(new Forms.ToolStripSeparator());
             var edit = new Forms.ToolStripMenuItem("ترتيب التنقل") { Name = "screenNavigationOrder" };
             var reset = new Forms.ToolStripMenuItem("استعادة الترتيب الافتراضي") { Name = "screenNavigationDefault" };
             edit.Click += async (sender, args) => await Edit(state, false);
@@ -142,12 +215,32 @@ namespace dataAcess.Presentation
             menu.Items.Add(edit); menu.Items.Add(reset);
         }
 
-        private static void InstallWpfMenu(FrameworkElement root, State state)
+        private static void OpenWpfMenu(FrameworkElement root, ContextMenu fallback, State state, MouseButtonEventArgs args)
         {
-            var menu = root.ContextMenu;
-            if (menu != null && menu.Items.OfType<MenuItem>().Any(item => item.Name == "screenNavigationOrder")) return;
-            if (menu == null) root.ContextMenu = menu = new ContextMenu { FlowDirection = FlowDirection.RightToLeft };
-            else if (menu.Items.Count > 0) menu.Items.Add(new Separator());
+            ContextMenu nearest = null;
+            FrameworkElement target = root;
+            for (var node = args.OriginalSource as DependencyObject; node != null;)
+            {
+                if (node is DataGrid || node is WindowsFormsHost) return;
+                if (nearest == null && node is FrameworkElement element && element.ContextMenu != null)
+                {
+                    nearest = element.ContextMenu;
+                    target = element;
+                }
+                if (ReferenceEquals(node, root)) break;
+                node = node is Visual || node is Visual3D ? VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node);
+            }
+            var menu = nearest ?? fallback;
+            AddWpfCommands(menu, state);
+            menu.PlacementTarget = target;
+            menu.IsOpen = true;
+            args.Handled = true;
+        }
+
+        private static void AddWpfCommands(ContextMenu menu, State state)
+        {
+            if (menu.Items.OfType<MenuItem>().Any(item => item.Name == "screenNavigationOrder")) return;
+            if (menu.Items.Count > 0) menu.Items.Add(new Separator());
             var edit = new MenuItem { Header = "ترتيب التنقل", Name = "screenNavigationOrder" };
             var reset = new MenuItem { Header = "استعادة الترتيب الافتراضي", Name = "screenNavigationDefault" };
             edit.Click += async (sender, args) => await Edit(state, false);
@@ -157,11 +250,13 @@ namespace dataAcess.Presentation
 
         public static IReadOnlyList<NavigationField> OrderedFields(IEnumerable<NavigationField> fields, IEnumerable<string> saved)
         {
-            var available = fields.Where(field => field.IsField).ToList();
+            var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var editors = new HashSet<object>();
+            var available = fields.Where(field => field.IsField && keys.Add(field.Key) && editors.Add(field.Editor)).ToList();
             var result = new List<NavigationField>();
             foreach (string key in saved ?? Array.Empty<string>())
             {
-                var field = available.FirstOrDefault(item => string.Equals(item.Key, key, StringComparison.Ordinal));
+                var field = available.FirstOrDefault(item => string.Equals(item.Key, key, StringComparison.OrdinalIgnoreCase));
                 if (field == null) continue;
                 result.Add(field); available.Remove(field);
             }
@@ -187,7 +282,7 @@ namespace dataAcess.Presentation
             string title = string.IsNullOrWhiteSpace(state.Form.AccessibleName) ? state.Form.Text : state.Form.AccessibleName;
             using (var dialog = new ScreenNavigationDialog(title, defaults, ordered, order => { state.Write(order); saved = order; }, reset))
                 if (dialog.ShowDialog(state.Form) == Forms.DialogResult.OK)
-                    state.Order = saved != null && saved.Length > 0 ? saved : adoptedOrder;
+                    state.Order = saved ?? adoptedOrder;
         }
 
         public static bool Move(object owner, bool backwards)
@@ -203,7 +298,11 @@ namespace dataAcess.Presentation
             var current = targets.FirstOrDefault(field => field.Focused());
             if (nativeOnly && current?.Editor is DependencyObject) return false;
             if (current?.CanLeave != null && !current.CanLeave(backwards)) return false;
-            var order = OrderedFields(targets, state.Order).Concat(targets.Where(field => !field.IsField))
+            var fields = OrderedFields(targets, state.Order);
+            var primaries = new HashSet<object>(fields.Select(field => field.Editor));
+            var companions = targets.Where(field => field.PrimaryEditor != null).ToLookup(field => field.PrimaryEditor);
+            var order = fields.SelectMany(field => new[] { field }.Concat(companions[field.Editor]))
+                .Concat(targets.Where(field => !field.IsField && (field.PrimaryEditor == null || !primaries.Contains(field.PrimaryEditor))))
                 .Where(field => field.Available()).ToArray();
             if (order.Length == 0) return false;
             int index = Array.FindIndex(order, field => ReferenceEquals(field.Editor, current?.Editor));

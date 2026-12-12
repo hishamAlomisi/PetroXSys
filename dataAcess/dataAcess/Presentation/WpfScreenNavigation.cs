@@ -36,7 +36,7 @@ namespace dataAcess.Presentation
         public static IReadOnlyList<NavigationField> Collect(FrameworkElement root, string scope)
         {
             var targets = new List<Target>();
-            Collect(root, root, null, scope, "", 0, targets);
+            Collect(root, root, null, scope, false, 0, targets);
             return targets.OrderBy(target => target.Priority).ThenByDescending(target => target.Column)
                 .ThenBy(target => target.Top).ThenByDescending(target => target.Right).ThenBy(target => target.TabIndex)
                 .Select(target => target.Field).ToArray();
@@ -65,20 +65,21 @@ namespace dataAcess.Presentation
             return right;
         }
 
-        private static void Collect(DependencyObject node, FrameworkElement root, InputField field, string path, string group, int priority, List<Target> targets)
+        private static void Collect(DependencyObject node, FrameworkElement root, InputField field, string path, bool displayFilter, int priority, List<Target> targets)
         {
+            if (node is UIElement visible && !visible.IsVisible) return;
+            if (priority == 0 && root is RecordPage owner && ReferenceEquals(node, owner.Buttons)) return;
             if (node is RecordPage page)
             {
                 string pagePath = path + "/" + (string.IsNullOrEmpty(page.Name) ? "record" : page.Name);
-                if (page.Fields != null) Collect(page.Fields, page, null, pagePath, group, 0, targets);
-                Collect(page.Buttons, page, null, pagePath, group, 1, targets);
-                if (page.SidePanel != null) Collect(page.SidePanel, page, null, pagePath, group, 2, targets);
-                Collect(page.CustomLedger ?? (FrameworkElement)page.Records, page, null, pagePath, group, 3, targets);
+                if (page.Fields != null) Collect(page.Fields, page, null, pagePath, displayFilter, 0, targets);
+                Collect(page.Buttons, page, null, pagePath, displayFilter, 1, targets);
+                if (page.SidePanel != null) Collect(page.SidePanel, page, null, pagePath, displayFilter, 2, targets);
+                Collect(page.CustomLedger ?? (FrameworkElement)page.Records, page, null, pagePath, displayFilter, 3, targets);
                 return;
             }
             if (node is InputField input) field = input;
-            if (node is RecordFilter) group = string.IsNullOrEmpty(group) ? "العرض" : group + " / العرض";
-            if (node is TabItem tab) group = Convert.ToString(tab.Header);
+            displayFilter |= node is RecordFilter;
             if (node is FrameworkElement element)
             {
                 bool atomicField = element is AccountEntry || element is DateSelector || element is TextBox || element is ComboBox || element is CheckBox || element is RadioButton;
@@ -87,31 +88,35 @@ namespace dataAcess.Presentation
                 if (atomicField || action || grid)
                 {
                     if (element is TextBox box && box.IsReadOnly) return;
-                    if (!grid && !(element is AccountEntry || element is DateSelector) && (!element.Focusable || !KeyboardNavigation.GetIsTabStop(element))) return;
+                    bool composedEditor = element is AccountEntry || element is DateSelector || element is ComboBox { IsEditable: true };
+                    if (!grid && !composedEditor && (!element.Focusable || !KeyboardNavigation.GetIsTabStop(element))) return;
                     string name = element.Name;
                     if (string.IsNullOrEmpty(name)) name = element.GetType().Name + targets.Count;
                     string caption = field?.Caption;
-                    if (string.IsNullOrWhiteSpace(caption)) caption = AutomationProperties.GetName(element);
+                    if (string.IsNullOrWhiteSpace(caption) && AutomationProperties.GetLabeledBy(element) is FrameworkElement label)
+                        caption = label is TextBlock text ? text.Text : Convert.ToString((label as Label)?.Content);
                     if (string.IsNullOrWhiteSpace(caption) && element is ContentControl control) caption = Convert.ToString(control.Content);
+                    if (string.IsNullOrWhiteSpace(caption)) caption = AutomationProperties.GetName(element);
                     if (string.IsNullOrWhiteSpace(caption)) caption = element is DateSelector ? "التاريخ" : name;
-                    if (!string.IsNullOrWhiteSpace(group)) caption = group + " / " + caption;
+                    bool auxiliary = displayFilter || ScreenNavigation.IsDisplayFilter(element.Name, caption);
+                    bool orderable = atomicField && !auxiliary && ScreenNavigation.HasArabicCaption(caption);
                     var bounds = Bounds(element, root);
                     var anchor = (FrameworkElement)field ?? element;
                     targets.Add(new Target
                     {
-                        Field = new NavigationField(element, "wpf:" + path + "/" + name, caption, atomicField,
+                        Field = new NavigationField(element, "wpf:" + path + "/" + name, caption, orderable,
                             () => element.IsVisible && element.IsEnabled && (!grid || element.Focusable && KeyboardNavigation.GetIsTabStop(element)),
                             () => element.IsKeyboardFocusWithin,
                             () => Focus(element), backwards => !(element is DataGrid ledger) || ledger.IsReadOnly),
-                        Priority = atomicField ? priority == 1 ? 0 : priority : action ? 4 : 5,
-                        Column = atomicField ? Column(anchor, root) : 0, Top = Bounds(anchor, root).Top, Right = bounds.Right,
+                        Priority = auxiliary ? 5 : atomicField ? priority : action ? 4 : 6,
+                        Column = atomicField && !auxiliary ? Column(anchor, root) : 0, Top = Bounds(anchor, root).Top, Right = bounds.Right,
                         TabIndex = KeyboardNavigation.GetTabIndex(element)
                     });
                     return;
                 }
                 if (!string.IsNullOrEmpty(element.Name)) path += "/" + element.Name;
             }
-            foreach (var child in Children(node)) Collect(child, root, field, path, group, priority, targets);
+            foreach (var child in Children(node)) Collect(child, root, field, path, displayFilter, priority, targets);
         }
 
         private static bool Focus(FrameworkElement editor)
@@ -121,6 +126,11 @@ namespace dataAcess.Presentation
             {
                 date.ApplyTemplate();
                 return (date.Template?.FindName("DateText", date) as UIElement)?.Focus() == true;
+            }
+            if (editor is ComboBox { IsEditable: true } choice)
+            {
+                choice.ApplyTemplate();
+                if (choice.Template?.FindName("PART_EditableTextBox", choice) is TextBox input) return input.Focus();
             }
             return editor.Focus();
         }

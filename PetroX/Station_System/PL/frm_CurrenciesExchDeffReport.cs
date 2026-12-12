@@ -1,5 +1,8 @@
 using System;
+using System.Threading.Tasks;
+using System.Threading;
 using System.Collections.Generic;
+using System.Linq;
 using System.ComponentModel;
 using System.Data;
 using System.Data.SqlClient;
@@ -47,13 +50,7 @@ namespace Station_System.PL
 
 		private string noDetails = "";
 
-		private double daen;
-
-		private double maden;
-
 		private string date_type;
-
-		private double totals;
 
 		private DataTable ta = new DataTable();
 
@@ -103,6 +100,7 @@ namespace Station_System.PL
 		{
 			InitializeComponent();
 			dataAcess.Presentation.BranchRecordScreen.ConfigureReport(this, () => button1_Click(button1, EventArgs.Empty), dgv_currency);
+			dataAcess.Presentation.AccountDirectoryUpdates.Watch(this, () => BindExchangeAccounts(preserve: true));
 			layoutSettings.checkTableLay(this);
 		}
 
@@ -176,7 +174,7 @@ namespace Station_System.PL
 						accountname = dgv_currency.Rows[index].Cells[6].Value.ToString(),
 						date = dgv_currency.Rows[index].Cells[5].Value.ToString(),
 						username = clsSettings.userName,
-						time = DateTime.Now.ToString("dd/MM/yyyy"),
+						time = BusinessDate.Display(DateTime.Now),
 						type = type2,
 						ExchangeNameA = Program.dal.ExchangeNameA,
 						ExchangeNameE = Program.dal.ExchangeNameE,
@@ -211,23 +209,7 @@ namespace Station_System.PL
 		{
 			try
 			{
-				dtAccounts = new DataTable();
-				dtAccounts = ReferenceData.Accounts("accountnumber like '412%' and accountnumber<>'412'");
-				lb_accounts.Items.Clear();
-				lb_accounts.DisplayMember = "Text";
-				lb_accounts.ValueMember = "Value";
-				for (int i = 0; i < dtAccounts.Rows.Count; i++)
-				{
-					lb_accounts.Items.Insert(i, new lb_acc
-					{
-						Text = dtAccounts.Rows[i]["accountname"].ToString(),
-						Value = dtAccounts.Rows[i]["id"].ToString()
-					});
-				}
-				for (int j = 0; j < lb_accounts.Items.Count; j++)
-				{
-					lb_accounts.SetItemCheckState(j, CheckState.Checked);
-				}
+				BindExchangeAccounts(preserve: false);
 				DataTable dataTable = new DataTable();
 				dataTable.Columns.Add("sho_type");
 				dataTable.Columns.Add("sho_diplay");
@@ -255,6 +237,26 @@ namespace Station_System.PL
 			}
 		}
 
+		private void BindExchangeAccounts(bool preserve)
+		{
+			var selected = new HashSet<string>(lb_accounts.CheckedItems.OfType<lb_acc>().Select(item => item.Value));
+			bool all = !preserve || lb_accounts.CheckedItems.Count == lb_accounts.Items.Count;
+			dtAccounts = ReferenceData.Accounts("accountnumber like '412%' and accountnumber<>'412'");
+			lb_accounts.BeginUpdate();
+			try
+			{
+				lb_accounts.Items.Clear();
+				lb_accounts.DisplayMember = "Text";
+				lb_accounts.ValueMember = "Value";
+				foreach (DataRow row in dtAccounts.Rows)
+				{
+					var item = new lb_acc { Text = Convert.ToString(row["accountname"]), Value = Convert.ToString(row["id"]) };
+					lb_accounts.Items.Add(item, all || selected.Contains(item.Value));
+				}
+			}
+			finally { lb_accounts.EndUpdate(); }
+		}
+
 		public void get_accounts()
 		{
 			try
@@ -278,15 +280,14 @@ namespace Station_System.PL
 			return dataAcess.DisplayNumbers.Format(Convert.ToDecimal(number));
 		}
 
-		public void select_OneByCurrencyReports()
+		public void select_OneByCurrencyReports() => _ = RunReportAsync(LoadCurrencyReportAsync);
+
+		private async Task LoadCurrencyReportAsync(CancellationToken token)
 		{
 			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
 			try
 			{
-				totals = 0.0;
 				totales = "";
-				daen = 0.0;
-				maden = 0.0;
 				DataTable dataTable = new DataTable();
 				DataTable dataTable2 = new DataTable();
 				DataTable dataTable3 = new DataTable();
@@ -295,75 +296,83 @@ namespace Station_System.PL
 				select_report = "select Case When MCAmount<0 then CONVERT(varchar(64), (CAST(abs(amount) AS decimal(38,18))))  else ' ' end as مدين,Case When MCAmount>0 then CONVERT(varchar(64), (CAST(abs(amount) AS decimal(38,18))))  else ' ' end as دائن,' 'as الرصيد,' 'as حالته,currency as العملة,thed as التاريخ,doctype as المستند,docid as رقمه ,notes as البيان from vewMain where  " + accounts + date_type;
 				totales = "select Case When MCAmount < 0 then abs(Amount) else 0 end as مدين,Case When MCAmount > 0 then abs(Amount) else 0 end as دائن  from vewMain where " + accounts + date_type + "  ";
 				noDetails = "select amount ,currency as العملة,thed as التاريخ,doctype as المستند,docid as رقمه ,notes as البيان from vewMain where  " + accounts + date_type;
-				dataTable = Requests.getData(select_report);
-				dataTable3 = Requests.getData(noDetails);
-				for (int i = 0; i < dataTable3.Rows.Count; i++)
+				dataTable = await ReadReportAsync(select_report, token);
+				dataTable3 = await ReadReportAsync(noDetails, token);
+				dataTable2 = await ReadReportAsync(totales, token);
+				await Task.Run(() =>
 				{
-					totals += Convert.ToDouble(dataTable3.Rows[i][0].ToString());
-					if (totals > 0.0)
+					double totals = 0, maden = 0, daen = 0;
+					for (int i = 0; i < dataTable3.Rows.Count; i++)
 					{
-						dataTable.Rows[i][2] = FormatNumber(totals);
-						dataTable.Rows[i][3] = "له";
+						totals += Convert.ToDouble(dataTable3.Rows[i][0].ToString());
+						if (totals > 0.0)
+						{
+							dataTable.Rows[i][2] = FormatNumber(totals);
+							dataTable.Rows[i][3] = "له";
+						}
+						else if (totals < 0.0)
+						{
+							dataTable.Rows[i][2] = FormatNumber(-1.0 * totals);
+							dataTable.Rows[i][3] = "عليه";
+						}
+						else
+						{
+							dataTable.Rows[i][2] = "0";
+							dataTable.Rows[i][3] = "صفر";
+						}
 					}
-					else if (totals < 0.0)
+					if (dataTable.Rows.Count > 0)
 					{
-						dataTable.Rows[i][2] = FormatNumber(-1.0 * totals);
-						dataTable.Rows[i][3] = "عليه";
+						for (int j = 0; j < dataTable2.Rows.Count; j++)
+						{
+							maden += Convert.ToDouble(dataTable2.Rows[j][0].ToString());
+							daen += Convert.ToDouble(dataTable2.Rows[j][1].ToString());
+						}
+						dataAcess.Presentation.GridSummaryRows.Mark(dataTable.Rows.Add());
+						dataTable.Rows[dataTable.Rows.Count - 1][8] = "الاجمالــــــــــــــــــــي";
+						if (totals < 0.0)
+						{
+							dataTable.Rows[dataTable.Rows.Count - 1][2] = FormatNumber(-1.0 * totals);
+							dataTable.Rows[dataTable.Rows.Count - 1][3] = "عليه";
+						}
+						else if (totals > 0.0)
+						{
+							dataTable.Rows[dataTable.Rows.Count - 1][2] = FormatNumber(totals);
+							dataTable.Rows[dataTable.Rows.Count - 1][3] = "له";
+						}
+						else
+						{
+							dataTable.Rows[dataTable.Rows.Count - 1][2] = "0";
+							dataTable.Rows[dataTable.Rows.Count - 1][3] = "صفر";
+						}
+						dataTable.Rows[dataTable.Rows.Count - 1][4] = dataTable.Rows[0][4].ToString();
+						dataTable.Rows[dataTable.Rows.Count - 1][0] = FormatNumber(maden);
+						dataTable.Rows[dataTable.Rows.Count - 1][1] = FormatNumber(daen);
+						dataAcess.Presentation.GridSummaryRows.Mark(dataTable.Rows.Add());
+						dataTable.Rows[dataTable.Rows.Count - 1][3] = dataTable.Rows[0][3].ToString();
+						if (daen - maden > 0.0)
+						{
+							dataTable.Rows[dataTable.Rows.Count - 1][8] = "الرصــــــــــــــيد لكم";
+							dataTable.Rows[dataTable.Rows.Count - 1][0] = 0;
+							dataTable.Rows[dataTable.Rows.Count - 1][1] = FormatNumber(daen - maden);
+						}
+						else if (daen - maden < 0.0)
+						{
+							dataTable.Rows[dataTable.Rows.Count - 1][8] = "الرصــــــــــــــيد عليكم";
+							dataTable.Rows[dataTable.Rows.Count - 1][0] = FormatNumber(-1.0 * (daen - maden));
+							dataTable.Rows[dataTable.Rows.Count - 1][1] = 0;
+						}
+						else
+						{
+							dataTable.Rows[dataTable.Rows.Count - 1][8] = "الرصــــــــــــــيد ";
+							dataTable.Rows[dataTable.Rows.Count - 1][0] = 0;
+							dataTable.Rows[dataTable.Rows.Count - 1][1] = 0;
+						}
 					}
-					else
-					{
-						dataTable.Rows[i][2] = "0";
-						dataTable.Rows[i][3] = "صفر";
-					}
-				}
-				dataTable2 = Requests.getData(totales);
+				}, token);
+				token.ThrowIfCancellationRequested();
 				if (dataTable.Rows.Count > 0)
 				{
-					for (int j = 0; j < dataTable2.Rows.Count; j++)
-					{
-						maden += Convert.ToDouble(dataTable2.Rows[j][0].ToString());
-						daen += Convert.ToDouble(dataTable2.Rows[j][1].ToString());
-					}
-					dataAcess.Presentation.GridSummaryRows.Mark(dataTable.Rows.Add());
-					dataTable.Rows[dataTable.Rows.Count - 1][8] = "الاجمالــــــــــــــــــــي";
-					if (totals < 0.0)
-					{
-						dataTable.Rows[dataTable.Rows.Count - 1][2] = FormatNumber(-1.0 * totals);
-						dataTable.Rows[dataTable.Rows.Count - 1][3] = "عليه";
-					}
-					else if (totals > 0.0)
-					{
-						dataTable.Rows[dataTable.Rows.Count - 1][2] = FormatNumber(totals);
-						dataTable.Rows[dataTable.Rows.Count - 1][3] = "له";
-					}
-					else
-					{
-						dataTable.Rows[dataTable.Rows.Count - 1][2] = "0";
-						dataTable.Rows[dataTable.Rows.Count - 1][3] = "صفر";
-					}
-					dataTable.Rows[dataTable.Rows.Count - 1][4] = dataTable.Rows[0][4].ToString();
-					dataTable.Rows[dataTable.Rows.Count - 1][0] = FormatNumber(maden);
-					dataTable.Rows[dataTable.Rows.Count - 1][1] = FormatNumber(daen);
-					dataAcess.Presentation.GridSummaryRows.Mark(dataTable.Rows.Add());
-					dataTable.Rows[dataTable.Rows.Count - 1][3] = dataTable.Rows[0][3].ToString();
-					if (daen - maden > 0.0)
-					{
-						dataTable.Rows[dataTable.Rows.Count - 1][8] = "الرصــــــــــــــيد لكم";
-						dataTable.Rows[dataTable.Rows.Count - 1][0] = 0;
-						dataTable.Rows[dataTable.Rows.Count - 1][1] = FormatNumber(daen - maden);
-					}
-					else if (daen - maden < 0.0)
-					{
-						dataTable.Rows[dataTable.Rows.Count - 1][8] = "الرصــــــــــــــيد عليكم";
-						dataTable.Rows[dataTable.Rows.Count - 1][0] = FormatNumber(-1.0 * (daen - maden));
-						dataTable.Rows[dataTable.Rows.Count - 1][1] = 0;
-					}
-					else
-					{
-						dataTable.Rows[dataTable.Rows.Count - 1][8] = "الرصــــــــــــــيد ";
-						dataTable.Rows[dataTable.Rows.Count - 1][0] = 0;
-						dataTable.Rows[dataTable.Rows.Count - 1][1] = 0;
-					}
 					dgv_currency.DataSource = null;
 					dgv_currency.DataSource = dataTable;
 					dgv_currency.Columns[0].Width = 100;
@@ -384,11 +393,8 @@ namespace Station_System.PL
 						dataAcess.Presentation.GridNavigation.SetAvailable(dgv_currency.Columns[2], false);
 						dataAcess.Presentation.GridNavigation.SetAvailable(dgv_currency.Columns[3], false);
 					}
-					dgv_currency.Rows[dgv_currency.Rows.Count - 3].DefaultCellStyle.BackColor = Color.Black;
-					dgv_currency.Rows[dgv_currency.Rows.Count - 3].DefaultCellStyle.ForeColor = Color.White;
-					dgv_currency.Rows[dgv_currency.Rows.Count - 2].DefaultCellStyle.BackColor = Color.LightSkyBlue;
-					dgv_currency.Rows[dgv_currency.Rows.Count - 3].DefaultCellStyle.Font = new Font("Tahoma", 8f, FontStyle.Bold);
-					dgv_currency.Rows[dgv_currency.Rows.Count - 2].DefaultCellStyle.Font = new Font("Tahoma", 8f, FontStyle.Bold);
+					dataAcess.Presentation.GridSummaryRows.ApplyFinancialStyle(dgv_currency.Rows[dgv_currency.Rows.Count - 3].DefaultCellStyle);
+					dataAcess.Presentation.GridSummaryRows.ApplyFinancialStyle(dgv_currency.Rows[dgv_currency.Rows.Count - 2].DefaultCellStyle, subtotal: true);
 					dgv_currency.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
 					dgv_currency.Columns[8].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
 					dgv_currency.Columns[8].Width = 400;
@@ -400,30 +406,36 @@ namespace Station_System.PL
 					dgv_currency.DataSource = dataTable;
 				}
 			}
-			catch (Exception ex)
+			catch (Exception ex) when (!token.IsCancellationRequested)
 			{
 				MessageBox.Show(ex.Message);
 			}
 		}
 
-		private static void FillReportTable(SqlConnection connection, DataTable table, string query)
+		private static async Task FillReportTableAsync(SqlConnection connection, DataTable table, string query, CancellationToken token)
 		{
 			using var command = BranchDatabase.ReadCommand(query, connection, filterReferenceSources: false);
 			using var adapter = new SqlDataAdapter(command);
-			adapter.Fill(table);
+			await Task.Run(() =>
+			{
+				using var cancellation = token.Register(command.Cancel);
+				token.ThrowIfCancellationRequested();
+				adapter.Fill(table);
+			}, token);
+			token.ThrowIfCancellationRequested();
 		}
 
-		public void NoPrevAmount_OneByCurrencyReports()
+		public void NoPrevAmount_OneByCurrencyReports() => _ = RunReportAsync(LoadPreviousBalanceAsync);
+
+		private async Task LoadPreviousBalanceAsync(CancellationToken token)
 		{
 			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
 			try
 			{
 				using var connection = dataAccessLayer.CreateConnection();
-				BranchDatabase.Open(connection);
-				totals = 0.0;
+				await BranchDatabase.OpenAsync(connection, token);
+				token.ThrowIfCancellationRequested();
 				totales = "";
-				daen = 0.0;
-				maden = 0.0;
 				DataTable dataTable = new DataTable();
 				DataTable dataTable2 = new DataTable();
 				DataTable dataTable3 = new DataTable();
@@ -444,121 +456,104 @@ namespace Station_System.PL
 					group2 = "";
 					amount = "amount";
 				}
-				int num;
-				if (cmb_OneShowType.SelectedValue.ToString() == "OneMounth")
-				{
-					FillReportTable(connection, dataTable, "select Case When sum(MCAmount)<0 then CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18))))  else ' ' end as مدين,Case When sum(MCAmount)>0 then CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18))))  else ' ' end as دائن,CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18)))) as الرصيد,Case When sum(Amount)>0 then 'لــه' else ' عليه ' end as حالته,currency as العملة,'' as التاريخ,'' as المستند,'' as رقمه ,'رصيـــــد سابــــق' as البيان from vewMain where  " + accounts + "   month(thed)<'" + dtp_OneSelected.Value.Date.Month + "' group by currency ");
-					totales = "select Case When MCAmount < 0 then abs(Amount) else 0 end as مدين,Case When MCAmount > 0 then abs(Amount) else 0 end as دائن  from vewMain where " + accounts + "   month(thed)<='" + dtp_OneSelected.Value.Date.Month + "' ";
-					FillReportTable(connection, dataTable3, "select sum(amount) as amount,currency as العملة," + dat + " as التاريخ,'' as المستند,'' as رقمه ,'' as البيان from vewMain where  " + accounts + "   month(thed)<'" + dtp_OneSelected.Value.Date.Month + "' " + group + " ");
-					FillReportTable(connection, dataTable3, "select " + amount + " , currency as العملة," + dat + " as التاريخ,'' as المستند,'' as رقمه ,'' as البيان from vewMain where  " + accounts + "   month(thed)='" + dtp_OneSelected.Value.Date.Month + "' " + group2);
-					num = ((dataTable.Rows.Count > 0) ? 1 : 0);
-				}
-				else if (cmb_OneShowType.SelectedValue.ToString() == "Oneyear")
-				{
-					FillReportTable(connection, dataTable, "select Case When sum(MCAmount)<0 then CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18))))  else ' ' end as مدين,Case When sum(MCAmount)>0 then CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18))))  else ' ' end as دائن,CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18)))) as الرصيد,Case When sum(Amount)>0 then 'لــه' else ' عليه ' end as حالته,currency as العملة,'' as التاريخ,' ' as المستند,' ' as رقمه ,'رصيـــــد سابــــق' as البيان from vewMain where  " + accounts + "  year(thed)<'" + dtp_OneSelected.Value.Date.Year + "' group by currency ");
-					totales = "select Case When MCAmount < 0 then abs(Amount) else 0 end as مدين,Case When MCAmount > 0 then abs(Amount) else 0 end as دائن  from vewMain where " + accounts + "    year(thed)<='" + dtp_OneSelected.Value.Date.Year + "' ";
-					FillReportTable(connection, dataTable3, "select sum(amount) as amount ,currency as العملة," + dat + " as التاريخ,'' as المستند,'' as رقمه ,'' as البيان from vewMain where " + accounts + "   year(thed)<'" + dtp_OneSelected.Value.Date.Year + "' " + group);
-					FillReportTable(connection, dataTable3, "select " + amount + " , currency as العملة," + dat + " as التاريخ,'' as المستند,'' as رقمه ,'' as البيان from vewMain where " + accounts + "   year(thed)='" + dtp_OneSelected.Value.Date.Year + "' " + group2);
-					num = ((dataTable.Rows.Count > 0) ? 1 : 0);
-				}
-				else
-				{
-					FillReportTable(connection, dataTable, "select Case When sum(MCAmount)<0 then CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18))))  else ' ' end as مدين,Case When sum(MCAmount)>0 then CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18))))  else ' ' end as دائن,CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18)))) as الرصيد,Case When sum(Amount)>0 then 'لــه' else ' عليه ' end as حالته,currency as العملة,'' as التاريخ,' ' as المستند,' ' as رقمه ,'رصيـــــد سابــــق' as البيان from vewMain where  " + accounts + "   thed<'" + dtp_OneSelected.Value.Date.ToString("M/d/yyyy") + "' group by currency ");
-					if (cmb_OneShowType.SelectedValue.ToString().Equals("between"))
-					{
-						totales = "select Case When MCAmount < 0 then abs(Amount) else 0 end as مدين,Case When MCAmount > 0 then abs(Amount) else 0 end as دائن  from vewMain where " + accounts + "   thed <='" + dtp_OneSelected2.Value.Date.ToString("M/d/yyyy") + "' ";
-					}
-					else
-					{
-						totales = "select Case When MCAmount < 0 then abs(Amount) else 0 end as مدين,Case When MCAmount > 0 then abs(Amount) else 0 end as دائن  from vewMain where " + accounts + "   thed<='" + dtp_OneSelected.Value.Date.ToString("M/d/yyyy") + "' ";
-					}
-					FillReportTable(connection, dataTable3, "select sum(amount) as amount ,currency as العملة," + dat + " as التاريخ,'' as المستند,'' as رقمه ,'' as البيان from vewMain where  " + accounts + "   thed<'" + dtp_OneSelected.Value.Date.ToString("M/d/yyyy") + "' " + group);
-					FillReportTable(connection, dataTable3, "select " + amount + " , currency as العملة," + dat + " as التاريخ,'' as المستند,'' as رقمه ,'' as البيان from vewMain where  " + accounts + "   " + date_type + " " + group2);
-					num = ((dataTable.Rows.Count > 0) ? 1 : 0);
-				}
+
+				var period = ReportDateRange.ForMode(Convert.ToString(cmb_OneShowType.SelectedValue), dtp_OneSelected.Value, dtp_OneSelected2.Value);
+				string before = period.From.HasValue ? "thed < " + dataTypes.dataBaseDateFormat(period.From.Value) : "1=0";
+				string cumulative = ReportDateRange.ThroughDay(period.Through.Value).Predicate("thed");
+				await FillReportTableAsync(connection, dataTable, "select Case When sum(MCAmount)<0 then CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18))))  else ' ' end as مدين,Case When sum(MCAmount)>0 then CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18))))  else ' ' end as دائن,CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18)))) as الرصيد,Case When sum(Amount)>0 then 'لــه' else ' عليه ' end as حالته,currency as العملة,'' as التاريخ,'' as المستند,'' as رقمه ,'رصيـــــد سابــــق' as البيان from vewMain where  " + accounts + " " + before + " group by currency ", token);
+				totales = "select Case When MCAmount < 0 then abs(Amount) else 0 end as مدين,Case When MCAmount > 0 then abs(Amount) else 0 end as دائن  from vewMain where " + accounts + " " + cumulative;
+				await FillReportTableAsync(connection, dataTable3, "select sum(amount) as amount,currency as العملة," + dat + " as التاريخ,'' as المستند,'' as رقمه ,'' as البيان from vewMain where  " + accounts + " " + before + " " + group + " ", token);
+				await FillReportTableAsync(connection, dataTable3, "select " + amount + " , currency as العملة," + dat + " as التاريخ,'' as المستند,'' as رقمه ,'' as البيان from vewMain where  " + accounts + " " + date_type + " " + group2, token);
+
 				if (Chk_totalbyDay.Checked)
 				{
-					FillReportTable(connection, dataTable, "select Case When sum(MCAmount)<0 then CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18))))  else ' ' end as مدين,Case When sum(MCAmount)>0 then CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18))))  else ' ' end as دائن,' 'as الرصيد,' 'as حالته,' ' as العملة,thed as التاريخ,' ' as المستند,' ' as رقمه ,' ' as البيان from vewMain where  " + accounts + "   " + date_type + " group by thed");
+					await FillReportTableAsync(connection, dataTable, "select Case When sum(MCAmount)<0 then CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18))))  else ' ' end as مدين,Case When sum(MCAmount)>0 then CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18))))  else ' ' end as دائن,' 'as الرصيد,' 'as حالته,' ' as العملة,thed as التاريخ,' ' as المستند,' ' as رقمه ,' ' as البيان from vewMain where  " + accounts + "   " + date_type + " group by thed", token);
 				}
 				else
 				{
-					FillReportTable(connection, dataTable, "select Case When MCAmount<0 then CONVERT(varchar(64), (CAST(abs(amount) AS decimal(38,18))))  else ' ' end as مدين,Case When MCAmount>0 then CONVERT(varchar(64), (CAST(abs(amount) AS decimal(38,18))))  else ' ' end as دائن,' 'as الرصيد,' 'as حالته,' ' as العملة,thed as التاريخ,doctype as المستند,docid as رقمه ,notes as البيان from vewMain where  " + accounts + "   " + date_type);
+					await FillReportTableAsync(connection, dataTable, "select Case When MCAmount<0 then CONVERT(varchar(64), (CAST(abs(amount) AS decimal(38,18))))  else ' ' end as مدين,Case When MCAmount>0 then CONVERT(varchar(64), (CAST(abs(amount) AS decimal(38,18))))  else ' ' end as دائن,' 'as الرصيد,' 'as حالته,' ' as العملة,thed as التاريخ,doctype as المستند,docid as رقمه ,notes as البيان from vewMain where  " + accounts + "   " + date_type, token);
 				}
-				totals = 0.0;
-				if (dataTable3.Rows.Count > 0 && dataTable.Rows.Count > 0)
+				dataTable2 = await ReadReportAsync(totales, token);
+				await Task.Run(() =>
 				{
-					for (int i = 0; i < dataTable3.Rows.Count; i++)
+					double totals = 0, maden = 0, daen = 0;
+					if (dataTable3.Rows.Count > 0 && dataTable.Rows.Count > 0)
 					{
-						totals += Convert.ToDouble(dataTable3.Rows[i][0].ToString());
-						if (totals > 0.0)
+						for (int i = 0; i < dataTable3.Rows.Count; i++)
 						{
-							dataTable.Rows[i][2] = FormatNumber(totals);
-							dataTable.Rows[i][3] = "له";
+							totals += Convert.ToDouble(dataTable3.Rows[i][0].ToString());
+							if (totals > 0.0)
+							{
+								dataTable.Rows[i][2] = FormatNumber(totals);
+								dataTable.Rows[i][3] = "له";
+							}
+							else if (totals < 0.0)
+							{
+								dataTable.Rows[i][2] = FormatNumber(-1.0 * totals);
+								dataTable.Rows[i][3] = "عليه";
+							}
+							else
+							{
+								dataTable.Rows[i][2] = "0";
+								dataTable.Rows[i][3] = "صفر";
+							}
 						}
-						else if (totals < 0.0)
+					}
+					if (dataTable.Rows.Count > 0)
+					{
+						for (int j = 0; j < dataTable2.Rows.Count; j++)
 						{
-							dataTable.Rows[i][2] = FormatNumber(-1.0 * totals);
-							dataTable.Rows[i][3] = "عليه";
+							maden += Convert.ToDouble(dataTable2.Rows[j][0].ToString());
+							daen += Convert.ToDouble(dataTable2.Rows[j][1].ToString());
+						}
+						dataAcess.Presentation.GridSummaryRows.Mark(dataTable.Rows.Add());
+						dataTable.Rows[dataTable.Rows.Count - 1][8] = "الاجمالــــــــــــــــــــي";
+						if (totals < 0.0)
+						{
+							dataTable.Rows[dataTable.Rows.Count - 1][2] = FormatNumber(-1.0 * totals);
+							dataTable.Rows[dataTable.Rows.Count - 1][3] = "عليه";
+						}
+						else if (totals > 0.0)
+						{
+							dataTable.Rows[dataTable.Rows.Count - 1][2] = FormatNumber(totals);
+							dataTable.Rows[dataTable.Rows.Count - 1][3] = "له";
 						}
 						else
 						{
-							dataTable.Rows[i][2] = "0";
-							dataTable.Rows[i][3] = "صفر";
+							dataTable.Rows[dataTable.Rows.Count - 1][2] = "0";
+							dataTable.Rows[dataTable.Rows.Count - 1][3] = "صفر";
 						}
-						num++;
+						dataTable.Rows[dataTable.Rows.Count - 1][4] = dataTable.Rows[0][4].ToString();
+						dataTable.Rows[dataTable.Rows.Count - 1][0] = FormatNumber(maden);
+						dataTable.Rows[dataTable.Rows.Count - 1][1] = FormatNumber(daen);
+						dataAcess.Presentation.GridSummaryRows.Mark(dataTable.Rows.Add());
+						dataTable.Rows[dataTable.Rows.Count - 1][3] = dataTable.Rows[0][3].ToString();
+						if (daen - maden > 0.0)
+						{
+							dataTable.Rows[dataTable.Rows.Count - 1][8] = "الرصــــــــــــــيد لكم";
+							dataTable.Rows[dataTable.Rows.Count - 1][3] = "له";
+							dataTable.Rows[dataTable.Rows.Count - 1][0] = 0;
+							dataTable.Rows[dataTable.Rows.Count - 1][1] = FormatNumber(daen - maden);
+						}
+						else if (daen - maden < 0.0)
+						{
+							dataTable.Rows[dataTable.Rows.Count - 1][8] = "الرصــــــــــــــيد عليكم";
+							dataTable.Rows[dataTable.Rows.Count - 1][0] = FormatNumber(-1.0 * (daen - maden));
+							dataTable.Rows[dataTable.Rows.Count - 1][1] = 0;
+							dataTable.Rows[dataTable.Rows.Count - 1][3] = "عليه";
+						}
+						else
+						{
+							dataTable.Rows[dataTable.Rows.Count - 1][8] = "الرصــــــــــــــيد ";
+							dataTable.Rows[dataTable.Rows.Count - 1][0] = 0;
+							dataTable.Rows[dataTable.Rows.Count - 1][1] = 0;
+							dataTable.Rows[dataTable.Rows.Count - 1][3] = "صغر";
+						}
 					}
-				}
-				dataTable2 = Requests.getData(totales);
+				}, token);
+				token.ThrowIfCancellationRequested();
 				if (dataTable.Rows.Count > 0)
 				{
-					for (int j = 0; j < dataTable2.Rows.Count; j++)
-					{
-						maden += Convert.ToDouble(dataTable2.Rows[j][0].ToString());
-						daen += Convert.ToDouble(dataTable2.Rows[j][1].ToString());
-					}
-					dataAcess.Presentation.GridSummaryRows.Mark(dataTable.Rows.Add());
-					dataTable.Rows[dataTable.Rows.Count - 1][8] = "الاجمالــــــــــــــــــــي";
-					if (totals < 0.0)
-					{
-						dataTable.Rows[dataTable.Rows.Count - 1][2] = FormatNumber(-1.0 * totals);
-						dataTable.Rows[dataTable.Rows.Count - 1][3] = "عليه";
-					}
-					else if (totals > 0.0)
-					{
-						dataTable.Rows[dataTable.Rows.Count - 1][2] = FormatNumber(totals);
-						dataTable.Rows[dataTable.Rows.Count - 1][3] = "له";
-					}
-					else
-					{
-						dataTable.Rows[dataTable.Rows.Count - 1][2] = "0";
-						dataTable.Rows[dataTable.Rows.Count - 1][3] = "صفر";
-					}
-					dataTable.Rows[dataTable.Rows.Count - 1][4] = dataTable.Rows[0][4].ToString();
-					dataTable.Rows[dataTable.Rows.Count - 1][0] = FormatNumber(maden);
-					dataTable.Rows[dataTable.Rows.Count - 1][1] = FormatNumber(daen);
-					dataAcess.Presentation.GridSummaryRows.Mark(dataTable.Rows.Add());
-					dataTable.Rows[dataTable.Rows.Count - 1][3] = dataTable.Rows[0][3].ToString();
-					if (daen - maden > 0.0)
-					{
-						dataTable.Rows[dataTable.Rows.Count - 1][8] = "الرصــــــــــــــيد لكم";
-						dataTable.Rows[dataTable.Rows.Count - 1][3] = "له";
-						dataTable.Rows[dataTable.Rows.Count - 1][0] = 0;
-						dataTable.Rows[dataTable.Rows.Count - 1][1] = FormatNumber(daen - maden);
-					}
-					else if (daen - maden < 0.0)
-					{
-						dataTable.Rows[dataTable.Rows.Count - 1][8] = "الرصــــــــــــــيد عليكم";
-						dataTable.Rows[dataTable.Rows.Count - 1][0] = FormatNumber(-1.0 * (daen - maden));
-						dataTable.Rows[dataTable.Rows.Count - 1][1] = 0;
-						dataTable.Rows[dataTable.Rows.Count - 1][3] = "عليه";
-					}
-					else
-					{
-						dataTable.Rows[dataTable.Rows.Count - 1][8] = "الرصــــــــــــــيد ";
-						dataTable.Rows[dataTable.Rows.Count - 1][0] = 0;
-						dataTable.Rows[dataTable.Rows.Count - 1][1] = 0;
-						dataTable.Rows[dataTable.Rows.Count - 1][3] = "صغر";
-					}
 					dgv_currency.DataSource = null;
 					dgv_currency.DataSource = dataTable;
 					dgv_currency.Columns[0].Width = 100;
@@ -579,11 +574,8 @@ namespace Station_System.PL
 						dataAcess.Presentation.GridNavigation.SetAvailable(dgv_currency.Columns[2], false);
 						dataAcess.Presentation.GridNavigation.SetAvailable(dgv_currency.Columns[3], false);
 					}
-					dgv_currency.Rows[dgv_currency.Rows.Count - 3].DefaultCellStyle.BackColor = Color.Black;
-					dgv_currency.Rows[dgv_currency.Rows.Count - 3].DefaultCellStyle.ForeColor = Color.White;
-					dgv_currency.Rows[dgv_currency.Rows.Count - 2].DefaultCellStyle.BackColor = Color.LightSkyBlue;
-					dgv_currency.Rows[dgv_currency.Rows.Count - 3].DefaultCellStyle.Font = new Font("Tahoma", 8f, FontStyle.Bold);
-					dgv_currency.Rows[dgv_currency.Rows.Count - 2].DefaultCellStyle.Font = new Font("Tahoma", 8f, FontStyle.Bold);
+					dataAcess.Presentation.GridSummaryRows.ApplyFinancialStyle(dgv_currency.Rows[dgv_currency.Rows.Count - 3].DefaultCellStyle);
+					dataAcess.Presentation.GridSummaryRows.ApplyFinancialStyle(dgv_currency.Rows[dgv_currency.Rows.Count - 2].DefaultCellStyle, subtotal: true);
 					dgv_currency.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
 					dgv_currency.Columns[8].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
 					dgv_currency.Columns[8].Width = 400;
@@ -595,7 +587,7 @@ namespace Station_System.PL
 					dgv_currency.DataSource = dataTable;
 				}
 			}
-			catch (Exception ex)
+			catch (Exception ex) when (!token.IsCancellationRequested)
 			{
 				MessageBox.Show(ex.Message + " in NoPrevAmount_OneByCurrencyReports() function");
 			}
@@ -748,7 +740,7 @@ namespace Station_System.PL
 		{
 			try
 			{
-				cmb_statue.Text = "تقرير فوارق صرف العملات " + cmb_OneShowType.Text + " " + dtp_OneSelected.Value.Date.ToString("dd/MM/yyyy");
+				cmb_statue.Text = "تقرير فوارق صرف العملات " + cmb_OneShowType.Text + " " + BusinessDate.Display(dtp_OneSelected.Value);
 			}
 			catch
 			{
@@ -820,26 +812,9 @@ namespace Station_System.PL
 		{
 			try
 			{
-				if (cmb_OneShowType.SelectedValue.ToString() == "toDay")
-				{
-					date_type = "thed<='" + dtp_OneSelected.Value.Date.ToString("M/d/yyyy") + "'";
-				}
-				else if (cmb_OneShowType.SelectedValue.ToString() == "OneDay")
-				{
-					date_type = "thed='" + dtp_OneSelected.Value.Date.ToString("M/d/yyyy") + "'";
-				}
-				else if (cmb_OneShowType.SelectedValue.ToString() == "between")
-				{
-					date_type = "thed between '" + dtp_OneSelected.Value.Date.ToString("M/d/yyyy") + "' and '" + dtp_OneSelected2.Value.Date.ToString("M/d/yyyy") + "'";
-				}
-				else if (cmb_OneShowType.SelectedValue.ToString() == "OneMounth")
-				{
-					date_type = "month(thed)='" + dtp_OneSelected.Value.Date.Month + "'";
-				}
-				else if (cmb_OneShowType.SelectedValue.ToString() == "Oneyear")
-				{
-					date_type = "year(thed)='" + dtp_OneSelected.Value.Date.Year + "'";
-				}
+				string mode = Convert.ToString(cmb_OneShowType.SelectedValue);
+				if (string.IsNullOrEmpty(mode)) { date_type = "1=0"; return; }
+				date_type = ReportDateRange.ForMode(mode, dtp_OneSelected.Value, dtp_OneSelected2.Value).Predicate("thed");
 			}
 			catch
 			{

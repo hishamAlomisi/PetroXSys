@@ -109,10 +109,7 @@ namespace Station_System.PL
 			InitializeComponent();
 			dataAcess.Presentation.BranchRecordScreen.Configure(this, get_info, dgv_currency);
 			layoutSettings.checkTableLay(this);
-			if (frms == null)
-			{
-				frms = this;
-			}
+			InitializeForOpening(() => { if (frms == null) frms = this; });
 		}
 
 		private void maskedTextBoxAdv7_MaskInputRejected(object sender, MaskInputRejectedEventArgs e)
@@ -260,7 +257,7 @@ FROM dbo.tblCurrencies AS c LEFT JOIN dbo.tblUsers AS editor ON c.UserID = edito
 							txt_c_arabic_symble.Text,
 							txt_c_english_symble.Text,
 							null,
-							DateTime.Now.ToString()
+							BusinessDate.SqlTimestamp(DateTime.Now)
 						};
 						array[9] = clsSettings.userID.ToString();
 						if (bl.add_new_currency(array, "sp_AddNewCurrency") == "1")
@@ -362,7 +359,7 @@ FROM dbo.tblCurrencies AS c LEFT JOIN dbo.tblUsers AS editor ON c.UserID = edito
 				txt_c_arabic_symble.Text,
 				txt_c_english_symble.Text,
 				null,
-				DateTime.Now.ToString()
+				BusinessDate.SqlTimestamp(DateTime.Now)
 			};
 			array[9] = clsSettings.userID.ToString();
 			result = bl.add_new_currency(array, "sp_edite_currency");

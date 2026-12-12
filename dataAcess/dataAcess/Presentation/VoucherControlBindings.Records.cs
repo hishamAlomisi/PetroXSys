@@ -107,7 +107,7 @@ namespace dataAcess.Presentation
                     };
                     if (header == "التاريخ")
                     {
-                        binding.StringFormat = "yyyy/MM/dd";
+                        binding.StringFormat = "dd/MM/yyyy";
                         binding.ConverterCulture = CultureInfo.InvariantCulture;
                     }
                     page.Columns.Add(new DataGridTextColumn

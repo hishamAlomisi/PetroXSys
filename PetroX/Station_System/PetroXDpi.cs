@@ -257,7 +257,7 @@ namespace Station_System
             content.SuspendLayout();
             // Controls retain their own docking order, references, event handlers and validation.
             form.Controls.Clear();
-            foreach (Control child in children) content.Controls.Add(child);
+            foreach (Control child in children) PetroXCompactFields.AddToFieldHost(content, child);
             form.Controls.Add(content);
             form.AutoScroll = !state.ContentSizedDialog;
             form.AutoScrollMargin = Size.Empty;

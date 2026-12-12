@@ -99,11 +99,18 @@ namespace Station_System
             grid.ColumnStateChanged += (s,e) => {
                 if (!Changing && (e.StateChanged & DataGridViewElementStates.Visible) != 0) Queue();
             };
-            grid.ColumnRemoved += (s,e) => Forget(e.Column);
+            grid.ColumnRemoved += (s,e) => { automatic.Remove(e.Column); Forget(e.Column); };
             grid.DataBindingComplete += (s,e) => Queue();
             grid.CellValueChanged += (s,e) => Queue();
+            grid.CellFormatting += (s,e) => {
+                if (e.ColumnIndex >= 0 && automatic.TryGetValue(grid.Columns[e.ColumnIndex], out bool fit) && fit)
+                    e.CellStyle.WrapMode = DataGridViewTriState.False;
+            };
             grid.RowsAdded += (s,e) => Queue();
             grid.RowsRemoved += (s,e) => Queue();
+            grid.ReadOnlyChanged += (s,e) => Queue();
+            grid.ColumnHeaderCellChanged += (s,e) => Queue();
+            grid.ColumnHeadersDefaultCellStyleChanged += (s,e) => Queue();
             grid.HandleCreated += (s,e) => Queue();
             grid.VisibleChanged += (s,e) => Queue();
             grid.Disposed += (s,e) => { if (more != null && legacy?.OwnerItem == more) more.DropDown = null; menu.Dispose(); };
@@ -129,7 +136,8 @@ namespace Station_System
                 queued = false;
                 if (grid.IsDisposed || !grid.Visible || Dragging || Ready?.Invoke()==false) return;
                 grid.AllowUserToResizeColumns = true;
-                foreach (var col in Columns.Where(Visible)) col.Resizable = DataGridViewTriState.True;
+                foreach (var col in Columns.Where(Visible))
+                    if (!Automatic(col)) col.Resizable = DataGridViewTriState.True;
                 Synchronize();
             }));
         }
@@ -163,7 +171,7 @@ namespace Station_System
         { choice.Alignment = Alignment(column); choice.Wrap = IsWrapped(column); choice.AutoSize=Automatic(column); }
         protected override void ApplyPresentation(DataGridViewColumn column, GridColumnChoice choice)
         {
-            bool fit=choice.AutoSize ?? (choice.Wrap==true ? false : DefaultAutomatic(column));
+            bool fit=column.CellTemplate is DataGridViewTextBoxCell && (choice.AutoSize ?? (choice.Wrap==true ? false : DefaultAutomatic(column)));
             automatic[column]=fit;
             if (choice.Alignment == "Right") column.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             else if (choice.Alignment == "Left") column.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
@@ -172,13 +180,19 @@ namespace Station_System
             if(fit)
             {
                 column.DefaultCellStyle.WrapMode=DataGridViewTriState.False;
-                column.MinimumWidth=Math.Max(2,column.GetPreferredWidth(DataGridViewAutoSizeColumnMode.ColumnHeader,true));
-                column.AutoSizeMode=DataGridViewAutoSizeColumnMode.AllCells;
+                var header = column.HeaderCell.InheritedStyle;
+                int title = TextRenderer.MeasureText(column.HeaderText, header.Font ?? grid.Font,
+                    Size.Empty, TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix).Width + header.Padding.Horizontal + 2;
+                int preferred = grid.ColumnHeadersVisible ? column.GetPreferredWidth(DataGridViewAutoSizeColumnMode.ColumnHeader, true) : 0;
+                column.MinimumWidth = Math.Min(65536, Math.Max(title, preferred));
+                column.AutoSizeMode = grid.ColumnHeadersVisible ? DataGridViewAutoSizeColumnMode.AllCells : DataGridViewAutoSizeColumnMode.AllCellsExceptHeader;
+                if (grid is RecordLedger ledger) ledger.ResizeToRenderedText(column);
                 column.Resizable=DataGridViewTriState.False;
             }
             else
             {
-                if(column.AutoSizeMode==DataGridViewAutoSizeColumnMode.AllCells)column.AutoSizeMode=DataGridViewAutoSizeColumnMode.None;
+                if(column.AutoSizeMode==DataGridViewAutoSizeColumnMode.AllCells ||
+                    column.AutoSizeMode==DataGridViewAutoSizeColumnMode.AllCellsExceptHeader)column.AutoSizeMode=DataGridViewAutoSizeColumnMode.None;
                 column.Resizable=DataGridViewTriState.True;
             }
             grid.AutoSizeRowsMode = Columns.Any(IsWrapped) ? DataGridViewAutoSizeRowsMode.DisplayedCellsExceptHeaders : originalRowSizing;
@@ -211,12 +225,17 @@ namespace Station_System
             if (e.Button!=MouseButtons.Left || hit.Type!=DataGridViewHitTestType.ColumnHeader) return;
             var rect=grid.GetCellDisplayRectangle(hit.ColumnIndex,-1,false);
             int tolerance=Math.Max(4,4*grid.DeviceDpi/96);
-            if (Math.Abs(rect.Left-e.X)>tolerance && Math.Abs(rect.Right-e.X)>tolerance) return;
+            int left = Math.Abs(rect.Left - e.X), right = Math.Abs(rect.Right - e.X);
+            if (Math.Min(left, right) > tolerance) return;
+            var resized = grid.Columns[hit.ColumnIndex];
+            bool leading = grid.RightToLeft == RightToLeft.Yes ? right < left : left < right;
+            if (leading) resized = Columns.Where(c => Visible(c) && c.DisplayIndex < resized.DisplayIndex).OrderBy(c => c.DisplayIndex).LastOrDefault();
+            if (resized == null || Automatic(resized)) return;
             BeginResize();
             // Snapshot before changing Fill mode so resizing one column cannot resize its neighbours.
-            var widths=Columns.Where(Visible).Select(c=>new { Column=c, Value=Width(c) }).ToArray();
+            var widths=Columns.Where(c=>Visible(c) && !Automatic(c)).Select(c=>new { Column=c, Value=Width(c) }).ToArray();
             foreach (var item in widths) SetWidth(item.Column,item.Value);
-            grid.Columns[hit.ColumnIndex].MinimumWidth=Math.Min(grid.Columns[hit.ColumnIndex].MinimumWidth,tolerance*3);
+            resized.MinimumWidth=Math.Min(resized.MinimumWidth,tolerance*3);
         }
         private IEnumerable<DataGridViewRow> Records()
         {

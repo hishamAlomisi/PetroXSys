@@ -18,7 +18,7 @@ namespace dataAcess.Presentation
         private readonly Label status = new Label { Dock = DockStyle.Fill, AutoSize = true, Text = "اختر الحقل ثم استخدم السهمين لتغيير ترتيبه. لا تُطبّق التغييرات إلا بعد الحفظ." };
         private readonly NavigationField[] defaults;
         private readonly Action<string[]> persist;
-        private bool useDefault, saving;
+        private bool saving;
 
         internal ScreenNavigationDialog(string title, NavigationField[] defaultOrder, NavigationField[] currentOrder, Action<string[]> persist, bool reset)
         {
@@ -86,19 +86,18 @@ namespace dataAcess.Presentation
             int index = fields.SelectedIndex, next = index + direction;
             if (saving || index < 0 || next < 0 || next >= fields.Items.Count) return;
             object field = fields.Items[index]; fields.Items.RemoveAt(index); fields.Items.Insert(next, field); fields.SelectedIndex = next;
-            useDefault = false;
         }
 
         private void Restore()
         {
-            SetFields(defaults); useDefault = true;
+            SetFields(defaults);
             status.Text = "تم اختيار الترتيب الافتراضي. اضغط حفظ لتطبيقه، أو إغلاق لتجاهل التغيير.";
         }
 
         private async Task SaveAsync()
         {
             if (saving) return;
-            string[] order = useDefault ? Array.Empty<string>() : fields.Items.Cast<NavigationField>().Select(field => field.Key).ToArray();
+            string[] order = fields.Items.Cast<NavigationField>().Select(field => field.Key).ToArray();
             saving = true; fields.Enabled = save.Enabled = close.Enabled = restore.Enabled = false; UpdateArrows(); UseWaitCursor = true;
             try
             {

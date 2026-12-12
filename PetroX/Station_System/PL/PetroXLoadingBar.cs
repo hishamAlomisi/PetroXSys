@@ -1,3 +1,5 @@
+using System;
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
@@ -11,24 +13,21 @@ namespace Station_System.PL
 			Interval = 35
 		};
 
-		private int offset;
+		private readonly Stopwatch elapsed = new Stopwatch();
 
 		public PetroXLoadingBar()
 		{
 			SetStyle(ControlStyles.UserPaint | ControlStyles.SupportsTransparentBackColor | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, value: true);
 			BackColor = Color.Transparent;
 			base.Size = new Size(298, 30);
-			animation.Tick += delegate
-			{
-				offset = (offset + 8) % (base.Width + 120);
-				Invalidate();
-			};
+			animation.Tick += delegate { Invalidate(); };
 		}
 
 		public void Start()
 		{
 			if (!PetroXBrand.IsDesignMode(this))
 			{
+				elapsed.Restart();
 				animation.Start();
 			}
 		}
@@ -36,6 +35,7 @@ namespace Station_System.PL
 		public void Stop()
 		{
 			animation.Stop();
+			elapsed.Stop();
 		}
 
 		protected override void OnPaint(PaintEventArgs e)
@@ -51,7 +51,10 @@ namespace Station_System.PL
 						e.Graphics.FillPath(brush, graphicsPath);
 						e.Graphics.DrawPath(pen, graphicsPath);
 						e.Graphics.SetClip(graphicsPath);
-						Rectangle rect2 = new Rectangle(animation.Enabled ? (offset - 120) : 5, 5, animation.Enabled ? 120 : (base.Width / 3), base.Height - 10);
+						int length = Math.Max(1, rect.Width * 2 / 5);
+						double phase = animation.Enabled ? (1 - Math.Cos(elapsed.Elapsed.TotalSeconds * 2.8)) / 2 : 0;
+						int left = rect.Left + (int)((rect.Width - length) * phase);
+						Rectangle rect2 = new Rectangle(left, 5, length, base.Height - 10);
 						using (LinearGradientBrush brush2 = new LinearGradientBrush(rect2, Color.FromArgb(0, 219, 247), Color.FromArgb(0, 132, 245), 90f))
 						{
 							e.Graphics.FillRectangle(brush2, rect2);

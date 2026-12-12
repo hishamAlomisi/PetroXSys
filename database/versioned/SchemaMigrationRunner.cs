@@ -43,6 +43,12 @@ IF OBJECT_ID(N'petrox_api.SchemaMigrations',N'U') IS NULL
 AND OBJECT_ID(N'dbo.tblAccounts',N'U') IS NOT NULL AND OBJECT_ID(N'dbo.tblMaterials',N'U') IS NOT NULL
 AND OBJECT_ID(N'dbo.tblEntriesDetails',N'U') IS NOT NULL THEN 1 ELSE 0 END";
 
+        internal static IEnumerable<string> OrderedKeys(IEnumerable<string> names) =>
+            names.OrderBy(Order).ThenBy(key => key, StringComparer.Ordinal);
+
+        internal static IEnumerable<string> Batches(string sql) =>
+            BatchSeparator.Split(sql).Where(value => !string.IsNullOrWhiteSpace(value));
+
         private static int Order(string key)
         {
             if (!key.Contains("/")) return 0;
@@ -71,10 +77,20 @@ AND OBJECT_ID(N'dbo.tblEntriesDetails',N'U') IS NOT NULL THEN 1 ELSE 0 END";
             command.Parameters.Add(parameter);
         }
 
-        internal static async Task<int> ApplyAsync(DbConnection connection, IEnumerable<string> names,
+        internal static Task<int> ApplyAsync(DbConnection connection, IEnumerable<string> names,
             Func<string,string> read, IProgress<string> progress, CancellationToken token)
+            => ApplyMigrationsAsync(connection, names, read, progress, token, null, requireMatchingHash: true);
+
+        internal delegate Task<bool> Reconcile(string key, DbTransaction transaction, bool recorded, CancellationToken token);
+
+        internal static Task<int> ApplyVerifiedAsync(DbConnection connection, IEnumerable<string> names,
+            Func<string,string> read, IProgress<string> progress, CancellationToken token, Reconcile reconcile)
+            => ApplyMigrationsAsync(connection, names, read, progress, token, reconcile, requireMatchingHash: false);
+
+        private static async Task<int> ApplyMigrationsAsync(DbConnection connection, IEnumerable<string> names,
+            Func<string,string> read, IProgress<string> progress, CancellationToken token, Reconcile reconcile, bool requireMatchingHash)
         {
-            string[] keys = names.OrderBy(Order).ThenBy(key => key, StringComparer.Ordinal).ToArray();
+            string[] keys = OrderedKeys(names).ToArray();
             if (keys.Length == 0) throw new InvalidDataException("حزمة تحديث قاعدة البيانات فارغة.");
             using (var target = Command(connection, null, CheckTarget))
                 if (Convert.ToInt32(await target.ExecuteScalarAsync(token).ConfigureAwait(false)) != 1)
@@ -102,12 +118,25 @@ AND OBJECT_ID(N'dbo.tblEntriesDetails',N'U') IS NOT NULL THEN 1 ELSE 0 END";
                             existing = (byte[])await check.ExecuteScalarAsync(token).ConfigureAwait(false);
                         }
                         if (existing != null && !existing.SequenceEqual(hash))
-                            throw new InvalidDataException("تغيّر محتوى تحديث سبق تطبيقه. يجب إصدار التغيير في ملف جديد.");
-                        if (existing == null)
                         {
-                            foreach (string batch in BatchSeparator.Split(sql).Where(value => !string.IsNullOrWhiteSpace(value)))
+                            if (requireMatchingHash)
+                                throw new InvalidDataException("تغيّر محتوى تحديث سبق تطبيقه. يجب إصدار التغيير في ملف جديد.");
+
+                            // Keep the original receipt and skip reconciliation against a different script.
+                            tx.Commit();
+                            continue;
+                        }
+                        bool repaired = false;
+                        if (reconcile != null)
+                            repaired = await reconcile(key, tx, existing != null, token).ConfigureAwait(false);
+                        else if (existing == null)
+                        {
+                            foreach (string batch in Batches(sql))
                                 using (var command = Command(connection, tx, batch))
                                     await command.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+                        }
+                        if (existing == null)
+                        {
                             using (var receipt = Command(connection, tx,
                                 "INSERT petrox_api.SchemaMigrations(Name,ContentHash,AppliedUtc) VALUES(@name,@hash,SYSUTCDATETIME())"))
                             {
@@ -117,7 +146,7 @@ AND OBJECT_ID(N'dbo.tblEntriesDetails',N'U') IS NOT NULL THEN 1 ELSE 0 END";
                             }
                         }
                         tx.Commit();
-                        if (existing == null) applied++;
+                        if (existing == null || repaired) applied++;
                     }
                     catch (Exception ex) when (!(ex is OperationCanceledException))
                     {

@@ -1,4 +1,6 @@
 using System;
+using System.Threading.Tasks;
+using System.Threading;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
@@ -27,9 +29,7 @@ namespace Station_System.PL
 
 		private string query = "";
 
-		private string title = "";
-
-		private ReportDataSource rs = new ReportDataSource();
+		private AccountReportTitle title = new AccountReportTitle();
 
 		private IContainer components;
 
@@ -99,6 +99,7 @@ namespace Station_System.PL
 		{
 			InitializeComponent();
 			dataAcess.Presentation.BranchRecordScreen.ConfigureReport(this, getReport, dgvMaterials);
+			StationReportStyles.Attach(dgvMaterials, "المادة", excludeGrandPumpTotal: true);
 			layoutSettings.checkTableLay(this);
 			DataTable dataSource = new DataTable
 			{
@@ -114,6 +115,11 @@ namespace Station_System.PL
 			cmbSaleRptType.DataSource = dataSource;
 			cmbSaleRptType.DisplayMember = "theText";
 			cmbSaleRptType.ValueMember = "theValue";
+			InitializeForOpening(InitializeOpeningData);
+		}
+
+		private void InitializeOpeningData()
+		{
 			DataTable dataTable = new DataTable();
 			dataTable = ReferenceData.Accounts("fatherNumber='1237' and accounttype='فرعي'");
 			DataRow dataRow = dataTable.NewRow();
@@ -226,47 +232,45 @@ namespace Station_System.PL
 
 		private string getWhere()
 		{
-			string text = "";
-			title = cmbShowType.Text;
-			if (cmbShowType.SelectedValue.ToString() == "between")
-			{
-				text = text + " and convert(datetime,en.thedate) between '" + dtpSale.Value.Date.ToString("M/d/yyyy") + "' and '" + dtpSale_2.Value.Date.ToString("M/d/yyyy") + "' ";
-				title = title + " " + dtpSale.Value.Date.ToString("dd/MM/yyyy") + " الى " + dtpSale_2.Value.Date.ToString("dd/MM/yyyy");
-			}
-			else
-			{
-				text = text + " and " + cmbShowType.SelectedValue.ToString() + ((cmbShowType.SelectedIndex == 3) ? dtpSale.Value.Date.Month.ToString() : ((cmbShowType.SelectedIndex == 4) ? dtpSale.Value.Date.ToString("yyyy") : ("'" + dtpSale.Value.Date.ToString("M/d/yyyy") + "'")));
-				title = title + " " + ((cmbShowType.SelectedIndex == 3) ? dtpSale.Value.Date.Month.ToString() : ((cmbShowType.SelectedIndex == 4) ? dtpSale.Value.Date.ToString("yyyy") : ("'" + dtpSale.Value.Date.ToString("dd/MM/yyyy") + "'")));
-			}
+			var date = dtpSale.Value.Date;
+			var end = dtpSale_2.Value.Date;
+			int mode = cmbShowType.SelectedIndex;
+			var period = ReportDateRange.ForIndex(mode, date, end);
+			string text = " and " + period.Predicate("en.theDate") + " ";
+			title = new AccountReportTitle(cmbShowType.Text + " " + (mode == 2 ? BusinessDate.Display(date) + " الى " + BusinessDate.Display(end)
+				: mode == 3 ? date.ToString("MM/yyyy", System.Globalization.CultureInfo.InvariantCulture)
+				: mode == 4 ? date.ToString("yyyy", System.Globalization.CultureInfo.InvariantCulture) : BusinessDate.Display(date)));
 			if (cmbStorageAccount.SelectedIndex > 0)
 			{
 				text = text + " and  storageID=" + cmbStorageAccount.SelectedValue;
-				title = title + " مخزون " + cmbStorageAccount.Text;
+				title.AppendAccount(" مخزون ", cmbStorageAccount.SelectedValue, cmbStorageAccount.Text);
 			}
 			if (cmbMaterialSale.SelectedIndex > 0)
 			{
 				text = text + " and  tblStation_DailySalse.materialID=" + cmbMaterialSale.SelectedValue;
-				title = title + " مادة " + cmbMaterialSale.Text;
+				title.Append(" مادة " + cmbMaterialSale.Text);
 			}
 			if (cmbPump.SelectedIndex > 0)
 			{
 				text = text + " and  tblStation_DailySalse.pumpID=" + cmbPump.SelectedValue;
-				title = title + " " + cmbPump.Text;
+				title.Append(" " + cmbPump.Text);
 			}
 			if (cmbWorker.SelectedIndex > 0)
 			{
 				text = text + " and  tblStation_DailySalse.workerID=" + cmbWorker.SelectedValue;
-				title = title + " العامل " + cmbWorker.Text;
+				title.Append(" العامل " + cmbWorker.Text);
 			}
 			if (cmbTime.SelectedIndex > 0)
 			{
 				text = text + " and  tblStation_Entries.thetimeID=" + cmbTime.SelectedValue;
-				title = title + " الوردية " + cmbTime.Text;
+				title.Append(" الوردية " + cmbTime.Text);
 			}
 			return text;
 		}
 
-		private void getReport()
+		private void getReport() => _ = RunReportAsync(LoadReportAsync);
+
+		private async Task LoadReportAsync(CancellationToken token)
 		{
 			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
 			if (cmbSaleRptType.SelectedIndex < 0)
@@ -276,7 +280,6 @@ namespace Station_System.PL
 				return;
 			}
 			string text = getWhere();
-			dgvMaterials.DataSource = null;
 			if (cmbSaleRptType.SelectedIndex == 0)
 			{
 				query = "select 0 AS [__PetroXSummary], materialName as [المادة], CONVERT(varchar(64), CAST(ABS(sum(deff)) AS decimal(38,18))) as [اجمالي الكمية المباعة],'لتر' as [الوحدة], CONVERT(varchar(64), CAST(ABS(sum(totalAmount)) AS decimal(38,18))) as[اجمالي القيمة],currencyName as [العملة] from tblStation_DailySalse,tblMaterials,tblcurrencies,tblStation_Entries,tblEntries as en\r\n where tblStation_Entries.entryID=en.id and tblStation_DailySalse.st_EntryID=tblStation_Entries.id and tblStation_Entries.currencyID=tblcurrencies.id and tblStation_DailySalse.materialID=tblMaterials.id " + text + " group by materialName,currencyName\r\n UNION all\r\n select 1 AS [__PetroXSummary], 'الاجمالي' as [المادة],'' as [اجمالي الكمية المباعة],'لتر' as [الوحدة], CONVERT(varchar(64), CAST(ABS(sum(totalAmount)) AS decimal(38,18))) as[اجمالي القيمة],currencyName as [العملة] from tblStation_DailySalse,tblMaterials,tblcurrencies,tblStation_Entries,tblEntries as en\r\n where tblStation_Entries.entryID=en.id and tblStation_DailySalse.st_EntryID=tblStation_Entries.id and tblStation_Entries.currencyID=tblcurrencies.id and tblStation_DailySalse.materialID=tblMaterials.id " + text + " group by currencyName";
@@ -307,7 +310,7 @@ namespace Station_System.PL
 					query = "select * from(\r\nSELECT 0 AS [__PetroXSummary], convert(varchar,dbo.tblStation_DailySalse.id) AS رقم, dbo.tblPumps.pumpName AS المضخة, dbo.tblMaterials.materialName AS المادة,sto.accountName as [المخزن], CONVERT(varchar(64), CAST(ABS(dbo.tblStation_DailySalse.perRead) \r\n                      AS decimal(38,18))) AS [القراءة السابقة], CONVERT(varchar(64), CAST(ABS(dbo.tblStation_DailySalse.currentRead) AS decimal(38,18))) AS [القراءة الحالية], \r\n                     CONVERT(varchar(64), CAST(ABS(dbo.tblStation_DailySalse.amanat)+abs(dbo.tblStation_DailySalse.deff) AS decimal(38,18))) AS [فارق القراءة],CONVERT(varchar(64), CAST(ABS(dbo.tblStation_DailySalse.amanat) AS decimal(38,18))) AS [الامانات],CONVERT(varchar(64), CAST(ABS(dbo.tblStation_DailySalse.deff) AS decimal(38,18))) AS [الكمية المباعة],'لتر' as[الوحدة], CONVERT(varchar(64), CAST(ABS(dbo.tblStation_DailySalse.price) \r\n                      AS decimal(38,18))) AS [سعر اللتر], dbo.tblWorkers.workerName AS [اسم العامل],tblStation_DailySalse.st_EntryID as [رقم الفاتورة],convert(varchar,en.thedate,103) as [تاريخ الفاتورة],en.notes as [ملاحظات],1 as det,pumpID\r\n                     \r\nFROM         dbo.tblStation_DailySalse,tblPumps,tblWorkers,tblMaterials,tblaccounts as sto,tblStation_Entries,tblEntries as en where\r\ntblStation_DailySalse.st_EntryID=tblStation_Entries.id and tblStation_Entries.entryID=en.id and \r\n                       dbo.tblStation_DailySalse.pumpID = dbo.tblPumps.id and\r\n                       dbo.tblStation_DailySalse.workerID = dbo.tblWorkers.id and\r\n                      dbo.tblStation_DailySalse.materialID = dbo.tblMaterials.id and tblMaterials.storageID=sto.id " + text + "\r\n                      \r\nUNION all\r\nSELECT 1 AS [__PetroXSummary], '' AS رقم, '' AS المضخة,'اجمالي الـ' + dbo.tblMaterials.materialName AS المادة,'' as [المخزن], '' AS[القراءة السابقة], '' AS[القراءة الحالية], \r\n                       CONVERT(varchar(64), CAST(sum(ABS(dbo.tblStation_DailySalse.amanat)+abs(dbo.tblStation_DailySalse.deff)) AS decimal(38,18))) AS [فارق القراءة],CONVERT(varchar(64), CAST(ABS(sum(dbo.tblStation_DailySalse.amanat)) AS decimal(38,18))) AS [الامانات],CONVERT(varchar(64), CAST(ABS(sum(dbo.tblStation_DailySalse.deff)) AS decimal(38,18))) AS [الكمية المباعة],'لتر' as[الوحدة], '' AS[سعر اللتر],''AS[اسم العامل],max(tblStation_DailySalse.st_EntryID)+1 as [رقم الفاتورة],'' as [تاريخ الفاتورة],'' as [ملاحظات],3 as det,max(tblStation_DailySalse.pumpID) as pumpID\r\n\r\nFROM dbo.tblStation_DailySalse,tblMaterials,tblStation_Entries,tblEntries as en where\r\ntblStation_DailySalse.st_EntryID = tblStation_Entries.id and tblStation_Entries.entryID = en.id and\r\n                      dbo.tblStation_DailySalse.materialID = dbo.tblMaterials.id " + text + "\r\n                       group by dbo.tblMaterials.materialName) as tb\r\norder by[رقم الفاتورة],det,pumpID";
 				}
 			}
-			dgvMaterials.DataSource = dataAcess.Presentation.GridSummaryRows.Extract(Requests.getData(query));
+			dgvMaterials.DataSource = await ReadReportAsync(query, token, extractSummaries: true);
 			if (dgvMaterials.Columns.Contains("pumpID"))
 			{
 				dgvMaterials.Columns["pumpID"].Visible = false;
@@ -319,22 +322,6 @@ namespace Station_System.PL
 			if (dgvMaterials.Columns.Contains("sort"))
 			{
 				dgvMaterials.Columns["sort"].Visible = false;
-			}
-			if (!dgvMaterials.Columns.Contains("المادة") || dgvMaterials.Rows.Count <= 1)
-			{
-				return;
-			}
-			if (dgvMaterials.Columns.Contains("المضخة"))
-			{
-				(from DataGridViewRow row in dgvMaterials.Rows
-					where row.Cells["المادة"].FormattedValue != null && row.Cells["المادة"].FormattedValue.ToString().Contains("اجمالي") && !row.Cells["المضخة"].FormattedValue.ToString().Contains("اجمالي الكل")
-					select row.DefaultCellStyle.BackColor = Color.Lavender).Count();
-			}
-			else
-			{
-				(from DataGridViewRow row in dgvMaterials.Rows
-					where row.Cells["المادة"].FormattedValue != null && row.Cells["المادة"].FormattedValue.ToString().Contains("اجمالي")
-					select row.DefaultCellStyle.BackColor = Color.Lavender).Count();
 			}
 		}
 
@@ -468,14 +455,14 @@ namespace Station_System.PL
 					});
 				}
 			}
-			rs.Value = list;
-			rs.Name = "DataSet1";
-			frmShowReport frmShowReport = new frmShowReport(cmbSaleRptType.Text + " " + title, new ReportParameter[1]
+			frmShowReport frmShowReport = title.CreatePreview(cmbSaleRptType.Text, new ReportParameter[1]
 			{
 				new ReportParameter("userName", clsSettings.userName)
 			});
 			frmShowReport.reportViewer1.LocalReport.DataSources.Clear();
-			frmShowReport.reportViewer1.LocalReport.DataSources.Add(rs);
+			frmShowReport.reportViewer1.LocalReport.DataSources.Add(new ReportDataSource("DataSet1", list));
+			if (dgvMaterials.Columns.Contains("المخزن"))
+				DisplayNumbers.SetPrintAccountColumn(frmShowReport.reportViewer1.LocalReport, "param3");
 			if (dgvMaterials.Columns.Count >= 19)
 			{
 				frmShowReport.reportViewer1.LocalReport.ReportEmbeddedResource = "Station_System.PL.stationSystem.reports.salseDetailsRpt.rdlc";

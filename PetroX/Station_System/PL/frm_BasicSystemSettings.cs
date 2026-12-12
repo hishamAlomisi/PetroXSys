@@ -76,6 +76,7 @@ namespace Station_System.PL
             layout.Controls.Add(lblStatus, 0, 4);
             btnSave.Click += async delegate { await SaveAsync(); };
             btnRefresh.Click += async delegate { await RefreshAsync(); };
+            AccountDirectoryUpdates.Watch(this, RefreshAccountChoices);
             close.Click += delegate { Close(); };
             Shown += async delegate { await RefreshAsync(); };
             AcceptButton = btnSave;
@@ -143,6 +144,7 @@ namespace Station_System.PL
 
         private async Task RefreshAsync()
         {
+            using var operation = dataAcess.Presentation.OperationProgress.Begin(this);
             using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
             if (busy) return;
             SetBusy(true);
@@ -151,25 +153,7 @@ namespace Station_System.PL
             {
                 var data = await Task.Run(() => new { Values = BasicSystemSettingsRepository.Load(), Accounts = BasicSystemSettingsRepository.LoadAccounts() });
                 if (IsDisposed) return;
-                unresolvedSelections.Clear();
-                foreach (var field in BasicSystemSettingsRepository.Fields)
-                {
-                    var options = BasicSystemSettingsRepository.Filter(data.Accounts, field);
-                    options.Insert(0, new BasicSystemAccount { Id = 0, Number = "", Name = "", Type = "", ParentNumber = "" });
-                    var combo = selectors[field.Column];
-                    combo.DataSource = options;
-                    string number = data.Values[field.Column] ?? "";
-                    int index = options.FindIndex(a => a.Number == number);
-                    combo.SelectedIndex = index >= 0 ? index : 0;
-                    combo.BackColor = Color.White;
-                    tips.SetToolTip(combo, null);
-                    if (index < 0 && number.Length > 0)
-                    {
-                        unresolvedSelections[field.Column] = number;
-                        combo.BackColor = Color.FromArgb(255, 238, 218);
-                        tips.SetToolTip(combo, field.Caption + ": الحساب المحفوظ " + number + " لم يعد ضمن الحسابات المسموحة. اختر حساباً صحيحاً أو اختر «بدون تحديد» لمسحه صراحةً.");
-                    }
-                }
+                BindAccountChoices(data.Accounts, data.Values);
                 decimalPlaces.Value = int.Parse(data.Values["DisplayDecimalPlaces"]);
                 dataAcess.DisplayNumbers.Places = (int)decimalPlaces.Value;
                 accountSearchMatchAnywhere.Checked = bool.Parse(data.Values[BasicSystemSettingsRepository.AccountSearchSetting]);
@@ -181,8 +165,42 @@ namespace Station_System.PL
             finally { if (!IsDisposed) SetBusy(false); }
         }
 
+        private void RefreshAccountChoices()
+        {
+            if (!ready || busy) return;
+            var values = selectors.ToDictionary(pair => pair.Key, pair => unresolvedSelections.TryGetValue(pair.Key, out var missing)
+                ? missing : Convert.ToString(pair.Value.SelectedValue));
+            BindAccountChoices(BasicSystemSettingsRepository.LoadAccounts(), values);
+            ShowSelectionStatus();
+            SetBusy(false);
+        }
+
+        private void BindAccountChoices(List<BasicSystemAccount> accounts, Dictionary<string, string> values)
+        {
+            unresolvedSelections.Clear();
+            foreach (var field in BasicSystemSettingsRepository.Fields)
+            {
+                var options = BasicSystemSettingsRepository.Filter(accounts, field);
+                options.Insert(0, new BasicSystemAccount { Id = 0, Number = "", Name = "", Type = "", ParentNumber = "" });
+                var combo = selectors[field.Column];
+                combo.DataSource = options;
+                string number = values[field.Column] ?? "";
+                int index = options.FindIndex(a => a.Number == number);
+                combo.SelectedIndex = index >= 0 ? index : 0;
+                combo.BackColor = Color.White;
+                tips.SetToolTip(combo, null);
+                if (index < 0 && number.Length > 0)
+                {
+                    unresolvedSelections[field.Column] = number;
+                    combo.BackColor = Color.FromArgb(255, 238, 218);
+                    tips.SetToolTip(combo, field.Caption + ": الحساب المحفوظ " + number + " لم يعد ضمن الحسابات المسموحة. اختر حساباً صحيحاً أو اختر «بدون تحديد» لمسحه صراحةً.");
+                }
+            }
+        }
+
         private async Task SaveAsync()
         {
+            using var operation = dataAcess.Presentation.OperationProgress.Begin(this, "جاري تنفيذ العملية ...");
             if (busy || !ready) return;
             if (unresolvedSelections.Count > 0) { ShowSelectionStatus(); return; }
             var values = selectors.ToDictionary(p => p.Key, p => p.Value.SelectedValue == null ? null : p.Value.SelectedValue.ToString());

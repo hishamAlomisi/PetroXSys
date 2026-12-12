@@ -6,10 +6,10 @@ using System.Xml.Linq;
 
 namespace dataAcess.forms
 {
-    internal static class AccountStatementLayoutSettings
+    internal static class AccountTreeLayoutSettings
     {
-        internal static string DefaultPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "PetroX", "AccountStatementLayout.xml");
+        internal static string PathFor(string layout) => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "PetroX", layout + ".xml");
 
         internal static bool Load(string path)
         {
@@ -24,14 +24,14 @@ namespace dataAcess.forms
             catch (XmlException) { return true; }
         }
 
-        internal static void Save(string path, bool include)
+        internal static void Save(string path, string layout, bool include)
         {
             if (string.IsNullOrEmpty(path)) return;
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
             string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
-                new XDocument(new XElement("AccountStatementLayout", new XElement("IncludeAccountTree", include))).Save(temporary);
+                new XDocument(new XElement(layout, new XElement("IncludeAccountTree", include))).Save(temporary);
                 if (File.Exists(path)) File.Replace(temporary, path, null);
                 else File.Move(temporary, path);
             }

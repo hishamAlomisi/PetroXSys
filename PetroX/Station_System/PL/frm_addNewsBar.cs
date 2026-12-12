@@ -49,14 +49,14 @@ namespace Station_System.PL
 					if (dt.Rows.Count <= 0)
 					{
 						string[] array = new string[5] { "insert into tbl_newsBar values('", richTextBox1.Text, "','", null, null };
-						array[3] = DateTime.Now.Date.ToString("M/d/yyyy");
+						array[3] = BusinessDate.SqlText(DateTime.Now);
 						array[4] = "')";
 						s = Program.dal.ExecuteCommandCustom(string.Concat(array));
 					}
 					else
 					{
 						string[] array2 = new string[5] { "update tbl_newsBar set title='", richTextBox1.Text, "',TheDate='", null, null };
-						array2[3] = DateTime.Now.Date.ToString("M/d/yyyy");
+						array2[3] = BusinessDate.SqlText(DateTime.Now);
 						array2[4] = "'";
 						s = Program.dal.ExecuteCommandCustom(string.Concat(array2));
 					}

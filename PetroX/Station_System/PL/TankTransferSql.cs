@@ -29,8 +29,8 @@ IF @other IS NULL OR @src<>@expectedSource OR @dst<>@expectedTarget OR @qty<>@ex
     BEGIN RAISERROR(N'تغير سجل التفريغ. حدّث السجلات ثم أعد المحاولة.',16,1); RETURN; END;
 IF @remove=0 AND (@source=@target OR @quantity<=0)
     BEGIN RAISERROR(N'اختر خزانين مختلفين وكمية موجبة.',16,1); RETURN; END;
-DECLARE @tanks TABLE(id bigint PRIMARY KEY, material bigint, capacity decimal(18,3), delta decimal(19,3));
-INSERT @tanks SELECT t.id,t.materialID,t.capacityLiters,
+DECLARE @tanks TABLE(id bigint PRIMARY KEY, name nvarchar(150), material bigint, capacity decimal(18,3), delta decimal(19,3));
+INSERT @tanks SELECT t.id,t.tankName,t.materialID,t.capacityLiters,
     CASE WHEN t.id=@src THEN @qty ELSE 0 END - CASE WHEN t.id=@dst THEN @qty ELSE 0 END
     + CASE WHEN @remove=0 AND t.id=@target THEN @quantity ELSE 0 END
     - CASE WHEN @remove=0 AND t.id=@source THEN @quantity ELSE 0 END
@@ -43,13 +43,23 @@ ELSE UPDATE dbo.tblStation_TankMovements SET
     relatedTankID=CASE WHEN id=@id THEN @target ELSE @source END,
     materialID=(SELECT material FROM @tanks WHERE id=@source),quantityLiters=@quantity
     WHERE id IN (@id,@other);
-IF EXISTS(SELECT 1 FROM dbo.tblStation_TankMovements h JOIN @tanks t ON t.id=h.tankID
+DECLARE @balances TABLE(id bigint, balance decimal(28,9));
+INSERT @balances SELECT t.id,b.balance FROM dbo.tblStation_TankMovements h JOIN @tanks t ON t.id=h.tankID
     CROSS APPLY (SELECT SUM(m.direction*m.quantityLiters) AS balance FROM dbo.tblStation_TankMovements m WITH(UPDLOCK,HOLDLOCK)
       WHERE m.tankID=h.tankID AND (m.movementDate<h.movementDate OR (m.movementDate=h.movementDate AND m.id<=h.id))) b
-    WHERE h.movementDate>=@when AND ((t.delta<0 AND b.balance<0) OR (t.delta>0 AND b.balance>t.capacity)))
-    BEGIN RAISERROR(N'يتعارض التعديل مع رصيد الخزان أو سعته عند إحدى الحركات التالية.',16,1); RETURN; END;
+    WHERE h.movementDate>=@when AND t.delta<>0;
+-- A deleted or relocated transfer can leave no movement at the point it reversed.
+INSERT @balances SELECT t.id,COALESCE(SUM(m.direction*m.quantityLiters),0)
+    FROM @tanks t LEFT JOIN dbo.tblStation_TankMovements m WITH(UPDLOCK,HOLDLOCK) ON m.tankID=t.id
+      AND (m.movementDate<@when OR (m.movementDate=@when AND m.id<=@id))
+    WHERE t.delta>0 GROUP BY t.id;
+IF EXISTS(SELECT 1 FROM @balances b JOIN @tanks t ON t.id=b.id WHERE t.delta<0 AND b.balance<0)
+    BEGIN RAISERROR(N'يتعارض التعديل مع رصيد الخزان عند إحدى الحركات التالية.',16,1); RETURN; END;
 UPDATE t SET availableLiters=COALESCE(b.balance,0),UpdatedAt=GETDATE()
 FROM dbo.tblStation_Tanks t JOIN @tanks x ON x.id=t.id
-OUTER APPLY(SELECT SUM(m.direction*m.quantityLiters) balance FROM dbo.tblStation_TankMovements m WHERE m.tankID=t.id) b;";
+OUTER APPLY(SELECT SUM(m.direction*m.quantityLiters) balance FROM dbo.tblStation_TankMovements m WHERE m.tankID=t.id) b;
+SELECT t.id,t.name,MAX(b.balance)-t.capacity AS excess
+FROM @balances b JOIN @tanks t ON t.id=b.id WHERE t.delta>0
+GROUP BY t.id,t.name,t.capacity HAVING MAX(b.balance)>t.capacity;";
     }
 }

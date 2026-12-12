@@ -133,7 +133,7 @@
                     </Paragraph></Paragraphs>
                     <Style>
                       <Border><Color>#ACC3DE</Color><Style>Solid</Style></Border>
-                      <Direction>RTL</Direction><VerticalAlign>Middle</VerticalAlign>
+                      <BackgroundColor>=IIf(Fields!IsReceipt.Value, "#DBF2EA", "White")</BackgroundColor><Direction>RTL</Direction><VerticalAlign>Middle</VerticalAlign>
                       <PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom>
                     </Style>
                   </Textbox>
@@ -153,7 +153,7 @@
                     </Paragraph></Paragraphs>
                     <Style>
                       <Border><Color>#ACC3DE</Color><Style>Solid</Style></Border>
-                      <Direction>RTL</Direction><VerticalAlign>Middle</VerticalAlign>
+                      <BackgroundColor>=IIf(Fields!IsReceipt.Value, "#DBF2EA", "White")</BackgroundColor><Direction>RTL</Direction><VerticalAlign>Middle</VerticalAlign>
                       <PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom>
                     </Style>
                   </Textbox>
@@ -173,7 +173,7 @@
                     </Paragraph></Paragraphs>
                     <Style>
                       <Border><Color>#ACC3DE</Color><Style>Solid</Style></Border>
-                      <Direction>RTL</Direction><VerticalAlign>Middle</VerticalAlign>
+                      <BackgroundColor>=IIf(Fields!IsReceipt.Value, "#DBF2EA", "White")</BackgroundColor><Direction>RTL</Direction><VerticalAlign>Middle</VerticalAlign>
                       <PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom>
                     </Style>
                   </Textbox>
@@ -193,7 +193,7 @@
                     </Paragraph></Paragraphs>
                     <Style>
                       <Border><Color>#ACC3DE</Color><Style>Solid</Style></Border>
-                      <Direction>RTL</Direction><VerticalAlign>Middle</VerticalAlign>
+                      <BackgroundColor>=IIf(Fields!IsReceipt.Value, "#DBF2EA", "White")</BackgroundColor><Direction>RTL</Direction><VerticalAlign>Middle</VerticalAlign>
                       <PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom>
                     </Style>
                   </Textbox>
@@ -216,11 +216,11 @@
       </Tablix>
       <Rectangle Name="PaymentTotals">
         <ReportItems>
-          <Textbox Name="TotalShortage">
+          <Textbox Name="TotalOther">
             <CanGrow>true</CanGrow>
             <Paragraphs><Paragraph>
               <TextRuns><TextRun>
-                <Value>="العجز" &amp; vbCrLf &amp; Parameters!Shortage.Value</Value>
+                <Value>="حسابات أخرى" &amp; vbCrLf &amp; Parameters!Other.Value</Value>
                 <Style>
                   <FontFamily>Arial</FontFamily><FontSize>10pt</FontSize><FontWeight>Bold</FontWeight>
                   <Color>#183A5A</Color>
@@ -228,10 +228,29 @@
               </TextRun></TextRuns>
               <Style><TextAlign>Center</TextAlign></Style>
             </Paragraph></Paragraphs>
-            <Left>0cm</Left><Top>0cm</Top><Width>4.37cm</Width><Height>1.06cm</Height>
+            <Left>0cm</Left><Top>0cm</Top><Width>3.53cm</Width><Height>1.06cm</Height>
             <Style>
               <Border><Color>#ACC3DE</Color><Style>Solid</Style></Border>
-              <BackgroundColor>#FBE5E5</BackgroundColor><Direction>RTL</Direction><VerticalAlign>Middle</VerticalAlign>
+              <BackgroundColor>#DCEAFF</BackgroundColor><Direction>RTL</Direction><VerticalAlign>Middle</VerticalAlign>
+              <PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom>
+            </Style>
+          </Textbox>
+          <Textbox Name="TotalReceipts">
+            <CanGrow>true</CanGrow>
+            <Paragraphs><Paragraph>
+              <TextRuns><TextRun>
+                <Value>="القبوضات النقدية" &amp; vbCrLf &amp; Parameters!Receipts.Value</Value>
+                <Style>
+                  <FontFamily>Arial</FontFamily><FontSize>10pt</FontSize><FontWeight>Bold</FontWeight>
+                  <Color>#183A5A</Color>
+                </Style>
+              </TextRun></TextRuns>
+              <Style><TextAlign>Center</TextAlign></Style>
+            </Paragraph></Paragraphs>
+            <Left>3.60cm</Left><Top>0cm</Top><Width>3.53cm</Width><Height>1.06cm</Height>
+            <Style>
+              <Border><Color>#ACC3DE</Color><Style>Solid</Style></Border>
+              <BackgroundColor>#DBF2EA</BackgroundColor><Direction>RTL</Direction><VerticalAlign>Middle</VerticalAlign>
               <PaddingLeft>4pt</PaddingLeft><PaddingRight>4pt</PaddingRight><PaddingTop>3pt</PaddingTop><PaddingBottom>3pt</PaddingBottom>
             </Style>
           </Textbox>
@@ -247,7 +266,7 @@
               </TextRun></TextRuns>
               <Style><TextAlign>Center</TextAlign></Style>
             </Paragraph></Paragraphs>
-            <Left>4.53cm</Left><Top>0cm</Top><Width>4.37cm</Width><Height>1.06cm</Height>
+            <Left>7.20cm</Left><Top>0cm</Top><Width>3.53cm</Width><Height>1.06cm</Height>
             <Style>
               <Border><Color>#ACC3DE</Color><Style>Solid</Style></Border>
               <BackgroundColor>#DCEAFF</BackgroundColor><Direction>RTL</Direction><VerticalAlign>Middle</VerticalAlign>
@@ -266,7 +285,7 @@
               </TextRun></TextRuns>
               <Style><TextAlign>Center</TextAlign></Style>
             </Paragraph></Paragraphs>
-            <Left>9.06cm</Left><Top>0cm</Top><Width>4.37cm</Width><Height>1.06cm</Height>
+            <Left>10.80cm</Left><Top>0cm</Top><Width>3.53cm</Width><Height>1.06cm</Height>
             <Style>
               <Border><Color>#ACC3DE</Color><Style>Solid</Style></Border>
               <BackgroundColor>#DCEAFF</BackgroundColor><Direction>RTL</Direction><VerticalAlign>Middle</VerticalAlign>
@@ -285,7 +304,7 @@
               </TextRun></TextRuns>
               <Style><TextAlign>Center</TextAlign></Style>
             </Paragraph></Paragraphs>
-            <Left>13.59cm</Left><Top>0cm</Top><Width>4.37cm</Width><Height>1.06cm</Height>
+            <Left>14.40cm</Left><Top>0cm</Top><Width>3.53cm</Width><Height>1.06cm</Height>
             <Style>
               <Border><Color>#ACC3DE</Color><Style>Solid</Style></Border>
               <BackgroundColor>#DCEAFF</BackgroundColor><Direction>RTL</Direction><VerticalAlign>Middle</VerticalAlign>
@@ -316,6 +335,7 @@
       <Query><DataSourceName>LocalData</DataSourceName><CommandText>/* Local Query */</CommandText></Query>
       <Fields>
         <Field Name="Note"><DataField>Note</DataField><rd:TypeName>System.String</rd:TypeName></Field>
+        <Field Name="IsReceipt"><DataField>IsReceipt</DataField><rd:TypeName>System.Boolean</rd:TypeName></Field>
         <Field Name="Kind"><DataField>Kind</DataField><rd:TypeName>System.String</rd:TypeName></Field>
         <Field Name="Amount"><DataField>Amount</DataField><rd:TypeName>System.Decimal</rd:TypeName></Field>
         <Field Name="Account"><DataField>Account</DataField><rd:TypeName>System.String</rd:TypeName></Field>
@@ -327,7 +347,8 @@
     <ReportParameter Name="Cash"><DataType>String</DataType><AllowBlank>true</AllowBlank><Prompt>Cash</Prompt></ReportParameter>
     <ReportParameter Name="Bank"><DataType>String</DataType><AllowBlank>true</AllowBlank><Prompt>Bank</Prompt></ReportParameter>
     <ReportParameter Name="Credit"><DataType>String</DataType><AllowBlank>true</AllowBlank><Prompt>Credit</Prompt></ReportParameter>
-    <ReportParameter Name="Shortage"><DataType>String</DataType><AllowBlank>true</AllowBlank><Prompt>Shortage</Prompt></ReportParameter>
+    <ReportParameter Name="Receipts"><DataType>String</DataType><AllowBlank>true</AllowBlank><Prompt>Receipts</Prompt></ReportParameter>
+    <ReportParameter Name="Other"><DataType>String</DataType><AllowBlank>true</AllowBlank><Prompt>Other</Prompt></ReportParameter>
   </ReportParameters>
   <Language>ar-EG</Language>
   <ConsumeContainerWhitespace>true</ConsumeContainerWhitespace>

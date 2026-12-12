@@ -72,10 +72,6 @@ namespace dataAcess.forms
 
 		private DataTable dtxx = new DataTable();
 
-		private string amount11;
-
-		private string amount22;
-
 		private ReportDataSource rs = new ReportDataSource();
 
 		private IContainer components;
@@ -181,6 +177,7 @@ namespace dataAcess.forms
 		public frmMixTies()
 		{
 			InitializeComponent();
+			Presentation.AccountDirectoryUpdates.WatchResults(this, names => Presentation.AccountDirectoryUpdates.RefreshNames(dtBillRows, names));
 			layoutSettings.checkTableLay(this);
 			events.addFocus(txtAllNote);
 			events.addFocus(txtAmount);
@@ -189,6 +186,11 @@ namespace dataAcess.forms
 			events.addFocus(txtExchangePrice, autoComplate: false);
 			events.addFocus(txtnotes, autoComplate: false);
 			events.addFocus(txtAccount);
+			InitializeForOpening(InitializeOpeningData);
+		}
+
+		private void InitializeOpeningData()
+		{
 			initalData();
 			cmbShow.SelectedIndex = 0;
 			buttonX1.Enabled = true;
@@ -423,7 +425,7 @@ namespace dataAcess.forms
 
 		private void getAllBills()
 		{
-			dtAllBills = Requests.getData("select *,thedate as thedate1,case when Debited=1 then 'مرحل' else 'غير مرحل' end as isSend from tblEntries where docType='قيد مزدوج' " + (dtp_show.Enabled ? (" and thedate=" + dataTypes.dataBaseDateFormat(dtp_show.Value)) : "") + (chkDepit.Checked ? " and Debited=1" : " and Debited=0"));
+			dtAllBills = Requests.getData("select *,thedate as thedate1,case when Debited=1 then 'مرحل' else 'غير مرحل' end as isSend from tblEntries where docType='قيد مزدوج' " + (dtp_show.Enabled ? (" and " + ReportDateRange.Day(dtp_show.Value).Predicate("thedate")) : "") + (chkDepit.Checked ? " and Debited=1" : " and Debited=0"));
 			billsCount = dtAllBills.Rows.Count;
 			currentBill = 0;
 			lblPage.Text = currentBill + " \\ " + billsCount;
@@ -441,7 +443,7 @@ namespace dataAcess.forms
 
 		private void getBillRows()
 		{
-			dtBillRows = dataAcess.Presentation.GridSummaryRows.Extract(Requests.getData("select 0 AS [__PetroXSummary], details.id as [رقم],CONVERT(varchar(64), (CAST(abs(amount)  AS decimal(38,18)))) as [المبلغ],currencyName as [العملة],case when mcAmount<0 then CONVERT(varchar(64), (CAST(abs(mcAmount)  AS decimal(38,18)))) else '' end as [المقابل مدين],case when mcAmount>0 then CONVERT(varchar(64), (CAST( abs(mcAmount)   AS decimal(38,18)))) else '' end as [المقابل دائن],case when mcAmount<0 then 'من حـ/' else 'الى حـ/' end as [القيد],accountName as [الحساب],details.notes as[ملاحظات],parentId,CONVERT(varchar(64), (CAST(mcAmount  AS decimal(38,18)))) as mcAmount from tblEntriesDetails as details,tblEntries ,tblCurrencies,tblAccounts where details.parentID=tblEntries.id and details.accountId=tblAccounts.id and details.currencyId=tblCurrencies.id and doctype='قيد مزدوج' " + (dtp_show.Enabled ? (" and thedate=" + dataTypes.dataBaseDateFormat(dtp_show.Value)) : "") + (chkDepit.Checked ? " and Debited=1" : " and Debited=0") + "\r\nunion all\r\nselect 1 AS [__PetroXSummary], max(details.id+1) as [رقم], '' as [المبلغ], '' as [العملة],CONVERT(varchar(64), (CAST(sum(case when mcAmount < 0 then abs(mcAmount) else 0 end)  AS decimal(38,18)))) as [المقابل مدين],CONVERT(varchar(64), (CAST(sum(case when mcAmount > 0 then  abs(mcAmount) else 0 end)  AS decimal(38,18)))) as [المقابل دائن],'' as [القيد], 'الاجمالي' as [الحساب], '' as[ملاحظات], parentId,CONVERT(varchar(64), (CAST(sum(mcAmount)  AS decimal(38,18)))) as mcAmount from tblEntriesDetails as details, tblEntries, tblCurrencies, tblAccounts where details.parentID = tblEntries.id and details.accountId = tblAccounts.id and details.currencyId = tblCurrencies.id and doctype = 'قيد مزدوج' " + (dtp_show.Enabled ? (" and thedate = " + dataTypes.dataBaseDateFormat(dtp_show.Value)) : "") + (chkDepit.Checked ? " and Debited = 1" : " and Debited = 0") + " group by parentId\r\nunion all\r\nselect 1 AS [__PetroXSummary], max(details.id+2) as [رقم], '' as [المبلغ], '' as [العملة],case when sum(mcAmount)<0 then CONVERT(varchar(64), (CAST(abs(sum(mcAmount))  AS decimal(38,18)))) else '' end as [المقابل مدين],case when sum(mcAmount)>0 then CONVERT(varchar(64), (CAST(sum(mcAmount)  AS decimal(38,18)))) else '' end as [المقابل دائن],'' as [القيد], 'الرصيد' as [الحساب], '' as[ملاحظات], parentId,CONVERT(varchar(64), (CAST(sum(mcAmount)  AS decimal(38,18)))) as mcAmount from tblEntriesDetails as details, tblEntries, tblCurrencies, tblAccounts where details.parentID = tblEntries.id and details.accountId = tblAccounts.id and details.currencyId = tblCurrencies.id and doctype = 'قيد مزدوج' " + (dtp_show.Enabled ? (" and thedate = " + dataTypes.dataBaseDateFormat(dtp_show.Value)) : "") + (chkDepit.Checked ? " and Debited = 1" : " and Debited = 0") + " group by parentId\r\n\r\norder by [رقم]\r\n"));
+			dtBillRows = dataAcess.Presentation.GridSummaryRows.Extract(Requests.getData("select 0 AS [__PetroXSummary], details.id as [رقم],CONVERT(varchar(64), (CAST(abs(amount)  AS decimal(38,18)))) as [المبلغ],currencyName as [العملة],case when mcAmount<0 then CONVERT(varchar(64), (CAST(abs(mcAmount)  AS decimal(38,18)))) else '' end as [المقابل مدين],case when mcAmount>0 then CONVERT(varchar(64), (CAST( abs(mcAmount)   AS decimal(38,18)))) else '' end as [المقابل دائن],case when mcAmount<0 then 'من حـ/' else 'الى حـ/' end as [القيد],accountName as [الحساب],details.notes as[ملاحظات],parentId,CONVERT(varchar(64), (CAST(mcAmount  AS decimal(38,18)))) as mcAmount from tblEntriesDetails as details,tblEntries ,tblCurrencies,tblAccounts where details.parentID=tblEntries.id and details.accountId=tblAccounts.id and details.currencyId=tblCurrencies.id and doctype='قيد مزدوج' " + (dtp_show.Enabled ? (" and " + ReportDateRange.Day(dtp_show.Value).Predicate("thedate")) : "") + (chkDepit.Checked ? " and Debited=1" : " and Debited=0") + "\r\nunion all\r\nselect 1 AS [__PetroXSummary], max(details.id+1) as [رقم], '' as [المبلغ], '' as [العملة],CONVERT(varchar(64), (CAST(sum(case when mcAmount < 0 then abs(mcAmount) else 0 end)  AS decimal(38,18)))) as [المقابل مدين],CONVERT(varchar(64), (CAST(sum(case when mcAmount > 0 then  abs(mcAmount) else 0 end)  AS decimal(38,18)))) as [المقابل دائن],'' as [القيد], 'الاجمالي' as [الحساب], '' as[ملاحظات], parentId,CONVERT(varchar(64), (CAST(sum(mcAmount)  AS decimal(38,18)))) as mcAmount from tblEntriesDetails as details, tblEntries, tblCurrencies, tblAccounts where details.parentID = tblEntries.id and details.accountId = tblAccounts.id and details.currencyId = tblCurrencies.id and doctype = 'قيد مزدوج' " + (dtp_show.Enabled ? (" and " + ReportDateRange.Day(dtp_show.Value).Predicate("thedate")) : "") + (chkDepit.Checked ? " and Debited = 1" : " and Debited = 0") + " group by parentId\r\nunion all\r\nselect 1 AS [__PetroXSummary], max(details.id+2) as [رقم], '' as [المبلغ], '' as [العملة],case when sum(mcAmount)<0 then CONVERT(varchar(64), (CAST(abs(sum(mcAmount))  AS decimal(38,18)))) else '' end as [المقابل مدين],case when sum(mcAmount)>0 then CONVERT(varchar(64), (CAST(sum(mcAmount)  AS decimal(38,18)))) else '' end as [المقابل دائن],'' as [القيد], 'الرصيد' as [الحساب], '' as[ملاحظات], parentId,CONVERT(varchar(64), (CAST(sum(mcAmount)  AS decimal(38,18)))) as mcAmount from tblEntriesDetails as details, tblEntries, tblCurrencies, tblAccounts where details.parentID = tblEntries.id and details.accountId = tblAccounts.id and details.currencyId = tblCurrencies.id and doctype = 'قيد مزدوج' " + (dtp_show.Enabled ? (" and " + ReportDateRange.Day(dtp_show.Value).Predicate("thedate")) : "") + (chkDepit.Checked ? " and Debited = 1" : " and Debited = 0") + " group by parentId\r\n\r\norder by [رقم]\r\n"));
 		}
 
 		private void hideColumns()
@@ -646,7 +648,7 @@ namespace dataAcess.forms
 					dataTypes.dataBaseDateFormat(dtp.Value) + ",N'" + txtAllNote.Text.Replace("'","''") + "'," + clsSettings.userID +
 					",0,0,''," + dtp.Value.Year + "); SET @newEntry=SCOPE_IDENTITY();" : "";
 				allQuery += " update tblEntries set EntryNumber=" + entryNumber + ",DocNumber=" + entryNumber + ",DocID=" + entryNumber + ",TheDate=" + dataTypes.dataBaseDateFormat(dtp.Value) + ",Notes=N'" + txtAllNote.Text.Replace("'", "''") + "' where id=" + entryNumber + "; ";
-				allQuery = string.Concat(allQuery, " insert into tblEntriesDetails (ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime) values(", entryNumber, ",", signedAmount, ",", cmbCurrencies.SelectedValue, ",", signedValue, ",", txtAccount.SelectedValue, ",'", txtnotes.Text, "',0,", clsSettings.userID, ",'", DateTime.Now.ToString(), "'); ");
+				allQuery = string.Concat(allQuery, " insert into tblEntriesDetails (ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime) values(", entryNumber, ",", signedAmount, ",", cmbCurrencies.SelectedValue, ",", signedValue, ",", txtAccount.SelectedValue, ",'", txtnotes.Text, "',0,", clsSettings.userID, ",'", BusinessDate.SqlTimestamp(DateTime.Now), "'); ");
 				if (isNew) allQuery += " SELECT @newEntry;";
 				currentBillID = txtBillNumber.Text;
 				return true;
@@ -814,7 +816,7 @@ namespace dataAcess.forms
 			{
 				if (msg.questionWarningMsg("هل ترغب بالغاء ترحيل القيد؟"))
 				{
-					allQuery = "update tblEntries set Notes='تم الغاء ترحيل القيد من قبل " + clsSettings.userName + " في " + DateTime.Now.ToString() + " " + txtAllNote.Text + "',UserID=" + clsSettings.userID + ",Debited=0 where id=" + txtBillNumber.Text + ";";
+					allQuery = "update tblEntries set Notes='تم الغاء ترحيل القيد من قبل " + clsSettings.userName + " في " + BusinessDate.DisplayTimestamp(DateTime.Now) + " " + txtAllNote.Text + "',UserID=" + clsSettings.userID + ",Debited=0 where id=" + txtBillNumber.Text + ";";
 					string text = Requests.setDataWithTransaction(allQuery);
 					if (text.ToLower().Contains("ok"))
 					{
@@ -936,9 +938,9 @@ namespace dataAcess.forms
 
 		private void btnPrint_Click(object sender, EventArgs e)
 		{
-			dtxx = Requests.getData("SELECT round(abs(dbo.tblEntriesDetails.Amount) ,3) as amount1,                   dbo.tblCurrencies.CurrencyName AS العملة,  dbo.tblAccounts.AccountName AS[اسم الحساب], 0 as am2 , '' as c2 , '' as ac2    FROM         dbo.tblEntriesDetails INNER JOIN dbo.tblEntries On dbo.tblEntries.ID = dbo.tblEntriesDetails.ParentID INNER JOIN                       dbo.tblCurrencies ON dbo.tblEntriesDetails.CurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblAccounts ON dbo.tblEntriesDetails.AccountID = dbo.tblAccounts.ID where dbo.tblEntriesDetails.Amount<0 and tblEntriesDetails.parentID=" + txtBillNumber.Text + " order by dbo.tblCurrencies.CurrencyName");
+			dtxx = Requests.getData("SELECT abs(dbo.tblEntriesDetails.Amount) as amount1,                   dbo.tblCurrencies.CurrencyName AS العملة,  dbo.tblAccounts.AccountName AS[اسم الحساب], CAST(0 AS decimal(38,18)) as am2 , '' as c2 , '' as ac2    FROM         dbo.tblEntriesDetails INNER JOIN dbo.tblEntries On dbo.tblEntries.ID = dbo.tblEntriesDetails.ParentID INNER JOIN                       dbo.tblCurrencies ON dbo.tblEntriesDetails.CurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblAccounts ON dbo.tblEntriesDetails.AccountID = dbo.tblAccounts.ID where dbo.tblEntriesDetails.Amount<0 and tblEntriesDetails.parentID=" + txtBillNumber.Text + " order by dbo.tblCurrencies.CurrencyName");
 			DataTable dataTable = new DataTable();
-			dataTable = Requests.getData("SELECT round(abs(dbo.tblEntriesDetails.Amount) ,3) as amount2,                   dbo.tblCurrencies.CurrencyName AS العملة2,  dbo.tblAccounts.AccountName AS[2اسم الحساب]    FROM         dbo.tblEntriesDetails INNER JOIN dbo.tblEntries On dbo.tblEntries.ID = dbo.tblEntriesDetails.ParentID INNER JOIN                       dbo.tblCurrencies ON dbo.tblEntriesDetails.CurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblAccounts ON dbo.tblEntriesDetails.AccountID = dbo.tblAccounts.ID where dbo.tblEntriesDetails.Amount>0 and tblEntriesDetails.parentID=" + txtBillNumber.Text + " order by dbo.tblCurrencies.CurrencyName");
+			dataTable = Requests.getData("SELECT abs(dbo.tblEntriesDetails.Amount) as amount2,                   dbo.tblCurrencies.CurrencyName AS العملة2,  dbo.tblAccounts.AccountName AS[2اسم الحساب]    FROM         dbo.tblEntriesDetails INNER JOIN dbo.tblEntries On dbo.tblEntries.ID = dbo.tblEntriesDetails.ParentID INNER JOIN                       dbo.tblCurrencies ON dbo.tblEntriesDetails.CurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblAccounts ON dbo.tblEntriesDetails.AccountID = dbo.tblAccounts.ID where dbo.tblEntriesDetails.Amount>0 and tblEntriesDetails.parentID=" + txtBillNumber.Text + " order by dbo.tblCurrencies.CurrencyName");
 			for (int i = 0; i < dataTable.Rows.Count; i++)
 			{
 				if (dtxx.Rows.Count != i)
@@ -964,41 +966,34 @@ namespace dataAcess.forms
 				list.Clear();
 				for (int i = 0; i < dtxx.Rows.Count; i++)
 				{
-					amount11 = "";
-					amount22 = "";
-					if (dtxx.Rows[i][0].ToString() != "0")
-					{
-						amount11 = dataTypes.FormatNumber(Convert.ToDouble(dtxx.Rows[i][0].ToString()));
-					}
-					if (dtxx.Rows[i][3].ToString() != "0")
-					{
-						amount22 = dataTypes.FormatNumber(Convert.ToDouble(dtxx.Rows[i][3].ToString()));
-					}
+					decimal debit = DisplayNumbers.ReadAmount(dtxx.Rows[i][0], CultureInfo.InvariantCulture);
+					decimal credit = DisplayNumbers.ReadAmount(dtxx.Rows[i][3], CultureInfo.InvariantCulture);
 					Cls_PassDataToReport cls_PassDataToReport = new Cls_PassDataToReport
 					{
 						number = txtBillNumber.Text,
-						amount = amount11,
+						amount = debit == 0 ? "" : DisplayNumbers.Format(debit),
 						currency = dtxx.Rows[i][1].ToString(),
 						accountname = dtxx.Rows[i][2].ToString(),
 						accountname2 = dtxx.Rows[i][5].ToString(),
-						mcamount = amount22,
+						mcamount = credit == 0 ? "" : DisplayNumbers.Format(credit),
 						currency2 = dtxx.Rows[i][4].ToString(),
 						username = clsSettings.userName
 					};
-					cls_PassDataToReport.date = dtp.Value.Date.ToString("dd/MM/yyyy");
+					cls_PassDataToReport.date = dtp.Value.Date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
 					cls_PassDataToReport.prints = "قيد " + cmbSend.Text;
 					list.Add(cls_PassDataToReport);
 				}
 				rs.Name = "DataSet1";
 				rs.Value = list;
-				frmShowReport frmShowReport = new frmShowReport("سند قيد مزدوج ");
+				frmShowReport frmShowReport = new frmShowReport("سند قيد مزدوج", new[] { new ReportParameter("printUser", clsSettings.userName) });
 				frmShowReport.reportViewer1.LocalReport.DataSources.Clear();
 				frmShowReport.reportViewer1.LocalReport.DataSources.Add(rs);
 				frmShowReport.reportViewer1.LocalReport.ReportEmbeddedResource = string.Concat("dataAcess.Reports.MixesTies.rdlc");
 				frmShowReport.ShowDialog();
 			}
-			catch
+			catch (Exception ex)
 			{
+				MessageBox.Show(ex.Message);
 			}
 		}
 

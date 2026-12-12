@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Globalization;
 using System.Linq;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -62,6 +63,19 @@ namespace Station_System
         private static readonly ConditionalWeakTable<TableLayoutPanel, TableState> tables = new ConditionalWeakTable<TableLayoutPanel, TableState>();
         private static readonly ConditionalWeakTable<Control, PlainState> plainParents = new ConditionalWeakTable<Control, PlainState>();
         private static readonly Dictionary<string, Font> labelFonts = new Dictionary<string, Font>(StringComparer.Ordinal);
+        private static readonly Action<Control> RecreateEditorHandle = (Action<Control>)Delegate.CreateDelegate(
+            typeof(Action<Control>), typeof(Control).GetMethod("RecreateHandle", BindingFlags.Instance | BindingFlags.NonPublic));
+
+        internal static void AddToFieldHost(Control host, Control child)
+        {
+            // These native controls remember their original notification window. A live
+            // picker moved with SetParent alone can display a new day while Value stays stale.
+            bool recreate = child.IsHandleCreated && (child is DateTimePicker ||
+                child is ComboBox combo && combo.DrawMode != DrawMode.Normal);
+            if (recreate) _ = host.Handle;
+            host.Controls.Add(child);
+            if (recreate) RecreateEditorHandle(child);
+        }
 
         internal static bool IsAssociatedLabel(Control control)
         {

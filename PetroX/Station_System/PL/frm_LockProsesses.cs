@@ -78,10 +78,10 @@ namespace Station_System.PL
 			try
 			{
 				DataTable dataTable = new DataTable();
-				dataTable = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + dtp_date.Value.Date.ToString("M/d/yyyy") + "' ORDER BY tblLockProsesses. id DESC");
+				dataTable = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + BusinessDate.SqlText(dtp_date.Value) + "' ORDER BY tblLockProsesses. id DESC");
 				if (dataTable.Rows.Count <= 0)
 				{
-					Program.dal.ExecuteCommandCustom("insert into tblLockProsesses (LockDate,Notes,UserID,EnterTime) values('" + dtp_date.Value.Date.ToString("M/d/yyyy") + "','" + txt_notes.Text + "'," + clsSettings.userID + ",'" + DateTime.Now.ToString() + "')");
+					Program.dal.ExecuteCommandCustom("insert into tblLockProsesses (LockDate,Notes,UserID,EnterTime) values('" + BusinessDate.SqlText(dtp_date.Value) + "','" + txt_notes.Text + "'," + clsSettings.userID + ",'" + BusinessDate.SqlTimestamp(DateTime.Now) + "')");
 					getP();
 					txt_notes.Text = "";
 				}

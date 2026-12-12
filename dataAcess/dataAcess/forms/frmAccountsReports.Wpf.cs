@@ -4,6 +4,7 @@ using System.Data;
 using System.Linq;
 using System.IO;
 using System.Security;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -16,6 +17,7 @@ namespace dataAcess.forms
 {
     public partial class frmAccountsReports
     {
+        private const string LayoutSettingsName = "AccountStatementLayout";
         private AccountStatementView view;
         private Grid statementScreen;
         private Grid detachedTreeHost;
@@ -55,14 +57,16 @@ namespace dataAcess.forms
 
         private StatementAccountNode accountTree = StatementAccountNode.Build(new DataTable());
         private DataTable ledgerTable;
+        private DateTime allAccountsThrough = DateTime.Today;
         private DataRow lastSelectedRow;
         private bool singleBalanceManuallyDisabled;
+        private bool managedOpen;
         private readonly HashSet<string> restrictedControls = new HashSet<string>(StringComparer.Ordinal);
         private bool Allowed(Control control) => !restrictedControls.Contains(control.Name);
 
         public frmAccountsReports() : this(true) { }
 
-        internal frmAccountsReports(bool loadLookups) : this(loadLookups, loadLookups ? AccountStatementLayoutSettings.DefaultPath : null) { }
+        internal frmAccountsReports(bool loadLookups) : this(loadLookups, loadLookups ? AccountTreeLayoutSettings.PathFor(LayoutSettingsName) : null) { }
 
         internal frmAccountsReports(bool loadLookups, string settingsPath)
         {
@@ -70,25 +74,69 @@ namespace dataAcess.forms
             using var timing = FormOpeningTiming.Measure("Account statement form");
             InitializeComponent();
             BranchRecordScreen.ConfigureReport(this, () => { if (superTabControl1.SelectedIndex == 1) buttonX2_Click(btnRefresh2, EventArgs.Empty); else btnRefersh_Click(btnRefersh, EventArgs.Empty); }, dgv);
-            bool includeTree = AccountStatementLayoutSettings.Load(layoutSettingsPath);
+            bool includeTree = AccountTreeLayoutSettings.Load(layoutSettingsPath);
             view.SetIncludeAccountTree(includeTree);
             PositionAccountTree(includeTree);
             view.IncludeAccountTreeChanged += (sender, args) =>
             {
                 PositionAccountTree(view.IncludeAccountTree);
-                try { AccountStatementLayoutSettings.Save(layoutSettingsPath, view.IncludeAccountTree); }
+                try { AccountTreeLayoutSettings.Save(layoutSettingsPath, LayoutSettingsName, view.IncludeAccountTree); }
                 catch (Exception error) when (error is IOException || error is UnauthorizedAccessException || error is SecurityException)
                 {
                     System.Windows.Forms.MessageBox.Show(this, "تعذر حفظ خيار تضمين شجرة الحسابات.\n" + error.Message,
                         Text, System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Warning);
                 }
             };
-            initalData();
+            InitializeForOpening(initalData);
             if (loadLookups)
             {
+                AccountDirectoryUpdates.Watch(this, RefreshStatementDirectory);
                 Load += (sender, args) => applayPermissions.getFormPermission(this);
-                Shown += async (sender, args) => await LoadLookupsAsync();
+                Shown += async (sender, args) =>
+                {
+                    if (!managedOpen) await LoadLookupsAsync(CancellationToken.None);
+                };
             }
+        }
+
+        public override bool ReuseManagedTab => true;
+
+        public override void PrepareManagedOpen(bool reopening)
+        {
+            managedOpen = true;
+            if (!reopening) return;
+            BindCurrencyChoices();
+            foreach (var choice in new[] { cmbRptType1, cmbShowType1, cmbShowType2, cmbAccountType, cmbCurrency1, cmbCurrency2, cmbDoc })
+                choice.SelectedIndex = 0;
+            foreach (var date in new[] { dtp_1, dtp_2, dtpTo_1, dtpTo_2 })
+            {
+                date.Value = DateTime.Today;
+                date.ResetText();
+            }
+            superTabControl1.SelectedIndex = 0;
+            chkHideEradat.IsChecked = chkWithDetials.IsChecked = chkWithoutBackAmount.IsChecked = chkInvoiceDetails.IsChecked = false;
+            chkHideZero.IsChecked = chkShowEradatDetails.IsChecked = true;
+            singleBalanceManuallyDisabled = false;
+        }
+
+        public override Task RefreshManagedOpenAsync(bool reopening, CancellationToken cancellationToken) =>
+            LoadLookupsAsync(cancellationToken);
+
+        public override void ReleaseManagedData()
+        {
+            BindLedger(null);
+            dtRows.Dispose();
+            dtRows = new DataTable();
+            printedStatement = null;
+            view.treeVew.ItemsSource = null;
+            accountTree = StatementAccountNode.Build(new DataTable());
+            lbxAccounts.ItemsSource = null;
+            dtLbxAccounts.Dispose();
+            dtLbxAccounts = new DataTable();
+            dtAllSelectedAccounts.Dispose();
+            dtAllSelectedAccounts = new DataTable();
+            selectedAccounts = null;
+            txtAccountName.Clear();
         }
 
         private void InitializeComponent()
@@ -130,6 +178,7 @@ namespace dataAcess.forms
             dgv.CurrentCellChanged += (sender, args) => dgvSelection();
             dgv.SelectedCellsChanged += (sender, args) => dgvSelection();
             dgv.LoadingRow += (sender, args) => ApplyRowTone(args.Row);
+            dgv.MouseDoubleClick += OpenLedgerAccount;
 
             btnRefersh.Click += btnRefersh_Click;
             btnRefresh2.Click += buttonX2_Click;
@@ -219,39 +268,60 @@ namespace dataAcess.forms
             lbxAccounts.ItemsSource = accounts.DefaultView;
         }
 
-        private async Task LoadLookupsAsync()
+        private async Task LoadLookupsAsync(CancellationToken cancellationToken)
         {
+            long accountRevision = AccountListSource.Revision;
+            using var operation = dataAcess.Presentation.OperationProgress.Begin(this);
+            using var timing = FormOpeningTiming.Measure("Account statement load lookups");
             var dispatcher = view.Dispatcher;
             btnRefersh.IsEnabled = btnRefresh2.IsEnabled = false;
             try
             {
                 var lookups = await Task.Run(() =>
                 {
-                    var tree = StatementAccountNode.Build(ReferenceData.TreeAccounts());
-                    var accounts = ReferenceData.TreeAccounts(filterAccount: true);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    using var treeAccounts = ReferenceData.TreeAccounts();
+                    var tree = StatementAccountNode.Build(treeAccounts);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    using var accounts = ReferenceData.TreeAccounts(filterAccount: true);
                     return (Tree: tree, Accounts: ReferenceData.Filter(accounts, "accountType='فرعي'"));
-                }).ConfigureAwait(false);
-                await dispatcher.InvokeAsync(() =>
+                }, cancellationToken).ConfigureAwait(false);
+                bool published = await dispatcher.InvokeAsync(() =>
                 {
-                    if (IsDisposed || Disposing) return;
-                    PublishAccountLookups(lookups.Tree, lookups.Accounts);
+                    if (cancellationToken.IsCancellationRequested || IsDisposed || Disposing) return false;
+                    if (accountRevision == AccountListSource.Revision) PublishAccountLookups(lookups.Tree, lookups.Accounts);
+                    else
+                    {
+                        lookups.Accounts.Dispose();
+                        RefreshStatementDirectory();
+                    }
+                    return true;
                 });
-                var documents = await Task.Run(() => Requests.getData(
+                if (!published)
+                {
+                    lookups.Accounts.Dispose();
+                    return;
+                }
+                cancellationToken.ThrowIfCancellationRequested();
+                using var documents = await Requests.ReadOpeningRecordsAsync(
                     "SELECT DISTINCT e.DocType FROM dbo.tblFundsInventory f INNER JOIN dbo.tblEntries e ON e.ID = f.EntryID " +
-                    "WHERE e.DocType IS NOT NULL ORDER BY e.DocType")).ConfigureAwait(false);
+                    "WHERE e.DocType IS NOT NULL ORDER BY e.DocType", cancellationToken).ConfigureAwait(false);
                 await dispatcher.InvokeAsync(() =>
                 {
-                    if (IsDisposed || Disposing || !documents.Columns.Contains("DocType")) return;
+                    if (cancellationToken.IsCancellationRequested || IsDisposed || Disposing || !documents.Columns.Contains("DocType")) return;
                     object selected = cmbDoc.SelectedValue;
                     BindDocumentTypes(documents);
                     if (selected != null) cmbDoc.SelectedValue = selected;
                 });
             }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+            }
             catch (Exception exception)
             {
                 await dispatcher.InvokeAsync(() =>
                 {
-                    if (!IsDisposed && !Disposing) msg.errorMsg(exception.Message);
+                    if (!cancellationToken.IsCancellationRequested && !IsDisposed && !Disposing) msg.errorMsg(exception.Message);
                 });
             }
         }
@@ -267,11 +337,91 @@ namespace dataAcess.forms
             btnRefresh2.IsEnabled = Allowed(btnRefresh2);
         }
 
+        private void RefreshStatementDirectory()
+        {
+            object selectedId = lbxAccounts.SelectedValue;
+            string oldName = AccountName, term = txtAccountName.Text;
+            bool searching = !string.IsNullOrWhiteSpace(term) && term != oldName;
+            using var accounts = ReferenceData.TreeAccounts();
+            var updated = StatementAccountNode.Build(accounts);
+            updated.RestoreChoices(accountTree);
+            PublishAccountLookups(updated, ReferenceData.Filter(accounts, "accountType='فرعي'"));
+            if (searching) FilterAccountSearch(term.Trim());
+            lbxAccounts.SelectedValue = selectedId;
+            txtAccountName.Text = searching ? term : AccountName;
+            if (superTabControl1.SelectedIndex == 1 && lbxAccounts.SelectedIndex < 0)
+            {
+                CancelReport();
+                printedStatement = null;
+                BindLedger(null);
+            }
+        }
+
         private static readonly HashSet<string> ledgerMetadata = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            { "Conf", "EntryID", "Currency", "currencyID" };
+            { "Conf", "EntryID", "Currency", "currencyID", "AccountID" };
+
+        public Func<DataColumn[], CancellationToken, Task> MeasureLedgerColumnsAsync { private get; set; }
+
+        private static IEnumerable<DataColumn> LedgerColumns(DataTable table) =>
+            table.Columns.Cast<DataColumn>().Where(column => !ledgerMetadata.Contains(column.ColumnName));
+
+        private Task PrepareLedgerAsync(DataTable table, CancellationToken token) =>
+            MeasureLedgerColumnsAsync?.Invoke(LedgerColumns(table).ToArray(), token) ?? Task.CompletedTask;
 
         private DataRow CurrentStatementRow =>
             (dgv.CurrentItem as DataRowView ?? dgv.SelectedCells.FirstOrDefault().Item as DataRowView)?.Row;
+
+        private async void OpenLedgerAccount(object sender, MouseButtonEventArgs args)
+        {
+            if (args.ChangedButton != MouseButton.Left || !(args.OriginalSource is DependencyObject source) ||
+                !(ItemsControl.ContainerFromElement(dgv, source) is DataGridRow container) ||
+                !(container.Item is DataRowView item) || !SelectLedgerAccount(item.Row)) return;
+
+            args.Handled = true;
+            await RefreshSingleStatementAsync();
+        }
+
+        private bool SelectLedgerAccount(DataRow row)
+        {
+            if (superTabControl1.SelectedIndex != 0 || !superTabControl1.IsEnabled || !btnRefresh2.IsEnabled ||
+                !lbxAccounts.IsEnabled || row.Table != ledgerTable || GridSummaryRows.Contains(row)) return false;
+            var nameColumn = row.Table.Columns["اسم الحساب"] ?? row.Table.Columns["الحساب"];
+            if (nameColumn == null || string.IsNullOrWhiteSpace(Convert.ToString(row[nameColumn]))) return false;
+
+            DataRow account;
+            var directory = dtLbxAccounts.AsEnumerable();
+            if (row.Table.Columns.Contains("AccountID"))
+            {
+                // A grouped income/expense row has a caption but no individual account.
+                if (row.IsNull("AccountID")) return false;
+                string id = Convert.ToString(row["AccountID"]);
+                account = directory.FirstOrDefault(candidate => Convert.ToString(candidate["id"]) == id);
+            }
+            else
+            {
+                string name = Convert.ToString(row[nameColumn]).Trim();
+                var matches = directory.Where(candidate => string.Equals(Convert.ToString(candidate["accountName"]).Trim(),
+                    name, StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
+                account = matches.Length == 1 ? matches[0] : null;
+            }
+            if (account == null) return false;
+
+            // A user can change the tree or leave a search on the single-account tab after the report was run.
+            string accountId = Convert.ToString(account["id"]);
+            getLstAccounts();
+            if (!selectedAccounts.Contains(accountId) && (!view.treeVew.IsEnabled || !accountTree.CheckLeaf(accountId))) return false;
+            superTabControl1.SelectedIndex = 1;
+            BindAccounts(dtAllSelectedAccounts);
+            txtAccountName.Text = Convert.ToString(account["accountName"]);
+            lbxAccounts.SelectedValue = account["id"];
+            lbxAccounts.ScrollIntoView(lbxAccounts.SelectedItem);
+            cmbCurrency2.SelectedIndex = 0;
+            cmbShowType2.SelectedIndex = 0;
+            cmbDoc.SelectedIndex = 0;
+            dtp_2.Value = allAccountsThrough;
+            dtp_2.ResetText();
+            return true;
+        }
 
         private static bool RowHasBalance(DataRow row) =>
             row != null && !GridSummaryRows.Contains(row) && row.Table.Columns.Contains("Conf") &&
@@ -283,9 +433,8 @@ namespace dataAcess.forms
             lastSelectedRow = null;
             dgv.ItemsSource = null;
             dgv.Columns.Clear();
-            foreach (DataColumn column in table?.Columns.Cast<DataColumn>() ?? Enumerable.Empty<DataColumn>())
+            foreach (DataColumn column in table == null ? Enumerable.Empty<DataColumn>() : LedgerColumns(table))
             {
-                if (ledgerMetadata.Contains(column.ColumnName)) continue;
                 bool description = column.ColumnName == "البيان";
                 var cell = new Style(typeof(TextBlock), (Style)Page.FindResource("CellText"));
                 if (description)
@@ -296,7 +445,8 @@ namespace dataAcess.forms
                 dgv.Columns.Add(new DataGridTextColumn
                 {
                     Header = column.ColumnName,
-                    Binding = new Binding("[" + column.ColumnName + "]") { Mode = BindingMode.OneWay },
+                    Binding = new Binding("[" + column.ColumnName + "]") { Mode = BindingMode.OneWay,
+                        Converter = AmountDisplayConverter.ForDataColumn(column.ColumnName) },
                     Width = description ? new DataGridLength(1, DataGridLengthUnitType.Star) : DataGridLength.SizeToHeader,
                     MinWidth = description ? 135 : 76,
                     ElementStyle = cell
@@ -314,6 +464,8 @@ namespace dataAcess.forms
             if (ledgerTable == null) return Array.Empty<DataRow>();
             if (type == 0) return ledgerTable.Rows.Cast<DataRow>().ToArray();
             var selected = new HashSet<DataRow>(dgv.SelectedCells.Select(cell => (cell.Item as DataRowView)?.Row));
+            selected.Remove(null);
+            if (selected.Count <= 1) return selected.ToArray();
             return ledgerTable.Rows.Cast<DataRow>().Where(selected.Contains).ToArray();
         }
 
@@ -340,7 +492,7 @@ namespace dataAcess.forms
             else if (row.Table.Columns.Contains("Conf"))
             {
                 string status = Convert.ToString(row["Conf"]);
-                if (status == "1") container.Background = Brushes.Red;
+                if (status == "1") container.Background = Brushes.MistyRose;
                 else if (status == "2") container.Background = Brushes.LightGreen;
             }
         }

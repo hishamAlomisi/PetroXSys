@@ -8,12 +8,15 @@ namespace Station_System.PL
 {
 	public static class DailySalesPaymentAccountCatalog
 	{
-		public static List<DailySalesPaymentAccount> FromDataTable(DataTable table)
+		public static List<DailySalesPaymentAccount> FromDataTable(DataTable table) => FromDataTable(table, false);
+
+		internal static List<DailySalesPaymentAccount> FromDataTable(DataTable table, bool showBranch)
 		{
 			if (table == null)
 			{
 				throw new ArgumentNullException("table");
 			}
+			table = dataAcess.AccountListSource.Current(table);
 			string[] array = new string[5] { "id", "accountNumber", "accountName", "fatherNumber", "accountType" };
 			string[] array2 = array;
 			foreach (string text in array2)
@@ -24,14 +27,21 @@ namespace Station_System.PL
 				}
 			}
 			List<DailySalesPaymentAccount> list = new List<DailySalesPaymentAccount>();
+			bool hasLeafStatus = table.Columns.Contains("IsLeaf");
 			foreach (DataRow row in table.Rows)
 			{
 				if (row.RowState != DataRowState.Deleted)
 				{
 					long id = Convert.ToInt64(row["id"], CultureInfo.InvariantCulture);
-					list.Add(new DailySalesPaymentAccount(id, Text(row, "accountNumber"), Text(row, "accountName"), Text(row, "fatherNumber"), Text(row, "accountType")));
+					var account = new DailySalesPaymentAccount(id, Text(row, "accountNumber"), Text(row, "accountName"),
+						Text(row, "fatherNumber"), Text(row, "accountType"), !hasLeafStatus || Convert.ToBoolean(row["IsLeaf"]));
+					if (showBranch && table.Columns.Contains("BranchID") && !row.IsNull("BranchID"))
+						account.BranchCaption = Convert.ToInt64(row["BranchID"]) == dataAcess.clsSettings.AdministrationBranchID
+							? "فرع الإدارة" : "فرع الفاتورة";
+					list.Add(account);
 				}
 			}
+			if (hasLeafStatus) return list;
 			HashSet<string> hashSet = new HashSet<string>(list.Select((DailySalesPaymentAccount a) => a.ParentNumber), StringComparer.Ordinal);
 			foreach (DailySalesPaymentAccount item in list)
 			{
@@ -50,11 +60,6 @@ namespace Station_System.PL
 				where IsAllowed(a, kind)
 				group a by a.Id into g
 				select g.First()).OrderBy((DailySalesPaymentAccount a) => a.Number, StringComparer.Ordinal).ThenBy((DailySalesPaymentAccount a) => a.Name, StringComparer.CurrentCulture).ToList();
-		}
-
-		public static List<DailySalesPaymentAccount> DifferenceAccounts(IEnumerable<DailySalesPaymentAccount> accounts)
-		{
-			return Filter(accounts, DailySalesPaymentKind.Credit);
 		}
 
 		public static bool IsPostingAccount(DailySalesPaymentAccount account)
@@ -76,6 +81,8 @@ namespace Station_System.PL
 			case DailySalesPaymentKind.Bank:
 				return text == "1212" || text == "1213";
 			case DailySalesPaymentKind.Credit:
+			case DailySalesPaymentKind.Receipt:
+			case DailySalesPaymentKind.Other:
 				return true;
 			default:
 				return false;

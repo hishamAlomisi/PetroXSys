@@ -84,7 +84,7 @@ namespace Station_System
             { "Station_System.PL.frmBuies", new Size(1174, 519) },
             { "Station_System.PL.frmBuyReports", new Size(1174, 735) },
             { "Station_System.PL.frmChangePrices", new Size(1174, 735) },
-            { "Station_System.PL.frmDailySalesPayment", new Size(1100, 540) },
+            { "Station_System.PL.frmDailySalesPayment", new Size(1265, 700) },
             { "Station_System.PL.frmDailySalesPayment+AccountSearchDialog", new Size(460, 390) },
             { "Station_System.PL.frmDailySalse2", new Size(1174, 519) },
             { "Station_System.PL.frmDailySalse3", new Size(1174, 519) },

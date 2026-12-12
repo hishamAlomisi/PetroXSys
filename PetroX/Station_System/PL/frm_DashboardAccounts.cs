@@ -83,6 +83,7 @@ namespace Station_System.PL
 
         private async Task LoadAsync()
         {
+            using var operation = dataAcess.Presentation.OperationProgress.Begin(this);
             if (ready) return;
             status.Text = "جارٍ تحميل شجرة الحسابات...";
             try

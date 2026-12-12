@@ -151,21 +151,11 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 
 		private bool reallyEdit;
 
-		private ReportDataSource rs = new ReportDataSource();
-
 		public bool reallyAdd;
 
 		private DataGridViewTextBoxEditingControl currentCell;
 
-		private double deff1;
-
-		private double currentVal;
-
-		private double amount1;
-
-		private double amanat;
-
-		private int dgvRowIndex = -1;
+		private object initialPumpValue;
 
 		private string workerID = "";
 
@@ -198,7 +188,7 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 
 		private string DailySalesPaymentTotalSql => PaymentSqlNumber(dailySalesPaymentPlan.InvoiceTotal);
 
-		private string DailySalesPaymentAllocatedSql => PaymentSqlNumber(dailySalesPaymentPlan.AllocatedTotal);
+		private string DailySalesPaymentAllocatedSql => PaymentSqlNumber(dailySalesPaymentPlan.AllocatedTotal - dailySalesPaymentPlan.ReceiptTotal);
 
 		private string DailySalesPaymentRemainingSql => PaymentSqlNumber(dailySalesPaymentPlan.Remaining);
 
@@ -210,6 +200,12 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 		{
 			InitializeComponent();
 			dataAcess.Presentation.BranchRecordScreen.Configure(this, () => ReloadHistory(this, EventArgs.Empty), dataGridViewX1);
+			dataAcess.Presentation.AccountDirectoryUpdates.Watch(this, RefreshAccountChoices);
+			InitializeForOpening(InitializeOpeningData);
+		}
+
+		private void InitializeOpeningData()
+		{
 			initalData();
 			BindChoice(view.Filter.Mode, myData.cloneDataTable(dataClass.dtShowTypes), "theText", "thevalue");
 			view.Filter.Date.IsEnabled=view.Filter.Mode.SelectedIndex==0;
@@ -240,8 +236,6 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 		private void initalData()
 		{
 			dtAllAccounts = ReferenceData.Accounts("accounttype='فرعي'");
-			BindAccounts(view.DifferenceAccount, myData.cloneDataTable(dtAllAccounts));
-			view.DifferenceAccount.SelectName("");
 			dtCurrencies = ReferenceData.Read(ReferenceKind.Currencies, "select * from tblCurrencies");
 			BindChoice(view.Currency, dtCurrencies, "currencyName", "id");
 			BindChoice(view.Shift, ReferenceData.Read(ReferenceKind.Shifts, "select * from tblWorkTimes"), "workTime", "id");
@@ -366,28 +360,42 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 			return plan.ToString();
 		}
 
-		private IEnumerable<DataGridViewRow> PostingPumpRows()
+		private List<DataRow> PostingPumpRows(bool isEdit)
 		{
-			return dgvPumps.Rows.Cast<DataGridViewRow>().Take(dgvPumps.Rows.Count - 1).Where(row =>
-			{
-				string material = Convert.ToString(row.Cells["المادة"].FormattedValue);
-				string reading = Convert.ToString(row.Cells["القراءة الحالية"].FormattedValue);
-				string quantity = Convert.ToString(row.Cells["فارق القراءة"].FormattedValue).Trim();
-				return row.Cells["المادة"].FormattedValue != null && !material.Contains("اجمالي")
-					&& !string.IsNullOrWhiteSpace(reading) && quantity.Length > 0 && quantity != "0";
-			});
+			return QuickEntryPumpWorkers.InvoiceRows(dgvPumps.DataSource as DataTable, isEdit ? dtBillRows : null, view.Number.Text)
+				.Where(QuickEntryPumpWorkers.HasSale).ToList();
 		}
 
-		private string BuildAutomaticInvoicePostingsSql(IReadOnlyList<DataGridViewRow> pumpRows)
+		private string BuildAutomaticInvoicePostingsSql(IReadOnlyList<DataRow> pumpRows)
 		{
-			var workers = pumpRows.ToLookup(row => QuickEntryPumpWorkers.ReadId(row.Cells["workerID"].Value),
-				row => Convert.ToString(row.Cells[8].FormattedValue));
-			var rows = pumpRows.Select(row => row.DataBoundItem).OfType<DataRowView>().Select(row => row.Row);
-			string description = DailySalesPaymentSuggestionContext.BuildInvoicePostingNote(rows,
-				ChoiceText(view.Currency), workers, view.Notes.Text);
+			string description = DailySalesPaymentSuggestionContext.BuildInvoicePostingNote(pumpRows,
+				ChoiceText(view.Currency), DailySalesPaymentSuggestionContext.WorkerNames(dtWorkers), view.Notes.Text);
 			return DailySalesPaymentJournal.BuildInvoicePostingsSql(dailySalesPaymentPlan.InvoiceTotal,
 				Convert.ToInt64(view.Currency.SelectedValue, CultureInfo.InvariantCulture), DailySalesPaymentExchangeRate,
 				description, Convert.ToInt64(clsSettings.userID, CultureInfo.InvariantCulture), DateTime.Now);
+		}
+
+		internal static string BuildPumpSaleSql(DataRow row, bool edit, System.Text.StringBuilder costs)
+		{
+			decimal Number(string column) => QuickEntryPumpWorkers.Number(row[column]);
+			long pump = QuickEntryPumpWorkers.ReadId(row["pumpID"]);
+			long material = QuickEntryPumpWorkers.ReadId(row["materialID"]);
+			long store = QuickEntryPumpWorkers.ReadId(row["storageID"]);
+			long worker = QuickEntryPumpWorkers.ReadId(row["workerID"]);
+			decimal quantity = Number("فارق القراءة"), unitCost = Number("lastPrice"), cost = quantity * unitCost;
+			string target = edit ? "@TankDailySaleRows" : "dbo.tblStation_DailySalse";
+			costs.AppendLine(FormattableString.Invariant($"SET @cost=@cost+CONVERT(float,{cost});"));
+			return FormattableString.Invariant($@"
+INSERT INTO dbo.tblStation_EntriesDetails(materialID,storageID,quitity,price,EntryID)
+VALUES({material},{store},-CONVERT(float,{quantity}),CONVERT(float,{unitCost}),@EntryID);
+SET @buyPrice=@buyPrice+CONVERT(float,{cost});
+IF EXISTS(SELECT 1 FROM dbo.tblMaterialsPrices WHERE materialID={material})
+    UPDATE dbo.tblMaterialsPrices SET lastPrice=CONVERT(float,{unitCost}) WHERE materialID={material};
+ELSE INSERT INTO dbo.tblMaterialsPrices(materialID,lastPrice) VALUES({material},CONVERT(float,{unitCost}));
+INSERT INTO {target}(st_EntryID,pumpID,materialID,perRead,currentRead,deff,price,totalAmount,workerID,amanat)
+VALUES(@st_EntryID,{pump},{material},CONVERT(float,{Number("القراءة السابقة")}),CONVERT(float,{Number("القراءة الحالية")}),
+    CONVERT(float,{quantity}),CONVERT(float,{Number("سعر اللتر")}),CONVERT(float,{Number("القيمة")}),{worker},CONVERT(float,{Number("amanat")}));
+");
 		}
 
 		private bool checkPumpsModel(bool isEdit = false)
@@ -407,7 +415,8 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 					return false;
 				}
 			}
-			if (dgvPumps.Rows.Count <= 1)
+			var postingPumpRows = PostingPumpRows(isEdit);
+			if (postingPumpRows.Count == 0)
 			{
 				msg.errorMsg("لايمكن حفظ فاتورة فارغة");
 				return false;
@@ -420,11 +429,20 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 			{
 				return false;
 			}
-			if (!ConfirmDailySalesPayments(isEdit))
+			bool writePumpRows = !isEdit || dailySalesPaymentPumpEdited && dailySalesPaymentPumpEditKey == DailySalesPaymentInvoiceKey;
+			if (!ConfirmDailySalesPayments(isEdit, postingPumpRows, writePumpRows))
 			{
 				return false;
 			}
-			var postingPumpRows = PostingPumpRows().ToArray();
+			if (writePumpRows)
+			{
+				var missingWorker = postingPumpRows.FirstOrDefault(row => QuickEntryPumpWorkers.ReadId(row["workerID"]) == 0);
+				if (missingWorker != null)
+				{
+					msg.errorMsg("يجب تحديد العامل الخاص بالمضخة " + Convert.ToString(missingWorker["المضخة"]) + " بشكل صحيح");
+					return false;
+				}
+			}
 			if (isEdit)
 			{
 				if (!checkLast("تعديل"))
@@ -442,7 +460,7 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 					"',UserID=",
 					clsSettings.userID,
 					",EnterTime='",
-					DateTime.Now.ToString(),
+					BusinessDate.SqlTimestamp(DateTime.Now),
 					"',TheYear=",
 					view.InvoiceDate.Value.Date.Year,
 					" where id=@EntryID;\r\n\r\n\r\nupdate tblStation_Entries set billTotal=convert(float,",
@@ -460,70 +478,31 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 					",note='",
 					DailySalesPaymentInvoiceNoteSql,
 					"',deffAccountID=",
-					(view.DifferenceAccount.SelectedAccount != null) ? view.DifferenceAccount.SelectedAccount?.Id : view.Account.SelectedAccount?.Id,
+					view.Account.SelectedAccount?.Id,
 					",thetimeID=",
 					view.Shift.SelectedValue,
-					" where entryID=@EntryID;\r\n\r\ndelete from tblStation_EntriesDetails where EntryID=@EntryID;\r\ndelete from tblEntriesDetails where ParentID=@EntryID;\r\ndeclare @TankDailySaleRows table(rowOrder bigint identity(1,1),st_EntryID bigint,pumpID bigint,materialID bigint,perRead float,currentRead float,deff float,price float,totalAmount float,workerID bigint,amanat float);\r\nset @buyPrice=0;\r\n"
+					" where entryID=@EntryID;\r\ndelete from tblEntriesDetails where ParentID=@EntryID;\r\nset @buyPrice=0;\r\n" +
+					(writePumpRows ? "delete from tblStation_EntriesDetails where EntryID=@EntryID;\r\n" +
+						"declare @TankDailySaleRows table(rowOrder bigint identity(1,1),st_EntryID bigint,pumpID bigint,materialID bigint,perRead float,currentRead float,deff float,price float,totalAmount float,workerID bigint,amanat float);\r\n" : "")
 				});
-				foreach (DataGridViewRow pumpRow in postingPumpRows)
+				if (writePumpRows)
 				{
-					if (pumpRow.Cells[8] == null || pumpRow.Cells[8].FormattedValue == null || pumpRow.Cells[8].FormattedValue.ToString().Trim() == "" || ((DataGridViewComboBoxCell)pumpRow.Cells[8]).Value == null || ((DataGridViewComboBoxCell)pumpRow.Cells[8]).Value.ToString() == "0")
-					{
-						msg.errorMsg("يجب تحديد العامل الخاص بالمضخة " + pumpRow.Cells[1].FormattedValue?.ToString() + " بشكل صحيح");
-						return false;
-					}
-					string cost = (dataTypes.getDouble(pumpRow.Cells["lastPrice"].FormattedValue.ToString()) * dataTypes.getDouble(pumpRow.Cells["فارق القراءة"].FormattedValue.ToString())).ToString(CultureInfo.InvariantCulture);
-					costs.AppendLine("SET @cost=@cost+convert(float," + cost + ");");
-					allQuery = DailySalesPaymentJournal.ConcatSqlValues(new object[40]
-					{
-						allQuery,
-						"\r\ninsert into tblStation_EntriesDetails (materialID,storageID,quitity,price,EntryID) values(",
-						pumpRow.Cells["materialID"].FormattedValue.ToString(),
-						",",
-						pumpRow.Cells["storageID"].FormattedValue.ToString(),
-						",-1*convert(float,",
-						dataTypes.getDouble(pumpRow.Cells["فارق القراءة"].FormattedValue.ToString()),
-						"),convert(float,",
-						dataTypes.getDouble(pumpRow.Cells["lastPrice"].FormattedValue.ToString()),
-						"),@EntryID);\r\n\r\nset @buyPrice=@buyPrice+convert(float,",
-						cost,
-						");\r\n\r\nif not exists((select * from tblMaterialsPrices where materialID=",
-						pumpRow.Cells["materialID"].FormattedValue.ToString(),
-						"))\r\nbegin\r\ninsert into tblMaterialsPrices (materialID,lastPrice) values(",
-						pumpRow.Cells["materialID"].FormattedValue.ToString(),
-						",convert(float,",
-						dataTypes.getDouble(pumpRow.Cells["lastPrice"].FormattedValue.ToString()),
-						"));\r\nend\r\nelse\r\nbegin\r\nupdate tblMaterialsPrices set lastPrice=convert(float,",
-						dataTypes.getDouble(pumpRow.Cells["lastPrice"].FormattedValue.ToString()),
-						") where materialID=",
-						pumpRow.Cells["materialID"].FormattedValue.ToString(),
-						";\r\n\r\nend\r\n\r\n\r\ninsert into @TankDailySaleRows values(@st_EntryID,",
-						pumpRow.Cells["pumpID"].FormattedValue.ToString(),
-						",",
-						pumpRow.Cells["materialID"].FormattedValue.ToString(),
-						",convert(float,",
-						dataTypes.getDouble(pumpRow.Cells["القراءة السابقة"].FormattedValue.ToString()),
-						"),convert(float,",
-						dataTypes.getDouble(pumpRow.Cells["القراءة الحالية"].FormattedValue.ToString()),
-						"),convert(float,",
-						dataTypes.getDouble(pumpRow.Cells["فارق القراءة"].FormattedValue.ToString()),
-						"),convert(float,",
-						dataTypes.getDouble(pumpRow.Cells["سعر اللتر"].FormattedValue.ToString()),
-						"),convert(float,",
-						dataTypes.getDouble(pumpRow.Cells["القيمة"].FormattedValue.ToString()),
-						"),",
-						((DataGridViewComboBoxCell)pumpRow.Cells[8]).Value,
-						",convert(float,",
-						dataTypes.getDouble(pumpRow.Cells["amanat"].FormattedValue.ToString()),
-						"));\r\n"
-					});
+					foreach (DataRow pumpRow in postingPumpRows) allQuery += BuildPumpSaleSql(pumpRow, true, costs);
+				}
+				else
+				{
+					string costQuery = "COALESCE((SELECT SUM(-quitity*price) FROM dbo.tblStation_EntriesDetails WHERE EntryID=" +
+						long.Parse(BillEntryID, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture) + "),0)";
+					costs.AppendLine("SET @cost=" + costQuery + ";");
+					allQuery += "SET @buyPrice=" + costQuery + ";\r\n";
 				}
 				allQuery += BuildAutomaticInvoicePostingsSql(postingPumpRows);
 				allQuery = DailySalesEventsLockSql + allQuery;
-				allQuery += ApplyDailySalesEditRowsSql;
+				if (writePumpRows) allQuery += ApplyDailySalesEditRowsSql;
 				allQuery += BuildDailySalesPaymentSql();
-				allQuery += "update tblPumps set currentRead=tblStation_DailySalse.currentRead from tblStation_DailySalse where \r\n tblStation_DailySalse.pumpID = tblPumps.id and tblStation_DailySalse.st_EntryID = (select top 1 st_EntryID from tblStation_DailySalse order by id desc);\r\n                end";
-				string text = AccountCeilingPosting.RunBatch(allQuery, Convert.ToInt64(BillEntryID), BuildCeilingPlan(costs));
+				if (writePumpRows) allQuery += "update tblPumps set currentRead=tblStation_DailySalse.currentRead from tblStation_DailySalse where \r\n tblStation_DailySalse.pumpID = tblPumps.id and tblStation_DailySalse.st_EntryID = (select top 1 st_EntryID from tblStation_DailySalse order by id desc);";
+				allQuery += "\r\nend";
+				string text = PostDailySalesInvoice(allQuery, Convert.ToInt64(BillEntryID), BuildCeilingPlan(costs));
 				if (text == "ok")
 				{
 					msg.infMsg();
@@ -556,7 +535,7 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 				"',",
 				clsSettings.userID,
 				",1,0,'",
-				DateTime.Now.ToString(),
+				BusinessDate.SqlTimestamp(DateTime.Now),
 				"',",
 				view.InvoiceDate.Value.Date.Year,
 				");\r\nset @EntryID=SCOPE_IDENTITY();\r\n\r\ninsert into tblStation_Entries (entryID,billTotal,payAmount,PaidAmount,currencyID,pushType,pushAccountID,note,deffAccountID,thetimeID) values(@EntryID,convert(float,",
@@ -574,69 +553,17 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 				",'",
 				DailySalesPaymentInvoiceNoteSql,
 				"',",
-				(view.DifferenceAccount.SelectedAccount != null) ? view.DifferenceAccount.SelectedAccount?.Id : view.Account.SelectedAccount?.Id,
+				view.Account.SelectedAccount?.Id,
 				",",
 				view.Shift.SelectedValue,
 				");\r\n\r\nset @docID =(select top 1 id from tblStation_Entries where entryID=@EntryID order by id desc);\r\nupdate tblEntries set DocID=@docID,DocNumber=@docID,EntryNumber=@docID where id=@EntryID;\r\n\r\nset @st_EntryID=@docID;\r\nset @buyPrice=0;\r\n"
 			});
-			foreach (DataGridViewRow pumpRow in postingPumpRows)
-			{
-				if (pumpRow.Cells[8] == null || pumpRow.Cells[8].FormattedValue == null || pumpRow.Cells[8].FormattedValue.ToString().Trim() == "" || ((DataGridViewComboBoxCell)pumpRow.Cells[8]).Value == null || ((DataGridViewComboBoxCell)pumpRow.Cells[8]).Value.ToString() == "0")
-				{
-					msg.errorMsg("يجب تحديد العامل الخاص بالمضخة " + pumpRow.Cells[1].FormattedValue?.ToString() + " بشكل صحيح");
-					return false;
-				}
-				string cost = (dataTypes.getDouble(pumpRow.Cells["lastPrice"].FormattedValue.ToString()) * dataTypes.getDouble(pumpRow.Cells["فارق القراءة"].FormattedValue.ToString())).ToString(CultureInfo.InvariantCulture);
-				costs.AppendLine("SET @cost=@cost+convert(float," + cost + ");");
-				allQuery = DailySalesPaymentJournal.ConcatSqlValues(new object[40]
-				{
-					allQuery,
-					"\r\ninsert into tblStation_EntriesDetails (materialID,storageID,quitity,price,EntryID) values(",
-					pumpRow.Cells["materialID"].FormattedValue.ToString(),
-					",",
-					pumpRow.Cells["storageID"].FormattedValue.ToString(),
-					",-1*convert(float,",
-					dataTypes.getDouble(pumpRow.Cells["فارق القراءة"].FormattedValue.ToString()),
-					"),convert(float,",
-					dataTypes.getDouble(pumpRow.Cells["lastPrice"].FormattedValue.ToString()),
-					"),@EntryID);\r\n\r\nif not exists((select * from tblMaterialsPrices where materialID=",
-					pumpRow.Cells["materialID"].FormattedValue.ToString(),
-					"))\r\nbegin\r\ninsert into tblMaterialsPrices (materialID,lastPrice) values(",
-					pumpRow.Cells["materialID"].FormattedValue.ToString(),
-					",convert(float,",
-					dataTypes.getDouble(pumpRow.Cells["lastPrice"].FormattedValue.ToString()),
-					"));\r\nend\r\nelse\r\nbegin\r\nupdate tblMaterialsPrices set lastPrice=convert(float,",
-					dataTypes.getDouble(pumpRow.Cells["lastPrice"].FormattedValue.ToString()),
-					") where materialID=",
-					pumpRow.Cells["materialID"].FormattedValue.ToString(),
-					";\r\n\r\nend\r\n\r\nset @buyPrice=@buyPrice+convert(float,",
-					cost,
-					");\r\n\r\ninsert into tblStation_DailySalse (st_EntryID,pumpID,materialID,perRead,currentRead,deff,price,totalAmount,workerID,amanat) values(@st_EntryID,",
-					pumpRow.Cells["pumpID"].FormattedValue.ToString(),
-					",",
-					pumpRow.Cells["materialID"].FormattedValue.ToString(),
-					",convert(float,",
-					dataTypes.getDouble(pumpRow.Cells["القراءة السابقة"].FormattedValue.ToString()),
-					"),convert(float,",
-					dataTypes.getDouble(pumpRow.Cells["القراءة الحالية"].FormattedValue.ToString()),
-					"),convert(float,",
-					dataTypes.getDouble(pumpRow.Cells["فارق القراءة"].FormattedValue.ToString()),
-					"),convert(float,",
-					dataTypes.getDouble(pumpRow.Cells["سعر اللتر"].FormattedValue.ToString()),
-					"),convert(float,",
-					dataTypes.getDouble(pumpRow.Cells["القيمة"].FormattedValue.ToString()),
-					"),",
-					((DataGridViewComboBoxCell)pumpRow.Cells[8]).Value,
-					",convert(float,",
-					dataTypes.getDouble(pumpRow.Cells["amanat"].FormattedValue.ToString()),
-					"));\r\n"
-				});
-			}
+			foreach (DataRow pumpRow in postingPumpRows) allQuery += BuildPumpSaleSql(pumpRow, false, costs);
 			allQuery += BuildAutomaticInvoicePostingsSql(postingPumpRows);
 			allQuery += BuildDailySalesPaymentSql();
 			allQuery = allQuery + "update tblAmanatSpend set lastSellEntryID=@EntryID from tblAmanatStore where lastSellEntryID=0 and tblAmanatSpend.storeEntryID=tblAmanatStore.id and tblAmanatStore.theDate=" + dataTypes.dataBaseDateFormat(view.InvoiceDate.Value) + "; ";
 			allQuery += "update tblPumps set currentRead=tblStation_DailySalse.currentRead from tblStation_DailySalse where \r\n tblStation_DailySalse.pumpID = tblPumps.id and tblStation_DailySalse.st_EntryID = (select top 1 st_EntryID from tblStation_DailySalse order by id desc);\r\n                end";
-			string text2 = AccountCeilingPosting.RunBatch(DailySalesEventsLockSql + allQuery, 0, BuildCeilingPlan(costs));
+			string text2 = PostDailySalesInvoice(DailySalesEventsLockSql + allQuery, 0, BuildCeilingPlan(costs));
 			if (text2 == "ok")
 			{
 				msg.infMsg();
@@ -840,10 +767,6 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 		{
 			if (view.Worker.IsKeyboardFocusWithin)
 			{
-				if (view.Worker.SelectedIndex > 0)
-				{
-					view.DifferenceAccount.SelectName(ChoiceText(view.Worker));
-				}
 				getAllRows(view.Number.Text);
 				hideColumns();
 			}
@@ -852,7 +775,7 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 		private void getAllBills()
 		{
 			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true);
-			dtAllBills = Requests.getData("SELECT dbo.tblStation_Entries.id as [رقم الفاتورة], CONVERT(varchar(64), (CAST(abs(dbo.tblStation_Entries.billTotal) AS decimal(38,18)))) as [قيمة الفاتورة],  CONVERT(varchar(64), (CAST(abs(dbo.tblStation_Entries.payAmount) AS decimal(38,18)))) as[المدفوع], CONVERT(varchar(64), (CAST(abs(dbo.tblStation_Entries.PaidAmount) AS decimal(38,18)))) as[المتبقي], dbo.tblCurrencies.CurrencyName as [العملة], dbo.tblStation_Entries.pushType as[طريقة الدفع], \r\n                                  dbo.tblAccounts.AccountName as[الحساب], dbo.tblStation_Entries.note as[ملاحظات], dbo.tblEntries.TheDate as [التاريخ], dbo.tblUsers.UserName as[المستخدم], dbo.tblEntries.EnterTime as[وقت الادخال],workTime as [الوردية],dbo.tblEntries.ID as EntryID,differenceAccount.accountName as deffAccount,tblStation_Entries.pushAccountID,tblStation_Entries.deffAccountID\r\n            FROM         dbo.tblStation_Entries INNER JOIN\r\n                                  dbo.tblEntries ON dbo.tblStation_Entries.entryID = dbo.tblEntries.ID INNER JOIN\r\n                                  dbo.tblAccounts ON dbo.tblStation_Entries.pushAccountID = dbo.tblAccounts.ID INNER JOIN\r\n                                  dbo.tblCurrencies ON dbo.tblStation_Entries.currencyID = dbo.tblCurrencies.ID INNER JOIN\r\n                                  dbo.tblUsers ON dbo.tblEntries.UserID = dbo.tblUsers.ID INNER JOIN dbo.tblAccounts AS differenceAccount on tblStation_Entries.deffAccountID=differenceAccount.id inner join tblWorkTimes on tblStation_Entries.thetimeID=tblWorkTimes.id " + (view.Filter.Mode.SelectedIndex==0 ? (" where dbo.tblEntries.thedate=" + dataTypes.dataBaseDateFormat(view.Filter.Date.Value)) : ""));
+			dtAllBills = Requests.getData("SELECT dbo.tblStation_Entries.id as [رقم الفاتورة], CONVERT(varchar(64), (CAST(abs(dbo.tblStation_Entries.billTotal) AS decimal(38,18)))) as [قيمة الفاتورة],  CONVERT(varchar(64), (CAST(abs(dbo.tblStation_Entries.payAmount) AS decimal(38,18)))) as[المدفوع], CONVERT(varchar(64), (CAST(abs(dbo.tblStation_Entries.PaidAmount) AS decimal(38,18)))) as[المتبقي], dbo.tblCurrencies.CurrencyName as [العملة], dbo.tblStation_Entries.pushType as[طريقة الدفع], \r\n                                  dbo.tblAccounts.AccountName as[الحساب], dbo.tblStation_Entries.note as[ملاحظات], dbo.tblEntries.TheDate as [التاريخ], dbo.tblUsers.UserName as[المستخدم], dbo.tblEntries.EnterTime as[وقت الادخال],workTime as [الوردية],dbo.tblEntries.ID as EntryID,differenceAccount.accountName as deffAccount,tblStation_Entries.pushAccountID,tblStation_Entries.deffAccountID\r\n            FROM         dbo.tblStation_Entries INNER JOIN\r\n                                  dbo.tblEntries ON dbo.tblStation_Entries.entryID = dbo.tblEntries.ID INNER JOIN\r\n                                  dbo.tblAccounts ON dbo.tblStation_Entries.pushAccountID = dbo.tblAccounts.ID INNER JOIN\r\n                                  dbo.tblCurrencies ON dbo.tblStation_Entries.currencyID = dbo.tblCurrencies.ID INNER JOIN\r\n                                  dbo.tblUsers ON dbo.tblEntries.UserID = dbo.tblUsers.ID INNER JOIN dbo.tblAccounts AS differenceAccount on tblStation_Entries.deffAccountID=differenceAccount.id inner join tblWorkTimes on tblStation_Entries.thetimeID=tblWorkTimes.id " + (view.Filter.Mode.SelectedIndex==0 ? (" where " + ReportDateRange.Day(view.Filter.Date.Value).Predicate("dbo.tblEntries.thedate")) : ""));
 			dataGridViewX1.DataSource = dtAllBills;
 			dataGridViewX1.Columns["deffAccount"].Visible = false;
 			dataGridViewX1.Columns["pushAccountID"].Visible=false;
@@ -958,7 +881,7 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 
 		internal static string BuildSavedInvoiceRowsQuery(bool filterDate, DateTime showDate)
 		{
-			return "select * from(\r\nselect convert(varchar,ROW_NUMBER() OVER (PARTITION by tblStation_DailySalse.st_EntryID ORDER BY tblPumps.pumpName ASC,tblStation_DailySalse.id ASC,tblMaterials.id asc )) AS [رقم],dbo.tblPumps.pumpName as المضخة\r\n,materialName as [المادة],CONVERT(varchar(64), (CAST(abs(tblStation_DailySalse.perRead) AS decimal(38,18)))) [القراءة السابقة]\r\n,CONVERT(varchar(64), (CAST(abs(tblStation_DailySalse.currentRead) AS decimal(38,18)))) as [القراءة الحالية],CONVERT(varchar(64), (CAST(tblStation_DailySalse.deff AS decimal(38,18)))) as[فارق القراءة],CONVERT(varchar(64), (CAST(abs(tblStation_DailySalse.price) AS decimal(38,18)))) as [سعر اللتر],CONVERT(varchar(64), (CAST(abs(tblStation_DailySalse.totalAmount) AS decimal(38,18)))) as [القيمة],convert(bigint,tblStation_DailySalse.workerID) as[اسم العامل],convert(varchar,st_EntryID) as st_EntryID,tblPumps.id as [pumpID],tblMaterials.id as materialID,convert(bigint,tblStation_DailySalse.workerID) as workerID,tblMaterials.storageID ,(select avg(price) from tblStation_EntriesDetails where EntryID=tblStation_Entries.EntryId and materialID=tblMaterials.id) as lastPrice,tblStation_DailySalse.amanat as amanat,CONVERT(varchar(64), (CAST(tblStation_DailySalse.amanat+tblStation_DailySalse.deff AS decimal(38,18)))) as [الاجمالي]\r\nfrom tblEntries,tblPumps,tblMaterials,tblStation_DailySalse,tblStation_Entries\r\nwhere tblStation_Entries.entryID=tblEntries.id and tblStation_DailySalse.materialID=tblMaterials.id and tblStation_DailySalse.pumpID=tblPumps.id and tblStation_DailySalse.st_EntryID=tblStation_Entries.id " + (filterDate ? (" and tblEntries.thedate=" + dataTypes.dataBaseDateFormat(showDate)) : "") + "\r\nUNION all\r\nselect convert(varchar,max(tblStation_DailySalse.PumpID)+st_EntryID) AS [رقم],'' as المضخة\r\n,'اجمالي ال' + materialName  as [المادة],'' [القراءة السابقة]\r\n,'' as [القراءة الحالية],CONVERT(varchar(64), (CAST(sum(tblStation_DailySalse.deff) AS decimal(38,18)))) as[فارق القراءة],CONVERT(varchar(64), (CAST((case when sum(totalAmount)<>0 and sum(tblStation_DailySalse.deff)<>0 then sum(totalAmount)/sum(tblStation_DailySalse.deff) else 0 end) AS decimal(38,18)))) as [سعر اللتر],CONVERT(varchar(64), (CAST(sum(totalAmount) AS decimal(38,18)))) as [القيمة],0 as[اسم العامل],convert(varchar,st_EntryID)  as st_EntryID,0 as [pumpID],tblMaterials.id as materialID,0 as workerID,tblMaterials.storageID ,0 as lastPrice,sum(tblStation_DailySalse.amanat) as amanat,CONVERT(varchar(64), (CAST(sum(tblStation_DailySalse.amanat+tblStation_DailySalse.deff) AS decimal(38,18)))) as [الاجمالي]\r\nfrom tblEntries,tblMaterials,tblStation_DailySalse,tblStation_Entries\r\nwhere  tblStation_Entries.entryID=tblEntries.id and tblStation_DailySalse.materialID=tblMaterials.id \r\nand tblStation_DailySalse.st_EntryID=tblStation_Entries.id " + (filterDate ? (" and tblEntries.thedate=" + dataTypes.dataBaseDateFormat(showDate)) : "") + "\r\ngroup by tblMaterials.id,materialName,storageID,st_EntryID\r\nUNION all\r\nselect convert(varchar,(case when count(tblStation_DailySalse.PumpID)>0 then max(tblStation_DailySalse.PumpID)+1000 else 1500 end)+st_EntryID+3) AS [رقم],'' as المضخة\r\n,'اجمالي الكل'   as [المادة],'' [القراءة السابقة]\r\n,'' as [القراءة الحالية],'' as[فارق القراءة],\r\n'' as [سعر اللتر],CONVERT(varchar(64), (CAST(sum(totalAmount) AS decimal(38,18)))) as [القيمة],0 as[اسم العامل],convert(varchar,st_EntryID)  as st_EntryID,0 as [pumpID],0 as materialID,0 as workerID,0 as storageID ,0 as lastPrice,0 as amanat,'' as [الاجمالي]\r\nfrom tblStation_DailySalse,tblStation_Entries,tblEntries\r\nwhere tblStation_Entries.entryID=tblEntries.id and tblStation_DailySalse.st_EntryID=tblStation_Entries.id " + (filterDate ? (" and tblEntries.thedate=" + dataTypes.dataBaseDateFormat(showDate)) : "") + "\r\ngroup by st_EntryID) as a\r\norder by convert(bigint,[رقم])\r\n\r\n ";
+			return "select * from(\r\nselect convert(varchar,ROW_NUMBER() OVER (PARTITION by tblStation_DailySalse.st_EntryID ORDER BY tblPumps.pumpName ASC,tblStation_DailySalse.id ASC,tblMaterials.id asc )) AS [رقم],dbo.tblPumps.pumpName as المضخة\r\n,materialName as [المادة],CONVERT(varchar(64), (CAST(abs(tblStation_DailySalse.perRead) AS decimal(38,18)))) [القراءة السابقة]\r\n,CONVERT(varchar(64), (CAST(abs(tblStation_DailySalse.currentRead) AS decimal(38,18)))) as [القراءة الحالية],CONVERT(varchar(64), (CAST(tblStation_DailySalse.deff AS decimal(38,18)))) as[فارق القراءة],CONVERT(varchar(64), (CAST(abs(tblStation_DailySalse.price) AS decimal(38,18)))) as [سعر اللتر],CONVERT(varchar(64), (CAST(abs(tblStation_DailySalse.totalAmount) AS decimal(38,18)))) as [القيمة],convert(bigint,tblStation_DailySalse.workerID) as[اسم العامل],convert(varchar,st_EntryID) as st_EntryID,tblPumps.id as [pumpID],tblMaterials.id as materialID,convert(bigint,tblStation_DailySalse.workerID) as workerID,tblMaterials.storageID ,(select avg(price) from tblStation_EntriesDetails where EntryID=tblStation_Entries.EntryId and materialID=tblMaterials.id) as lastPrice,tblStation_DailySalse.amanat as amanat,CONVERT(varchar(64), (CAST(tblStation_DailySalse.amanat+tblStation_DailySalse.deff AS decimal(38,18)))) as [الاجمالي]\r\nfrom tblEntries,tblPumps,tblMaterials,tblStation_DailySalse,tblStation_Entries\r\nwhere tblStation_Entries.entryID=tblEntries.id and tblStation_DailySalse.materialID=tblMaterials.id and tblStation_DailySalse.pumpID=tblPumps.id and tblStation_DailySalse.st_EntryID=tblStation_Entries.id " + (filterDate ? (" and " + ReportDateRange.Day(showDate).Predicate("tblEntries.thedate")) : "") + "\r\nUNION all\r\nselect convert(varchar,max(tblStation_DailySalse.PumpID)+st_EntryID) AS [رقم],'' as المضخة\r\n,'اجمالي ال' + materialName  as [المادة],'' [القراءة السابقة]\r\n,'' as [القراءة الحالية],CONVERT(varchar(64), (CAST(sum(tblStation_DailySalse.deff) AS decimal(38,18)))) as[فارق القراءة],CONVERT(varchar(64), (CAST((case when sum(totalAmount)<>0 and sum(tblStation_DailySalse.deff)<>0 then sum(totalAmount)/sum(tblStation_DailySalse.deff) else 0 end) AS decimal(38,18)))) as [سعر اللتر],CONVERT(varchar(64), (CAST(sum(totalAmount) AS decimal(38,18)))) as [القيمة],0 as[اسم العامل],convert(varchar,st_EntryID)  as st_EntryID,0 as [pumpID],tblMaterials.id as materialID,0 as workerID,tblMaterials.storageID ,0 as lastPrice,sum(tblStation_DailySalse.amanat) as amanat,CONVERT(varchar(64), (CAST(sum(tblStation_DailySalse.amanat+tblStation_DailySalse.deff) AS decimal(38,18)))) as [الاجمالي]\r\nfrom tblEntries,tblMaterials,tblStation_DailySalse,tblStation_Entries\r\nwhere  tblStation_Entries.entryID=tblEntries.id and tblStation_DailySalse.materialID=tblMaterials.id \r\nand tblStation_DailySalse.st_EntryID=tblStation_Entries.id " + (filterDate ? (" and " + ReportDateRange.Day(showDate).Predicate("tblEntries.thedate")) : "") + "\r\ngroup by tblMaterials.id,materialName,storageID,st_EntryID\r\nUNION all\r\nselect convert(varchar,(case when count(tblStation_DailySalse.PumpID)>0 then max(tblStation_DailySalse.PumpID)+1000 else 1500 end)+st_EntryID+3) AS [رقم],'' as المضخة\r\n,'اجمالي الكل'   as [المادة],'' [القراءة السابقة]\r\n,'' as [القراءة الحالية],'' as[فارق القراءة],\r\n'' as [سعر اللتر],CONVERT(varchar(64), (CAST(sum(totalAmount) AS decimal(38,18)))) as [القيمة],0 as[اسم العامل],convert(varchar,st_EntryID)  as st_EntryID,0 as [pumpID],0 as materialID,0 as workerID,0 as storageID ,0 as lastPrice,0 as amanat,'' as [الاجمالي]\r\nfrom tblStation_DailySalse,tblStation_Entries,tblEntries\r\nwhere tblStation_Entries.entryID=tblEntries.id and tblStation_DailySalse.st_EntryID=tblStation_Entries.id " + (filterDate ? (" and " + ReportDateRange.Day(showDate).Predicate("tblEntries.thedate")) : "") + "\r\ngroup by st_EntryID) as a\r\norder by convert(bigint,[رقم])\r\n\r\n ";
 		}
 
 		private void hideColumns()
@@ -1139,18 +1062,6 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 			}
 		}
 
-		private void cmbPaidAccount_SelectedIndexChanged(object sender, EventArgs e)
-		{
-			if (clickedForEdit && ((System.Windows.UIElement)sender).IsKeyboardFocusWithin)
-			{
-				reallyEdit = true;
-			}
-			if (beginInsert && ((System.Windows.UIElement)sender).IsKeyboardFocusWithin)
-			{
-				reallyAdd = true;
-			}
-		}
-
 		private void dtp_ValueChanged(object sender, EventArgs e)
 		{
 		}
@@ -1215,6 +1126,7 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 			}
 			if (dataGridViewX1.CurrentCell != null && dataGridViewX1.CurrentCell.RowIndex >= 0 && dataGridViewX1.CurrentCell.RowIndex < dataGridViewX1.Rows.Count - 1)
 			{
+				ResetDailySalesPaymentState();
 				billRowIndex = dataGridViewX1.CurrentCell.RowIndex;
 				BillEntryID = dataGridViewX1.Rows[dataGridViewX1.CurrentCell.RowIndex].Cells["EntryID"].Value.ToString();
 				view.Number.Text = dataGridViewX1.Rows[dataGridViewX1.CurrentCell.RowIndex].Cells["رقم الفاتورة"].Value.ToString();
@@ -1226,7 +1138,6 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 				reallyAdd = false;
 				beginInsert = false;
 				hideColumns();
-				view.DifferenceAccount.SelectId(dataGridViewX1.CurrentRow.Cells["deffAccountID"].Value);
 				enableCol(enable: true);
 				view.Total.SetNumber(ReadDailySalesPaymentNumber(Convert.ToString(dataGridViewX1.Rows[dataGridViewX1.CurrentCell.RowIndex].Cells["قيمة الفاتورة"].Value)));
 				view.Paid.SetNumber(ReadDailySalesPaymentNumber(Convert.ToString(dataGridViewX1.Rows[dataGridViewX1.CurrentCell.RowIndex].Cells["المدفوع"].Value)));
@@ -1236,7 +1147,9 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 				view.Account.SelectId(dataGridViewX1.CurrentRow.Cells["pushAccountID"].Value);
 				view.Notes.Text = dataGridViewX1.Rows[dataGridViewX1.CurrentCell.RowIndex].Cells["ملاحظات"].Value.ToString();
 				view.InvoiceDate.Value = getDateVaule(dataGridViewX1.Rows[dataGridViewX1.CurrentCell.RowIndex].Cells["التاريخ"].Value);
-				if (dgvPumps.Rows.Count <= 1 && view.Number.Text.Trim() != "")
+				if (dgvPumps.Rows.Count <= 1 && view.Number.Text.Trim() != "" &&
+					!dtBillRows.AsEnumerable().Any(row => row.RowState != DataRowState.Deleted &&
+						Convert.ToString(row["st_EntryID"]) == view.Number.Text && QuickEntryPumpWorkers.ReadId(row["pumpID"]) > 0))
 				{
 					getNewInvoice(view.Number.Text);
 				}
@@ -1261,7 +1174,6 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 				view.Edit.IsEnabled = view.Print.IsEnabled = BillEntryID != "" && BillEntryID != "0";
 				hideColumns();
 				enableCol(enable: false);
-				view.DifferenceAccount.SelectName("");
 				clickedForEdit = false;
 				reallyAdd = false;
 				beginInsert = false;
@@ -1304,7 +1216,8 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 			if (entryId == 0) return;
 			try
 			{
-				var accounts = DailySalesPaymentAccountCatalog.FromDataTable(dtAllAccounts);
+				var accounts = DailySalesPaymentAccountCatalog.FromDataTable(ReferenceData.Accounts("accounttype='فرعي'",
+					AccountVisibility.Report, AccountVisibility.Debit, AccountVisibility.Credit));
 				var report = LoadSavedPaymentReport(entryId, accounts, out string invoiceNumber);
 				using (var dialog = new DailySalesPaymentReportDialog(invoiceNumber, report))
 					dialog.ShowDialog(this);
@@ -1339,7 +1252,7 @@ ORDER BY p.id";
 			using (var reader = command.ExecuteReader()) pumpRows.Load(reader);
 			transaction.Commit();
 			invoiceNumber = Convert.ToString(invoice["id"], CultureInfo.InvariantCulture);
-			return new DailySalesPaymentReport(invoiceNumber, Convert.ToDateTime(invoice["TheDate"], CultureInfo.InvariantCulture),
+			return new DailySalesPaymentReport(invoiceNumber, BusinessDate.Read(invoice["TheDate"]),
 				Convert.ToString(invoice["CurrencyName"], CultureInfo.InvariantCulture), plan, accounts, pumpRows);
 		}
 
@@ -1376,7 +1289,6 @@ ORDER BY p.id";
 				billRowIndex=-1;
 				enableCol(false);
 				view.Print.IsEnabled=view.Edit.IsEnabled=false;
-				view.DifferenceAccount.IsEnabled=false;
 				dataGridViewX1.ClearSelection();
 			}
 			finally { restoringFilter=false; }
@@ -1394,6 +1306,11 @@ ORDER BY p.id";
 			{
 				return;
 			}
+			var savedInvoice = dataGridViewX1.CurrentRow?.DataBoundItem as DataRowView;
+			bool hasHistoricalDifference = !beginInsert && savedInvoice != null && view.Remaining.TryNumber(out decimal remaining) && remaining != 0;
+			string historicalDifference = hasHistoricalDifference ? Convert.ToString(savedInvoice["deffAccount"]) : string.Empty;
+			long? differenceAccountId = hasHistoricalDifference ? SelectedDailySalesAccountId(savedInvoice["deffAccountID"]) : null;
+			var (accountName, accountId) = DailySalesPaymentAccountReportText();
 			List<printModel> list = new List<printModel>();
 			for (int i = 0; i < dgvPumps.Rows.Count - 1; i++)
 			{
@@ -1412,14 +1329,14 @@ ORDER BY p.id";
 						param7 = ((getDgvRowValue(dataGridViewRow.Cells[7]) != "") ? dataTypes.FormatNumber(dataTypes.getDouble(getDgvRowValue(dataGridViewRow.Cells[7]))) : ""),
 						param8 = getDgvRowValue(dataGridViewRow.Cells[8]),
 						param10 = clsSettings.userName,
-						param11 = DateTime.Now.ToString(),
+						param11 = BusinessDate.DisplayTimestamp(DateTime.Now),
 						param12 = view.Notes.Text,
-						param13 = view.DifferenceAccount.Editor.Text,
-						param14 = DailySalesPaymentAccountReportText(),
+						param13 = historicalDifference,
+						param14 = accountName,
 						param15 = dataTypes.FormatNumber(dataTypes.getDouble(view.Remaining.Text)),
 						param16 = dataTypes.FormatNumber(dataTypes.getDouble(view.Paid.Text)),
 						param18 = dataTypes.FormatNumber(dataTypes.getDouble(view.Total.Text)),
-						param19 = view.InvoiceDate.Value.Date.ToString(),
+						param19 = BusinessDate.Display(view.InvoiceDate.Value),
 						param20 = view.Number.Text,
 						param17 = ((getDgvRowValue(dataGridViewRow.Cells["amanat"]) != "") ? dataTypes.FormatNumber(dataTypes.getDouble(getDgvRowValue(dataGridViewRow.Cells["amanat"]))) : ""),
 						param9 = dataTypes.FormatNumber(dataTypes.getDouble(getDgvRowValue(dataGridViewRow.Cells["amanat"])) + dataTypes.getDouble(getDgvRowValue(dataGridViewRow.Cells[5])))
@@ -1427,14 +1344,17 @@ ORDER BY p.id";
 					list.Add(item);
 				}
 			}
-			rs.Value = list;
-			rs.Name = "DataSet1";
-			frmShowReport frmShowReport = new frmShowReport("");
-			frmShowReport.reportViewer1.LocalReport.DataSources.Clear();
-			frmShowReport.reportViewer1.LocalReport.DataSources.Add(rs);
-			frmShowReport.reportViewer1.LocalReport.ReportEmbeddedResource = "Station_System.PL.stationSystem.reports.rpt_saleBill.rdlc";
-			frmShowReport.reportViewer1.LocalReport.Refresh();
-			frmShowReport.Show();
+			var preview = new frmShowReport("");
+			var report = preview.reportViewer1.LocalReport;
+			report.DataSources.Clear();
+			report.DataSources.Add(new ReportDataSource("DataSet1", list));
+			report.ReportEmbeddedResource = "Station_System.PL.stationSystem.reports.rpt_saleBill.rdlc";
+			if (differenceAccountId is long differenceId)
+				DisplayNumbers.SetPrintAccountText(report, "param13", () => AccountDirectoryUpdates.CurrentName(differenceId.ToString(CultureInfo.InvariantCulture), historicalDifference));
+			if (accountId is long paymentId)
+				DisplayNumbers.SetPrintAccountText(report, "param14", () => AccountDirectoryUpdates.CurrentName(paymentId.ToString(CultureInfo.InvariantCulture), accountName));
+			report.Refresh();
+			preview.Show();
 		}
 
 		private void frmDailySalse3_Load_1(object sender, EventArgs e)
@@ -1471,34 +1391,27 @@ ORDER BY p.id";
 
 		private void dgvPumps_CellEndEdit(object sender, DataGridViewCellEventArgs e)
 		{
+			if (e.RowIndex < 0 || dgvPumps.Rows[e.RowIndex].DataBoundItem is not DataRowView item) return;
+			var row = item.Row;
+			if (QuickEntryPumpWorkers.ReadId(row["pumpID"]) == 0) return;
+			object current = dgvPumps.Rows[e.RowIndex].Cells[e.ColumnIndex].Value;
+			string oldText = Convert.ToString(initialPumpValue, CultureInfo.InvariantCulture);
+			string newText = Convert.ToString(current, CultureInfo.InvariantCulture);
+			if (newText == oldText || (decimal.TryParse(NumberBox.Normalize(oldText), NumberStyles.Number, CultureInfo.InvariantCulture, out var oldValue) &&
+				decimal.TryParse(NumberBox.Normalize(newText), NumberStyles.Number, CultureInfo.InvariantCulture, out var newValue) && oldValue == newValue)) return;
+
 			MarkDailySalesPaymentPumpEdit();
-			if (dgvRowIndex < dgvPumps.Rows.Count - 1 && dgvRowIndex >= 0)
+			string column = dgvPumps.Columns[e.ColumnIndex].Name;
+			if (column == "القراءة الحالية" || column == "القراءة السابقة" || column == "سعر اللتر" || column == "amanat")
 			{
-				amount1 = (deff1 = (currentVal = (amanat = 0.0)));
-				if (dgvPumps.Rows[dgvRowIndex].Cells[4].FormattedValue != null && dgvPumps.Rows[dgvRowIndex].Cells[4].FormattedValue.ToString().Trim() != "" && dgvPumps.Rows[dgvRowIndex].Cells[4].FormattedValue.ToString().Trim() != "0")
-				{
-					currentVal = dataTypes.getDouble(dgvPumps.Rows[dgvRowIndex].Cells[4].FormattedValue.ToString());
-					amanat = dataTypes.getDouble((dgvPumps.Rows[dgvRowIndex].Cells["amanat"].FormattedValue ?? "0").ToString());
-					deff1 = currentVal - dataTypes.getDouble(dgvPumps.Rows[dgvRowIndex].Cells[3].FormattedValue.ToString());
-					deff1 -= amanat;
-					dgvPumps.Rows[dgvRowIndex].Cells[5].Value = dataTypes.FormatNumber(deff1);
-					dgvPumps.Rows[dgvRowIndex].Cells["الاجمالي"].Value = dataTypes.FormatNumber(deff1 + amanat);
-				}
-				else
-				{
-					dgvPumps.Rows[dgvRowIndex].Cells[4].Value = "";
-					dgvPumps.Rows[dgvRowIndex].Cells[5].Value = "";
-					dgvPumps.Rows[dgvRowIndex].Cells["الاجمالي"].Value = "";
-				}
-				if (dgvPumps.Rows[dgvRowIndex].Cells[6].FormattedValue != null && dgvPumps.Rows[dgvRowIndex].Cells[6].FormattedValue.ToString().Trim() != "" && dgvPumps.Rows[dgvRowIndex].Cells[6].FormattedValue.ToString().Trim() != "0" && deff1 != 0.0)
-				{
-					amount1 = deff1 * dataTypes.getDouble(dgvPumps.Rows[dgvRowIndex].Cells[6].FormattedValue.ToString());
-					dgvPumps.Rows[dgvRowIndex].Cells[7].Value = dataTypes.FormatNumber(amount1);
-				}
-				else
-				{
-					dgvPumps.Rows[dgvRowIndex].Cells[7].Value = "";
-				}
+				decimal reading = QuickEntryPumpWorkers.Number(row["القراءة الحالية"]);
+				decimal deposit = QuickEntryPumpWorkers.Number(row["amanat"]);
+				decimal difference = reading == 0m ? 0m : reading - QuickEntryPumpWorkers.Number(row["القراءة السابقة"]) - deposit;
+				decimal value = difference * QuickEntryPumpWorkers.Number(row["سعر اللتر"]);
+				string Raw(decimal number) => number.ToString("0.############################", CultureInfo.InvariantCulture);
+				row["فارق القراءة"] = reading == 0m ? "" : Raw(difference);
+				row["الاجمالي"] = reading == 0m ? "" : Raw(difference + deposit);
+				row["القيمة"] = value == 0m ? "" : Raw(value);
 			}
 			calcTotal();
 		}
@@ -1506,49 +1419,23 @@ ORDER BY p.id";
 		private void calcTotal()
 		{
 			materialTotals?.Update(dgvPumps);
-			if (dgvPumps.Rows.Count <= 1)
+			if (!(dgvPumps.DataSource is DataTable visible) || !visible.Columns.Contains("pumpID")) return;
+			var records = visible.AsEnumerable().Where(row => row.RowState != DataRowState.Deleted).ToList();
+			var sales = records.Where(row => QuickEntryPumpWorkers.ReadId(row["pumpID"]) > 0).ToList();
+			var perMaterial = sales.ToLookup(row => QuickEntryPumpWorkers.ReadId(row["materialID"]));
+			decimal Sum(IEnumerable<DataRow> rows, string column) => rows.Sum(row => QuickEntryPumpWorkers.Number(row[column]));
+			// Subtotals describe what is visible. The invoice field also includes saved sales hidden by a filter.
+			foreach (var subtotal in records.Where(row => QuickEntryPumpWorkers.ReadId(row["pumpID"]) == 0))
 			{
-				return;
+				long material = QuickEntryPumpWorkers.ReadId(subtotal["materialID"]);
+				if (material == 0) subtotal["القيمة"] = DisplayNumbers.Format(Sum(sales, "القيمة"));
+				else foreach (var column in new[] { "فارق القراءة", "القيمة", "amanat", "الاجمالي" })
+					subtotal[column] = Sum(perMaterial[material], column);
 			}
-			(from DataGridViewRow row in dgvPumps.Rows
-				where row.Cells["lastPrice"].FormattedValue != null && row.Cells["lastPrice"].FormattedValue.ToString().Trim() != "" && row.Cells["lastPrice"].FormattedValue.ToString().Trim() != "0"
-				select row.Cells["lastPrice"].Value = Math.Round(dataTypes.getDouble(row.Cells["lastPrice"].FormattedValue.ToString().Trim()), 3).ToString()).Count();
-			IEnumerable<DataGridViewRow> enumerable = from DataGridViewRow row in dgvPumps.Rows
-				where row.Cells[2].FormattedValue != null && row.Cells[2].FormattedValue.ToString().Contains("اجمالي الكل") && row.Cells[2].FormattedValue.ToString().Trim() != ""
-				select row;
-			if (enumerable != null && enumerable.Count() > 0)
-			{
-				int index = enumerable.First().Index;
-				int i;
-				for (i = 0; i < dgvPumps.Rows.Count - 1; i++)
-				{
-					if (dgvPumps.Rows[i].Cells[2].FormattedValue != null && dgvPumps.Rows[i].Cells[2].FormattedValue.ToString().Contains("اجمالي") && !dgvPumps.Rows[i].Cells[2].FormattedValue.ToString().Contains("اجمالي الكل"))
-					{
-						dgvPumps.Rows[i].Cells[5].Value = dataTypes.FormatNumber((from DataGridViewRow row in dgvPumps.Rows
-							where !row.Cells[2].FormattedValue.ToString().Contains("اجمالي") && row.Cells[5].FormattedValue != null && row.Cells[5].FormattedValue.ToString().Trim() != "" && row.Cells["materialID"].FormattedValue.ToString() == dgvPumps.Rows[i].Cells["materialID"].FormattedValue.ToString()
-							select dataTypes.getDouble(row.Cells[5].FormattedValue.ToString())).Sum());
-						dgvPumps.Rows[i].Cells[7].Value = dataTypes.FormatNumber((from DataGridViewRow row in dgvPumps.Rows
-							where !row.Cells[2].FormattedValue.ToString().Contains("اجمالي") && row.Cells[7].FormattedValue != null && row.Cells[7].FormattedValue.ToString().Trim() != "" && row.Cells["materialID"].FormattedValue.ToString() == dgvPumps.Rows[i].Cells["materialID"].FormattedValue.ToString()
-							select dataTypes.getDouble(row.Cells[7].FormattedValue.ToString())).Sum());
-						dgvPumps.Rows[i].Cells["amanat"].Value = dataTypes.FormatNumber((from DataGridViewRow row in dgvPumps.Rows
-							where !row.Cells[2].FormattedValue.ToString().Contains("اجمالي") && row.Cells["amanat"].FormattedValue != null && row.Cells["amanat"].FormattedValue.ToString().Trim() != "" && row.Cells["materialID"].FormattedValue.ToString() == dgvPumps.Rows[i].Cells["materialID"].FormattedValue.ToString()
-							select dataTypes.getDouble(row.Cells["amanat"].FormattedValue.ToString())).Sum());
-						dgvPumps.Rows[i].Cells["الاجمالي"].Value = dataTypes.FormatNumber((from DataGridViewRow row in dgvPumps.Rows
-							where !row.Cells[2].FormattedValue.ToString().Contains("اجمالي") && row.Cells["الاجمالي"].FormattedValue != null && row.Cells["الاجمالي"].FormattedValue.ToString().Trim() != "" && row.Cells["materialID"].FormattedValue.ToString() == dgvPumps.Rows[i].Cells["materialID"].FormattedValue.ToString()
-							select dataTypes.getDouble(row.Cells["الاجمالي"].FormattedValue.ToString())).Sum());
-					}
-				}
-				dgvPumps.Rows[index].Cells[7].Value = dataTypes.FormatNumber((from DataGridViewRow row in dgvPumps.Rows
-					where !row.Cells[2].FormattedValue.ToString().Contains("اجمالي") && row.Cells[7].FormattedValue != null && row.Cells[7].FormattedValue.ToString().Trim() != ""
-					select dataTypes.getDouble(row.Cells[7].FormattedValue.ToString())).Sum());
-				view.Total.Text = ((dgvPumps.Rows[index].Cells[7].FormattedValue != null && dgvPumps.Rows[index].Cells[7].FormattedValue.ToString() != "") ? dataTypes.FormatNumber(dataTypes.getDouble(dgvPumps.Rows[index].Cells[7].FormattedValue.ToString())) : "0");
-				view.Save.IsEnabled = view.Total.Text.Trim() != "0" && view.Total.Text.Trim() != "";
-			}
-			else
-			{
-				view.Total.Text = "0";
-				view.Save.IsEnabled = view.Total.Text.Trim() != "0" && view.Total.Text.Trim() != "";
-			}
+			bool saved = !string.IsNullOrWhiteSpace(view.Number.Text) && newInvoiceNumber != view.Number.Text;
+			decimal invoiceTotal = saved ? Sum(PostingPumpRows(true), "القيمة") : Sum(sales, "القيمة");
+			view.Total.SetNumber(invoiceTotal);
+			view.Save.IsEnabled = invoiceTotal != 0m;
 		}
 
 		private void cmbMaterial_SelectedIndexChanged(object sender, EventArgs e)
@@ -1573,7 +1460,7 @@ ORDER BY p.id";
 
 		private void dgvPumps_CellBeginEdit(object sender, DataGridViewCellCancelEventArgs e)
 		{
-			dgvRowIndex = dgvPumps.CurrentCell.RowIndex;
+			initialPumpValue = dgvPumps.Rows[e.RowIndex].Cells[e.ColumnIndex].Value;
 			if (clickedForEdit)
 			{
 				reallyEdit = true;
@@ -1640,7 +1527,6 @@ ORDER BY p.id";
 			view.Total.TryNumber(out decimal total);
 			view.Paid.TryNumber(out decimal paid);
 			view.Remaining.SetNumber(total-paid);
-			view.DifferenceAccount.IsEnabled=total!=paid;
 		}
 
 		private void txtCurrentRead_TextChanged(object sender, EventArgs e)
@@ -1689,13 +1575,11 @@ ORDER BY p.id";
 			view.Cancel.Click+=buttonX8_Click;
 			view.Exit.Click+=buttonX4_Click_1;
 			view.Save.IsEnabled=view.Edit.IsEnabled=view.Print.IsEnabled=view.Cancel.IsEnabled=false;
-			view.DifferenceAccount.IsEnabled=false;
 			view.Worker.SelectionChanged+=cmbWorker_SelectedIndexChanged;
 			view.Material.SelectionChanged+=cmbMaterial_SelectedIndexChanged;
 			view.PaymentType.SelectionChanged+=txtPushType_SelectedIndexChanged;
 			view.Currency.SelectionChanged+=cmbCurrencies_SelectedIndexChanged;
 			view.Account.SelectionChanged+=txtAccount_SelectedIndexChanged;
-			view.DifferenceAccount.SelectionChanged+=cmbPaidAccount_SelectedIndexChanged;
 			view.Notes.TextChanged+=txtNote_TextChanged;
 			view.Paid.GotKeyboardFocus+=txtPayAmount_Enter;
 			view.Paid.TextChanged+=txtPayAmount_TextChanged;
@@ -1714,6 +1598,20 @@ ORDER BY p.id";
 			dailySalesPaymentPumpEdited = true;
 		}
 
+		private void RefreshAccountChoices()
+		{
+			dtAllAccounts = ReferenceData.Accounts("accounttype='فرعي'");
+			var choices = DailySalesPaymentAccountCatalog.FromDataTable(view.PaymentType.SelectedIndex == 0 ? ReferenceData.Funds() : dtAllAccounts);
+			if (view.PaymentType.SelectedIndex > 1)
+			{
+				long.TryParse(BillEntryID, out long entryID);
+				var allowed = DailySalesPostingAccounts.ReadForInvoice(entryID);
+				var other = DailySalesPaymentAccountCatalog.FromDataTable(allowed.Other, BranchDatabase.IsInstalled);
+				choices = choices.Concat(other).GroupBy(account => account.Id).Select(group => group.First()).ToList();
+			}
+			view.Account.RefreshAccounts(choices);
+		}
+
 		private void ResetDailySalesPaymentState()
 		{
 			dailySalesPaymentPlan = null;
@@ -1723,49 +1621,35 @@ ORDER BY p.id";
 			dailySalesPaymentSql = null;
 		}
 
-		private bool ConfirmDailySalesPayments(bool isEdit)
+		private bool ConfirmDailySalesPayments(bool isEdit, IReadOnlyList<DataRow> pumpRows, bool writePumpRows)
 		{
-			
-			object selectedValue = view.DifferenceAccount.SelectedAccount?.Id;
 			try
 			{
-				List<DailySalesPaymentAccount> list = DailySalesPaymentAccountCatalog.FromDataTable(dtAllAccounts);
-				List<DailySalesPaymentAccount> cash = DailySalesPaymentAccountCatalog.Filter(list, DailySalesPaymentKind.Cash);
-				List<DailySalesPaymentAccount> bank = DailySalesPaymentAccountCatalog.Filter(list, DailySalesPaymentKind.Bank);
-				List<DailySalesPaymentAccount> credit = DailySalesPaymentAccountCatalog.Filter(list, DailySalesPaymentKind.Credit);
-				List<DailySalesPaymentAccount> difference = DailySalesPaymentAccountCatalog.DifferenceAccounts(list);
-				decimal invoiceTotal = (view.Total.TryNumber(out var exactAmount) ? exactAmount : 0m);
-				DailySalesPaymentPlan dailySalesPaymentPlan = GetDailySalesPaymentPlan(isEdit, list, invoiceTotal);
-				bool flag = dailySalesPaymentPumpEdited && dailySalesPaymentPumpEditKey == DailySalesPaymentInvoiceKey;
-				if (!isEdit || flag)
-				{
-					dailySalesPaymentPlan.InvoiceTotal = invoiceTotal;
-				}
-				using (frmDailySalesPayment frmDailySalesPayment2 = new frmDailySalesPayment(dailySalesPaymentPlan, cash, bank, credit, difference))
-				{
-					frmDailySalesPayment2.AmountHintCurrency = ChoiceText(view.Currency);
-					frmDailySalesPayment2.PaymentSuggestions = DailySalesPaymentSuggestionContext.FromRows(dgvPumps.DataSource as DataTable, frmDailySalesPayment2.AmountHintCurrency, dtWorkers);
-					frmDailySalesPayment2.DifferenceAccountChanged = delegate(long? id)
-					{
-						SetOriginalDailySalesDifferenceAccount(id);
-					};
-					if (frmDailySalesPayment2.ShowDialog(this) != DialogResult.OK)
-					{
-						view.DifferenceAccount.SelectId(selectedValue);
-						return false;
-					}
-					dailySalesPaymentPlan = frmDailySalesPayment2.PaymentPlan.Clone();
-				}
-				string text = dailySalesPaymentPlan.Validate(cash, bank, credit, difference);
-				if (text.Length != 0)
-				{
-					throw new InvalidOperationException(text);
-				}
-				string text2 = PrepareDailySalesPaymentSql(dailySalesPaymentPlan);
-				ApplyDailySalesPaymentPlan(dailySalesPaymentPlan);
-				this.dailySalesPaymentPlan = dailySalesPaymentPlan.Clone();
+				var accounts = DailySalesPaymentAccountCatalog.FromDataTable(dtAllAccounts);
+				var cash = DailySalesPaymentAccountCatalog.Filter(accounts, DailySalesPaymentKind.Cash);
+				var bank = DailySalesPaymentAccountCatalog.Filter(accounts, DailySalesPaymentKind.Bank);
+				var credit = DailySalesPaymentAccountCatalog.Filter(accounts, DailySalesPaymentKind.Credit);
+				var allowed = DailySalesPostingAccounts.ReadForInvoice(isEdit ? long.Parse(BillEntryID, CultureInfo.InvariantCulture) : 0);
+				var receipts = DailySalesPaymentAccountCatalog.FromDataTable(allowed.Receipts, BranchDatabase.IsInstalled);
+				var other = DailySalesPaymentAccountCatalog.FromDataTable(allowed.Other, BranchDatabase.IsInstalled);
+				decimal invoiceTotal = pumpRows.Sum(row => QuickEntryPumpWorkers.Number(row["القيمة"]));
+				var plan = GetDailySalesPaymentPlan(isEdit, accounts, invoiceTotal);
+				if (writePumpRows)
+					plan.InvoiceTotal = invoiceTotal;
+
+				using var dialog = new frmDailySalesPayment(plan, cash, bank, credit, receipts, other);
+				if (isEdit) dialog.ShowSavedAccountNames(accounts);
+				dialog.AmountHintCurrency = ChoiceText(view.Currency);
+				dialog.PaymentSuggestions = DailySalesPaymentSuggestionContext.FromInvoiceRows(pumpRows, dialog.AmountHintCurrency, dtWorkers);
+				if (dialog.ShowDialog(this) != DialogResult.OK) return false;
+				plan = dialog.PaymentPlan;
+				string error = plan.Validate(cash, bank, credit, receipts, other);
+				if (error.Length > 0) throw new InvalidOperationException(error);
+				string postingSql = PrepareDailySalesPaymentSql(plan);
+				ApplyDailySalesPaymentPlan(plan, accounts.Concat(other));
+				dailySalesPaymentPlan = plan.Clone();
 				dailySalesPaymentPlanKey = DailySalesPaymentKey;
-				dailySalesPaymentSql = text2;
+				dailySalesPaymentSql = postingSql;
 				if (isEdit)
 				{
 					reallyEdit = true;
@@ -1774,7 +1658,6 @@ ORDER BY p.id";
 			}
 			catch (Exception ex)
 			{
-				view.DifferenceAccount.SelectId(selectedValue);
 				MessageBox.Show(this, ex.Message, "تعذر تجهيز توزيع الدفع", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
 				return false;
 			}
@@ -1790,10 +1673,7 @@ ORDER BY p.id";
 			{
 				return LoadDailySalesSavedPayments(result, accounts);
 			}
-			DailySalesPaymentPlan dailySalesPaymentPlan = new DailySalesPaymentPlan(invoiceTotal)
-			{
-				DifferenceAccountId = SelectedDailySalesAccountId(view.DifferenceAccount.SelectedAccount?.Id)
-			};
+			DailySalesPaymentPlan dailySalesPaymentPlan = new DailySalesPaymentPlan(invoiceTotal);
 			long? accountId = SelectedDailySalesAccountId(view.Account.SelectedAccount?.Id);
 			decimal num = (view.Paid.TryNumber(out var exactAmount) ? exactAmount : 0m);
 			if (num < 0m)
@@ -1843,13 +1723,15 @@ WHERE s.entryID=@entry", connection, transaction))
 
 			invoice = header.Rows[0];
 			long currencyId = Convert.ToInt64(invoice["currencyID"], CultureInfo.InvariantCulture);
-			bool hasPaymentMetadata;
-			using (var check = new SqlCommand("SELECT OBJECT_ID(N'dbo.tblDailySalesPaymentDetails', N'U')", connection, transaction))
-				hasPaymentMetadata = check.ExecuteScalar() != DBNull.Value;
-			string metadata = hasPaymentMetadata ? ",p.PaymentKind,p.LineNote" : "";
-			string join = hasPaymentMetadata ? " LEFT JOIN " + DailySalesPaymentJournal.PaymentDetailsTable + " p ON p.DetailID=d.ID" : "";
+			int metadataVersion;
+			using (var check = new SqlCommand(@"SELECT CASE WHEN OBJECT_ID(N'dbo.tblDailySalesPaymentDetails', N'U') IS NULL THEN 0
+WHEN COL_LENGTH(N'dbo.tblDailySalesPaymentDetails',N'SuggestedPrefix') IS NULL THEN 1 ELSE 2 END", connection, transaction))
+				metadataVersion = (int)check.ExecuteScalar();
+			string metadata = metadataVersion == 0 ? "" : ",p.PaymentKind,p.LineNote";
+			if (metadataVersion == 2) metadata += ",p.SuggestedPrefix";
+			string join = metadataVersion == 0 ? "" : " LEFT JOIN " + DailySalesPaymentJournal.PaymentDetailsTable + " p ON p.DetailID=d.ID";
 			using var entries = new DataTable();
-			using (var command = BranchDatabase.ReadCommand("SELECT d.AccountID,d.Amount,d.Notes" + metadata +
+			using (var command = BranchDatabase.ReadCommand("SELECT d.ID AS DetailID,d.AccountID,d.Amount,d.Notes" + metadata +
 				" FROM dbo.tblEntriesDetails d" + join + " WHERE d.ParentID=@entry AND d.CurrencyID=@currency ORDER BY d.ID", connection, transaction))
 			{
 				command.Parameters.Add("@entry", SqlDbType.BigInt).Value = entryId;
@@ -1862,31 +1744,24 @@ WHERE s.entryID=@entry", connection, transaction))
 				Convert.ToString(invoice["note"], CultureInfo.InvariantCulture), Convert.ToString(invoice["id"], CultureInfo.InvariantCulture));
 		}
 
-		private void ApplyDailySalesPaymentPlan(DailySalesPaymentPlan plan)
+		private void ApplyDailySalesPaymentPlan(DailySalesPaymentPlan plan, IEnumerable<DailySalesPaymentAccount> accounts)
 		{
-			long id = plan.GetAggregatedLines().FirstOrDefault()?.AccountId ?? plan.DifferenceAccountId.Value;
+			var primary = plan.Lines.FirstOrDefault(line => line.Kind != DailySalesPaymentKind.Receipt);
+			long? accountId = primary?.AccountId ?? view.Account.SelectedAccount?.Id;
+			var choices = accounts.GroupBy(account => account.Id).Select(group => group.First()).ToList();
+			var selected = choices.FirstOrDefault(account => account.Id == accountId);
+			if (selected == null)
+				throw new InvalidOperationException("حدد حساب الفاتورة قبل حفظ التوزيع.");
 			EnsureDailySalesPaymentTypes();
-			int num = plan.Lines.Select((DailySalesPaymentLine l) => l.Kind).Distinct().Count();
-			string text = ((num > 1) ? "تدفيع متعدد" : ((plan.Lines.Count == 0) ? "تسوية فرق" : ((plan.Lines[0].Kind == DailySalesPaymentKind.Bank) ? "محافظ وبنوك" : null)));
-			if (text != null)
-			{
-				view.PaymentType.SelectedValue = text;
-			}
-			else
-			{
-				view.PaymentType.SelectedIndex = ((plan.Lines[0].Kind == DailySalesPaymentKind.Credit) ? 1 : 0);
-			}
-			BindAccounts(view.Account, dtAllAccounts.Copy());
-			view.Account.SelectId(id);
-			if (view.Account.SelectedAccount == null)
-			{
-				throw new InvalidOperationException("حساب توزيع الدفع غير موجود في دليل الحسابات الحالي.");
-			}
+			if (plan.Lines.Select(line => line.Kind).Distinct().Count() > 1) view.PaymentType.SelectedValue = "تدفيع متعدد";
+			else if (primary?.Kind == DailySalesPaymentKind.Other) view.PaymentType.SelectedValue = "حسابات أخرى";
+			else if (primary?.Kind == DailySalesPaymentKind.Bank) view.PaymentType.SelectedValue = "محافظ وبنوك";
+			else if (primary != null) view.PaymentType.SelectedIndex = primary.Kind == DailySalesPaymentKind.Credit ? 1 : 0;
+			view.Account.SetAccounts(choices);
+			view.Account.Choose(selected);
 			view.Total.SetNumber(plan.InvoiceTotal);
-			view.Paid.SetNumber(plan.AllocatedTotal);
+			view.Paid.SetNumber(plan.AllocatedTotal - plan.ReceiptTotal);
 			view.Remaining.SetNumber(plan.Remaining);
-			SetOriginalDailySalesDifferenceAccount(plan.DifferenceAccountId);
-			view.DifferenceAccount.IsEnabled = plan.Remaining != 0m;
 		}
 
 		private string BuildDailySalesPaymentSql()
@@ -1896,6 +1771,31 @@ WHERE s.entryID=@entry", connection, transaction))
 				throw new InvalidOperationException("يجب اعتماد توزيع الدفع قبل تنفيذ حفظ الفاتورة.");
 			}
 			return dailySalesPaymentSql;
+		}
+
+		private string PostDailySalesInvoice(string sql, long entryId, string ceilingPlan)
+		{
+			try
+			{
+				return AccountCeilingPosting.Execute(entryId, (connection, transaction) =>
+				{
+					DailySalesPaymentJournal.EnsurePaymentSchema(connection, transaction);
+					var generalLines = dailySalesPaymentPlan.Lines.Where(line =>
+						line.Kind == DailySalesPaymentKind.Receipt || line.Kind == DailySalesPaymentKind.Other).ToArray();
+					if (generalLines.Length > 0)
+					{
+						var allowed = DailySalesPostingAccounts.ReadForInvoice(entryId, connection, transaction);
+						var receipts = new HashSet<long>(allowed.Receipts.AsEnumerable().Select(row => Convert.ToInt64(row["ID"])));
+						var other = new HashSet<long>(allowed.Other.AsEnumerable().Select(row => Convert.ToInt64(row["ID"])));
+						if (generalLines.Any(line => !(line.Kind == DailySalesPaymentKind.Receipt ? receipts : other).Contains(line.AccountId)))
+							throw new InvalidOperationException("تغيرت صلاحية أحد حسابات التوزيع أو فرعه. راجع الحساب المحدد قبل الحفظ.");
+					}
+					using var command = BranchDatabase.WriteCommand(sql, connection, transaction);
+					command.ExecuteNonQuery();
+					return "ok";
+				}, ceilingPlan);
+			}
+			catch (Exception ex) { return ex.Message; }
 		}
 
 		private string PrepareDailySalesPaymentSql(DailySalesPaymentPlan plan)
@@ -1911,7 +1811,7 @@ WHERE s.entryID=@entry", connection, transaction))
 			{
 				return;
 			}
-			string[] array = new string[3] { "محافظ وبنوك", "تدفيع متعدد", "تسوية فرق" };
+			string[] array = { "محافظ وبنوك", "تدفيع متعدد", "تسوية فرق", "حسابات أخرى" };
 			foreach (string caption in array)
 			{
 				if (!dataTable.AsEnumerable().Any((DataRow r) => Convert.ToString(r["thevalue"]) == caption))
@@ -1926,24 +1826,21 @@ WHERE s.entryID=@entry", connection, transaction))
 			return value.ToString("0.####", CultureInfo.InvariantCulture);
 		}
 
-		private string DailySalesPaymentAccountReportText()
+		private (string Text, long? AccountId) DailySalesPaymentAccountReportText()
 		{
+			var selected = (view.Account.Editor.Text, view.Account.SelectedAccount?.Id);
 			try
 			{
 				List<DailySalesPaymentAccount> accounts = DailySalesPaymentAccountCatalog.FromDataTable(dtAllAccounts);
 				long result;
 				int num = ((dailySalesPaymentPlan != null && dailySalesPaymentPlanKey == DailySalesPaymentKey) ? dailySalesPaymentPlan : ((long.TryParse(BillEntryID, out result) && result > 0) ? LoadDailySalesSavedPayments(result, accounts) : null))?.Lines.Select((DailySalesPaymentLine l) => l.AccountId).Distinct().Count() ?? 0;
-				return (num > 1) ? ("توزيع على " + num.ToString(CultureInfo.CurrentCulture) + " حسابات") : view.Account.Editor.Text;
+				if (num > 1) return ("توزيع على " + num.ToString(CultureInfo.CurrentCulture) + " حسابات", null);
+				return selected;
 			}
 			catch
 			{
-				return view.Account.Editor.Text;
+				return selected;
 			}
-		}
-
-		private void SetOriginalDailySalesDifferenceAccount(long? accountId)
-		{
-			view.DifferenceAccount.SelectId(accountId);
 		}
 
 		private static long? SelectedDailySalesAccountId(object value)
@@ -1958,7 +1855,8 @@ WHERE s.entryID=@entry", connection, transaction))
 			{
 				return 0m;
 			}
-			if (decimal.TryParse(text, NumberStyles.Number | NumberStyles.AllowExponent, CultureInfo.CurrentCulture, out var result) || decimal.TryParse(text, NumberStyles.Number | NumberStyles.AllowExponent, CultureInfo.InvariantCulture, out result))
+			const NumberStyles sqlNumber = NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent;
+			if (decimal.TryParse(text, sqlNumber, CultureInfo.InvariantCulture, out var result) || MoneyText.TryParse(text, out result))
 			{
 				return DailySalesPaymentPlan.Round(result);
 			}

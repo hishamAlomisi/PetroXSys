@@ -229,6 +229,9 @@ namespace Station_System
         private readonly ComboBox selector;
         private readonly DateTimePicker[] dates;
         private bool refreshing, receiptAppearance;
+        private Size preferredInlineSize;
+        internal bool FillWidth { get; }
+        internal event EventHandler PeriodSizeChanged;
         internal bool HasReceiptAppearance => receiptAppearance;
         internal bool SizeToWidestMode { get; set; }
         internal int InputGap => receiptAppearance ? RecordFormLayout.VoucherPixels(4) : 1;
@@ -245,15 +248,18 @@ namespace Station_System
         internal Size MeasurePeriod(bool stacked)
         {
             var widths = Inputs.Where(IsLocallyVisible).Select(PreferredInputWidth).ToArray();
-            int width = PreferredLabelWidth + 2 + (stacked ? widths.DefaultIfEmpty().Max() : widths.Sum() + Math.Max(0, widths.Length - 1) * InputGap);
+            int caption = FillWidth ? Math.Max(PreferredLabelWidth, LabelWidth) : PreferredLabelWidth;
+            int width = caption + 2 + (stacked ? widths.DefaultIfEmpty().Max() : widths.Sum() + Math.Max(0, widths.Length - 1) * InputGap);
             return new Size(width, MeasureFieldHeight(stacked));
         }
 
-        internal PetroXPeriodField(Control label, IEnumerable<Control> inputs, bool stack) : base(label, inputs, true)
+        internal PetroXPeriodField(Control label, IEnumerable<Control> inputs, bool stack, bool fillWidth = false) : base(label, inputs, true)
         {
+            FillWidth = fillWidth;
             StackInputs = stack;
             selector = Inputs.OfType<ComboBox>().Single();
             dates = Inputs.OfType<DateTimePicker>().ToArray();
+            LabelWidth = PreferredLabelWidth;
             selector.SelectedIndexChanged += delegate { RefreshPeriod(); };
             selector.SelectedValueChanged += delegate { RefreshPeriod(); };
             selector.DataSourceChanged += delegate { RefreshPeriod(); };
@@ -272,6 +278,17 @@ namespace Station_System
         protected override int PreferredInputWidth(Control input)
         {
             var combo = input as ComboBox;
+            if (FillWidth)
+            {
+                if (combo == null)
+                    return Math.Max((int)Math.Ceiling(110 * PetroXDisplay.DesignScaleFactor(input)),
+                        PetroXDpi.MeasureInputWidth(input, includeSystemIdeal: false)) + input.Padding.Horizontal;
+                string example = dates.Length > 1 ? "خلال الفترة من" : "حتى يوم";
+                int textWidth = Math.Max(PetroXDpi.TextWidth(combo, example), PetroXDpi.TextWidth(combo));
+                foreach (object item in combo.Items)
+                    textWidth = Math.Max(textWidth, PetroXDpi.TextWidth(combo, combo.GetItemText(item)));
+                return textWidth + SystemInformation.VerticalScrollBarWidth + combo.Padding.Horizontal + 8;
+            }
             if (combo == null)
                 return receiptAppearance ? Math.Max(RecordFormLayout.VoucherPixels(RecordDisplay.FilterDateWidth(PetroXDisplay.Current.DateTime)),
                     ReceiptEditorWidth(input,"88/88/8888")) :
@@ -323,16 +340,27 @@ namespace Station_System
                     dates[index].CustomFormat = "dd/MM/yyyy";
                     dates[index].Visible = index == 0 || range;
                 }
-                LabelWidth = PreferredLabelWidth;
-                Size size = MeasurePeriod(StackInputs);
-                int width = size.Width;
-                if (MinimumSize != size || MaximumSize.Width != width)
+                if (FillWidth)
                 {
-                    MinimumSize = Size.Empty;
-                    MaximumSize = new Size(width, 0);
-                    MinimumSize = size;
+                    Size inline = MeasurePeriod(false);
+                    if (preferredInlineSize != inline)
+                    {
+                        preferredInlineSize = inline;
+                        PeriodSizeChanged?.Invoke(this, EventArgs.Empty);
+                    }
                 }
-                if (Size != size) Size = size;
+                else
+                {
+                    LabelWidth = PreferredLabelWidth;
+                    Size size = MeasurePeriod(StackInputs);
+                    if (MinimumSize != size || MaximumSize.Width != size.Width)
+                    {
+                        MinimumSize = Size.Empty;
+                        MaximumSize = new Size(size.Width, 0);
+                        MinimumSize = size;
+                    }
+                    if (Size != size) Size = size;
+                }
                 selector.DropDownWidth = Math.Max(PreferredInputWidth(selector), DropDownWidth(selector));
                 LayoutField();
             }
@@ -346,6 +374,10 @@ namespace Station_System
         }
 
         public override Size GetPreferredSize(Size proposedSize)
-        { return selector == null ? base.GetPreferredSize(proposedSize) : MeasurePeriod(StackInputs); }
+        {
+            if (selector == null) return base.GetPreferredSize(proposedSize);
+            bool stack = FillWidth && proposedSize.Width > 0 ? proposedSize.Width < MeasurePeriod(false).Width : StackInputs;
+            return MeasurePeriod(stack);
+        }
     }
 }

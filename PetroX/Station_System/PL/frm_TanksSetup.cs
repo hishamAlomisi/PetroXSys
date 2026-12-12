@@ -313,6 +313,7 @@ namespace Station_System.PL
 
 		private async void DeleteSelected(object sender,EventArgs e)
 		{
+			using var operation = dataAcess.Presentation.OperationProgress.Begin(this, "جاري تنفيذ العملية ...");
 			if(busy || selectedTankId<=0 || gridTanks.SelectedRows.Count==0) return;
 			var row=((DataRowView)gridTanks.SelectedRows[0].DataBoundItem).Row;
 			if(MessageBox.Show(this,"حذف الخزان "+row["tankName"]+"؟",Text,MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
@@ -365,6 +366,7 @@ namespace Station_System.PL
 
 		private async void FetchStockAsync()
 		{
+			using var operation = dataAcess.Presentation.OperationProgress.Begin(this);
 			long materialId = SelectedMaterialId();
 			if (busy || !ready || materialId <= 0)
 			{
@@ -421,6 +423,7 @@ namespace Station_System.PL
 
 		private async void RefreshAsync()
 		{
+			using var operation = dataAcess.Presentation.OperationProgress.Begin(this);
 			if (busy)
 			{
 				return;
@@ -589,18 +592,12 @@ namespace Station_System.PL
 				ShowStatus("يجب أن تكون سعة الخزان أكبر من صفر.", error: true);
 				return false;
 			}
-			if (available < 0m || available > capacity)
-			{
-				errors.SetError(numAvailable, "يجب ألا تتجاوز الكمية المتوفرة سعة الخزان.");
-				dataAcess.Presentation.NativeInputState.Focus(numAvailable);
-				ShowStatus("الكمية المتوفرة لا يمكن أن تتجاوز سعة الخزان.", error: true);
-				return false;
-			}
 			return true;
 		}
 
 		private async void Save_Click(object sender, EventArgs e)
 		{
+			using var operation = dataAcess.Presentation.OperationProgress.Begin(this, "جاري تنفيذ العملية ...");
 			if (busy || !ready || !TryReadInput(out var name, out var materialId, out var capacity, out var available))
 			{
 				return;
@@ -613,7 +610,13 @@ namespace Station_System.PL
 			ShowStatus("جاري حفظ الخزان…", error: false);
 			try
 			{
-				long num = await Task.Run(() => TankRepository.SaveFromSnapshot(id, name, materialId, capacity, available, expectedAvailable));
+				long num = await TankCapacityCheck.SaveAsync(this, approval => Task.Run(() =>
+					TankRepository.SaveFromSnapshot(id, name, materialId, capacity, available, expectedAvailable, approval)));
+				if (num == 0)
+				{
+					if (IsCurrent(version)) ShowStatus("تم إلغاء الحفظ.", error: false);
+					return;
+				}
 				saved = true;
 				if (IsCurrent(version))
 				{

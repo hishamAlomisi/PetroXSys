@@ -81,7 +81,8 @@ BEGIN
 
         private static SqlConnection Open()
         {
-            if (CurrentUserId <= 0 || Program.groupUser_id <= 0) throw new UnauthorizedAccessException("يجب تسجيل الدخول أولاً.");
+            if (CurrentUserId <= 0 || (Program.groupUser_id <= 0 && clsSettings.BranchID <= 0))
+                throw new UnauthorizedAccessException("يجب تسجيل الدخول أولاً.");
             var connection = ConnectionFactory == null ? TankRepository.OpenConnection() : ConnectionFactory();
             if (connection == null) throw new InvalidOperationException("لم يتم الاتصال بقاعدة البيانات.");
             dataAcess.BranchDatabase.Open(connection);
@@ -93,7 +94,7 @@ BEGIN
             return command; }
         private static void RequireUser(SqlConnection connection, SqlTransaction transaction)
         {
-            using (var command = Command(connection, transaction, "SELECT COUNT_BIG(*) FROM dbo.tblUsers WHERE ID=@user AND UserGroupID=@branch AND UserState=N'ممكن'"))
+            using (var command = Command(connection, transaction, "SELECT COUNT_BIG(*) FROM dbo.tblUsers WHERE ID=@user AND ISNULL(UserGroupID,0)=@branch AND UserState=N'ممكن'"))
             {
                 command.Parameters.Add("@user", SqlDbType.BigInt).Value = CurrentUserId;
                 command.Parameters.Add("@branch", SqlDbType.Int).Value = Program.groupUser_id;

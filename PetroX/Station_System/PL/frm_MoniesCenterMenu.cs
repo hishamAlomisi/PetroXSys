@@ -184,7 +184,7 @@ namespace Station_System.PL
 		{
 			try
 			{
-				date_type = "thed<='" + dtp_selected.Value.Date.ToString("M/d/yyyy") + "'";
+				date_type = ReportDateRange.ThroughDay(dtp_selected.Value).Predicate("thed");
 			}
 			catch
 			{
@@ -427,7 +427,7 @@ namespace Station_System.PL
 							currency = currency,
 							accountname = dgv_currency.Rows[i].Cells[2].Value.ToString(),
 							username = clsSettings.userName,
-							time = DateTime.Now.ToString("dd/MM/yyyy"),
+							time = BusinessDate.Display(DateTime.Now),
 							type = "قائمة المركز المالي",
 							ExchangeNameA = Program.dal.ExchangeNameA,
 							ExchangeNameE = Program.dal.ExchangeNameE,
@@ -477,8 +477,7 @@ namespace Station_System.PL
 					else if (dgv_currency.Rows[i].Cells[4].Value.ToString() == "12")
 					{
 						dgv_currency.Rows[i].DefaultCellStyle.Font = reportBoldFont;
-						dgv_currency.Rows[i].DefaultCellStyle.BackColor = Color.Black;
-						dgv_currency.Rows[i].DefaultCellStyle.ForeColor = Color.White;
+						dataAcess.Presentation.GridSummaryRows.ApplyFinancialStyle(dgv_currency.Rows[i].DefaultCellStyle);
 					}
 					else if (dgv_currency.Rows[i].Cells[4].Value.ToString() == "5" || dgv_currency.Rows[i].Cells[4].Value.ToString() == "55")
 					{
@@ -491,7 +490,7 @@ namespace Station_System.PL
 					else if (dgv_currency.Rows[i].Cells[4].Value.ToString() == "15")
 					{
 						dgv_currency.Rows[i].DefaultCellStyle.Font = reportBoldFont;
-						dgv_currency.Rows[i].DefaultCellStyle.BackColor = Color.LightSkyBlue;
+						dataAcess.Presentation.GridSummaryRows.ApplyFinancialStyle(dgv_currency.Rows[i].DefaultCellStyle, subtotal: true);
 					}
 				}
 				dgv_currency.Columns[3].Visible = false;
@@ -631,6 +630,7 @@ namespace Station_System.PL
 			normalCaption = panelEx2.Text;
 			reportStatus = new Label
 			{
+				Name = "reportStatus",
 				AutoSize = true,
 				Dock = DockStyle.Fill,
 				Visible = false,
@@ -832,6 +832,7 @@ namespace Station_System.PL
 
 		private async Task LoadReportAsync(DataTable suppliedTable)
 		{
+			using var operation = dataAcess.Presentation.OperationProgress.Begin(this);
 			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
 			if (reportClosing || base.IsDisposed || base.Disposing || formCancellation.IsCancellationRequested)
 			{

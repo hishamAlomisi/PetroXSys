@@ -22,19 +22,22 @@ namespace Station_System.PL
 
 		public List<DailySalesPaymentLine> Lines { get; private set; }
 
-		public long? DifferenceAccountId { get; set; }
-
-		public string ShortageDescription { get; set; } = string.Empty;
-
 		public decimal CashTotal => Sum(DailySalesPaymentKind.Cash);
 
 		public decimal BankTotal => Sum(DailySalesPaymentKind.Bank);
 
 		public decimal CreditTotal => Sum(DailySalesPaymentKind.Credit);
 
-		public decimal AllocatedTotal => Round(Lines.Where((DailySalesPaymentLine l) => l != null).Sum((DailySalesPaymentLine l) => l.Amount));
+		public decimal ReceiptTotal => Sum(DailySalesPaymentKind.Receipt);
 
-		public decimal Remaining => Round(InvoiceTotal - AllocatedTotal);
+		public decimal OtherTotal => Sum(DailySalesPaymentKind.Other);
+
+		public decimal AllocatedTotal => Round(Lines.Where(l => l != null && l.Kind != DailySalesPaymentKind.Receipt).Sum(l => l.Amount));
+
+		public decimal Remaining => Round(InvoiceTotal + ReceiptTotal - AllocatedTotal);
+
+		private string BalanceError => Remaining == 0m ? string.Empty :
+			"يجب أن يساوي مجموع المبالغ الموزعة إجمالي الفاتورة مضافًا إليه إجمالي القبوضات.";
 
 		public DailySalesPaymentPlan()
 		{
@@ -54,11 +57,7 @@ namespace Station_System.PL
 
 		public DailySalesPaymentPlan Clone()
 		{
-			DailySalesPaymentPlan dailySalesPaymentPlan = new DailySalesPaymentPlan(InvoiceTotal)
-			{
-				DifferenceAccountId = DifferenceAccountId,
-				ShortageDescription = ShortageDescription
-			};
+			DailySalesPaymentPlan dailySalesPaymentPlan = new DailySalesPaymentPlan(InvoiceTotal);
 			foreach (DailySalesPaymentLine line in Lines)
 			{
 				dailySalesPaymentPlan.Lines.Add(line?.Clone());
@@ -72,85 +71,71 @@ namespace Station_System.PL
 			{
 				return "دليل الحسابات غير متاح.";
 			}
-			List<DailySalesPaymentAccount> accounts2 = accounts.ToList();
-			return Validate(DailySalesPaymentAccountCatalog.Filter(accounts2, DailySalesPaymentKind.Cash), DailySalesPaymentAccountCatalog.Filter(accounts2, DailySalesPaymentKind.Bank), DailySalesPaymentAccountCatalog.Filter(accounts2, DailySalesPaymentKind.Credit), DailySalesPaymentAccountCatalog.DifferenceAccounts(accounts2));
+			var catalog = accounts.ToList();
+			return Validate(catalog, catalog, catalog, catalog, catalog);
 		}
 
-		public string Validate(IEnumerable<DailySalesPaymentAccount> cash, IEnumerable<DailySalesPaymentAccount> bank, IEnumerable<DailySalesPaymentAccount> credit, IEnumerable<DailySalesPaymentAccount> difference)
+		public string Validate(IEnumerable<DailySalesPaymentAccount> cash, IEnumerable<DailySalesPaymentAccount> bank,
+			IEnumerable<DailySalesPaymentAccount> credit, IEnumerable<DailySalesPaymentAccount> generalAccounts)
+		{
+			return Validate(cash, bank, credit, generalAccounts, generalAccounts);
+		}
+
+		public string Validate(IEnumerable<DailySalesPaymentAccount> cash, IEnumerable<DailySalesPaymentAccount> bank,
+			IEnumerable<DailySalesPaymentAccount> credit, IEnumerable<DailySalesPaymentAccount> receipts,
+			IEnumerable<DailySalesPaymentAccount> other)
 		{
 			string text = ValidateAmounts();
 			if (text.Length != 0)
 			{
 				return text;
 			}
-			Dictionary<long, DailySalesPaymentAccount> dictionary = Index(cash);
-			Dictionary<long, DailySalesPaymentAccount> dictionary2 = Index(bank);
-			Dictionary<long, DailySalesPaymentAccount> dictionary3 = Index(credit);
+			var allowed = new Dictionary<DailySalesPaymentKind, Dictionary<long, DailySalesPaymentAccount>>
+			{
+				[DailySalesPaymentKind.Cash] = Index(cash),
+				[DailySalesPaymentKind.Bank] = Index(bank),
+				[DailySalesPaymentKind.Credit] = Index(credit),
+				[DailySalesPaymentKind.Receipt] = Index(receipts),
+				[DailySalesPaymentKind.Other] = Index(other)
+			};
 			foreach (DailySalesPaymentLine line in Lines)
 			{
-				Dictionary<long, DailySalesPaymentAccount> dictionary4 = ((line.Kind == DailySalesPaymentKind.Cash) ? dictionary : ((line.Kind == DailySalesPaymentKind.Bank) ? dictionary2 : dictionary3));
-				if (!dictionary4.TryGetValue(line.AccountId, out var value) || !DailySalesPaymentAccountCatalog.IsAllowed(value, line.Kind))
+				if (!allowed[line.Kind].TryGetValue(line.AccountId, out var value) || !DailySalesPaymentAccountCatalog.IsAllowed(value, line.Kind))
 				{
 					return "اختر حساب\u064bا فرعي\u064bا صالح\u064bا لكل مبلغ من التبويب المناسب.";
 				}
 			}
-			if (Remaining != 0m)
-			{
-				if (!DifferenceAccountId.HasValue)
-				{
-					return "حدد حساب الزيادة أو العجز قبل الحفظ لأن المبلغ المتبقي ليس صفر\u064bا.";
-				}
-				if (!Index(difference).TryGetValue(DifferenceAccountId.Value, out var value2) || !DailySalesPaymentAccountCatalog.IsPostingAccount(value2))
-				{
-					return "اختر حساب\u064bا فرعي\u064bا صالح\u064bا للزيادة أو العجز.";
-				}
-			}
-			return string.Empty;
+			return BalanceError;
 		}
 
 		public List<DailySalesPaymentLine> GetAggregatedLines()
 		{
 			EnsureValidAmounts();
 			return (from l in Lines
-				group l by new { l.Kind, l.AccountId, Note = (l.Note ?? string.Empty).Trim() } into g
-				select new DailySalesPaymentLine(g.Key.AccountId, g.Sum((DailySalesPaymentLine l) => l.Amount), g.Key.Kind, g.Key.Note)).ToList();
+				group l by new { l.Kind, l.AccountId, l.Note, l.SuggestedPrefix } into g
+				select new DailySalesPaymentLine(g.Key.AccountId, g.Sum(l => l.Amount), g.Key.Kind, g.Key.Note, g.Key.SuggestedPrefix)).ToList();
 		}
 
 		public Dictionary<long, decimal> GetPaymentTotalsByAccount()
 		{
 			EnsureValidAmounts();
 			return (from l in Lines
-				group l by l.AccountId).ToDictionary((IGrouping<long, DailySalesPaymentLine> g) => g.Key, (IGrouping<long, DailySalesPaymentLine> g) => Round(g.Sum((DailySalesPaymentLine l) => l.Amount)));
+				group l by l.AccountId).ToDictionary(g => g.Key, g => Round(g.Sum(l => l.Kind == DailySalesPaymentKind.Receipt ? -l.Amount : l.Amount)));
 		}
 
 		public List<DailySalesPaymentPosting> GetAccountingPostings()
 		{
 			EnsureValidAmounts();
-			List<DailySalesPaymentPosting> list = (from l in Lines
-				select new DailySalesPaymentPosting
-				{
-					AccountId = l.AccountId,
-					Amount = -l.Amount,
-					Kind = l.Kind,
-					IsDifference = false,
-					Note = l.Note
-				}).ToList();
-			if (Remaining != 0m)
+			string error = BalanceError;
+			if (error.Length > 0) throw new InvalidOperationException(error);
+			return Lines.Select(line => new DailySalesPaymentPosting
 			{
-				if (!DifferenceAccountId.HasValue || DifferenceAccountId.Value <= 0)
-				{
-					throw new InvalidOperationException("A nonzero remainder requires a difference account.");
-				}
-				list.Add(new DailySalesPaymentPosting
-				{
-					AccountId = DifferenceAccountId.Value,
-					Amount = -Remaining,
-					Kind = null,
-					IsDifference = true,
-					Note = Remaining > 0m ? ShortageDescription : string.Empty
-				});
-			}
-			return list;
+				AccountId = line.AccountId,
+				Amount = line.Kind == DailySalesPaymentKind.Receipt ? line.Amount : -line.Amount,
+				Kind = line.Kind,
+				Note = line.Note,
+				SuggestedPrefix = line.SuggestedPrefix
+			}).ToList();
 		}
 
 		private decimal Sum(DailySalesPaymentKind kind)

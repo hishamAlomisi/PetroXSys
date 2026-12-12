@@ -29,7 +29,7 @@ namespace Station_System.PL
             result.Payments = null; result.Operations = null; result.DebtAges = null;
             long user, currency;
             int branch = Program.groupUser_id;
-            if (!long.TryParse(clsSettings.userID, out user) || user <= 0 || branch <= 0)
+            if (!long.TryParse(clsSettings.userID, out user) || user <= 0 || (branch <= 0 && clsSettings.BranchID <= 0))
                 return Unavailable(result, "تظهر الإحصائية بعد تسجيل الدخول");
             long.TryParse(clsSettings.generalCurrencyID, out currency);
             try
@@ -52,7 +52,7 @@ namespace Station_System.PL
                 {
                     BranchDatabase.Open(connection); cancellationToken.ThrowIfCancellationRequested();
                     var context = new QueryContext(connection, period, user, branch, currency, cancellationToken);
-                    using (var identity = context.Read("SELECT ID FROM dbo.tblUsers WHERE ID=@user AND UserGroupID=@branch"))
+                    using (var identity = context.Read("SELECT ID FROM dbo.tblUsers WHERE ID=@user AND ISNULL(UserGroupID,0)=@branch"))
                         if (identity.Rows.Count != 1) return Unavailable(result, "تعذر التحقق من المستخدم الحالي");
                     if (!access.HasExplicitPolicy) definitions = FilterLegacyDefaultAccess(context, definitions);
                     if (definitions.Count == 0)
@@ -93,7 +93,7 @@ namespace Station_System.PL
                                 if (accounts == null) accounts = context.Read("SELECT ID,AccountNumber,FatherNumber,FatherID,AccountName,AccountType FROM dbo.tblAccounts WHERE 1=1" + AccountVisibility.And("ID"));
                                 item.Unit = result.Currency;
                                 item.Points = ReadConfiguredAccountBalances(context, accounts, definition.AccountIds);
-                                if (string.IsNullOrWhiteSpace(item.Note)) item.Note = "رصيد الحسابات حتى " + period.End.ToString("yyyy/MM/dd");
+                                if (string.IsNullOrWhiteSpace(item.Note)) item.Note = "رصيد الحسابات حتى " + BusinessDate.Display(period.End);
                             }
                             else ReadBuiltinItem(context, result, item);
                             foreach (var point in item.Points)
@@ -218,7 +218,7 @@ namespace Station_System.PL
                 case "section:sales":
                     if (result.DailySales == null) ReadWeeklySales(context, result);
                     item.Unit = "لتر";
-                    item.Points = result.DailySales.Select(v => new DashboardValuePoint { Label = v.Date.ToString("yyyy/MM/dd"), Date = v.Date, Value = v.Liters }).ToList(); break;
+                    item.Points = result.DailySales.Select(v => new DashboardValuePoint { Label = BusinessDate.Display(v.Date), Date = v.Date, Value = v.Liters }).ToList(); break;
                 case "section:tanks":
                     if (result.FuelStocks == null) ReadCurrentStocks(context, result);
                     item.Unit = "لتر";

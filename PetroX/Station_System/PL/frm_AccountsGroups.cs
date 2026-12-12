@@ -85,7 +85,7 @@ namespace Station_System.PL
 			InitializeComponent();
 			dataAcess.Presentation.BranchRecordScreen.Configure(this, refresh, dgv_currency);
 			layoutSettings.checkTableLay(this);
-			frms = this;
+			InitializeForOpening(() => frms = this);
 		}
 
 		public void addGroup()
@@ -112,7 +112,7 @@ namespace Station_System.PL
 					"',' ','مستخدم','",
 					clsSettings.userID,
 					"','",
-					DateTime.Now.ToString(),
+					BusinessDate.SqlTimestamp(DateTime.Now),
 					"')"
 				});
 				result = Program.dal.ExecuteCommandCustom(query, dataAcess.ReferenceKind.Permissions);

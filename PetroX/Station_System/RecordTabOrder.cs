@@ -26,7 +26,7 @@ namespace Station_System
         internal static IReadOnlyList<NavigationField> Describe(Form form)
         {
             var targets = new List<Target>();
-            Collect(form, targets, null, true);
+            Collect(form, targets, null, describeDisabled: true);
             return targets.OrderBy(target => target.Priority).ThenByDescending(target => target.Column)
                 .ThenBy(target => target.Row).ThenByDescending(target => target.Right)
                 .Select(target => ScreenFieldNavigation.Describe(form, target.Editor, target.Field,
@@ -72,46 +72,24 @@ namespace Station_System
             return true;
         }
 
-        private static Rectangle ScreenBounds(Control control)
-        {
-            if (!control.IsHandleCreated && control is ComboBox combo && combo.DisplayMember == "accountName" && IsVoucherSource(combo))
-            {
-                // Hidden WinForms siblings can be parked in the same native window before their parent has a handle.
-                var peer = combo.Parent?.Controls.OfType<ComboBox>().FirstOrDefault(candidate => candidate.IsHandleCreated &&
-                    candidate.GetType() == combo.GetType() && candidate.DropDownStyle == combo.DropDownStyle &&
-                    candidate.DrawMode == combo.DrawMode && candidate.FlatStyle == combo.FlatStyle && candidate.RightToLeft == combo.RightToLeft);
-                if (peer != null)
-                {
-                    var bounds = peer.ClientRectangle;
-                    bounds.Offset(combo.Left - peer.Left, combo.Top - peer.Top);
-                    bounds.Width += combo.Width - peer.Width;
-                    bounds.Height += combo.Height - peer.Height;
-                    return peer.RectangleToScreen(bounds);
-                }
-            }
-            return control.RectangleToScreen(control.ClientRectangle);
-        }
+        private static Rectangle ScreenBounds(Control control) => control.RectangleToScreen(control.ClientRectangle);
 
-        private static bool IsVoucherSource(Control control)
-        {
-            for (Control ancestor = control; ancestor != null; ancestor = ancestor.Parent)
-                if (ancestor.Name == "voucherDataSources") return true;
-            return false;
-        }
-
-        private static void Collect(Control parent, List<Target> targets, PetroXLabeledField field, bool includeUnavailable = false)
+        private static void Collect(Control parent, List<Target> targets, PetroXLabeledField field, bool describeDisabled = false)
         {
             foreach (Control c in parent.Controls)
             {
-                if ((!includeUnavailable && (!c.Visible || !c.Enabled)) || c is Form || c is NativeFieldPin || c is System.Windows.Forms.Integration.ElementHost) continue;
-                if (c is PetroXLabeledField labeled) { Collect(labeled, targets, labeled, includeUnavailable); continue; }
+                if (!c.Visible || !describeDisabled && !c.Enabled || c is Form || c is NativeFieldPin ||
+                    c is System.Windows.Forms.Integration.ElementHost) continue;
+                if (c is PetroXLabeledField labeled) { Collect(labeled, targets, labeled, describeDisabled); continue; }
                 bool action = RecordFormLayout.IsAction(c);
-                bool auxiliary = c is NativeFieldPin || field is PetroXPeriodField || c is DataGridView ||
+                bool auxiliary = field is PetroXPeriodField || c is DataGridView ||
                     c is TreeView || c is ListView || c is TabControl || c is DevComponents.DotNetBar.SuperTabControl ||
-                    c.Name == "chkWithMyData" || (c is CheckBox && c.Text.Contains("المستخدم"));
+                    c is ComboBox && PetroXPeriodFields.IsPeriodSelectorName(c.Name) ||
+                    ScreenNavigation.IsDisplayFilter(c.Name, field?.Caption);
                 bool input = c is TextBoxBase || c is ListControl || c is UpDownBase || c is DateTimePicker ||
                     c is CheckBox || c is RadioButton || c is DevComponents.DotNetBar.Controls.CheckBoxX;
-                if ((input || action || auxiliary) && (includeUnavailable || c.CanSelect) && (c.TabStop || input && !auxiliary || c is DataGridView && (includeUnavailable || c.ContainsFocus)) &&
+                if ((input || action || auxiliary) && (describeDisabled || c.CanSelect) &&
+                    (c.TabStop || input && !auxiliary || c is DataGridView && (describeDisabled || c.ContainsFocus)) &&
                     !(c is TextBoxBase text && text.ReadOnly) && !(c is UpDownBase spin && spin.ReadOnly))
                 {
                     int priority = auxiliary ? 2 : action ? 1 : 0;
@@ -128,11 +106,11 @@ namespace Station_System
                                 column = ScreenBounds(child).Right;
                     }
                     var editorBounds = ScreenBounds(c);
-                    targets.Add(new Target { Editor = c, Field = input && !action, Priority = priority, Column = priority == 0 ? column : 0,
+                    targets.Add(new Target { Editor = c, Field = input && !action && !auxiliary, Priority = priority, Column = priority == 0 ? column : 0,
                         Row = field != null && field.StackInputs ? editorBounds.Top : bounds.Top, Right = editorBounds.Right });
                 }
                 if ((!input && !action && !(c is DataGridView || c is TreeView || c is ListView)) && c.HasChildren)
-                    Collect(c, targets, field, includeUnavailable);
+                    Collect(c, targets, field, describeDisabled);
             }
         }
     }

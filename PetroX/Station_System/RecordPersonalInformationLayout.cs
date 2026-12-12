@@ -56,6 +56,7 @@ namespace Station_System
 
         private int InformationFieldWidth(Slot slot)
         {
+            if (slot.Item.Control is CheckBox) return WidthOf(slot);
             if (!(slot.Item.Control is PetroXLabeledField field))
                 return CommandWidth(slot);
             var editor = field.InputControl;

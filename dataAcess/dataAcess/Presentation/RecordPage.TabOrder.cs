@@ -54,6 +54,7 @@ namespace dataAcess.Presentation
 
         private void CollectTargets(DependencyObject node, InputField field, int priority, List<TabTarget> targets)
         {
+            if (priority == 0 && ReferenceEquals(node, Actions)) return;
             if (node is UIElement element && (!element.IsVisible || !element.IsEnabled)) return;
             if (node is RecordFilter) priority = 2;
             if (node is InputField inputField) field = inputField;

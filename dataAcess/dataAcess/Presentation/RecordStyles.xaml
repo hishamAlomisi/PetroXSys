@@ -92,14 +92,15 @@
         </ControlTemplate></Setter.Value></Setter>
     </Style>
     <Style x:Key="ChoiceItem" TargetType="ComboBoxItem">
+        <Setter Property="Foreground" Value="{StaticResource Ink}"/>
         <Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Padding" Value="9,5"/>
         <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem">
             <Border x:Name="Item" Background="Transparent" Padding="{TemplateBinding Padding}" CornerRadius="2">
-                <ContentPresenter FlowDirection="RightToLeft"/>
+                <ContentPresenter FlowDirection="RightToLeft" TextElement.Foreground="{TemplateBinding Foreground}"/>
             </Border>
             <ControlTemplate.Triggers>
-                <Trigger Property="IsSelected" Value="True"><Setter TargetName="Item" Property="Background" Value="#DBEAFC"/></Trigger>
-                <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Item" Property="Background" Value="#CBE2FA"/></Trigger>
+                <Trigger Property="IsSelected" Value="True"><Setter Property="Foreground" Value="{StaticResource Ink}"/><Setter TargetName="Item" Property="Background" Value="#DBEAFC"/></Trigger>
+                <Trigger Property="IsHighlighted" Value="True"><Setter Property="Foreground" Value="{StaticResource Ink}"/><Setter TargetName="Item" Property="Background" Value="#CBE2FA"/></Trigger>
             </ControlTemplate.Triggers>
         </ControlTemplate></Setter.Value></Setter>
     </Style>
@@ -110,11 +111,12 @@
         <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBox">
             <Grid>
                 <ToggleButton x:Name="TriggerButton" Style="{StaticResource DropButton}" Focusable="False"
+                              Foreground="{TemplateBinding Foreground}"
                               IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
                     <DockPanel Margin="7,0">
                         <Path DockPanel.Dock="Left" Data="{StaticResource Chevron}" Stroke="#17365C" StrokeThickness="1.4" VerticalAlignment="Center"/>
                           <ContentPresenter x:Name="SelectedContent" Margin="4,0,0,0" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"
-                                          FlowDirection="RightToLeft" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                          TextElement.Foreground="{TemplateBinding Foreground}" FlowDirection="RightToLeft" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                     </DockPanel>
                 </ToggleButton>
                   <TextBox x:Name="PART_EditableTextBox" Margin="24,0,1,0" FlowDirection="RightToLeft"

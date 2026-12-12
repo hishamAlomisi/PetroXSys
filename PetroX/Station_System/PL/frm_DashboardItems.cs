@@ -118,6 +118,7 @@ namespace Station_System.PL
         }
         private async Task RefreshAsync(int itemId)
         {
+            using var operation = dataAcess.Presentation.OperationProgress.Begin(this);
             if (busy) return; SetBusy(true); status.Text = "جارٍ تحميل عناصر الإحصائية...";
             try
             {
@@ -151,6 +152,7 @@ namespace Station_System.PL
         }
         private async Task SaveAsync(bool updating)
         {
+            using var operation = dataAcess.Presentation.OperationProgress.Begin(this, "جاري تنفيذ العملية ...");
             if (busy || !ready || updating != (draft.Id > 0)) return;
             DashboardItemDefinition item;
             try { item = ReadDraft(); DashboardConfigurationRepository.ValidateItem(item); }
@@ -166,6 +168,7 @@ namespace Station_System.PL
         }
         private async Task DeleteAsync()
         {
+            using var operation = dataAcess.Presentation.OperationProgress.Begin(this, "جاري تنفيذ العملية ...");
             if (busy || !ready || draft.Id <= 0) return;
             if (MessageBox.Show(this, "حذف العنصر «" + draft.Title + "» من الإحصائية وصلاحيات المستخدمين؟", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             int id = draft.Id; SetBusy(true);

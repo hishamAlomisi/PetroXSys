@@ -1,4 +1,6 @@
 using System;
+using System.Threading.Tasks;
+using System.Threading;
 using System.ComponentModel;
 using System.Data;
 using System.Drawing;
@@ -117,27 +119,27 @@ namespace Station_System.PL
 		{
 		}
 
-		public void styles()
+		public void styles() => _ = RunReportAsync(LoadReportAsync);
+
+		private async Task LoadReportAsync(CancellationToken token)
 		{
 			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
 			try
 			{
 				string selectedYear = dtp_selected.Value.Year.ToString(CultureInfo.InvariantCulture);
-				DataTable dataTable = new DataTable();
-				new DataTable();
-				dataTable = Requests.getData("\r\nselect case when sum([1])<>0 then CONVERT(varchar(64), (CAST(sum([1]) AS decimal(38,18)))) else '' end as 'يناير',\r\n case when sum([2])<>0 then CONVERT(varchar(64), (CAST(sum([2]) AS decimal(38,18)))) else '' end as 'فبراير',\r\ncase when sum([3])<>0 then CONVERT(varchar(64), (CAST(sum([3]) AS decimal(38,18)))) else '' end as 'مارس',\r\ncase when sum([4])<>0 then CONVERT(varchar(64), (CAST(sum([4]) AS decimal(38,18)))) else '' end as 'أبريل',\r\ncase when sum([5])<>0 then CONVERT(varchar(64), (CAST(sum([5]) AS decimal(38,18)))) else '' end as 'مايو',\r\ncase when sum([6])<>0 then CONVERT(varchar(64), (CAST(sum([6]) AS decimal(38,18)))) else '' end as 'يونيو',\r\ncase when sum([7])<>0 then CONVERT(varchar(64), (CAST(sum([7]) AS decimal(38,18)))) else '' end as 'يوليو',\r\ncase when sum([8])<>0 then CONVERT(varchar(64), (CAST(sum([8]) AS decimal(38,18)))) else '' end as 'اغسطس',\r\ncase when sum([9])<>0 then CONVERT(varchar(64), (CAST(sum([9]) AS decimal(38,18)))) else '' end as 'سبتمبر',\r\ncase when sum([10])<>0 then CONVERT(varchar(64), (CAST(sum([10]) AS decimal(38,18)))) else '' end as 'اكتوبر',\r\ncase when sum([11])<>0 then CONVERT(varchar(64), (CAST(sum([11]) AS decimal(38,18)))) else '' end as 'نوفمبر',\r\ncase when sum([12])<>0 then CONVERT(varchar(64), (CAST(sum([12]) AS decimal(38,18)))) else '' end as 'ديسمبر',\r\n'' as [رصيد سابق],\r\n \r\n [العملة],\r\n [رقم الحساب],\r\n[اسم الحساب]\r\n\r\nfrom vewMonthAmounts\r\n \r\nwhere theyear=" + selectedYear + " AND EXISTS (SELECT 1 FROM dbo.tblAccounts a WHERE a.accountnumber=vewMonthAmounts.[رقم الحساب]" + AccountVisibility.And("a.id") + ") group by [العملة],\r\n [رقم الحساب],\r\n[اسم الحساب]\r\norder by  [رقم الحساب]\r\n\r\n\r\n\r\n");
-				DataTable dataTable2 = new DataTable();
-				dataTable2 = Requests.getData("select  CONVERT(varchar(64), (CAST(sum(amount) AS decimal(38,18)))) as [vdd],\r\ncurrencyName as [العملة],\r\naccountnumber as [رقم الحساب]\r\n\r\nfrom tblaccounts,tblEntries,tblentriesdetails,tblcurrencies\r\n where tblaccounts.id=tblentriesdetails.accountid and tblEntries.debited=1 and  tblEntries.id=tblentriesdetails.parentid and tblcurrencies.id=tblentriesdetails.currencyId\r\nand convert(float,tblEntries.theyear)<" + selectedYear + AccountVisibility.And("tblentriesdetails.accountid") + "\r\ngroup by accountnumber,currencyName\r\n\r\n");
-				for (int i = 0; i < dataTable.Rows.Count; i++)
+				var dataTable = await Task.Run(async () =>
 				{
-					for (int j = 0; j < dataTable2.Rows.Count; j++)
-					{
-						if (dataTable.Rows[i][13].ToString() == dataTable2.Rows[j][1].ToString() && dataTable.Rows[i][14].ToString() == dataTable2.Rows[j][2].ToString())
-						{
-							dataTable.Rows[i][12] = dataTable2.Rows[j][0].ToString();
-						}
-					}
-				}
+					string monthsSql = "\r\nselect case when sum([1])<>0 then CONVERT(varchar(64), (CAST(sum([1]) AS decimal(38,18)))) else '' end as 'يناير',\r\n case when sum([2])<>0 then CONVERT(varchar(64), (CAST(sum([2]) AS decimal(38,18)))) else '' end as 'فبراير',\r\ncase when sum([3])<>0 then CONVERT(varchar(64), (CAST(sum([3]) AS decimal(38,18)))) else '' end as 'مارس',\r\ncase when sum([4])<>0 then CONVERT(varchar(64), (CAST(sum([4]) AS decimal(38,18)))) else '' end as 'أبريل',\r\ncase when sum([5])<>0 then CONVERT(varchar(64), (CAST(sum([5]) AS decimal(38,18)))) else '' end as 'مايو',\r\ncase when sum([6])<>0 then CONVERT(varchar(64), (CAST(sum([6]) AS decimal(38,18)))) else '' end as 'يونيو',\r\ncase when sum([7])<>0 then CONVERT(varchar(64), (CAST(sum([7]) AS decimal(38,18)))) else '' end as 'يوليو',\r\ncase when sum([8])<>0 then CONVERT(varchar(64), (CAST(sum([8]) AS decimal(38,18)))) else '' end as 'اغسطس',\r\ncase when sum([9])<>0 then CONVERT(varchar(64), (CAST(sum([9]) AS decimal(38,18)))) else '' end as 'سبتمبر',\r\ncase when sum([10])<>0 then CONVERT(varchar(64), (CAST(sum([10]) AS decimal(38,18)))) else '' end as 'اكتوبر',\r\ncase when sum([11])<>0 then CONVERT(varchar(64), (CAST(sum([11]) AS decimal(38,18)))) else '' end as 'نوفمبر',\r\ncase when sum([12])<>0 then CONVERT(varchar(64), (CAST(sum([12]) AS decimal(38,18)))) else '' end as 'ديسمبر',\r\n'' as [رصيد سابق],\r\n \r\n [العملة],\r\n [رقم الحساب],\r\n[اسم الحساب]\r\n\r\nfrom vewMonthAmounts\r\n \r\nwhere theyear=" + selectedYear + " AND EXISTS (SELECT 1 FROM dbo.tblAccounts a WHERE a.accountnumber=vewMonthAmounts.[رقم الحساب]" + AccountVisibility.And("a.id") + ") group by [العملة],\r\n [رقم الحساب],\r\n[اسم الحساب]\r\norder by  [رقم الحساب]\r\n\r\n\r\n\r\n";
+					string totalsSql = "select  CONVERT(varchar(64), (CAST(sum(amount) AS decimal(38,18)))) as [vdd],\r\ncurrencyName as [العملة],\r\naccountnumber as [رقم الحساب]\r\n\r\nfrom tblaccounts,tblEntries,tblentriesdetails,tblcurrencies\r\n where tblaccounts.id=tblentriesdetails.accountid and tblEntries.debited=1 and  tblEntries.id=tblentriesdetails.parentid and tblcurrencies.id=tblentriesdetails.currencyId\r\nand convert(float,tblEntries.theyear)<" + selectedYear + AccountVisibility.And("tblentriesdetails.accountid") + "\r\ngroup by accountnumber,currencyName\r\n\r\n";
+					var months = await ReadReportAsync(monthsSql, token).ConfigureAwait(false);
+					using var totals = await ReadReportAsync(totalsSql, token).ConfigureAwait(false);
+					var amounts = new System.Collections.Generic.Dictionary<(string, string), string>();
+					foreach (DataRow row in totals.Rows) amounts[(row[1].ToString(), row[2].ToString())] = row[0].ToString();
+					foreach (DataRow row in months.Rows)
+						if (amounts.TryGetValue((row[13].ToString(), row[14].ToString()), out var total)) row[12] = total;
+					return months;
+				}, token);
+				token.ThrowIfCancellationRequested();
 				dgv_currency.DataSource = dataTable;
 				if (dgv_currency.Columns.Count > 0)
 				{
@@ -147,23 +149,8 @@ namespace Station_System.PL
 					}
 					dgv_currency.Columns[dgv_currency.Columns.Count - 1].Width = 180;
 				}
-				if (dgv_currency.Rows.Count <= 1)
-				{
-					return;
-				}
-				for (int l = 0; l < dgv_currency.Rows.Count; l++)
-				{
-					if (l % 2 == 0)
-					{
-						dgv_currency.Rows[l].DefaultCellStyle.BackColor = Color.Aquamarine;
-					}
-					else
-					{
-						dgv_currency.Rows[l].DefaultCellStyle.BackColor = Color.White;
-					}
-				}
 			}
-			catch (Exception ex)
+			catch (Exception ex) when (!token.IsCancellationRequested)
 			{
 				MessageBox.Show(ex.Message);
 			}

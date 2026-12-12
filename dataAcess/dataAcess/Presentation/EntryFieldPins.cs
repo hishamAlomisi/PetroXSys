@@ -25,6 +25,12 @@ namespace dataAcess.Presentation
             else if (pages.TryGetValue(page, out var fields)) fields.Editors.Remove(editor);
         }
 
+        public static void ReleaseForTabClose(Forms.Form form)
+        {
+            if (!(form is IRecordPageHost host) || host.Page == null || !pages.TryGetValue(host.Page, out var fields)) return;
+            foreach (var field in fields.Editors.Keys.OfType<InputField>().ToArray()) field.IsPinned = false;
+        }
+
         public static IDisposable Preserve(Forms.Form form)
         {
             object owner = (form as IRecordPageHost)?.Page ?? (object)form;

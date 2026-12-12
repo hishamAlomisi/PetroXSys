@@ -217,52 +217,20 @@ namespace Station_System.PL
 		{
 			try
 			{
-				List<Cls_PassDataToReport> list = new List<Cls_PassDataToReport>();
-				list.Clear();
-				ToWord toWord = new ToWord(dataAcess.DisplayNumbers.ReadAmount(dgv_currency.CurrentRow.Cells[2].Value), Program.dal.Currencys(dgv_currency.CurrentRow.Cells[3].Value.ToString()));
-				ToWord toWord2 = new ToWord(dataAcess.DisplayNumbers.ReadAmount(dgv_currency.CurrentRow.Cells[5].Value), Program.dal.Currencys(dgv_currency.CurrentRow.Cells[6].Value.ToString()));
-				Cls_PassDataToReport cls_PassDataToReport = new Cls_PassDataToReport();
-				cls_PassDataToReport.number = dgv_currency.CurrentRow.Cells[16].Value.ToString();
-				cls_PassDataToReport.amount = FormatNumber(Convert.ToDouble(dgv_currency.CurrentRow.Cells[2].Value.ToString()));
-				cls_PassDataToReport.currency = dgv_currency.CurrentRow.Cells[3].Value.ToString();
-				cls_PassDataToReport.accountname = dgv_currency.CurrentRow.Cells[4].Value.ToString();
-				cls_PassDataToReport.accountname2 = dgv_currency.CurrentRow.Cells[4].Value.ToString();
-				cls_PassDataToReport.mcamount = FormatNumber(Convert.ToDouble(dgv_currency.CurrentRow.Cells[5].Value.ToString()));
-				cls_PassDataToReport.currency2 = dgv_currency.CurrentRow.Cells[6].Value.ToString();
-				cls_PassDataToReport.notes = dgv_currency.CurrentRow.Cells[8].Value.ToString();
-				cls_PassDataToReport.price = " بيع " + dgv_currency.CurrentRow.Cells[2].Value.ToString() + dgv_currency.CurrentRow.Cells[3].Value.ToString() + " بسعر " + dgv_currency.CurrentRow.Cells[10].Value.ToString();
-				cls_PassDataToReport.stringAmount = toWord.ConvertToArabic().ToString();
-				cls_PassDataToReport.stringAmount2 = toWord2.ConvertToArabic().ToString();
-				cls_PassDataToReport.date = dgv_currency.CurrentRow.Cells[7].Value.ToString();
-				cls_PassDataToReport.username = dgv_currency.CurrentRow.Cells[11].Value.ToString();
-				cls_PassDataToReport.det2 = "نود إشعاركم اننا قد خصمنا من حسابكم لدينا ";
-				cls_PassDataToReport.det1 = "نود إشعاركم اننا قد اضفنا الى حسابكم لدينا ";
-				cls_PassDataToReport.time = dgv_currency.CurrentRow.Cells[13].Value.ToString();
-				cls_PassDataToReport.type = "سند إشعار بيع ";
-				cls_PassDataToReport.ExchangeNameA = Program.dal.ExchangeNameA;
-				cls_PassDataToReport.ExchangeNameE = Program.dal.ExchangeNameE;
-				cls_PassDataToReport.AddressA = Program.dal.AddressA;
-				cls_PassDataToReport.AddressE = Program.dal.AddressE;
-				cls_PassDataToReport.Tell = Program.dal.Tell;
-				cls_PassDataToReport.prints = printsCounts;
-				Cls_PassDataToReport item = cls_PassDataToReport;
-				list.Add(item);
-				rs.Name = "DataSet1";
-				rs.Value = list;
-				frm_ShowReport frm_ShowReport = new frm_ShowReport();
-				frm_ShowReport.reportViewer1.LocalReport.DataSources.Clear();
-				frm_ShowReport.reportViewer1.LocalReport.DataSources.Add(rs);
-				frm_ShowReport.reportViewer1.LocalReport.ReportEmbeddedResource = "Station_System." + Station_System.Properties.Settings.Default.RptName + ".BuyCurrencyRpt.rdlc";
+				long entry = Convert.ToInt64(dgv_currency.CurrentRow.Cells["رقم السند"].Value, CultureInfo.InvariantCulture);
+				var notice = dataAcess.Reports.VoucherNoticePrint.SavedExchange(entry, true, printsCounts);
+				using var preview = dataAcess.Reports.VoucherNoticePrint.Preview(new[] { notice });
 				p++;
 				result = Program.dal.ExecuteCommandCustom("update tblSellCurrencies set prints='" + p + "' where id ='" + dgv_currency.CurrentRow.Cells[0].Value.ToString() + "'");
-				frm_ShowReport.ShowDialog();
+				preview.ShowDialog();
 				s = cmb_show.SelectedValue.ToString();
 				getColumnsName();
-				Program.dal.insertAll_intoHistory(dgv_currency.CurrentRow.Cells[0].Value.ToString(), "طباعة", "بيع عملة", colName, cellsValue, cellsNewValues, DateTime.Now.ToString("M/d/yyyy", culturez), clsSettings.userID.ToString(), DateTime.Now.ToString());
+				Program.dal.insertAll_intoHistory(dgv_currency.CurrentRow.Cells[0].Value.ToString(), "طباعة", "بيع عملة", colName, cellsValue, cellsNewValues, BusinessDate.SqlText(DateTime.Now), clsSettings.userID.ToString(), BusinessDate.SqlTimestamp(DateTime.Now));
 				refresh();
 			}
-			catch
+			catch (Exception ex)
 			{
+				MessageBox.Show(ex.Message);
 			}
 		}
 
@@ -356,7 +324,7 @@ namespace Station_System.PL
 						currency2 = dgv_currency.Rows[num].Cells[6].Value.ToString(),
 						notes = dgv_currency.Rows[num].Cells[8].Value.ToString(),
 						price = dgv_currency.Rows[num].Cells[10].Value.ToString(),
-						date = dgv_currency.Rows[num].Cells[7].Value.ToString(),
+						date = dgv_currency.Rows[num].Cells[7].FormattedValue.ToString(),
 						username = dgv_currency.Rows[num].Cells[11].Value.ToString(),
 						time = dgv_currency.Rows[num].Cells[13].Value.ToString(),
 						type = "تقرير البيع",
@@ -487,7 +455,7 @@ namespace Station_System.PL
 			try
 			{
 				dtsd = new DataTable();
-				dtsd = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + dtp_date.Value.Date.ToString("M/d/yyyy") + "' ORDER BY tblLockProsesses. id DESC");
+				dtsd = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + BusinessDate.SqlText(dtp_date.Value) + "' ORDER BY tblLockProsesses. id DESC");
 				if (dtsd.Rows.Count <= 0)
 				{
 					if (cmb_currency2.Text == "" || cmb_currency2.SelectedIndex < 0)
@@ -501,11 +469,11 @@ namespace Station_System.PL
 						string[] parameters = new string[19]
 						{
 							clsSettings.userID.ToString(),
-							dtp_date.Value.Date.ToString("M/d/yyyy"),
+							BusinessDate.SqlText(dtp_date.Value),
 							txt_notes.Text,
 							"1",
-							DateTime.Now.ToString(),
-							DateTime.Now.Year.ToString(),
+							BusinessDate.SqlTimestamp(DateTime.Now),
+							dtp_date.Value.Year.ToString(System.Globalization.CultureInfo.InvariantCulture),
 							txt_amount.Text,
 							cmb_currency.SelectedValue.ToString(),
 							cmb_currency2.SelectedValue.ToString(),
@@ -590,7 +558,7 @@ namespace Station_System.PL
 						MessageBox.Show("خطأ في اختيار عملة", "عملية البيع ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 						dataAcess.Presentation.NativeInputState.Focus(cmb_currency);
 					}
-					else if (DateTime.Now.Date.ToString("M/d/yyyy") != dtp_date.Value.Date.ToString("M/d/yyyy"))
+					else if (DateTime.Now.Date != dtp_date.Value.Date)
 					{
 						if (MessageBox.Show("انت على وشك الاضافة بتاريخ مختلف \n هل تريد المتابعة ؟", "عملية بيع", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
 						{
@@ -647,7 +615,7 @@ namespace Station_System.PL
 			}
 			if (cmb_show.SelectedIndex == 0)
 			{
-				dateType = " and tblSellcurrencies.TheDate ='" + dtp2.Value.Date.ToString("M/d/yyyy") + "'";
+				dateType = " and " + ReportDateRange.Day(dtp2.Value).Predicate(dataTypes.VoucherDateSql("dbo.tblSellCurrencies"));
 			}
 		}
 
@@ -657,7 +625,7 @@ namespace Station_System.PL
 			try
 			{
 				showType();
-				dgv_currency.DataSource = Requests.getData("SELECT dbo.tblSellcurrencies.ID, dbo.tblSellcurrencies.TheNumber AS الرقم,Round(dbo.tblSellcurrencies.SourceAmount,3) AS المبلغ,   dbo.tblCurrencies.CurrencyName AS العملة, dbo.tblAccounts.AccountName AS [حساب المبلغ],Round( dbo.tblSellcurrencies.TargetAmount,3) AS القيمة,\r\n tblCurrencies_1.CurrencyName AS [عملة القيمة], dbo.tblSellcurrencies.TheDate AS التاريخ, dbo.tblSellcurrencies.Notes AS ملاحظات,                   \r\n    dbo.tblSellcurrencies.CashCustomerName AS [اسم زبون النقد],round( dbo.tblSellcurrencies.price,3) AS السعر, dbo.tblUsers.UserName AS المستخدم,\r\n dbo.tblSellcurrencies.Prints AS الطبعات, dbo.tblSellcurrencies.EnterTime AS [وقت الإدخال],\r\n dbo.tblSellcurrencies.Purpose AS الغرض, dbo.tblSellcurrencies.Source AS المصدر ,dbo.tblSellcurrencies.entryid AS [رقم السند]  \r\nFROM  dbo.tblSellcurrencies INNER JOIN  dbo.tblAccounts ON dbo.tblSellcurrencies.accountnumber = dbo.tblAccounts.ID INNER JOIN dbo.tblCurrencies ON dbo.tblSellcurrencies.SourceCurrencyID = dbo.tblCurrencies.ID INNER JOIN  dbo.tblCurrencies tblCurrencies_1 ON dbo.tblSellcurrencies.TargetCurrencyID = tblCurrencies_1.ID INNER JOIN dbo.tblUsers ON dbo.tblSellcurrencies.UserID = dbo.tblUsers.ID where  dbo.tblSellcurrencies.ID<>0 " + dateType + usersType + AccountVisibility.DocumentAnd("dbo.tblSellcurrencies.EntryID") + " order by  dbo.tblSellcurrencies.ID");
+				dgv_currency.DataSource = Requests.getData("SELECT dbo.tblSellcurrencies.ID, dbo.tblSellcurrencies.TheNumber AS الرقم,Round(dbo.tblSellcurrencies.SourceAmount,3) AS المبلغ,   dbo.tblCurrencies.CurrencyName AS العملة, dbo.tblAccounts.AccountName AS [حساب المبلغ],Round( dbo.tblSellcurrencies.TargetAmount,3) AS القيمة,\r\n tblCurrencies_1.CurrencyName AS [عملة القيمة], " + dataTypes.VoucherDateSql("dbo.tblSellCurrencies") + " AS التاريخ, dbo.tblSellcurrencies.Notes AS ملاحظات,                   \r\n    dbo.tblSellcurrencies.CashCustomerName AS [اسم زبون النقد],round( dbo.tblSellcurrencies.price,3) AS السعر, dbo.tblUsers.UserName AS المستخدم,\r\n dbo.tblSellcurrencies.Prints AS الطبعات, dbo.tblSellcurrencies.EnterTime AS [وقت الإدخال],\r\n dbo.tblSellcurrencies.Purpose AS الغرض, dbo.tblSellcurrencies.Source AS المصدر ,dbo.tblSellcurrencies.entryid AS [رقم السند]  \r\nFROM  dbo.tblSellcurrencies LEFT JOIN dbo.tblEntries AS journal ON journal.ID=dbo.tblSellCurrencies.EntryID INNER JOIN  dbo.tblAccounts ON dbo.tblSellcurrencies.accountnumber = dbo.tblAccounts.ID INNER JOIN dbo.tblCurrencies ON dbo.tblSellcurrencies.SourceCurrencyID = dbo.tblCurrencies.ID INNER JOIN  dbo.tblCurrencies tblCurrencies_1 ON dbo.tblSellcurrencies.TargetCurrencyID = tblCurrencies_1.ID INNER JOIN dbo.tblUsers ON dbo.tblSellcurrencies.UserID = dbo.tblUsers.ID where  dbo.tblSellcurrencies.ID<>0 " + dateType + usersType + AccountVisibility.DocumentAnd("dbo.tblSellcurrencies.EntryID") + " order by  dbo.tblSellcurrencies.ID");
 				dgv_currency.Columns[0].Visible = false;
 				txt_amount.Text = "";
 				txt_becos.Text = "";
@@ -850,11 +818,11 @@ namespace Station_System.PL
 						string[] parameters = new string[20]
 						{
 							clsSettings.userID.ToString(),
-							dtp_date.Value.Date.ToString("M/d/yyyy"),
+							BusinessDate.SqlText(dtp_date.Value),
 							txt_notes.Text,
 							"1",
-							DateTime.Now.ToString(),
-							DateTime.Now.Year.ToString(),
+							BusinessDate.SqlTimestamp(DateTime.Now),
+							dtp_date.Value.Year.ToString(System.Globalization.CultureInfo.InvariantCulture),
 							txt_amount.Text,
 							cmb_currency.SelectedValue.ToString(),
 							cmb_currency2.SelectedValue.ToString(),
@@ -878,7 +846,7 @@ namespace Station_System.PL
 					if (Convert.ToInt32(result) > 0)
 					{
 						getNewValue();
-						Program.dal.insertAll_intoHistory(rowsIndex, "تعديل", "بيع عملة", colName, cellsValue, cellsNewValues, DateTime.Now.ToString("M/d/yyyy", culturez), clsSettings.userID.ToString(), DateTime.Now.ToString());
+						Program.dal.insertAll_intoHistory(rowsIndex, "تعديل", "بيع عملة", colName, cellsValue, cellsNewValues, BusinessDate.SqlText(DateTime.Now), clsSettings.userID.ToString(), BusinessDate.SqlTimestamp(DateTime.Now));
 						MessageBox.Show("تمت العملية بنجــــــاح", "تعديل عملية بيع", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 						process_id = 0.0;
 						txt_number.Text = "";
@@ -978,7 +946,7 @@ namespace Station_System.PL
 		{
 			try
 			{
-				string query = "SELECT     dbo.tblSellcurrencies.ID, dbo.tblSellcurrencies.TheNumber AS الرقم,Round(dbo.tblSellcurrencies.SourceAmount,3) AS المبلغ,                       dbo.tblCurrencies.CurrencyName AS العملة, dbo.tblAccounts.AccountName AS [حساب المبلغ], Round(dbo.tblSellcurrencies.TargetAmount,3) AS القيمة, tblCurrencies_1.CurrencyName AS [عملة القيمة], dbo.tblSellcurrencies.TheDate AS التاريخ, dbo.tblSellcurrencies.Notes AS ملاحظات,                       dbo.tblSellcurrencies.CashCustomerName AS [اسم زبون النقد], dbo.tblSellcurrencies.price AS السعر, dbo.tblUsers.UserName AS المستخدم, dbo.tblSellcurrencies.Prints AS الطبعات, dbo.tblSellcurrencies.EnterTime AS [وقت الإدخال], dbo.tblSellcurrencies.Purpose AS الغرض, dbo.tblSellcurrencies.Source AS المصدر \r\n,dbo.tblSellcurrencies.entryid AS [رقم السند]  FROM         dbo.tblSellcurrencies INNER JOIN                       dbo.tblAccounts ON dbo.tblSellcurrencies.accountnumber = dbo.tblAccounts.ID INNER JOIN                                 dbo.tblCurrencies ON dbo.tblSellcurrencies.SourceCurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblCurrencies tblCurrencies_1 ON dbo.tblSellcurrencies.TargetCurrencyID = tblCurrencies_1.ID INNER JOIN                       dbo.tblUsers ON dbo.tblSellcurrencies.UserID = dbo.tblUsers.ID                                                                \r\n\r\nwhere dbo.tblSellcurrencies.entryid=" + process_id;
+				string query = "SELECT     dbo.tblSellcurrencies.ID, dbo.tblSellcurrencies.TheNumber AS الرقم,Round(dbo.tblSellcurrencies.SourceAmount,3) AS المبلغ,                       dbo.tblCurrencies.CurrencyName AS العملة, dbo.tblAccounts.AccountName AS [حساب المبلغ], Round(dbo.tblSellcurrencies.TargetAmount,3) AS القيمة, tblCurrencies_1.CurrencyName AS [عملة القيمة], " + dataTypes.VoucherDateSql("dbo.tblSellCurrencies") + " AS التاريخ, dbo.tblSellcurrencies.Notes AS ملاحظات,                       dbo.tblSellcurrencies.CashCustomerName AS [اسم زبون النقد], dbo.tblSellcurrencies.price AS السعر, dbo.tblUsers.UserName AS المستخدم, dbo.tblSellcurrencies.Prints AS الطبعات, dbo.tblSellcurrencies.EnterTime AS [وقت الإدخال], dbo.tblSellcurrencies.Purpose AS الغرض, dbo.tblSellcurrencies.Source AS المصدر \r\n,dbo.tblSellcurrencies.entryid AS [رقم السند]  FROM         dbo.tblSellcurrencies LEFT JOIN dbo.tblEntries AS journal ON journal.ID=dbo.tblSellCurrencies.EntryID INNER JOIN                       dbo.tblAccounts ON dbo.tblSellcurrencies.accountnumber = dbo.tblAccounts.ID INNER JOIN                                 dbo.tblCurrencies ON dbo.tblSellcurrencies.SourceCurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblCurrencies tblCurrencies_1 ON dbo.tblSellcurrencies.TargetCurrencyID = tblCurrencies_1.ID INNER JOIN                       dbo.tblUsers ON dbo.tblSellcurrencies.UserID = dbo.tblUsers.ID                                                                \r\n\r\nwhere dbo.tblSellcurrencies.entryid=" + process_id;
 				dtsd = new DataTable();
 				dtsd = Requests.getData(query);
 			}
@@ -1012,7 +980,7 @@ namespace Station_System.PL
 				{
 					result = bl.deleted(process_id.ToString(), "sell");
 					getColumnsName();
-					Program.dal.insertAll_intoHistory(dgv_currency.CurrentRow.Cells[0].Value.ToString(), "حذف", "بيع عملة", colName, cellsValue, cellsNewValues, DateTime.Now.ToString("M/d/yyyy", culturez), clsSettings.userID.ToString(), DateTime.Now.ToString());
+					Program.dal.insertAll_intoHistory(dgv_currency.CurrentRow.Cells[0].Value.ToString(), "حذف", "بيع عملة", colName, cellsValue, cellsNewValues, BusinessDate.SqlText(DateTime.Now), clsSettings.userID.ToString(), BusinessDate.SqlTimestamp(DateTime.Now));
 					if (result != "-1" && result != "0")
 					{
 						del();
@@ -1145,12 +1113,12 @@ namespace Station_System.PL
 					dtsd = new DataTable();
 					dtsd2 = new DataTable();
 					dtsd = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + dgv_currency.CurrentRow.Cells[7].Value?.ToString() + "' ORDER BY tblLockProsesses. id DESC");
-					dtsd2 = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + dtp_date.Value.ToString("M/d/yyyy") + "' ORDER BY tblLockProsesses. id DESC");
+					dtsd2 = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + BusinessDate.SqlText(dtp_date.Value) + "' ORDER BY tblLockProsesses. id DESC");
 					if (dtsd.Rows.Count > 0 || dtsd2.Rows.Count > 0)
 					{
 						MessageBox.Show(" لايمكن اتمام عملية التعديل بسبب قيود اقفال العمليات  ", "تعديل عملية بيع", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 					}
-					else if (events.DetectDateTimeFormat(dgv_currency.CurrentRow.Cells[7].Value, culturez).ToString("M/d/yyyy") != dtp_date.Value.ToString("M/d/yyyy"))
+					else if (events.DetectDateTimeFormat(dgv_currency.CurrentRow.Cells[7].Value, culturez).Date != dtp_date.Value.Date)
 					{
 						if (MessageBox.Show("انت على وشك الاضافة بتاريخ مختلف \n هل تريد المتابعة ؟", "تعديل", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
 						{
@@ -1320,7 +1288,7 @@ namespace Station_System.PL
 		{
 			try
 			{
-				string query = "SELECT dbo.tblSellcurrencies.ID, dbo.tblSellcurrencies.TheNumber AS الرقم,Round(dbo.tblSellcurrencies.SourceAmount,3) AS المبلغ,                       dbo.tblCurrencies.CurrencyName AS العملة, dbo.tblAccounts.AccountName AS [حساب المبلغ],Round( dbo.tblSellcurrencies.TargetAmount,3) AS القيمة, tblCurrencies_1.CurrencyName AS [عملة القيمة], dbo.tblSellcurrencies.TheDate AS التاريخ, dbo.tblSellcurrencies.Notes AS ملاحظات,                       dbo.tblSellcurrencies.CashCustomerName AS [اسم زبون النقد], dbo.tblSellcurrencies.price AS السعر, dbo.tblUsers.UserName AS المستخدم, dbo.tblSellcurrencies.Prints AS الطبعات, dbo.tblSellcurrencies.EnterTime AS [وقت الإدخال], dbo.tblSellcurrencies.Purpose AS الغرض, dbo.tblSellcurrencies.Source AS المصدر ,dbo.tblSellcurrencies.entryid AS [رقم السند]  FROM         dbo.tblSellcurrencies INNER JOIN                       dbo.tblAccounts ON dbo.tblSellcurrencies.accountnumber = dbo.tblAccounts.ID INNER JOIN                                 dbo.tblCurrencies ON dbo.tblSellcurrencies.SourceCurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblCurrencies tblCurrencies_1 ON dbo.tblSellcurrencies.TargetCurrencyID = tblCurrencies_1.ID INNER JOIN                       dbo.tblUsers ON dbo.tblSellcurrencies.UserID = dbo.tblUsers.ID                                                                \r\n where tblSellcurrencies.ID";
+				string query = "SELECT dbo.tblSellcurrencies.ID, dbo.tblSellcurrencies.TheNumber AS الرقم,Round(dbo.tblSellcurrencies.SourceAmount,3) AS المبلغ,                       dbo.tblCurrencies.CurrencyName AS العملة, dbo.tblAccounts.AccountName AS [حساب المبلغ],Round( dbo.tblSellcurrencies.TargetAmount,3) AS القيمة, tblCurrencies_1.CurrencyName AS [عملة القيمة], " + dataTypes.VoucherDateSql("dbo.tblSellCurrencies") + " AS التاريخ, dbo.tblSellcurrencies.Notes AS ملاحظات,                       dbo.tblSellcurrencies.CashCustomerName AS [اسم زبون النقد], dbo.tblSellcurrencies.price AS السعر, dbo.tblUsers.UserName AS المستخدم, dbo.tblSellcurrencies.Prints AS الطبعات, dbo.tblSellcurrencies.EnterTime AS [وقت الإدخال], dbo.tblSellcurrencies.Purpose AS الغرض, dbo.tblSellcurrencies.Source AS المصدر ,dbo.tblSellcurrencies.entryid AS [رقم السند]  FROM         dbo.tblSellcurrencies LEFT JOIN dbo.tblEntries AS journal ON journal.ID=dbo.tblSellCurrencies.EntryID INNER JOIN                       dbo.tblAccounts ON dbo.tblSellcurrencies.accountnumber = dbo.tblAccounts.ID INNER JOIN                                 dbo.tblCurrencies ON dbo.tblSellcurrencies.SourceCurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblCurrencies tblCurrencies_1 ON dbo.tblSellcurrencies.TargetCurrencyID = tblCurrencies_1.ID INNER JOIN                       dbo.tblUsers ON dbo.tblSellcurrencies.UserID = dbo.tblUsers.ID                                                                \r\n where tblSellcurrencies.ID";
 				DataTable dataTable = new DataTable();
 				dataTable = Requests.getData(query);
 				dgv_currency.DataSource = dataTable;
@@ -1485,7 +1453,7 @@ namespace Station_System.PL
 				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
 				return;
 			}
-			Ser = "SELECT     dbo.tblSellcurrencies.ID, dbo.tblSellcurrencies.TheNumber AS الرقم,Round(dbo.tblSellcurrencies.SourceAmount,3) AS المبلغ,                 \r\n      dbo.tblCurrencies.CurrencyName AS العملة, dbo.tblAccounts.AccountName AS [حساب المبلغ],Round( dbo.tblSellcurrencies.TargetAmount,3) AS القيمة,\r\n tblCurrencies_1.CurrencyName AS [عملة القيمة], dbo.tblSellcurrencies.TheDate AS التاريخ, dbo.tblSellcurrencies.Notes AS ملاحظات,                   \r\n    dbo.tblSellcurrencies.CashCustomerName AS [اسم زبون النقد],round( dbo.tblSellcurrencies.price,3) AS السعر, dbo.tblUsers.UserName AS المستخدم,\r\n dbo.tblSellcurrencies.Prints AS الطبعات, dbo.tblSellcurrencies.EnterTime AS [وقت الإدخال],\r\n dbo.tblSellcurrencies.Purpose AS الغرض, dbo.tblSellcurrencies.Source AS المصدر ,dbo.tblSellcurrencies.entryid AS [رقم السند]  \r\nFROM         dbo.tblSellcurrencies INNER JOIN                       dbo.tblAccounts ON dbo.tblSellcurrencies.accountnumber = dbo.tblAccounts.ID INNER JOIN                                 dbo.tblCurrencies ON dbo.tblSellcurrencies.SourceCurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblCurrencies tblCurrencies_1 ON dbo.tblSellcurrencies.TargetCurrencyID = tblCurrencies_1.ID INNER JOIN                 \r\n      dbo.tblUsers ON dbo.tblSellcurrencies.UserID = dbo.tblUsers.ID                                                                \r\n\r\n where  dbo.tblSellcurrencies.ID<>0 " + AccountVisibility.DocumentAnd("dbo.tblSellcurrencies.EntryID") + " order by  dbo.tblSellcurrencies.ID";
+			Ser = "SELECT     dbo.tblSellcurrencies.ID, dbo.tblSellcurrencies.TheNumber AS الرقم,Round(dbo.tblSellcurrencies.SourceAmount,3) AS المبلغ,                 \r\n      dbo.tblCurrencies.CurrencyName AS العملة, dbo.tblAccounts.AccountName AS [حساب المبلغ],Round( dbo.tblSellcurrencies.TargetAmount,3) AS القيمة,\r\n tblCurrencies_1.CurrencyName AS [عملة القيمة], " + dataTypes.VoucherDateSql("dbo.tblSellCurrencies") + " AS التاريخ, dbo.tblSellcurrencies.Notes AS ملاحظات,                   \r\n    dbo.tblSellcurrencies.CashCustomerName AS [اسم زبون النقد],round( dbo.tblSellcurrencies.price,3) AS السعر, dbo.tblUsers.UserName AS المستخدم,\r\n dbo.tblSellcurrencies.Prints AS الطبعات, dbo.tblSellcurrencies.EnterTime AS [وقت الإدخال],\r\n dbo.tblSellcurrencies.Purpose AS الغرض, dbo.tblSellcurrencies.Source AS المصدر ,dbo.tblSellcurrencies.entryid AS [رقم السند]  \r\nFROM         dbo.tblSellcurrencies LEFT JOIN dbo.tblEntries AS journal ON journal.ID=dbo.tblSellCurrencies.EntryID INNER JOIN                       dbo.tblAccounts ON dbo.tblSellcurrencies.accountnumber = dbo.tblAccounts.ID INNER JOIN                                 dbo.tblCurrencies ON dbo.tblSellcurrencies.SourceCurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblCurrencies tblCurrencies_1 ON dbo.tblSellcurrencies.TargetCurrencyID = tblCurrencies_1.ID INNER JOIN                 \r\n      dbo.tblUsers ON dbo.tblSellcurrencies.UserID = dbo.tblUsers.ID                                                                \r\n\r\n where  dbo.tblSellcurrencies.ID<>0 " + AccountVisibility.DocumentAnd("dbo.tblSellcurrencies.EntryID") + " order by  dbo.tblSellcurrencies.ID";
 			new frm_Searsh(dgv_currency, Ser, Text).ShowDialog();
 		}
 

@@ -541,17 +541,17 @@ namespace Station_System.PL
 			cmb_group.DisplayMember = dataTable.Columns[1].ToString();
 			cmb_group.ValueMember = dataTable.Columns[0].ToString();
 			DataTable dataTable2 = new DataTable();
-			dataTable2 = Requests.getData("select tblAccounts.id,fathernumber,accountName from tblAccounts where  accountnumber like '1211%' and accountnumber<>1211 and accountType<>'رئيسي'");
+			dataTable2 = dataAcess.AccountListSource.Query("select tblAccounts.id,fathernumber,accountName from tblAccounts where  accountnumber like '1211%' and accountnumber<>1211 and accountType<>'رئيسي'");
 			cmb_founds.DataSource = dataTable2;
 			cmb_founds.DisplayMember = dataTable2.Columns[2].ToString();
 			cmb_founds.ValueMember = dataTable2.Columns[0].ToString();
 			DataTable dataTable4 = new DataTable();
-			dataTable4 = Requests.getData("select tblAccounts.id,fathernumber,accountName from tblAccounts where  accountnumber like '" + Station_System.Properties.Settings.Default.storageID + "%' and accountnumber<>" + Station_System.Properties.Settings.Default.storageID + " and accountType<>'رئيسي'");
+			dataTable4 = dataAcess.AccountListSource.Query("select tblAccounts.id,fathernumber,accountName from tblAccounts where  accountnumber like '" + Station_System.Properties.Settings.Default.storageID + "%' and accountnumber<>" + Station_System.Properties.Settings.Default.storageID + " and accountType<>'رئيسي'");
 			cmb_storages.DataSource = dataTable4;
 			cmb_storages.DisplayMember = dataTable4.Columns[2].ToString();
 			cmb_storages.ValueMember = dataTable4.Columns[0].ToString();
 			DataTable dataTable5 = new DataTable();
-			dataTable5 = Requests.getData("select tblAccounts.id,fathernumber,accountName from tblAccounts where  accountnumber like '" + Station_System.Properties.Settings.Default.cusomersFather + "%' and accountnumber<>" + Station_System.Properties.Settings.Default.cusomersFather + " and accountType='رئيسي'");
+			dataTable5 = dataAcess.AccountListSource.Query("select tblAccounts.id,fathernumber,accountName from tblAccounts where  accountnumber like '" + Station_System.Properties.Settings.Default.cusomersFather + "%' and accountnumber<>" + Station_System.Properties.Settings.Default.cusomersFather + " and accountType='رئيسي'");
 			cmb_customers.DataSource = dataTable5;
 			cmb_customers.DisplayMember = dataTable5.Columns[2].ToString();
 			cmb_customers.ValueMember = dataTable5.Columns[0].ToString();
@@ -561,21 +561,21 @@ namespace Station_System.PL
 			cmb_groupAccount.DisplayMember = "sho_diplay";
 			cmb_groupAccount.ValueMember = "sho_type";
 			DataTable dataTable7 = new DataTable();
-			dataTable7 = Requests.getData("select tblAccounts.id,fathernumber,accountName from tblAccounts where  accountnumber like '" + Station_System.Properties.Settings.Default.mordenID + "%' and accountnumber<>" + Station_System.Properties.Settings.Default.mordenID + " and accountType='رئيسي'");
+			dataTable7 = dataAcess.AccountListSource.Query("select tblAccounts.id,fathernumber,accountName from tblAccounts where  accountnumber like '" + Station_System.Properties.Settings.Default.mordenID + "%' and accountnumber<>" + Station_System.Properties.Settings.Default.mordenID + " and accountType='رئيسي'");
 			cmb_mordeen.DataSource = dataTable7;
 			cmb_mordeen.DisplayMember = dataTable7.Columns[2].ToString();
 			cmb_mordeen.ValueMember = dataTable7.Columns[0].ToString();
 			string query = "select tblAccounts.id,fathernumber,accountName from tblAccounts where  accountnumber like '412%' and accountnumber<>412 and accountType<>'رئيسي'";
-			cmb_buyCurrDef.DataSource = Requests.getData(query);
+			cmb_buyCurrDef.DataSource = dataAcess.AccountListSource.Query(query);
 			cmb_buyCurrDef.DisplayMember = "accountName";
 			cmb_buyCurrDef.ValueMember = "id";
-			cmb_sellCurrDef.DataSource = Requests.getData(query);
+			cmb_sellCurrDef.DataSource = dataAcess.AccountListSource.Query(query);
 			cmb_sellCurrDef.DisplayMember = "accountName";
 			cmb_sellCurrDef.ValueMember = "id";
-			cmb_Ajoor.DataSource = Requests.getData(query);
+			cmb_Ajoor.DataSource = dataAcess.AccountListSource.Query(query);
 			cmb_Ajoor.DisplayMember = "accountName";
 			cmb_Ajoor.ValueMember = "id";
-			cmb_exchangePrice.DataSource = Requests.getData(query);
+			cmb_exchangePrice.DataSource = dataAcess.AccountListSource.Query(query);
 			cmb_exchangePrice.DisplayMember = "accountName";
 			cmb_exchangePrice.ValueMember = "id";
 			cmb_descAccounts.DataSource = Requests.getData(query);
@@ -601,7 +601,7 @@ namespace Station_System.PL
 			case "cmb_founds":
 			{
 				DataTable dataTable6 = new DataTable();
-				dataTable6 = Requests.getData("select tblAccounts.id,fathernumber,accountName from tblAccounts where  accountnumber like '1211%' and accountnumber<>1211 and accountType<>'رئيسي'");
+				dataTable6 = dataAcess.AccountListSource.Query("select tblAccounts.id,fathernumber,accountName from tblAccounts where  accountnumber like '1211%' and accountnumber<>1211 and accountType<>'رئيسي'");
 				cmb_founds.DataSource = dataTable6;
 				cmb_founds.DisplayMember = dataTable6.Columns[2].ToString();
 				cmb_founds.ValueMember = dataTable6.Columns[0].ToString();
@@ -611,7 +611,7 @@ namespace Station_System.PL
 			case "cmb_storages":
 			{
 				DataTable dataTable4 = new DataTable();
-				dataTable4 = Requests.getData("select tblAccounts.id,fathernumber,accountName from tblAccounts where  accountnumber like '" + Station_System.Properties.Settings.Default.storageID + "%' and accountnumber<>" + Station_System.Properties.Settings.Default.storageID + " and accountType<>'رئيسي'");
+				dataTable4 = dataAcess.AccountListSource.Query("select tblAccounts.id,fathernumber,accountName from tblAccounts where  accountnumber like '" + Station_System.Properties.Settings.Default.storageID + "%' and accountnumber<>" + Station_System.Properties.Settings.Default.storageID + " and accountType<>'رئيسي'");
 				cmb_storages.DataSource = dataTable4;
 				cmb_storages.DisplayMember = dataTable4.Columns[2].ToString();
 				cmb_storages.ValueMember = dataTable4.Columns[0].ToString();
@@ -621,7 +621,7 @@ namespace Station_System.PL
 			case "cmb_customers":
 			{
 				DataTable dataTable3 = new DataTable();
-				dataTable3 = Requests.getData("select tblAccounts.id,fathernumber,accountName from tblAccounts where  accountnumber like '" + Station_System.Properties.Settings.Default.cusomersFather + "%' and accountnumber<>" + Station_System.Properties.Settings.Default.cusomersFather + " and accountType='رئيسي'");
+				dataTable3 = dataAcess.AccountListSource.Query("select tblAccounts.id,fathernumber,accountName from tblAccounts where  accountnumber like '" + Station_System.Properties.Settings.Default.cusomersFather + "%' and accountnumber<>" + Station_System.Properties.Settings.Default.cusomersFather + " and accountType='رئيسي'");
 				cmb_customers.DataSource = dataTable3;
 				cmb_customers.DisplayMember = dataTable3.Columns[2].ToString();
 				cmb_customers.ValueMember = dataTable3.Columns[0].ToString();
@@ -641,7 +641,7 @@ namespace Station_System.PL
 			case "cmb_mordeen":
 			{
 				DataTable dataTable = new DataTable();
-				dataTable = Requests.getData("select tblAccounts.id,fathernumber,accountName from tblAccounts where  accountnumber like '" + Station_System.Properties.Settings.Default.mordenID + "%' and accountnumber<>" + Station_System.Properties.Settings.Default.mordenID + " and accountType='رئيسي'");
+				dataTable = dataAcess.AccountListSource.Query("select tblAccounts.id,fathernumber,accountName from tblAccounts where  accountnumber like '" + Station_System.Properties.Settings.Default.mordenID + "%' and accountnumber<>" + Station_System.Properties.Settings.Default.mordenID + " and accountType='رئيسي'");
 				cmb_mordeen.DataSource = dataTable;
 				cmb_mordeen.DisplayMember = dataTable.Columns[2].ToString();
 				cmb_mordeen.ValueMember = dataTable.Columns[0].ToString();
@@ -649,25 +649,25 @@ namespace Station_System.PL
 				break;
 			}
 			case "cmb_buyCurrDef":
-				cmb_buyCurrDef.DataSource = Requests.getData(query);
+				cmb_buyCurrDef.DataSource = dataAcess.AccountListSource.Query(query);
 				cmb_buyCurrDef.DisplayMember = "accountName";
 				cmb_buyCurrDef.ValueMember = "id";
 				cmb_buyCurrDef.Text = accName;
 				break;
 			case "cmb_sellCurrDef":
-				cmb_sellCurrDef.DataSource = Requests.getData(query);
+				cmb_sellCurrDef.DataSource = dataAcess.AccountListSource.Query(query);
 				cmb_sellCurrDef.DisplayMember = "accountName";
 				cmb_sellCurrDef.ValueMember = "id";
 				cmb_sellCurrDef.Text = accName;
 				break;
 			case "cmb_Ajoor":
-				cmb_Ajoor.DataSource = Requests.getData(query);
+				cmb_Ajoor.DataSource = dataAcess.AccountListSource.Query(query);
 				cmb_Ajoor.DisplayMember = "accountName";
 				cmb_Ajoor.ValueMember = "id";
 				cmb_Ajoor.Text = accName;
 				break;
 			case "cmb_exchangePrice":
-				cmb_exchangePrice.DataSource = Requests.getData(query);
+				cmb_exchangePrice.DataSource = dataAcess.AccountListSource.Query(query);
 				cmb_exchangePrice.DisplayMember = "accountName";
 				cmb_exchangePrice.ValueMember = "id";
 				cmb_exchangePrice.Text = accName;

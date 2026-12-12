@@ -16,6 +16,12 @@ namespace Station_System
         private Button accountSearch;
         private bool voucherStyle, receiptVoucherStyle;
 
+        internal string EditorCaption(Control editor)
+        {
+            if (ReferenceEquals(editor, InputControl)) return LabelControl.Visible ? Caption : null;
+            return ReferenceEquals(voucherCurrency, editor) && currencyLabel?.Visible == true ? currencyLabel.Text : null;
+        }
+
         internal void UseStandardAppearance()
         {
             voucherStyle = true;

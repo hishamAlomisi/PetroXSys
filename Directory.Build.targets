@@ -1,8 +1,14 @@
 <Project>
   <ItemGroup Condition="'$(MSBuildProjectName)' == 'PetroX'">
-    <RuntimeLibrary Include="$(MSBuildThisFileDirectory)lib\*.dll" />
+    <!-- NuGet supplies ReportViewer and its SQL Server Types dependencies. -->
+    <RuntimeLibrary Include="$(MSBuildThisFileDirectory)lib\*.dll"
+                    Exclude="$(MSBuildThisFileDirectory)lib\Microsoft.ReportViewer.*.dll;
+                             $(MSBuildThisFileDirectory)lib\Microsoft.SqlServer.Types.dll;
+                             $(MSBuildThisFileDirectory)lib\SqlServerSpatial120.dll;
+                             $(MSBuildThisFileDirectory)lib\msvcr100.dll" />
   </ItemGroup>
   <Target Name="CopyNativeAndSupportLibraries" AfterTargets="Build" Condition="'$(MSBuildProjectName)' == 'PetroX'">
     <Copy SourceFiles="@(RuntimeLibrary)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <Delete Files="$(OutDir)SqlServerSpatial120.dll;$(OutDir)msvcr100.dll" />
   </Target>
 </Project>

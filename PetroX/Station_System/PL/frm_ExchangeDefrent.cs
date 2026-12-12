@@ -184,7 +184,7 @@ namespace Station_System.PL
 			{
 				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
 			}
-			else if (bl1.checkLoc("insert", send_dtp.Value.Date.ToString("M/d/yyyy"), ""))
+			else if (bl1.checkLoc("insert", BusinessDate.SqlText(send_dtp.Value), ""))
 			{
 				if (Station_System.Properties.Settings.Default.CurrencyDeffAccountID == "" || Station_System.Properties.Settings.Default.CurrencyDeffAccountID == string.Empty)
 				{
@@ -239,47 +239,12 @@ namespace Station_System.PL
 		{
 		}
 
+		private static readonly string[] exchangeHeadings = { "المبلغ", "المقابل التاريخي", "المقابل الحالي", "الفارق" };
+
 		private void dgv_ExchangeDefferent_Paint(object sender, PaintEventArgs e)
 		{
-			if (exchangeClosing)
-			{
-				return;
-			}
-			try
-			{
-				int num = 0;
-				string[] array = new string[6] { " المبلغ", "المقابل التاريخي", "المقابل الحالي", "الفــارق", "fffffff", "" };
-				int num2 = 2;
-				while (num2 < 9)
-				{
-					Rectangle cellDisplayRectangle = dgv_ExchangeDefferent.GetCellDisplayRectangle(num2, -1, cutOverflow: true);
-					int num3 = dgv_ExchangeDefferent.GetCellDisplayRectangle(num2 + 1, -1, cutOverflow: true).Width;
-					cellDisplayRectangle.X++;
-					cellDisplayRectangle.Y++;
-					cellDisplayRectangle.Width = cellDisplayRectangle.Width + num3 - 2;
-					cellDisplayRectangle.Height = cellDisplayRectangle.Height / 2 - 2;
-					using (SolidBrush brush = new SolidBrush(dgv_ExchangeDefferent.ColumnHeadersDefaultCellStyle.BackColor))
-					{
-						e.Graphics.FillRectangle(brush, cellDisplayRectangle);
-					}
-					using (StringFormat format = new StringFormat
-					{
-						Alignment = StringAlignment.Center,
-						LineAlignment = StringAlignment.Center
-					})
-					{
-						using (SolidBrush brush2 = new SolidBrush(dgv_ExchangeDefferent.ColumnHeadersDefaultCellStyle.ForeColor))
-						{
-							e.Graphics.DrawString(array[num], dgv_ExchangeDefferent.ColumnHeadersDefaultCellStyle.Font, brush2, cellDisplayRectangle, format);
-						}
-					}
-					num2 += 2;
-					num++;
-				}
-			}
-			catch
-			{
-			}
+			if (!exchangeClosing)
+				dataAcess.Presentation.RecordGridHeader.PaintDebitCreditPairs(dgv_ExchangeDefferent, e.Graphics, 1, exchangeHeadings);
 		}
 
 		private void dtp_selected_ValueChanged(object sender, EventArgs e)
@@ -337,7 +302,7 @@ namespace Station_System.PL
 		{
 			try
 			{
-				date_type = "thedate<='" + dtp_selected.Value.Date.ToString("M/d/yyyy") + "'";
+				date_type = ReportDateRange.ThroughDay(dtp_selected.Value).Predicate("thedate");
 			}
 			catch
 			{
@@ -369,9 +334,9 @@ namespace Station_System.PL
 			{
 				try
                 {
-                    string date = send_dtp.Value.Date.ToString("M/d/yyyy");
-                    string time = DateTime.Now.ToString();
-                    string year = DateTime.Now.Year.ToString();
+                    string date = BusinessDate.SqlText(send_dtp.Value);
+                    string time = BusinessDate.SqlTimestamp(DateTime.Now);
+                    string year = send_dtp.Value.Year.ToString(System.Globalization.CultureInfo.InvariantCulture);
                     string[] header = { clsSettings.userID, date, "قيد فوارق صرف العملات", "0", time, year };
                     string rounded = "ROUND(CONVERT(float," + totalTies.ToString(CultureInfo.InvariantCulture) + "),3)";
                     string plan = totalTies == 0 ? "" : AccountCeilingPosting.ProposedLine(
@@ -506,7 +471,7 @@ namespace Station_System.PL
 		{
 			return new ExchangeRequest
 			{
-				DateFilter = "thedate<='" + dtp_selected.Value.Date.ToString("M/d/yyyy") + "'",
+				DateFilter = ReportDateRange.ThroughDay(dtp_selected.Value).Predicate("thedate"),
 				AccountFilter = AccountVisibility.And("vewEx_Deff.accountid"),
 				PreparePermissions = preparePermissions,
 				PreviousTotalD = totalD,
@@ -577,6 +542,7 @@ namespace Station_System.PL
 
 		private async Task<bool> RefreshExchangeAsync(bool loadRecords = true)
 		{
+			using var loadingIndicator = dataAcess.Presentation.OperationProgress.Begin(this);
 			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
 			if (!loadRecords || exchangeClosing || isExchangeLoading || base.IsDisposed || base.Disposing || exchangeLifetimeCancellation.IsCancellationRequested)
 			{
@@ -936,10 +902,11 @@ namespace Station_System.PL
 			dgv_ExchangeDefferent.Columns["currencyid"].Visible = false;
 			dgv_ExchangeDefferent.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
 			dgv_ExchangeDefferent.Columns[10].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
-			dgv_ExchangeDefferent.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.Raised;
-			dgv_ExchangeDefferent.Rows[dgv_ExchangeDefferent.Rows.Count - 2].DefaultCellStyle.BackColor = Color.Black;
-			dgv_ExchangeDefferent.Rows[dgv_ExchangeDefferent.Rows.Count - 2].DefaultCellStyle.ForeColor = Color.White;
-			dgv_ExchangeDefferent.Rows[dgv_ExchangeDefferent.Rows.Count - 3].DefaultCellStyle.BackColor = Color.LightSkyBlue;
+			if (dtg.Rows.Count >= 2)
+			{
+				dataAcess.Presentation.GridSummaryRows.ApplyFinancialStyle(dgv_ExchangeDefferent.Rows[dtg.Rows.Count - 1].DefaultCellStyle);
+				dataAcess.Presentation.GridSummaryRows.ApplyFinancialStyle(dgv_ExchangeDefferent.Rows[dtg.Rows.Count - 2].DefaultCellStyle, subtotal: true);
+			}
 			for (int i = 0; i < 10; i++)
 			{
 				if (exchangeClosing || base.IsDisposed || base.Disposing)

@@ -22,7 +22,7 @@ namespace dataAcess.forms
             pc.CurrencyName AS [عملة الدفع], abs(r.AccountAmount) AS [مبلغ الحساب], ac.CurrencyName AS [عملة الحساب],
             a.AccountName AS [اسم الحساب], e.TheDate AS [التاريخ], r.Notes AS [ملاحظات], r.Monawalat AS [مناولة],
             f.AccountName AS [الصندوق], u.UserName AS [المستخدم], r.Prints AS [الطبعات], r.EnterTime AS [وقت الإدخال],
-            r.EntryID, r.ToAccountID, r.FromAccountID, r.PayCurrencyID
+            r.EntryID, r.ToAccountID, r.FromAccountID, r.PayCurrencyID, a.AccountNumber AS PrintAccountNumber
             FROM tblReceiving r JOIN tblEntries e ON e.ID=r.EntryID
             JOIN tblCurrencies pc ON pc.ID=r.PayCurrencyID JOIN tblCurrencies ac ON ac.ID=r.AccountCurrencyID
             JOIN tblAccounts a ON a.ID=r.ToAccountID JOIN tblAccounts f ON f.ID=r.FromAccountID
@@ -71,7 +71,7 @@ namespace dataAcess.forms
 
         private static SqlCommand RecordsCommand(SqlConnection db,DateTime? date,bool userOnly,long? entryId = null)
         {
-            var cmd=BranchDatabase.ReadCommand(Query+" WHERE r.ID<>0"+(date.HasValue?" AND e.TheDate=@date":"")+
+            var cmd=BranchDatabase.ReadCommand(Query+" WHERE r.ID<>0"+(date.HasValue?" AND e.TheDate>=@date AND e.TheDate<DATEADD(day,1,@date)":"")+
                 (userOnly?" AND r.UserID=@user":"")+(entryId.HasValue?" AND r.EntryID=@entry":"")+AccountVisibility.And("r.FromAccountID", AccountVisibility.Report, AccountVisibility.Debit)+
                 AccountVisibility.And("r.ToAccountID", AccountVisibility.Report, AccountVisibility.Credit)+" ORDER BY r.ID DESC",db);
             if(date.HasValue) cmd.Parameters.Add("@date",SqlDbType.DateTime).Value=date.Value.Date;
@@ -114,7 +114,8 @@ namespace dataAcess.forms
             return t.Rows[0];
         }
 
-        private static string Snapshot(DataRow row) => string.Join("$",row.ItemArray.Take(15).Select(Convert.ToString));
+        private static string Snapshot(DataRow row) => string.Join("$",row.Table.Columns.Cast<DataColumn>().Take(15)
+            .Select(c => BusinessDate.CellText(row[c], c.ColumnName) ?? Convert.ToString(row[c])));
 
         // Update the voucher, both journal lines and the existing audit record in one transaction.
         public static void Save(long? entry,ReceiptValues values)
@@ -127,7 +128,7 @@ namespace dataAcess.forms
                     cmd.Transaction=tx;
                     cmd.Parameters.Add("@entry",SqlDbType.BigInt).Value=entry.GetValueOrDefault();
                     cmd.Parameters.Add("@user",SqlDbType.BigInt).Value=Convert.ToInt64(clsSettings.userID);
-                    cmd.Parameters.AddWithValue("@time",DateTime.Now.ToString(CultureInfo.CurrentCulture));
+                    cmd.Parameters.AddWithValue("@time",BusinessDate.SqlTimestamp(DateTime.Now));
                     DataRow before=entry.HasValue ? ReadForChange(cmd) : null;
                     if (entry.HasValue) SuspendedAccounts.EnsureDocumentAllowed(db,tx,entry.Value);
                     if (values != null)
@@ -169,7 +170,7 @@ namespace dataAcess.forms
                         cmd.Parameters.AddWithValue("@cols",string.Join("$",before.Table.Columns.Cast<DataColumn>().Take(15).Select(c=>c.ColumnName)));
                         cmd.Parameters.AddWithValue("@old",Snapshot(before));
                         cmd.Parameters.AddWithValue("@new",after);
-                        cmd.Parameters.AddWithValue("@historyDate",values?.Date ?? Convert.ToDateTime(before["التاريخ"]));
+                        cmd.Parameters.AddWithValue("@historyDate",values?.Date ?? BusinessDate.Read(before["التاريخ"]));
                         cmd.ExecuteNonQuery();
                     }
                     return true;

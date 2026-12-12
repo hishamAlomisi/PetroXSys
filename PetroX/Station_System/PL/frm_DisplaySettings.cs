@@ -604,6 +604,7 @@ namespace Station_System.PL
 
         private async Task SaveAsync()
         {
+            using var operation = dataAcess.Presentation.OperationProgress.Begin(this, "جاري تنفيذ العملية ...");
             if (saving) return;
             saving = true;
             styleRows.Enabled = save.Enabled = reset.Enabled = false;
@@ -654,6 +655,7 @@ namespace Station_System.PL
 
         private async Task LoadSharedDraftAsync()
         {
+            using var operation = dataAcess.Presentation.OperationProgress.Begin(this);
             if (draftDatabaseKey == null) return;
             bool loaded = await PetroXDisplay.ReloadSharedSettingsAsync();
             if (IsDisposed || Disposing || dirty || saving || draftDatabaseKey != DisplaySettingsRepository.DatabaseKey) return;

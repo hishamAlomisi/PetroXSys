@@ -25,6 +25,7 @@ namespace dataAcess.Presentation
             internal bool Hosted;
             internal bool IsReport;
             internal long[] Branches = Array.Empty<long>();
+            internal string ReportBranch = "";
             internal Action Refresh;
             internal readonly HashSet<Forms.DataGridView> NativeGrids = new HashSet<Forms.DataGridView>();
         }
@@ -33,6 +34,19 @@ namespace dataAcess.Presentation
         {
             screens.GetOrCreateValue(screen).Hosted = true;
         }
+
+        public static void ResetTabBranches(Forms.Form screen)
+        {
+            if (screens.TryGetValue(screen, out var state))
+            {
+                state.Branches = Array.Empty<long>();
+                state.ReportBranch = "";
+            }
+        }
+
+        internal static string ReportBranch(Forms.Form screen) => clsSettings.IsAdministrationBranch
+            ? (screens.TryGetValue(screen, out var state) ? state.ReportBranch : "")
+            : (string.IsNullOrWhiteSpace(clsSettings.BranchName) ? "" : " في فرع " + clsSettings.BranchName);
 
         public static void Configure(Forms.Form screen, Action refresh, params Forms.DataGridView[] grids)
         {
@@ -61,6 +75,14 @@ namespace dataAcess.Presentation
                 state.NativeGrids.Add(grid);
                 WatchNativeGrid(screen, grid, false);
             }
+            AccountDirectoryUpdates.WatchResults(screen, names =>
+            {
+                if (grids.Any(grid => grid.DataSource != null) || (screen as BaseForm)?.IsLoadingReport == true)
+                {
+                    (screen as BaseForm)?.CancelReport();
+                    refresh();
+                }
+            });
         }
 
         public static void ConfigureReport(Forms.Form screen, Action refresh, params Wpf.DataGrid[] grids)
@@ -70,6 +92,14 @@ namespace dataAcess.Presentation
             state.IsReport = true;
             foreach (Wpf.DataGrid grid in grids)
                 WatchWpfGrid(screen, grid, false, null);
+            AccountDirectoryUpdates.WatchResults(screen, names =>
+            {
+                if (grids.Any(grid => grid.ItemsSource != null) || (screen as BaseForm)?.IsLoadingReport == true)
+                {
+                    (screen as BaseForm)?.CancelReport();
+                    refresh();
+                }
+            });
         }
 
         public static bool IsRecordGrid(Forms.Form screen, Forms.DataGridView grid)
@@ -117,7 +147,12 @@ namespace dataAcess.Presentation
 
                 using var selector = new BranchSelector(branches, state.Branches);
                 if (selector.ShowDialog(owner.TopLevelControl ?? owner) != Forms.DialogResult.OK) return;
-                ApplySelection(state, selector.SelectedBranches);
+                var selected = selector.SelectedBranches;
+                var names = branches.AsEnumerable().Where(row => selected.Contains(Convert.ToInt64(row["ID"])))
+                    .Select(row => Convert.ToString(row["BranchNameArabic"])).ToArray();
+                state.ReportBranch = names.Length == 0 || names.Length == branches.Rows.Count ? "" :
+                    (names.Length == 1 ? " في فرع " : " في فروع ") + string.Join("، ", names);
+                ApplySelection(state, selected);
             }
             catch (Exception exception)
             {
@@ -196,6 +231,8 @@ namespace dataAcess.Presentation
 
         private static void WatchWpfGrid(Forms.Form owner, Wpf.DataGrid grid, bool showBranch, string branchProperty)
         {
+            if (showBranch) AccountDirectoryUpdates.WatchResults(owner, names =>
+                AccountDirectoryUpdates.RefreshNames((grid.ItemsSource as DataView)?.Table, names));
             Wpf.DataGridTextColumn branchColumn = null;
             Wpf.DataGridColumn suppressedBranchColumn = null;
             bool queued = false;

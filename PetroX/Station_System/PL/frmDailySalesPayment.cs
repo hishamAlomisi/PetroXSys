@@ -6,10 +6,7 @@ using System.Data;
 using System.Drawing;
 using System.Globalization;
 using System.Linq;
-using System.Text;
 using System.Windows.Forms;
-using DevComponents.DotNetBar;
-using DevComponents.DotNetBar.Controls;
 using dataAcess;
 
 namespace Station_System.PL
@@ -20,19 +17,7 @@ namespace Station_System.PL
 
 		private DailySalesPaymentPlan workingPlan;
 
-		private List<DailySalesPaymentAccount> cashAccounts;
-
-		private List<DailySalesPaymentAccount> bankAccounts;
-
-		private List<DailySalesPaymentAccount> creditAccounts;
-
-		private List<DailySalesPaymentAccount> differenceAccounts;
-
-		private DataTable cashRows;
-
-		private DataTable bankRows;
-
-		private DataTable creditRows;
+		private DataGridView[] paymentGrids;
 
 		private bool initializing;
 
@@ -40,11 +25,11 @@ namespace Station_System.PL
 
 		private TextBox editingAmount;
 
+		private PaymentNoteSuggestions noteSuggestions;
+
 		private ComboBox editingAccount;
 
 		private DataGridView editingGrid;
-
-		private IContainer components = null;
 
 		private TableLayoutPanel layoutRoot;
 
@@ -64,6 +49,8 @@ namespace Station_System.PL
 
 		private TableLayoutPanel cardInvoice;
 
+		private TableLayoutPanel cardReceipt;
+
 		private TableLayoutPanel cardCash;
 
 		private TableLayoutPanel cardBank;
@@ -73,6 +60,8 @@ namespace Station_System.PL
 		private TableLayoutPanel cardRemaining;
 
 		private Label labelInvoiceCaption;
+
+		private Label labelReceiptCaption;
 
 		private Label labelCashCaption;
 
@@ -84,6 +73,8 @@ namespace Station_System.PL
 
 		private Label labelInvoiceValue;
 
+		private Label labelReceiptValue;
+
 		private Label labelCashValue;
 
 		private Label labelBankValue;
@@ -94,49 +85,21 @@ namespace Station_System.PL
 
 		private System.Windows.Forms.TabControl paymentTabs;
 
-		private TabPage tabCash;
-
-		private TabPage tabBank;
-
-		private TabPage tabCredit;
-
 		private DataGridView dgvCash;
 
 		private DataGridView dgvBank;
 
 		private DataGridView dgvCredit;
 
-		private DataGridViewComboBoxColumn cashAccountColumn;
+		private DataGridView dgvReceipt;
 
-		private DataGridViewTextBoxColumn cashAmountColumn;
-
-		private DataGridViewTextBoxColumn cashNoteColumn;
-
-		private DataGridViewComboBoxColumn bankAccountColumn;
-
-		private DataGridViewTextBoxColumn bankAmountColumn;
-
-		private DataGridViewTextBoxColumn bankNoteColumn;
-
-		private DataGridViewComboBoxColumn creditAccountColumn;
-
-		private DataGridViewTextBoxColumn creditAmountColumn;
-
-		private DataGridViewTextBoxColumn creditNoteColumn;
+		private DataGridView dgvOther;
 
 		private TableLayoutPanel panelBottom;
 
 		private Label labelBottomRemainingCaption;
 
 		private Label labelBottomRemainingValue;
-
-		private Label labelDifferenceAccount;
-
-		private ComboBoxEx cmbDifferenceAccount;
-
-		private TextBox txtShortageDescription;
-
-		private Label labelShortageDescription;
 
 		private Label labelValidation;
 
@@ -146,25 +109,27 @@ namespace Station_System.PL
 
 		public DailySalesPaymentPlan PaymentPlan { get; private set; }
 
-		public Action<long?> DifferenceAccountChanged { get; set; }
-
 		public DailySalesPaymentSuggestionContext PaymentSuggestions { get; set; }
-
-		internal string ShortageDescription => workingPlan?.Remaining > 0m
-			? txtShortageDescription.Text.Trim() : string.Empty;
 
 		internal string AmountHintCurrency { get; set; }
 
 		public frmDailySalesPayment()
+			: this(new DailySalesPaymentPlan(), null, null, null, null, null)
 		{
-			InitializeComponent();
-			LoadPaymentData(new DailySalesPaymentPlan(), null, null, null, null);
 		}
 
-		public frmDailySalesPayment(DailySalesPaymentPlan plan, IEnumerable<DailySalesPaymentAccount> cash, IEnumerable<DailySalesPaymentAccount> bank, IEnumerable<DailySalesPaymentAccount> credit, IEnumerable<DailySalesPaymentAccount> difference)
+		public frmDailySalesPayment(DailySalesPaymentPlan plan, IEnumerable<DailySalesPaymentAccount> cash,
+			IEnumerable<DailySalesPaymentAccount> bank, IEnumerable<DailySalesPaymentAccount> credit,
+			IEnumerable<DailySalesPaymentAccount> difference) : this(plan, cash, bank, credit, difference, difference)
+		{
+		}
+
+		public frmDailySalesPayment(DailySalesPaymentPlan plan, IEnumerable<DailySalesPaymentAccount> cash,
+			IEnumerable<DailySalesPaymentAccount> bank, IEnumerable<DailySalesPaymentAccount> credit,
+			IEnumerable<DailySalesPaymentAccount> receipts, IEnumerable<DailySalesPaymentAccount> other)
 		{
 			InitializeComponent();
-			LoadPaymentData(plan ?? new DailySalesPaymentPlan(), cash, bank, credit, difference);
+			LoadPaymentData(plan ?? new DailySalesPaymentPlan(), cash, bank, credit, receipts, other);
 		}
 
 		private static List<DailySalesPaymentAccount> CopyAccounts(IEnumerable<DailySalesPaymentAccount> source)
@@ -175,33 +140,21 @@ namespace Station_System.PL
 				select g.First()).OrderBy((DailySalesPaymentAccount a) => a.Name, StringComparer.CurrentCulture).ThenBy((DailySalesPaymentAccount a) => a.Number, StringComparer.Ordinal).ToList();
 		}
 
-		private void LoadPaymentData(DailySalesPaymentPlan plan, IEnumerable<DailySalesPaymentAccount> cash, IEnumerable<DailySalesPaymentAccount> bank, IEnumerable<DailySalesPaymentAccount> credit, IEnumerable<DailySalesPaymentAccount> difference)
+		private void LoadPaymentData(DailySalesPaymentPlan plan, IEnumerable<DailySalesPaymentAccount> cash,
+			IEnumerable<DailySalesPaymentAccount> bank, IEnumerable<DailySalesPaymentAccount> credit,
+			IEnumerable<DailySalesPaymentAccount> receipts, IEnumerable<DailySalesPaymentAccount> other)
 		{
 			initializing = true;
 			try
 			{
 				workingPlan = plan.Clone();
-				cashAccounts = CopyAccounts(cash);
-				bankAccounts = CopyAccounts(bank);
-				creditAccounts = CopyAccounts(credit);
-				differenceAccounts = CopyAccounts(difference);
-				cashRows = CreateRows(DailySalesPaymentKind.Cash);
-				bankRows = CreateRows(DailySalesPaymentKind.Bank);
-				creditRows = CreateRows(DailySalesPaymentKind.Credit);
-				BindGrid(dgvCash, cashAccountColumn, cashRows, cashAccounts);
-				BindGrid(dgvBank, bankAccountColumn, bankRows, bankAccounts);
-				BindGrid(dgvCredit, creditAccountColumn, creditRows, creditAccounts);
-				cmbDifferenceAccount.DisplayMember = "DisplayName";
-				cmbDifferenceAccount.ValueMember = "Id";
-				cmbDifferenceAccount.DataSource = differenceAccounts;
-				cmbDifferenceAccount.SelectedIndex = -1;
-				if (workingPlan.DifferenceAccountId.HasValue)
-				{
-					cmbDifferenceAccount.SelectedValue = workingPlan.DifferenceAccountId.Value;
-				}
+				BindGrid(dgvCash, cash);
+				BindGrid(dgvBank, bank);
+				BindGrid(dgvCredit, credit);
+				BindGrid(dgvReceipt, receipts);
+				BindGrid(dgvOther, other);
 				txtInvoiceTotal.Text = Money(workingPlan.InvoiceTotal);
 				labelInvoiceValue.Text = Money(workingPlan.InvoiceTotal);
-				txtShortageDescription.Text = workingPlan.ShortageDescription ?? string.Empty;
 			}
 			finally
 			{
@@ -216,22 +169,34 @@ namespace Station_System.PL
 			dataTable.Columns.Add("AccountId", typeof(long));
 			dataTable.Columns.Add("Amount", typeof(decimal));
 			dataTable.Columns.Add("Note", typeof(string));
+			dataTable.Columns.Add("SuggestedPrefix", typeof(string));
 			foreach (DailySalesPaymentLine item in workingPlan.Lines.Where((DailySalesPaymentLine l) => l.Kind == kind))
 			{
-				dataTable.Rows.Add(item.AccountId, item.Amount, item.Note);
+				dataTable.Rows.Add(item.AccountId, item.Amount, item.Note, item.SuggestedPrefix);
 			}
 			dataTable.RowChanged += PaymentRowChanged;
 			dataTable.RowDeleted += PaymentRowChanged;
 			return dataTable;
 		}
 
-		private void BindGrid(DataGridView grid, DataGridViewComboBoxColumn accountsColumn, DataTable rows, List<DailySalesPaymentAccount> accounts)
+		private void BindGrid(DataGridView grid, IEnumerable<DailySalesPaymentAccount> accounts)
 		{
+			var accountsColumn = (DataGridViewComboBoxColumn)grid.Columns[0];
 			accountsColumn.DisplayMember = "DisplayName";
 			accountsColumn.ValueMember = "Id";
-			accountsColumn.DataSource = accounts;
-			grid.AutoGenerateColumns = false;
-			grid.DataSource = rows;
+			var choices = CopyAccounts(accounts);
+			((PaymentGrid)grid).AvailableIds = new HashSet<long>(choices.Select(account => account.Id));
+			accountsColumn.DataSource = choices;
+			grid.DataSource = CreateRows((DailySalesPaymentKind)grid.Tag);
+		}
+
+		internal void ShowSavedAccountNames(IEnumerable<DailySalesPaymentAccount> accounts)
+		{
+			var storedIds = new HashSet<long>(workingPlan.Lines.Select(line => line.AccountId));
+			var names = accounts.Where(account => storedIds.Contains(account.Id)).GroupBy(account => account.Id)
+				.ToDictionary(group => group.Key, group => group.First().DisplayName);
+			foreach (PaymentGrid grid in paymentGrids)
+				grid.SavedAccountNames = names;
 		}
 
 		private static string Money(decimal amount)
@@ -241,39 +206,15 @@ namespace Station_System.PL
 
 		private static bool TryMoney(string text, out decimal amount)
 		{
-			StringBuilder stringBuilder = new StringBuilder();
-			string text2 = (text ?? string.Empty).Trim();
-			foreach (char c in text2)
-			{
-				if (c >= '٠' && c <= '٩')
-				{
-					stringBuilder.Append((char)(48 + c - 1632));
-					continue;
-				}
-				if (c >= '۰' && c <= '۹')
-				{
-					stringBuilder.Append((char)(48 + c - 1776));
-					continue;
-				}
-				switch (c)
-				{
-				case '٫':
-					stringBuilder.Append('.');
-					break;
-				case '٬':
-					stringBuilder.Append(',');
-					break;
-				default:
-					stringBuilder.Append(c);
-					break;
-				}
-			}
-			return decimal.TryParse(stringBuilder.ToString(), NumberStyles.Number, CultureInfo.CurrentCulture, out amount) || decimal.TryParse(stringBuilder.ToString(), NumberStyles.Number, CultureInfo.InvariantCulture, out amount);
+			string normalized = NumberBox.Normalize((text ?? string.Empty).Trim());
+			if (NumberBox.CanEdit(normalized))
+				return decimal.TryParse(normalized, NumberStyles.Number, CultureInfo.InvariantCulture, out amount);
+			return decimal.TryParse(normalized, NumberStyles.Number, CultureInfo.CurrentCulture, out amount);
 		}
 
-		private List<DailySalesPaymentAccount> AccountsFor(DataGridView grid)
+		private static List<DailySalesPaymentAccount> AccountsFor(DataGridView grid)
 		{
-			return (grid == dgvCash) ? cashAccounts : ((grid == dgvBank) ? bankAccounts : creditAccounts);
+			return (List<DailySalesPaymentAccount>)((DataGridViewComboBoxColumn)grid.Columns[0]).DataSource;
 		}
 
 		private bool TryResolveAccount(DataGridView grid, object input, out long? accountId)
@@ -283,44 +224,51 @@ namespace Station_System.PL
 			if (string.IsNullOrEmpty(text))
 				return true;
 			var accounts = AccountsFor(grid);
-			var fullMatch = accounts.FirstOrDefault(account =>
-				string.Equals(account.DisplayName, text, StringComparison.CurrentCultureIgnoreCase) ||
-				string.Equals(account.Number, text, StringComparison.Ordinal));
-			if (fullMatch != null)
+			if (grid == editingGrid && grid.CurrentCell?.ColumnIndex == 0 &&
+				editingAccount?.SelectedItem is DailySalesPaymentAccount selected &&
+				string.Equals(selected.DisplayName, text, StringComparison.CurrentCultureIgnoreCase))
 			{
-				accountId = fullMatch.Id;
+				accountId = selected.Id;
 				return true;
 			}
-			var nameMatches = accounts.Where(account =>
+			var matches = accounts.Where(account =>
+				string.Equals(account.DisplayName, text, StringComparison.CurrentCultureIgnoreCase) ||
+				string.Equals(account.Number, text, StringComparison.Ordinal) ||
 				string.Equals(account.Name, text, StringComparison.CurrentCultureIgnoreCase)).Take(2).ToArray();
-			if (nameMatches.Length != 1)
+			if (matches.Length != 1)
 				return false;
-			accountId = nameMatches[0].Id;
+			accountId = matches[0].Id;
 			return true;
 		}
 
 		private static string TabName(DailySalesPaymentKind kind)
 		{
-			object result;
 			switch (kind)
 			{
-			default:
-				result = "الآجل";
-				break;
-			case DailySalesPaymentKind.Bank:
-				result = "المحافظ والبنوك";
-				break;
 			case DailySalesPaymentKind.Cash:
-				result = "النقد";
-				break;
+				return "نقد";
+			case DailySalesPaymentKind.Bank:
+				return "محافظ وبنوك";
+			case DailySalesPaymentKind.Credit:
+				return "آجل";
+			case DailySalesPaymentKind.Receipt:
+				return "قبوضات نقدية";
+			case DailySalesPaymentKind.Other:
+				return "حسابات أخرى";
+			default:
+				throw new ArgumentOutOfRangeException(nameof(kind));
 			}
-			return (string)result;
 		}
 
 		private string ReadRows(DataTable table, DataGridView grid, DailySalesPaymentKind kind, bool previewEdit)
 		{
 			string result = string.Empty;
-			foreach (DataRow row in table.Rows)
+			// The newly added row is still detached while its last amount is being typed.
+			var dataRowView = grid.CurrentRow?.DataBoundItem as DataRowView;
+			IEnumerable<DataRow> rows = table.AsEnumerable();
+			if (previewEdit && dataRowView?.Row.RowState == DataRowState.Detached)
+				rows = rows.Concat(new[] { dataRowView.Row });
+			foreach (DataRow row in rows)
 			{
 				if (row.RowState == DataRowState.Deleted)
 				{
@@ -329,7 +277,6 @@ namespace Station_System.PL
 				object obj = row["AccountId"];
 				object obj2 = row["Amount"];
 				string note = Convert.ToString(row["Note"], CultureInfo.CurrentCulture);
-				DataRowView dataRowView = ((grid.CurrentRow == null) ? null : (grid.CurrentRow.DataBoundItem as DataRowView));
 				if (previewEdit && grid == editingGrid && grid.IsCurrentCellInEditMode && grid.CurrentCell?.ColumnIndex == 0 &&
 					dataRowView?.Row == row && editingAccount != null)
 				{
@@ -378,7 +325,9 @@ namespace Station_System.PL
 				}
 				else
 				{
-					workingPlan.Lines.Add(new DailySalesPaymentLine(Convert.ToInt64(obj, CultureInfo.InvariantCulture), num, kind, note));
+					string suggestedPrefix = Convert.ToString(row["SuggestedPrefix"]);
+					workingPlan.Lines.Add(new DailySalesPaymentLine(Convert.ToInt64(obj, CultureInfo.InvariantCulture),
+						num, kind, note, note.StartsWith(suggestedPrefix, StringComparison.Ordinal) ? suggestedPrefix : ""));
 				}
 			}
 			return result;
@@ -387,18 +336,19 @@ namespace Station_System.PL
 		private string RebuildWorkingPlan(bool previewEdit)
 		{
 			workingPlan.Lines.Clear();
-			string[] source = new string[3]
+			string firstError = string.Empty;
+			foreach (var grid in paymentGrids)
 			{
-				ReadRows(cashRows, dgvCash, DailySalesPaymentKind.Cash, previewEdit),
-				ReadRows(bankRows, dgvBank, DailySalesPaymentKind.Bank, previewEdit),
-				ReadRows(creditRows, dgvCredit, DailySalesPaymentKind.Credit, previewEdit)
-			};
-			return source.FirstOrDefault((string s) => !string.IsNullOrEmpty(s)) ?? string.Empty;
+				string error = ReadRows((DataTable)grid.DataSource, grid, (DailySalesPaymentKind)grid.Tag, previewEdit);
+				if (firstError.Length == 0) firstError = error;
+			}
+			return firstError;
 		}
 
-		private long? SelectedDifferenceAccount()
+		private string ValidateAccounts()
 		{
-			return (!(cmbDifferenceAccount.SelectedItem is DailySalesPaymentAccount dailySalesPaymentAccount)) ? ((long?)null) : new long?(dailySalesPaymentAccount.Id);
+			return workingPlan.Validate(AccountsFor(dgvCash), AccountsFor(dgvBank), AccountsFor(dgvCredit),
+				AccountsFor(dgvReceipt), AccountsFor(dgvOther));
 		}
 
 		private void UpdateTotals()
@@ -412,27 +362,21 @@ namespace Station_System.PL
 			{
 				string text = RebuildWorkingPlan(previewEdit: true);
 				decimal remaining = workingPlan.Remaining;
+				labelReceiptValue.Text = Money(workingPlan.ReceiptTotal);
 				labelCashValue.Text = Money(workingPlan.CashTotal);
 				labelBankValue.Text = Money(workingPlan.BankTotal);
 				labelCreditValue.Text = Money(workingPlan.CreditTotal);
 				labelRemainingValue.Text = Money(Math.Abs(remaining));
 				labelBottomRemainingValue.Text = Money(Math.Abs(remaining));
-				string text2 = ((remaining > 0m) ? "المتبقي / عجز" : ((remaining < 0m) ? "الزيادة" : "متطابق"));
+				string text2 = remaining > 0m ? "المتبقي للتوزيع" : remaining < 0m ? "زيادة في التوزيع" : "متطابق";
 				labelRemainingCaption.Text = text2;
 				labelBottomRemainingCaption.Text = text2;
 				Color foreColor = ((remaining == 0m) ? Color.FromArgb(37, 116, 86) : Color.FromArgb(145, 95, 27));
 				labelRemainingValue.ForeColor = foreColor;
 				labelBottomRemainingValue.ForeColor = foreColor;
-				cmbDifferenceAccount.Enabled = remaining != 0m;
-				labelDifferenceAccount.Text = remaining > 0m ? "حساب العجز" :
-					remaining < 0m ? "حساب الزيادة" : "حساب الزيادة / العجز";
-				bool hasShortage = remaining > 0m;
-				txtShortageDescription.Enabled = hasShortage && cmbDifferenceAccount.Enabled;
-				txtShortageDescription.Visible = labelShortageDescription.Visible = hasShortage;
-				workingPlan.DifferenceAccountId = SelectedDifferenceAccount();
 				if (string.IsNullOrEmpty(text))
 				{
-					text = workingPlan.Validate(cashAccounts, bankAccounts, creditAccounts, differenceAccounts);
+					text = ValidateAccounts();
 				}
 				SetValidation(text);
 			}
@@ -505,6 +449,14 @@ namespace Station_System.PL
 
 		private void PaymentGrid_CellParsing(object sender, DataGridViewCellParsingEventArgs e)
 		{
+			var grid = (DataGridView)sender;
+			if (e.ColumnIndex == 2 && noteSuggestions != null && grid == editingGrid &&
+				grid.Rows[e.RowIndex].DataBoundItem is DataRowView row)
+			{
+				string prefix = noteSuggestions.SuggestedPrefix ?? "";
+				string note = Convert.ToString(e.Value);
+				row["SuggestedPrefix"] = note.StartsWith(prefix, StringComparison.Ordinal) ? prefix : "";
+			}
 			if (e.ColumnIndex == 0 && TryResolveAccount((DataGridView)sender, e.Value, out var accountId))
 			{
 				e.Value = accountId.HasValue ? (object)accountId.Value : DBNull.Value;
@@ -538,20 +490,13 @@ namespace Station_System.PL
 			}
 			if (editingGrid.CurrentCell != null && editingGrid.CurrentCell.ColumnIndex == 2)
 			{
-				if (textEditor != null && PaymentSuggestions != null && editingGrid.CurrentRow != null)
+				if (textEditor != null && editingGrid.Tag is DailySalesPaymentKind kind &&
+					editingGrid.CurrentRow?.DataBoundItem is DataRowView row)
 				{
-					decimal amount;
-					if (TryMoney(Convert.ToString(editingGrid.CurrentRow.Cells[1].Value, CultureInfo.CurrentCulture), out amount))
-					{
-						AutoCompleteStringCollection suggestions = new AutoCompleteStringCollection();
-						suggestions.AddRange(PaymentSuggestions.GetSuggestions(amount).ToArray());
-						if (suggestions.Count > 0)
-						{
-							textEditor.AutoCompleteCustomSource = suggestions;
-							textEditor.AutoCompleteSource = AutoCompleteSource.CustomSource;
-							textEditor.AutoCompleteMode = AutoCompleteMode.Suggest;
-						}
-					}
+					decimal amount = row["Amount"] is decimal value ? value : 0m;
+					var context = PaymentSuggestions ?? new DailySalesPaymentSuggestionContext(null, AmountHintCurrency);
+					noteSuggestions = new PaymentNoteSuggestions(editingGrid, textEditor, context, kind, amount,
+						Convert.ToString(row["SuggestedPrefix"]));
 				}
 				return;
 			}
@@ -580,6 +525,8 @@ namespace Station_System.PL
 
 		private void DetachPaymentEditor()
 		{
+			noteSuggestions?.Dispose();
+			noteSuggestions = null;
 			if (editingAmount != null)
 			{
 				editingAmount.TextChanged -= AmountEditor_TextChanged;
@@ -733,10 +680,24 @@ namespace Station_System.PL
 		private sealed class PaymentGrid : DataGridView
 		{
 			private readonly Action<DataGridView, int> openAccountSearch;
+			internal HashSet<long> AvailableIds { get; set; }
+			internal Dictionary<long, string> SavedAccountNames { get; set; }
 
 			internal PaymentGrid(Action<DataGridView, int> openAccountSearch)
 			{
 				this.openAccountSearch = openAccountSearch;
+			}
+
+			protected override void OnCellEnter(DataGridViewCellEventArgs e)
+			{
+				base.OnCellEnter(e);
+				if (e.ColumnIndex != 2 || e.RowIndex < 0 || !IsHandleCreated) return;
+				var note = Rows[e.RowIndex].Cells[e.ColumnIndex];
+				BeginInvoke(new Action(() =>
+				{
+					if (!IsDisposed && ContainsFocus && CurrentCell == note && !IsCurrentCellInEditMode)
+						BeginEdit(selectAll: false);
+				}));
 			}
 
 			protected override void OnMouseDown(MouseEventArgs e)
@@ -763,12 +724,27 @@ namespace Station_System.PL
 			}
 		}
 
-		private void cmbDifferenceAccount_SelectedIndexChanged(object sender, EventArgs e)
+		private sealed class PaymentAccountCell : DataGridViewComboBoxCell
 		{
-			if (!initializing)
+			protected override object GetFormattedValue(object value, int rowIndex, ref DataGridViewCellStyle cellStyle,
+				TypeConverter valueTypeConverter, TypeConverter formattedValueTypeConverter, DataGridViewDataErrorContexts context)
 			{
-				UpdateTotals();
-				DifferenceAccountChanged?.Invoke(SelectedDifferenceAccount());
+				// Keep a previously posted row identifiable if its account is now restricted.
+				if (value is long id && DataGridView is PaymentGrid grid && grid.AvailableIds?.Contains(id) == false)
+				{
+					string name = null;
+					grid.SavedAccountNames?.TryGetValue(id, out name);
+					return (name ?? "حساب رقم " + id.ToString(CultureInfo.InvariantCulture)) + " (غير متاح)";
+				}
+				return base.GetFormattedValue(value, rowIndex, ref cellStyle, valueTypeConverter, formattedValueTypeConverter, context);
+			}
+		}
+
+		private sealed class PaymentAmountCell : DataGridViewTextBoxCell
+		{
+			public override void InitializeEditingControl(int rowIndex, object initialFormattedValue, DataGridViewCellStyle cellStyle)
+			{
+				base.InitializeEditingControl(rowIndex, DisplayNumbers.EditorText(Value, "Amount") ?? initialFormattedValue, cellStyle);
 			}
 		}
 
@@ -780,29 +756,22 @@ namespace Station_System.PL
 				{
 					return;
 				}
-				DataGridView[] array = new DataGridView[3] { dgvCash, dgvBank, dgvCredit };
-				foreach (DataGridView dataGridView in array)
+				foreach (var grid in paymentGrids)
 				{
-					if (!dataGridView.EndEdit())
+					if (!grid.EndEdit())
 					{
 						return;
 					}
-				}
-				DataTable[] array2 = new DataTable[3] { cashRows, bankRows, creditRows };
-				foreach (DataTable dataSource in array2)
-				{
-					BindingContext[dataSource].EndCurrentEdit();
+					BindingContext[grid.DataSource].EndCurrentEdit();
 				}
 				string text = RebuildWorkingPlan(previewEdit: false);
-				workingPlan.DifferenceAccountId = SelectedDifferenceAccount();
 				if (string.IsNullOrEmpty(text))
 				{
-					text = workingPlan.Validate(cashAccounts, bankAccounts, creditAccounts, differenceAccounts);
+					text = ValidateAccounts();
 				}
 				SetValidation(text);
 				if (string.IsNullOrEmpty(text))
 				{
-					workingPlan.ShortageDescription = ShortageDescription;
 					PaymentPlan = workingPlan.Clone();
 					base.DialogResult = DialogResult.OK;
 					Close();
@@ -829,11 +798,29 @@ namespace Station_System.PL
 
 		protected override void Dispose(bool disposing)
 		{
-			if (disposing && components != null)
+			if (disposing)
 			{
-				components.Dispose();
+				initializing = true;
+				if (paymentGrids != null)
+					foreach (var grid in paymentGrids)
+						if (!grid.IsDisposed && grid.IsCurrentCellInEditMode) grid.CancelEdit();
+				DetachPaymentEditor();
 			}
 			base.Dispose(disposing);
+		}
+
+		protected override void OnShown(EventArgs e)
+		{
+			base.OnShown(e);
+			// Use the available monitor height for the longest saved tab before scrolling its records.
+			int rowsHeight = paymentGrids.Max(grid => grid.ColumnHeadersHeight +
+				Math.Max(grid.Rows.GetRowsHeight(DataGridViewElementStates.Visible),
+					(((DataTable)grid.DataSource).Rows.Count + 1) * grid.RowTemplate.Height));
+			int extra = Math.Max(rowsHeight - dgvCash.ClientSize.Height,
+				layoutSummary.PreferredSize.Height - layoutSummary.Parent.ClientSize.Height);
+			if (extra > 0)
+				PetroXDpi.SetDialogClientSize(this, new Size(ClientSize.Width, ClientSize.Height + extra),
+					PetroXDpi.DialogWorkArea(this));
 		}
 
 		private void ConfigurePaymentLayout()
@@ -858,29 +845,23 @@ namespace Station_System.PL
 			txtInvoiceTotal.MinimumSize=new Size(130,0);
 			txtInvoiceTotal.TextAlign=HorizontalAlignment.Center;
 
-			panelBottom.ColumnCount=4;
-			panelBottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
-			for(int i=0;i<3;i++) panelBottom.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-			panelBottom.RowCount=4;
-			panelBottom.Controls.Add(cmbDifferenceAccount,0,0);
-			panelBottom.Controls.Add(labelDifferenceAccount,1,0);
-			panelBottom.Controls.Add(labelBottomRemainingValue,2,0);
-			panelBottom.Controls.Add(labelBottomRemainingCaption,3,0);
-			panelBottom.Controls.Add(txtShortageDescription,0,1);
-			panelBottom.Controls.Add(labelShortageDescription,1,1);
-			panelBottom.Controls.Add(labelValidation,0,2);
-			panelBottom.SetColumnSpan(labelValidation,4);
-			cmbDifferenceAccount.Anchor=AnchorStyles.Left|AnchorStyles.Right;
-			txtShortageDescription.Anchor=AnchorStyles.Left|AnchorStyles.Right;
+			panelBottom.ColumnCount = 3;
+			panelBottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+			panelBottom.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+			panelBottom.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+			panelBottom.RowCount = 2;
+			panelBottom.Controls.Add(labelValidation, 0, 0);
+			panelBottom.Controls.Add(labelBottomRemainingValue, 1, 0);
+			panelBottom.Controls.Add(labelBottomRemainingCaption, 2, 0);
 			var buttons=new FlowLayoutPanel { AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,
 				FlowDirection=FlowDirection.RightToLeft,WrapContents=false,Anchor=AnchorStyles.Right,Margin=System.Windows.Forms.Padding.Empty };
 			btnSave.AutoSize=btnCancel.AutoSize=true;
 			btnSave.Padding=btnCancel.Padding=new System.Windows.Forms.Padding(10,3,10,3);
 			buttons.Controls.Add(btnSave);
 			buttons.Controls.Add(btnCancel);
-			panelBottom.Controls.Add(buttons,0,3);
-			panelBottom.SetColumnSpan(buttons,4);
-			foreach(var label in new[]{labelTitle,labelEntryHint,labelInvoiceTotal,labelDifferenceAccount,labelShortageDescription,
+			panelBottom.Controls.Add(buttons,0,1);
+			panelBottom.SetColumnSpan(buttons,3);
+			foreach(var label in new[]{labelTitle,labelEntryHint,labelInvoiceTotal,
 				labelBottomRemainingValue,labelBottomRemainingCaption,labelValidation})
 			{
 				label.AutoSize=true;
@@ -898,9 +879,10 @@ namespace Station_System.PL
 			layoutSummary.AutoSize=true;
 			layoutSummary.AutoSizeMode=AutoSizeMode.GrowAndShrink;
 			layoutSummary.Margin=System.Windows.Forms.Padding.Empty;
-			var cards=new[]{cardInvoice,cardCash,cardBank,cardCredit,cardRemaining};
-			var captions=new[]{labelInvoiceCaption,labelCashCaption,labelBankCaption,labelCreditCaption,labelRemainingCaption};
-			var values=new[]{labelInvoiceValue,labelCashValue,labelBankValue,labelCreditValue,labelRemainingValue};
+			var cards = new[] { cardInvoice, cardReceipt, cardCash, cardBank, cardCredit, cardRemaining };
+			var captions = new[] { labelInvoiceCaption, labelReceiptCaption, labelCashCaption, labelBankCaption, labelCreditCaption, labelRemainingCaption };
+			var values = new[] { labelInvoiceValue, labelReceiptValue, labelCashValue, labelBankValue, labelCreditValue, labelRemainingValue };
+			layoutSummary.RowCount = cards.Length;
 			for(int i=0;i<cards.Length;i++)
 			{
 				var card=cards[i];
@@ -915,7 +897,8 @@ namespace Station_System.PL
 				captions[i].Dock=values[i].Dock=DockStyle.Fill;
 				card.Controls.Add(captions[i],0,0);
 				card.Controls.Add(values[i],0,1);
-				layoutSummary.RowStyles[i].SizeType=SizeType.AutoSize;
+				layoutSummary.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+				layoutSummary.Controls.Add(card, 0, i);
 				captions[i].TextChanged+=PaymentMetricsChanged;
 				values[i].TextChanged+=PaymentMetricsChanged;
 				captions[i].FontChanged+=PaymentMetricsChanged;
@@ -928,32 +911,88 @@ namespace Station_System.PL
 			paymentTabs.HandleCreated += PaymentTabsMetricsChanged;
 			paymentTabs.FontChanged += PaymentTabsMetricsChanged;
 			PaymentTabsMetricsChanged(paymentTabs, EventArgs.Empty);
-			foreach (var grid in new[] { dgvCash, dgvBank, dgvCredit })
+		}
+
+		private DataGridView AddPaymentTab(DailySalesPaymentKind kind)
+		{
+			string suffix = kind.ToString();
+			string prefix = suffix.ToLowerInvariant();
+			var page = new TabPage(TabName(kind)) { Name = "tab" + suffix, Padding = new Padding(6), BackColor = Color.White };
+			var grid = new PaymentGrid(OpenAccountSearch)
 			{
-				var account = (DataGridViewComboBoxColumn)grid.Columns[0];
-				account.DisplayStyle = DataGridViewComboBoxDisplayStyle.Nothing;
-				account.MinimumWidth = PaymentPixels(150);
-				account.DefaultCellStyle.Padding = new System.Windows.Forms.Padding(PaymentPixels(29), 0, 0, 0);
-				grid.Columns[1].MinimumWidth = PaymentPixels(80);
-				grid.Columns[2].MinimumWidth = PaymentPixels(115);
-				var delete = new DataGridViewButtonColumn
+				Name = "dgv" + suffix, Tag = kind, Dock = DockStyle.Fill, RightToLeft = RightToLeft.Yes,
+				AutoGenerateColumns = false, AllowUserToAddRows = true, AllowUserToDeleteRows = true,
+				AllowUserToOrderColumns = false, RowHeadersWidth = 30, BackgroundColor = Color.White,
+				BorderStyle = BorderStyle.None, GridColor = Color.FromArgb(212, 225, 233),
+				SelectionMode = DataGridViewSelectionMode.CellSelect, EnableHeadersVisualStyles = false,
+				ColumnHeadersHeight = 34
+			};
+			grid.RowTemplate.Height = 31;
+			grid.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
+			{
+				BackColor = Color.FromArgb(31, 106, 125), ForeColor = Color.White,
+				SelectionBackColor = Color.FromArgb(31, 106, 125), SelectionForeColor = Color.White,
+				Font = new Font("Segoe UI", 10f, FontStyle.Bold), Alignment = DataGridViewContentAlignment.MiddleCenter
+			};
+			grid.DefaultCellStyle = new DataGridViewCellStyle
+			{
+				BackColor = Color.White, ForeColor = Color.FromArgb(35, 55, 74),
+				SelectionBackColor = Color.FromArgb(216, 238, 242), SelectionForeColor = Color.FromArgb(26, 82, 102),
+				Font = new Font("Segoe UI", 10f)
+			};
+			grid.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(245, 248, 251);
+			// Keep the account and amount at their original 1100-pixel dialog widths.
+			// The note is the only fill column, including when the user resizes the window.
+			var account = new DataGridViewComboBoxColumn
+			{
+				CellTemplate = new PaymentAccountCell(), Name = prefix + "AccountColumn", HeaderText = "اسم الحساب",
+				DataPropertyName = "AccountId", ValueType = typeof(long), FlatStyle = FlatStyle.Flat,
+				DisplayStyle = DataGridViewComboBoxDisplayStyle.Nothing, AutoSizeMode = DataGridViewAutoSizeColumnMode.None,
+				MinimumWidth = PaymentPixels(150), Width = LogicalToDeviceUnits(293)
+			};
+			account.DefaultCellStyle.Padding = new Padding(PaymentPixels(29), 0, 0, 0);
+			var amount = new DataGridViewTextBoxColumn
+			{
+				CellTemplate = new PaymentAmountCell(), Name = prefix + "AmountColumn", HeaderText = "المبلغ", DataPropertyName = "Amount", ValueType = typeof(decimal),
+				AutoSizeMode = DataGridViewAutoSizeColumnMode.None, MinimumWidth = PaymentPixels(80), Width = LogicalToDeviceUnits(178)
+			};
+			amount.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+			var note = new DataGridViewTextBoxColumn
+			{
+				Name = prefix + "NoteColumn", HeaderText = "البيان", DataPropertyName = "Note", ValueType = typeof(string),
+				AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, MinimumWidth = PaymentPixels(115)
+			};
+			note.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
+			note.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
+			grid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.DisplayedCellsExceptHeaders;
+			var delete = new DataGridViewButtonColumn
+			{
+				Name = DeleteColumnName, HeaderText = "حذف", ToolTipText = "حذف صف الدفع", Text = "حذف صف الدفع",
+				UseColumnTextForButtonValue = true, AutoSizeMode = DataGridViewAutoSizeColumnMode.ColumnHeader,
+				SortMode = DataGridViewColumnSortMode.NotSortable, MinimumWidth = PaymentPixels(38), Resizable = DataGridViewTriState.False
+			};
+			grid.Columns.AddRange(account, amount, note, delete);
+			grid.CellValueChanged += PaymentGrid_CellValueChanged;
+			grid.RowsRemoved += PaymentGrid_RowsRemoved;
+			grid.CellValidating += PaymentGrid_CellValidating;
+			grid.CellParsing += PaymentGrid_CellParsing;
+			grid.CellFormatting += (sender, e) =>
+			{
+				if (e.ColumnIndex == amount.Index && e.Value is decimal value)
 				{
-					Name = DeleteColumnName,
-					HeaderText = "حذف",
-					ToolTipText = "حذف صف الدفع",
-					Text = "حذف صف الدفع",
-					UseColumnTextForButtonValue = true,
-					AutoSizeMode = DataGridViewAutoSizeColumnMode.ColumnHeader,
-					SortMode = DataGridViewColumnSortMode.NotSortable,
-					MinimumWidth = PaymentPixels(38),
-					Resizable = DataGridViewTriState.False
-				};
-				grid.Columns.Add(delete);
-				grid.CellContentClick += PaymentGrid_CellContentClick;
-				grid.CellEndEdit += PaymentGrid_CellEndEdit;
-			}
-			txtShortageDescription.FontChanged += (s,e) => MeasureShortageDescription();
-			MeasureShortageDescription();
+					e.Value = Money(value);
+					e.FormattingApplied = true;
+				}
+			};
+			grid.DataError += PaymentGrid_DataError;
+			grid.EditingControlShowing += PaymentGrid_EditingControlShowing;
+			grid.CellPainting += PaymentGrid_CellPainting;
+			grid.CellMouseClick += PaymentGrid_CellMouseClick;
+			grid.CellContentClick += PaymentGrid_CellContentClick;
+			grid.CellEndEdit += PaymentGrid_CellEndEdit;
+			page.Controls.Add(grid);
+			paymentTabs.TabPages.Add(page);
+			return grid;
 		}
 
 		private void PaymentTabsMetricsChanged(object sender, EventArgs e)
@@ -965,15 +1004,10 @@ namespace Station_System.PL
 			paymentTabs.ItemSize = new Size(textWidth + PaymentPixels(24), paymentTabs.Font.Height + PaymentPixels(12));
 		}
 
-		private void MeasureShortageDescription()
-		{
-			txtShortageDescription.Height = txtShortageDescription.Font.Height * 2 + PaymentPixels(8);
-		}
-
 		private void PaymentMetricsChanged(object sender,EventArgs e)
 		{
-			int width=new[]{labelInvoiceCaption,labelCashCaption,labelBankCaption,labelCreditCaption,labelRemainingCaption,
-				labelInvoiceValue,labelCashValue,labelBankValue,labelCreditValue,labelRemainingValue}
+			int width=new[]{labelInvoiceCaption,labelReceiptCaption,labelCashCaption,labelBankCaption,labelCreditCaption,labelRemainingCaption,
+				labelInvoiceValue,labelReceiptValue,labelCashValue,labelBankValue,labelCreditValue,labelRemainingValue}
 				.Max(label=>TextRenderer.MeasureText(label.Text,label.Font).Width+label.Margin.Horizontal);
 			layoutBody.ColumnStyles[0].Width=Math.Max(166*DeviceDpi/96,width+cardRemaining.Padding.Horizontal+
 				SystemInformation.VerticalScrollBarWidth+16);
@@ -983,9 +1017,6 @@ namespace Station_System.PL
 
 		private void InitializeComponent()
 		{
-			System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle = new System.Windows.Forms.DataGridViewCellStyle();
-			System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle2 = new System.Windows.Forms.DataGridViewCellStyle();
-			System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle3 = new System.Windows.Forms.DataGridViewCellStyle();
 			this.layoutRoot = new System.Windows.Forms.TableLayoutPanel();
 			this.panelHeader = new System.Windows.Forms.TableLayoutPanel();
 			this.labelTitle = new System.Windows.Forms.Label();
@@ -1010,41 +1041,12 @@ namespace Station_System.PL
 			this.labelCreditValue = new System.Windows.Forms.Label();
 			this.labelRemainingValue = new System.Windows.Forms.Label();
 			this.paymentTabs = new System.Windows.Forms.TabControl();
-			this.tabCash = new System.Windows.Forms.TabPage();
-			this.tabBank = new System.Windows.Forms.TabPage();
-			this.tabCredit = new System.Windows.Forms.TabPage();
-			this.dgvCash = new PaymentGrid(OpenAccountSearch);
-			this.dgvBank = new PaymentGrid(OpenAccountSearch);
-			this.dgvCredit = new PaymentGrid(OpenAccountSearch);
-			this.cashAccountColumn = new System.Windows.Forms.DataGridViewComboBoxColumn();
-			this.cashAmountColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
-			this.cashNoteColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
-			this.bankAccountColumn = new System.Windows.Forms.DataGridViewComboBoxColumn();
-			this.bankAmountColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
-			this.bankNoteColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
-			this.creditAccountColumn = new System.Windows.Forms.DataGridViewComboBoxColumn();
-			this.creditAmountColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
-			this.creditNoteColumn = new System.Windows.Forms.DataGridViewTextBoxColumn();
+			this.cardReceipt = new TableLayoutPanel();
+			this.labelReceiptCaption = new Label();
+			this.labelReceiptValue = new Label();
 			this.panelBottom = new System.Windows.Forms.TableLayoutPanel();
-			this.labelShortageDescription = new Label
-			{
-				Name = "labelShortageDescription",
-				Text = "بيان العجز",
-				TextAlign = ContentAlignment.MiddleLeft,
-				RightToLeft = RightToLeft.Yes
-			};
-			this.txtShortageDescription = new TextBox
-			{
-				Name = "txtShortageDescription",
-				AccessibleName = "بيان العجز",
-				RightToLeft = RightToLeft.Yes,
-				Multiline = true,
-				ScrollBars = ScrollBars.Vertical
-			};
 			this.labelBottomRemainingCaption = new System.Windows.Forms.Label();
 			this.labelBottomRemainingValue = new System.Windows.Forms.Label();
-			this.labelDifferenceAccount = new System.Windows.Forms.Label();
-			this.cmbDifferenceAccount = new DevComponents.DotNetBar.Controls.ComboBoxEx();
 			this.labelValidation = new System.Windows.Forms.Label();
 			this.btnSave = new System.Windows.Forms.Button();
 			this.btnCancel = new System.Windows.Forms.Button();
@@ -1058,12 +1060,6 @@ namespace Station_System.PL
 			this.cardCredit.SuspendLayout();
 			this.cardRemaining.SuspendLayout();
 			this.paymentTabs.SuspendLayout();
-			this.tabCash.SuspendLayout();
-			this.tabBank.SuspendLayout();
-			this.tabCredit.SuspendLayout();
-			((System.ComponentModel.ISupportInitialize)this.dgvCash).BeginInit();
-			((System.ComponentModel.ISupportInitialize)this.dgvBank).BeginInit();
-			((System.ComponentModel.ISupportInitialize)this.dgvCredit).BeginInit();
 			this.panelBottom.SuspendLayout();
 			base.SuspendLayout();
 			this.layoutRoot.ColumnCount = 1;
@@ -1073,7 +1069,7 @@ namespace Station_System.PL
 			this.layoutRoot.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100f));
 			this.layoutRoot.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
 			this.layoutRoot.Dock = System.Windows.Forms.DockStyle.Fill;
-			this.layoutRoot.Size = new System.Drawing.Size(1100, 540);
+			this.layoutRoot.Size = new System.Drawing.Size(1265, 700);
 			this.layoutRoot.Padding = new System.Windows.Forms.Padding(12);
 			this.layoutRoot.Margin = new System.Windows.Forms.Padding(0);
 			this.layoutRoot.RightToLeft = System.Windows.Forms.RightToLeft.No;
@@ -1108,7 +1104,7 @@ namespace Station_System.PL
 			this.txtInvoiceTotal.BackColor = System.Drawing.Color.White;
 			this.txtInvoiceTotal.Font = new System.Drawing.Font("Segoe UI", 11f, System.Drawing.FontStyle.Bold);
 			this.txtInvoiceTotal.RightToLeft = System.Windows.Forms.RightToLeft.No;
-			this.txtInvoiceTotal.Text = "0.00";
+			this.txtInvoiceTotal.Text = "0";
 			this.txtInvoiceTotal.Name = "txtInvoiceTotal";
 
 
@@ -1117,7 +1113,7 @@ namespace Station_System.PL
 			this.labelEntryHint.ForeColor = System.Drawing.Color.FromArgb(86, 110, 132);
 			this.labelEntryHint.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
 			this.labelEntryHint.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.labelEntryHint.Text = "أدخل الحساب والمبلغ والبيان. اكتب «مقابل» لاقتراح بيان البيع.";
+			this.labelEntryHint.Text = "وزّع إجمالي الفاتورة والقبوضات حتى يصبح المتبقي صفراً.";
 			this.labelEntryHint.Name = "labelEntryHint";
 			this.layoutBody.ColumnCount = 2;
 			this.layoutBody.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Absolute, 184f));
@@ -1133,21 +1129,10 @@ namespace Station_System.PL
 
 			this.layoutSummary.ColumnCount = 1;
 			this.layoutSummary.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100f));
-			this.layoutSummary.RowCount = 5;
-			this.layoutSummary.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 20f));
-			this.layoutSummary.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 20f));
-			this.layoutSummary.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 20f));
-			this.layoutSummary.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 20f));
-			this.layoutSummary.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 20f));
 			this.layoutSummary.Dock = System.Windows.Forms.DockStyle.Fill;
 			this.layoutSummary.Size = new System.Drawing.Size(176, 338);
 			this.layoutSummary.Margin = new System.Windows.Forms.Padding(0, 0, 8, 0);
 			this.layoutSummary.Name = "layoutSummary";
-			this.layoutSummary.Controls.Add(this.cardInvoice, 0, 0);
-			this.layoutSummary.Controls.Add(this.cardCash, 0, 1);
-			this.layoutSummary.Controls.Add(this.cardBank, 0, 2);
-			this.layoutSummary.Controls.Add(this.cardCredit, 0, 3);
-			this.layoutSummary.Controls.Add(this.cardRemaining, 0, 4);
 			this.cardInvoice.Dock = System.Windows.Forms.DockStyle.Fill;
 			this.cardInvoice.Margin = new System.Windows.Forms.Padding(0, 0, 0, 6);
 			this.cardInvoice.Padding = new System.Windows.Forms.Padding(8, 3, 8, 4);
@@ -1156,6 +1141,12 @@ namespace Station_System.PL
 			this.cardInvoice.Name = "cardInvoice";
 
 
+			this.cardReceipt.Dock = DockStyle.Fill;
+			this.cardReceipt.Margin = this.cardInvoice.Margin;
+			this.cardReceipt.Padding = this.cardInvoice.Padding;
+			this.cardReceipt.BackColor = Color.FromArgb(227, 242, 250);
+			this.cardReceipt.BorderStyle = BorderStyle.FixedSingle;
+			this.cardReceipt.Name = "cardReceipt";
 			this.cardCash.Dock = System.Windows.Forms.DockStyle.Fill;
 			this.cardCash.Margin = new System.Windows.Forms.Padding(0, 0, 0, 6);
 			this.cardCash.Padding = new System.Windows.Forms.Padding(8, 3, 8, 4);
@@ -1194,6 +1185,10 @@ namespace Station_System.PL
 			this.labelInvoiceCaption.Name = "labelInvoiceCaption";
 
 
+			labelReceiptCaption.TextAlign = labelInvoiceCaption.TextAlign;
+			labelReceiptCaption.Font = labelInvoiceCaption.Font;
+			labelReceiptCaption.Text = "إجمالي القبوضات";
+			labelReceiptCaption.Name = "labelReceiptCaption";
 			this.labelCashCaption.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
 			this.labelCashCaption.Font = new System.Drawing.Font("Segoe UI", 8.5f);
 			this.labelCashCaption.Text = "إجمالي النقد";
@@ -1221,35 +1216,40 @@ namespace Station_System.PL
 			this.labelInvoiceValue.Font = new System.Drawing.Font("Segoe UI", 17f, System.Drawing.FontStyle.Bold);
 			this.labelInvoiceValue.ForeColor = System.Drawing.Color.FromArgb(37, 103, 78);
 			this.labelInvoiceValue.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.labelInvoiceValue.Text = "0.00";
+			this.labelInvoiceValue.Text = "0";
 			this.labelInvoiceValue.Name = "labelInvoiceValue";
 
 
+			labelReceiptValue.Font = labelInvoiceValue.Font;
+			labelReceiptValue.TextAlign = labelInvoiceValue.TextAlign;
+			labelReceiptValue.ForeColor = Color.FromArgb(31, 88, 134);
+			labelReceiptValue.Text = "0";
+			labelReceiptValue.Name = "labelReceiptValue";
 			this.labelCashValue.Font = new System.Drawing.Font("Segoe UI", 17f, System.Drawing.FontStyle.Bold);
 			this.labelCashValue.ForeColor = System.Drawing.Color.FromArgb(35, 101, 127);
 			this.labelCashValue.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.labelCashValue.Text = "0.00";
+			this.labelCashValue.Text = "0";
 			this.labelCashValue.Name = "labelCashValue";
 
 
 			this.labelBankValue.Font = new System.Drawing.Font("Segoe UI", 17f, System.Drawing.FontStyle.Bold);
 			this.labelBankValue.ForeColor = System.Drawing.Color.FromArgb(93, 77, 144);
 			this.labelBankValue.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.labelBankValue.Text = "0.00";
+			this.labelBankValue.Text = "0";
 			this.labelBankValue.Name = "labelBankValue";
 
 
 			this.labelCreditValue.Font = new System.Drawing.Font("Segoe UI", 17f, System.Drawing.FontStyle.Bold);
 			this.labelCreditValue.ForeColor = System.Drawing.Color.FromArgb(37, 103, 78);
 			this.labelCreditValue.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.labelCreditValue.Text = "0.00";
+			this.labelCreditValue.Text = "0";
 			this.labelCreditValue.Name = "labelCreditValue";
 
 
 			this.labelRemainingValue.Font = new System.Drawing.Font("Segoe UI", 17f, System.Drawing.FontStyle.Bold);
 			this.labelRemainingValue.ForeColor = System.Drawing.Color.FromArgb(145, 95, 27);
 			this.labelRemainingValue.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.labelRemainingValue.Text = "0.00";
+			this.labelRemainingValue.Text = "0";
 			this.labelRemainingValue.Name = "labelRemainingValue";
 			this.paymentTabs.Dock = System.Windows.Forms.DockStyle.Fill;
 			this.paymentTabs.Margin = new System.Windows.Forms.Padding(0);
@@ -1257,165 +1257,12 @@ namespace Station_System.PL
 			this.paymentTabs.RightToLeftLayout = true;
 			this.paymentTabs.Font = new System.Drawing.Font("Segoe UI", 10f);
 			this.paymentTabs.Name = "paymentTabs";
-			this.paymentTabs.Controls.Add(this.tabCash);
-			this.paymentTabs.Controls.Add(this.tabBank);
-			this.paymentTabs.Controls.Add(this.tabCredit);
-			this.tabCash.Text = "نقد";
-			this.tabCash.Padding = new System.Windows.Forms.Padding(6);
-			this.tabCash.BackColor = System.Drawing.Color.White;
-			this.tabCash.Name = "tabCash";
-			this.tabCash.Controls.Add(this.dgvCash);
-			this.tabBank.Text = "محافظ وبنوك";
-			this.tabBank.Padding = new System.Windows.Forms.Padding(6);
-			this.tabBank.BackColor = System.Drawing.Color.White;
-			this.tabBank.Name = "tabBank";
-			this.tabBank.Controls.Add(this.dgvBank);
-			this.tabCredit.Text = "آجل";
-			this.tabCredit.Padding = new System.Windows.Forms.Padding(6);
-			this.tabCredit.BackColor = System.Drawing.Color.White;
-			this.tabCredit.Name = "tabCredit";
-			this.tabCredit.Controls.Add(this.dgvCredit);
-			dataGridViewCellStyle.BackColor = System.Drawing.Color.FromArgb(31, 106, 125);
-			dataGridViewCellStyle.ForeColor = System.Drawing.Color.White;
-			dataGridViewCellStyle.SelectionBackColor = System.Drawing.Color.FromArgb(31, 106, 125);
-			dataGridViewCellStyle.SelectionForeColor = System.Drawing.Color.White;
-			dataGridViewCellStyle.Font = new System.Drawing.Font("Segoe UI", 10f, System.Drawing.FontStyle.Bold);
-			dataGridViewCellStyle.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter;
-			dataGridViewCellStyle2.BackColor = System.Drawing.Color.White;
-			dataGridViewCellStyle2.ForeColor = System.Drawing.Color.FromArgb(35, 55, 74);
-			dataGridViewCellStyle2.SelectionBackColor = System.Drawing.Color.FromArgb(216, 238, 242);
-			dataGridViewCellStyle2.SelectionForeColor = System.Drawing.Color.FromArgb(26, 82, 102);
-			dataGridViewCellStyle2.Font = new System.Drawing.Font("Segoe UI", 10f);
-			dataGridViewCellStyle3.BackColor = System.Drawing.Color.FromArgb(245, 248, 251);
-			this.dgvCash.Dock = System.Windows.Forms.DockStyle.Fill;
-			this.dgvCash.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
-			this.dgvCash.AutoGenerateColumns = false;
-			this.dgvCash.AllowUserToAddRows = true;
-			this.dgvCash.AllowUserToDeleteRows = true;
-			this.dgvCash.AllowUserToOrderColumns = false;
-			this.dgvCash.RowHeadersWidth = 30;
-			this.dgvCash.RowTemplate.Height = 31;
-			this.dgvCash.BackgroundColor = System.Drawing.Color.White;
-			this.dgvCash.BorderStyle = System.Windows.Forms.BorderStyle.None;
-			this.dgvCash.GridColor = System.Drawing.Color.FromArgb(212, 225, 233);
-			this.dgvCash.EnableHeadersVisualStyles = false;
-			this.dgvCash.ColumnHeadersHeight = 34;
-			this.dgvCash.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle;
-			this.dgvCash.DefaultCellStyle = dataGridViewCellStyle2;
-			this.dgvCash.AlternatingRowsDefaultCellStyle = dataGridViewCellStyle3;
-			this.dgvCash.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.CellSelect;
-			this.dgvCash.Columns.AddRange(this.cashAccountColumn, this.cashAmountColumn, this.cashNoteColumn);
-			this.dgvCash.Name = "dgvCash";
-			this.dgvBank.Dock = System.Windows.Forms.DockStyle.Fill;
-			this.dgvBank.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
-			this.dgvBank.AutoGenerateColumns = false;
-			this.dgvBank.AllowUserToAddRows = true;
-			this.dgvBank.AllowUserToDeleteRows = true;
-			this.dgvBank.AllowUserToOrderColumns = false;
-			this.dgvBank.RowHeadersWidth = 30;
-			this.dgvBank.RowTemplate.Height = 31;
-			this.dgvBank.BackgroundColor = System.Drawing.Color.White;
-			this.dgvBank.BorderStyle = System.Windows.Forms.BorderStyle.None;
-			this.dgvBank.GridColor = System.Drawing.Color.FromArgb(212, 225, 233);
-			this.dgvBank.EnableHeadersVisualStyles = false;
-			this.dgvBank.ColumnHeadersHeight = 34;
-			this.dgvBank.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle;
-			this.dgvBank.DefaultCellStyle = dataGridViewCellStyle2;
-			this.dgvBank.AlternatingRowsDefaultCellStyle = dataGridViewCellStyle3;
-			this.dgvBank.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.CellSelect;
-			this.dgvBank.Columns.AddRange(this.bankAccountColumn, this.bankAmountColumn, this.bankNoteColumn);
-			this.dgvBank.Name = "dgvBank";
-			this.dgvCredit.Dock = System.Windows.Forms.DockStyle.Fill;
-			this.dgvCredit.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
-			this.dgvCredit.AutoGenerateColumns = false;
-			this.dgvCredit.AllowUserToAddRows = true;
-			this.dgvCredit.AllowUserToDeleteRows = true;
-			this.dgvCredit.AllowUserToOrderColumns = false;
-			this.dgvCredit.RowHeadersWidth = 30;
-			this.dgvCredit.RowTemplate.Height = 31;
-			this.dgvCredit.BackgroundColor = System.Drawing.Color.White;
-			this.dgvCredit.BorderStyle = System.Windows.Forms.BorderStyle.None;
-			this.dgvCredit.GridColor = System.Drawing.Color.FromArgb(212, 225, 233);
-			this.dgvCredit.EnableHeadersVisualStyles = false;
-			this.dgvCredit.ColumnHeadersHeight = 34;
-			this.dgvCredit.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle;
-			this.dgvCredit.DefaultCellStyle = dataGridViewCellStyle2;
-			this.dgvCredit.AlternatingRowsDefaultCellStyle = dataGridViewCellStyle3;
-			this.dgvCredit.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.CellSelect;
-			this.dgvCredit.Columns.AddRange(this.creditAccountColumn, this.creditAmountColumn, this.creditNoteColumn);
-			this.dgvCredit.Name = "dgvCredit";
-			this.cashAccountColumn.Name = "cashAccountColumn";
-			this.cashAccountColumn.HeaderText = "اسم الحساب";
-			this.cashAccountColumn.DataPropertyName = "AccountId";
-			this.cashAccountColumn.ValueType = typeof(long);
-			this.cashAccountColumn.FillWeight = 42f;
-			this.cashAccountColumn.MinimumWidth = 260;
-			this.cashAccountColumn.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-			this.cashAccountColumn.DefaultCellStyle.Padding = new System.Windows.Forms.Padding(40, 0, 0, 0);
-			this.cashAmountColumn.Name = "cashAmountColumn";
-			this.cashAmountColumn.HeaderText = "المبلغ";
-			this.cashAmountColumn.DataPropertyName = "Amount";
-			this.cashAmountColumn.ValueType = typeof(decimal);
-			this.cashAmountColumn.FillWeight = 16f;
-			this.cashAmountColumn.MinimumWidth = 140;
-			this.cashAmountColumn.DefaultCellStyle.Format = "#,0.00##";
-			this.cashAmountColumn.DefaultCellStyle.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter;
-			this.cashNoteColumn.Name = "cashNoteColumn";
-			this.cashNoteColumn.HeaderText = "البيان";
-			this.cashNoteColumn.DataPropertyName = "Note";
-			this.cashNoteColumn.ValueType = typeof(string);
-			this.cashNoteColumn.FillWeight = 42f;
-			this.cashNoteColumn.MinimumWidth = 260;
-			this.cashNoteColumn.DefaultCellStyle.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
-			this.bankAccountColumn.Name = "bankAccountColumn";
-			this.bankAccountColumn.HeaderText = "اسم الحساب";
-			this.bankAccountColumn.DataPropertyName = "AccountId";
-			this.bankAccountColumn.ValueType = typeof(long);
-			this.bankAccountColumn.FillWeight = 42f;
-			this.bankAccountColumn.MinimumWidth = 260;
-			this.bankAccountColumn.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-			this.bankAccountColumn.DefaultCellStyle.Padding = new System.Windows.Forms.Padding(40, 0, 0, 0);
-			this.bankAmountColumn.Name = "bankAmountColumn";
-			this.bankAmountColumn.HeaderText = "المبلغ";
-			this.bankAmountColumn.DataPropertyName = "Amount";
-			this.bankAmountColumn.ValueType = typeof(decimal);
-			this.bankAmountColumn.FillWeight = 16f;
-			this.bankAmountColumn.MinimumWidth = 140;
-			this.bankAmountColumn.DefaultCellStyle.Format = "#,0.00##";
-			this.bankAmountColumn.DefaultCellStyle.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter;
-			this.bankNoteColumn.Name = "bankNoteColumn";
-			this.bankNoteColumn.HeaderText = "البيان";
-			this.bankNoteColumn.DataPropertyName = "Note";
-			this.bankNoteColumn.ValueType = typeof(string);
-			this.bankNoteColumn.FillWeight = 42f;
-			this.bankNoteColumn.MinimumWidth = 260;
-			this.bankNoteColumn.DefaultCellStyle.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
-			this.creditAccountColumn.Name = "creditAccountColumn";
-			this.creditAccountColumn.HeaderText = "اسم الحساب";
-			this.creditAccountColumn.DataPropertyName = "AccountId";
-			this.creditAccountColumn.ValueType = typeof(long);
-			this.creditAccountColumn.FillWeight = 42f;
-			this.creditAccountColumn.MinimumWidth = 260;
-			this.creditAccountColumn.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
-			this.creditAccountColumn.DefaultCellStyle.Padding = new System.Windows.Forms.Padding(40, 0, 0, 0);
-			this.creditAmountColumn.Name = "creditAmountColumn";
-			this.creditAmountColumn.HeaderText = "المبلغ";
-			this.creditAmountColumn.DataPropertyName = "Amount";
-			this.creditAmountColumn.ValueType = typeof(decimal);
-			this.creditAmountColumn.FillWeight = 16f;
-			this.creditAmountColumn.MinimumWidth = 140;
-			this.creditAmountColumn.DefaultCellStyle.Format = "#,0.00##";
-			this.creditAmountColumn.DefaultCellStyle.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleCenter;
-			this.creditNoteColumn.Name = "creditNoteColumn";
-			this.creditNoteColumn.HeaderText = "البيان";
-			this.creditNoteColumn.DataPropertyName = "Note";
-			this.creditNoteColumn.ValueType = typeof(string);
-			this.creditNoteColumn.FillWeight = 42f;
-			this.creditNoteColumn.MinimumWidth = 260;
-			this.creditNoteColumn.DefaultCellStyle.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
-			this.dgvCash.AutoSizeColumnsMode = System.Windows.Forms.DataGridViewAutoSizeColumnsMode.Fill;
-			this.dgvBank.AutoSizeColumnsMode = System.Windows.Forms.DataGridViewAutoSizeColumnsMode.Fill;
-			this.dgvCredit.AutoSizeColumnsMode = System.Windows.Forms.DataGridViewAutoSizeColumnsMode.Fill;
+			dgvCash = AddPaymentTab(DailySalesPaymentKind.Cash);
+			dgvBank = AddPaymentTab(DailySalesPaymentKind.Bank);
+			dgvCredit = AddPaymentTab(DailySalesPaymentKind.Credit);
+			dgvReceipt = AddPaymentTab(DailySalesPaymentKind.Receipt);
+			dgvOther = AddPaymentTab(DailySalesPaymentKind.Other);
+			paymentGrids = new[] { dgvCash, dgvBank, dgvCredit, dgvReceipt, dgvOther };
 			this.panelBottom.Dock = System.Windows.Forms.DockStyle.Fill;
 			this.panelBottom.Size = new System.Drawing.Size(876, 101);
 			this.panelBottom.Margin = new System.Windows.Forms.Padding(0, 7, 0, 0);
@@ -1430,25 +1277,9 @@ namespace Station_System.PL
 
 
 			this.labelBottomRemainingValue.Font = new System.Drawing.Font("Segoe UI", 12f, System.Drawing.FontStyle.Bold);
-			this.labelBottomRemainingValue.Text = "0.00";
+			this.labelBottomRemainingValue.Text = "0";
 			this.labelBottomRemainingValue.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			this.labelBottomRemainingValue.Name = "labelBottomRemainingValue";
-
-
-
-			this.labelDifferenceAccount.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
-			this.labelDifferenceAccount.Text = "حساب الزيادة / العجز";
-			this.labelDifferenceAccount.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
-			this.labelDifferenceAccount.Name = "labelDifferenceAccount";
-
-
-
-			this.cmbDifferenceAccount.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
-			this.cmbDifferenceAccount.DrawMode = System.Windows.Forms.DrawMode.OwnerDrawFixed;
-			this.cmbDifferenceAccount.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
-			this.cmbDifferenceAccount.FormattingEnabled = true;
-			this.cmbDifferenceAccount.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
-			this.cmbDifferenceAccount.Name = "cmbDifferenceAccount";
 
 
 
@@ -1477,37 +1308,12 @@ namespace Station_System.PL
 			this.btnCancel.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
 			this.btnCancel.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(195, 211, 220);
 			this.btnCancel.Name = "btnCancel";
-			this.dgvCash.CellValueChanged += new System.Windows.Forms.DataGridViewCellEventHandler(PaymentGrid_CellValueChanged);
-			this.dgvBank.CellValueChanged += new System.Windows.Forms.DataGridViewCellEventHandler(PaymentGrid_CellValueChanged);
-			this.dgvCredit.CellValueChanged += new System.Windows.Forms.DataGridViewCellEventHandler(PaymentGrid_CellValueChanged);
-			this.dgvCash.RowsRemoved += new System.Windows.Forms.DataGridViewRowsRemovedEventHandler(PaymentGrid_RowsRemoved);
-			this.dgvBank.RowsRemoved += new System.Windows.Forms.DataGridViewRowsRemovedEventHandler(PaymentGrid_RowsRemoved);
-			this.dgvCredit.RowsRemoved += new System.Windows.Forms.DataGridViewRowsRemovedEventHandler(PaymentGrid_RowsRemoved);
-			this.dgvCash.CellValidating += new System.Windows.Forms.DataGridViewCellValidatingEventHandler(PaymentGrid_CellValidating);
-			this.dgvBank.CellValidating += new System.Windows.Forms.DataGridViewCellValidatingEventHandler(PaymentGrid_CellValidating);
-			this.dgvCredit.CellValidating += new System.Windows.Forms.DataGridViewCellValidatingEventHandler(PaymentGrid_CellValidating);
-			this.dgvCash.CellParsing += new System.Windows.Forms.DataGridViewCellParsingEventHandler(PaymentGrid_CellParsing);
-			this.dgvBank.CellParsing += new System.Windows.Forms.DataGridViewCellParsingEventHandler(PaymentGrid_CellParsing);
-			this.dgvCredit.CellParsing += new System.Windows.Forms.DataGridViewCellParsingEventHandler(PaymentGrid_CellParsing);
-			this.dgvCash.DataError += new System.Windows.Forms.DataGridViewDataErrorEventHandler(PaymentGrid_DataError);
-			this.dgvBank.DataError += new System.Windows.Forms.DataGridViewDataErrorEventHandler(PaymentGrid_DataError);
-			this.dgvCredit.DataError += new System.Windows.Forms.DataGridViewDataErrorEventHandler(PaymentGrid_DataError);
-			this.dgvCash.EditingControlShowing += new System.Windows.Forms.DataGridViewEditingControlShowingEventHandler(PaymentGrid_EditingControlShowing);
-			this.dgvBank.EditingControlShowing += new System.Windows.Forms.DataGridViewEditingControlShowingEventHandler(PaymentGrid_EditingControlShowing);
-			this.dgvCredit.EditingControlShowing += new System.Windows.Forms.DataGridViewEditingControlShowingEventHandler(PaymentGrid_EditingControlShowing);
-			this.dgvCash.CellPainting += new System.Windows.Forms.DataGridViewCellPaintingEventHandler(PaymentGrid_CellPainting);
-			this.dgvBank.CellPainting += new System.Windows.Forms.DataGridViewCellPaintingEventHandler(PaymentGrid_CellPainting);
-			this.dgvCredit.CellPainting += new System.Windows.Forms.DataGridViewCellPaintingEventHandler(PaymentGrid_CellPainting);
-			this.dgvCash.CellMouseClick += new System.Windows.Forms.DataGridViewCellMouseEventHandler(PaymentGrid_CellMouseClick);
-			this.dgvBank.CellMouseClick += new System.Windows.Forms.DataGridViewCellMouseEventHandler(PaymentGrid_CellMouseClick);
-			this.dgvCredit.CellMouseClick += new System.Windows.Forms.DataGridViewCellMouseEventHandler(PaymentGrid_CellMouseClick);
-			this.cmbDifferenceAccount.SelectedIndexChanged += new System.EventHandler(cmbDifferenceAccount_SelectedIndexChanged);
 			this.btnSave.Click += new System.EventHandler(btnSave_Click);
 			base.AcceptButton = this.btnSave;
 			base.CancelButton = this.btnCancel;
 			base.AutoScaleDimensions = new System.Drawing.SizeF(96f, 96f);
 			base.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
-			base.ClientSize = new System.Drawing.Size(1100, 540);
+			base.ClientSize = new System.Drawing.Size(1265, 700);
 			this.Font = new System.Drawing.Font("Segoe UI", 9.5f);
 			this.ForeColor = System.Drawing.Color.FromArgb(35, 55, 74);
 			this.BackColor = System.Drawing.Color.FromArgb(238, 243, 247);
@@ -1531,12 +1337,6 @@ namespace Station_System.PL
 			this.cardCredit.ResumeLayout(false);
 			this.cardRemaining.ResumeLayout(false);
 			this.paymentTabs.ResumeLayout(false);
-			this.tabCash.ResumeLayout(false);
-			this.tabBank.ResumeLayout(false);
-			this.tabCredit.ResumeLayout(false);
-			((System.ComponentModel.ISupportInitialize)this.dgvCash).EndInit();
-			((System.ComponentModel.ISupportInitialize)this.dgvBank).EndInit();
-			((System.ComponentModel.ISupportInitialize)this.dgvCredit).EndInit();
 			this.panelBottom.ResumeLayout(false);
 			base.ResumeLayout(false);
 		}

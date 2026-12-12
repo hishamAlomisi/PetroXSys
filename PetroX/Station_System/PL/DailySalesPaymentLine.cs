@@ -22,21 +22,24 @@ namespace Station_System.PL
 
 		public string Note { get; set; } = string.Empty;
 
+		public string SuggestedPrefix { get; set; } = string.Empty;
+
 		public DailySalesPaymentLine()
 		{
 		}
 
-		public DailySalesPaymentLine(long accountId, decimal amount, DailySalesPaymentKind kind, string note = null)
+		public DailySalesPaymentLine(long accountId, decimal amount, DailySalesPaymentKind kind, string note = null, string suggestedPrefix = null)
 		{
 			AccountId = accountId;
 			Amount = amount;
 			Kind = kind;
-			Note = (note ?? string.Empty).Trim();
+			Note = note ?? string.Empty;
+			SuggestedPrefix = suggestedPrefix ?? string.Empty;
 		}
 
 		public DailySalesPaymentLine Clone()
 		{
-			return new DailySalesPaymentLine(AccountId, Amount, Kind, Note);
+			return new DailySalesPaymentLine(AccountId, Amount, Kind, Note, SuggestedPrefix);
 		}
 	}
 }

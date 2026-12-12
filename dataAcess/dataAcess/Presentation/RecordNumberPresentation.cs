@@ -12,6 +12,9 @@ namespace dataAcess.Presentation
 {
     public sealed class AmountDisplayConverter : IValueConverter
     {
+        public static AmountDisplayConverter ForDataColumn(string name) =>
+            new AmountDisplayConverter { Caption = name + " [" + name + "]" };
+
         public IValueConverter Original {get;set;}
         public object OriginalParameter {get;set;}
         public string Caption {get;set;}
@@ -20,6 +23,8 @@ namespace dataAcess.Presentation
         public object Convert(object value,Type targetType,object parameter,CultureInfo culture)
         {
             object display=Original==null ? value : Original.Convert(value,targetType,OriginalParameter,culture);
+            string date = BusinessDate.CellText(display, Caption, OriginalStringFormat);
+            if (date != null) return date;
             string number=Editable ? DisplayNumbers.EditorText(display,Caption) : DisplayNumbers.CellText(display,Caption);
             if(number!=null)return number;
             return string.IsNullOrEmpty(OriginalStringFormat) ? display : string.Format(culture,OriginalStringFormat.Contains("{0") ? OriginalStringFormat : "{0:"+OriginalStringFormat+"}",display);
@@ -28,6 +33,8 @@ namespace dataAcess.Presentation
         {
             if (Original != null) return Original.ConvertBack(value, targetType, OriginalParameter, culture);
             Type numberType = Nullable.GetUnderlyingType(targetType) ?? targetType;
+            if (numberType == typeof(DateTime))
+                return BusinessDate.TryRead(value, out var date) ? (object)date : DependencyProperty.UnsetValue;
             if (Editable && value is string text && numberType != typeof(string) &&
                 (numberType == typeof(decimal) || numberType == typeof(double) || numberType == typeof(float) ||
                  numberType == typeof(int) || numberType == typeof(long) || numberType == typeof(short)))
@@ -59,7 +66,7 @@ namespace dataAcess.Presentation
                         if(!(column.Binding is Binding original) || original.Converter is AmountDisplayConverter)continue;
                         bool editable = !(grid.IsReadOnly || column.IsReadOnly || original.Mode == BindingMode.OneWay);
                         string caption = System.Convert.ToString(column.Header) + " " + original.Path?.Path;
-                        if (editable && !DisplayNumbers.IsQuantity(caption)) continue;
+                        if (editable && !DisplayNumbers.IsQuantity(caption) && !BusinessDate.IsDateColumn(caption)) continue;
                         var binding=new Binding {Path=original.Path,Mode=original.Mode,UpdateSourceTrigger=original.UpdateSourceTrigger,
                             ConverterCulture=original.ConverterCulture,Converter=new AmountDisplayConverter {Original=original.Converter,OriginalParameter=original.ConverterParameter,OriginalStringFormat=original.StringFormat,
                                 Editable=editable,Caption=caption},

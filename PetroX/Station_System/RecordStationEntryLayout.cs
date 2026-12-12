@@ -6,7 +6,7 @@ namespace Station_System
 {
     internal sealed partial class RecordFormLayout
     {
-        internal static void AddEntryField(Form owner, Control editor, Label caption, params Control[] companionEditors)
+        internal static void AddEntryField(Control owner, Control editor, Label caption, params Control[] companionEditors)
         {
             caption.RightToLeft = RightToLeft.Yes;
             var inputs = new[] { editor }.Concat(companionEditors);
@@ -24,7 +24,7 @@ namespace Station_System
             owner.Controls.Add(field);
         }
 
-        internal static void AddEntryPeriod(Form owner, ComboBox selector, DateTimePicker date)
+        internal static void AddEntryPeriod(Control owner, ComboBox selector, DateTimePicker date)
         {
             var caption = new Label { Name = "periodCaption_" + selector.Name, Visible = false };
             var period = new PetroXPeriodField(caption, new Control[] { selector, date }, false)

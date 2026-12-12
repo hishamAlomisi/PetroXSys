@@ -144,6 +144,7 @@ namespace Station_System.PL
 				}
 				dataTable.Columns.Add("Balance", typeof(decimal));
 			}
+			dataTable.Columns.Add("Excess", typeof(decimal));
 			foreach (DataRow row in source.Rows)
 			{
 				if (row.RowState == DataRowState.Deleted)
@@ -169,6 +170,7 @@ namespace Station_System.PL
 					}
 					dataRow2["Balance"] = row["الكمية المتبقية"];
 				}
+				dataRow2["Excess"] = row[TankReportRepository.ExcessColumn];
 				dataTable.Rows.Add(dataRow2);
 			}
 			return dataTable;
@@ -179,9 +181,8 @@ namespace Station_System.PL
 			base.OnShown(e);
 			try
 			{
+				dataAcess.DisplayNumbers.PreparePrintViewer(viewer);
 				viewer.SetDisplayMode(DisplayMode.PrintLayout);
-                dataAcess.DisplayNumbers.PreparePrintViewer(viewer);
-				viewer.RefreshReport();
 				rendered = true;
 			}
 			catch (Exception ex)

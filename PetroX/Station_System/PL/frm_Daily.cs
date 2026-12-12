@@ -1,4 +1,6 @@
 using System;
+using System.Threading.Tasks;
+using System.Threading;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
@@ -117,8 +119,7 @@ namespace Station_System.PL
 		public void get_accounts2()
 		{
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
-			string groupAccount = initialClass.getGroupAccount("tblaccounts.", withAnd: true, madenType: false, daenType: false, ShowAccounts: true);
-			dtAccounts = Requests.getData("select * from tblaccounts where accounttype<>'رئيسي' " + groupAccount);
+			dtAccounts = ReferenceData.Accounts("accounttype<>'رئيسي'", AccountVisibility.Report);
 			cmb_Accounts.DataSource = dtAccounts;
 			cmb_Accounts.DisplayMember = dtAccounts.Columns[2].ToString();
 			cmb_Accounts.ValueMember = dtAccounts.Columns[0].ToString();
@@ -228,27 +229,10 @@ namespace Station_System.PL
 		{
 			try
 			{
-				if (cmb_showType.SelectedValue.ToString() == "toDay")
-				{
-					date_type = " thedate<='" + dtp_selected.Value.Date.ToString("M/d/yyyy") + "'";
-				}
-				else if (cmb_showType.SelectedValue.ToString() == "OneDay")
-				{
-					date_type = " thedate='" + dtp_selected.Value.Date.ToString("M/d/yyyy") + "'";
-				}
-				else if (cmb_showType.SelectedValue.ToString() == "between")
-				{
-					dtp_selected2.Visible = true;
-					date_type = " thedate between '" + dtp_selected.Value.Date.ToString("M/d/yyyy") + "' and '" + dtp_selected2.Value.Date.ToString("M/d/yyyy") + "'";
-				}
-				else if (cmb_showType.SelectedValue.ToString() == "OneMounth")
-				{
-					date_type = " month(thedate)='" + dtp_selected.Value.Date.Month + "'";
-				}
-				else if (cmb_showType.SelectedValue.ToString() == "Oneyear")
-				{
-					date_type = " year(thedate)='" + dtp_selected.Value.Date.Year + "'";
-				}
+				string mode = Convert.ToString(cmb_showType.SelectedValue);
+				if (string.IsNullOrEmpty(mode)) { date_type = "1=0"; return; }
+				if (mode == "between") dtp_selected2.Visible = true;
+				date_type = ReportDateRange.ForMode(mode, dtp_selected.Value, dtp_selected2.Value).Predicate("thedate");
 			}
 			catch
 			{
@@ -297,7 +281,9 @@ namespace Station_System.PL
 			}
 		}
 
-		public void sellsAndBuys_Reports()
+		public void sellsAndBuys_Reports() => _ = RunReportAsync(LoadTotalsAsync);
+
+		private async Task LoadTotalsAsync(CancellationToken token)
 		{
 			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
 			try
@@ -311,11 +297,11 @@ namespace Station_System.PL
 				get_Doucment();
 				select_report = string.Concat(" select case when sum(maden)<> 0 then CONVERT(varchar(64), (CAST(abs(sum(maden)) AS decimal(38,18))))\r\n else ' ' end as مدين, case when sum(daen)<>0 then CONVERT(varchar(64), (CAST(abs(sum(daen)) AS decimal(38,18)))) else ' ' end  as دائن,tblCurrencies.currencyname as العملة ,accountname as [اسم الحساب],\r\n case when sum(mcmaden)<>0 then CONVERT(varchar(64), (CAST(abs(sum(mcmaden)) AS decimal(38,18)))) else ' ' end as [المقابل مدين] ,\r\n case when sum(mcdaen)<>0 then CONVERT(varchar(64), (CAST(abs(sum(mcdaen)) AS decimal(38,18)))) else ' ' end as [المقابل دائن] \r\nfrom vewDaily,tblaccounts,tblCurrencies where ", currency_select, docs, select_account, " tblaccounts.id=vewDaily.accountid and tblCurrencies.id=vewDaily.currencyid " + groupAccount + " and ", date_type, " group by currencyname,accountname ");
 				totales = " select 0  as مدين, 0 as دائن,' ' as العملة ,' الإجمـــــــالي' as [اسم الحساب], sum(mcmaden) as [المقابل مدين] , sum(mcdaen) as [المقابل دائن] \r\nfrom vewDaily where " + currency_select + docs + select_account + date_type + " ";
-				dtx = Requests.getData(select_report);
+				dtx = await ReadReportAsync(select_report, token);
 				maden = 0.0;
 				daen = 0.0;
 				total = 0.0;
-				dataTable = Requests.getData(totales);
+				dataTable = await ReadReportAsync(totales, token);
 				if (dataTable.Rows.Count > 0)
 				{
 					maden = Convert.ToDouble(dataTable.Rows[0][4].ToString());
@@ -372,14 +358,16 @@ namespace Station_System.PL
 					dgv_currency.DataSource = dtx;
 				}
 			}
-			catch
+			catch when (!token.IsCancellationRequested)
 			{
 				dtx.Clear();
 				dgv_currency.DataSource = dtx;
 			}
 		}
 
-		public void Details()
+		public void Details() => _ = RunReportAsync(LoadDetailsAsync);
+
+		private async Task LoadDetailsAsync(CancellationToken token)
 		{
 			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
 			dt2 = new DataTable();
@@ -405,15 +393,15 @@ namespace Station_System.PL
 				}
 				totales = " select " + str_maden + " as مدين," + str_daen + " as دائن,' ' as العملة ,' الإجمـــــــالي' as [اسم الحساب],'' as [المستند],sum(accountid) as [رقم المستند],'' as [البيان], CONVERT(varchar(64), (CAST(abs(sum(mcmaden)) AS decimal(38,18)))) as [المقابل مدين] , CONVERT(varchar(64), (CAST(abs(sum(mcdaen)) AS decimal(38,18)))) as [المقابل دائن],max(thedate) as [TheDate],sum(AccountID) as[AccountID],sum(currencyid) as [CurrencyID],'' as [DocType]\r\nfrom vewDaily where " + currency_select + docs + select_account + date_type + " ";
 				totals2 = " select " + str_mcmaden + " as مدين," + str_mcdaen + " as دائن,' ' as العملة ,' الرصيـــــد' as [اسم الحساب],'' as [المستند],sum(accountid) as [رقم المستند],'' as [البيان], Case When (sum(mcdaen)-sum(mcmaden))<0 then CONVERT(varchar(64), (CAST(abs(sum(mcdaen)-sum(mcmaden)) AS decimal(38,18)))) else '' end as [المقابل مدين] ,Case When (sum(mcdaen)-sum(mcmaden))>0 then CONVERT(varchar(64), (CAST(abs(sum(mcdaen)-sum(mcmaden)) AS decimal(38,18)))) else '' end as [المقابل دائن],max(thedate) as [TheDate],sum(accountid) as[AccountID],sum(currencyid) as [CurrencyID],'' as [DocType]\r\nfrom vewDaily where " + currency_select + docs + select_account + date_type + " ";
-				dt2 = Requests.getData(select_report);
+				dt2 = await ReadReportAsync(select_report, token);
 				maden = 0.0;
 				daen = 0.0;
 				total = 0.0;
 				dgv_currency.DataSource = null;
 				if (dt2.Rows.Count > 0)
 				{
-					dataAcess.Presentation.GridSummaryRows.MergeSummaries(dt2,Requests.getData(totales));
-					dataAcess.Presentation.GridSummaryRows.MergeSummaries(dt2,Requests.getData(totals2));
+					dataAcess.Presentation.GridSummaryRows.MergeSummaries(dt2,await ReadReportAsync(totales, token));
+					dataAcess.Presentation.GridSummaryRows.MergeSummaries(dt2,await ReadReportAsync(totals2, token));
 					dgv_currency.DataSource = dt2;
 					if (dgv_currency.Rows.Count > 2)
 					{
@@ -433,7 +421,7 @@ namespace Station_System.PL
 					dgv_currency.DataSource = dt2;
 				}
 			}
-			catch (Exception ex)
+			catch (Exception ex) when (!token.IsCancellationRequested)
 			{
 				MessageBox.Show(ex.Message);
 				dt2.Clear();
@@ -464,7 +452,9 @@ namespace Station_System.PL
 			getDetails();
 		}
 
-		private void getDetails()
+		private void getDetails() => _ = RunReportAsync(LoadDailyReportAsync);
+
+		private async Task LoadDailyReportAsync(CancellationToken token)
 		{
 			if (chk_totales.Checked)
 			{
@@ -472,12 +462,12 @@ namespace Station_System.PL
 				{
 					if (cmb_Accounts.SelectedIndex > -1 && bl.checkAccountProteced(cmb_Accounts))
 					{
-						sellsAndBuys_Reports();
+						await LoadTotalsAsync(token);
 					}
 				}
 				else
 				{
-					sellsAndBuys_Reports();
+					await LoadTotalsAsync(token);
 				}
 			}
 			else if (!chk_totales.Checked)
@@ -486,12 +476,12 @@ namespace Station_System.PL
 				{
 					if (cmb_Accounts.SelectedIndex > -1 && bl.checkAccountProteced(cmb_Accounts))
 					{
-						Details();
+						await LoadDetailsAsync(token);
 					}
 				}
 				else
 				{
-					Details();
+					await LoadDetailsAsync(token);
 				}
 			}
 			resizeColumns_test();
@@ -603,8 +593,8 @@ namespace Station_System.PL
 					cls_AccountReports.notes = dgv_currency.Rows[index].Cells["المقابل مدين"].Value.ToString();
 					cls_AccountReports.date = dgv_currency.Rows[index].Cells["المقابل دائن"].Value.ToString();
 					cls_AccountReports.username = clsSettings.userName;
-					cls_AccountReports.time = DateTime.Now.ToString("dd/MM/yyyy");
-					cls_AccountReports.type = "كشف اليومية بـ" + cmb_currency.Text + " " + cmb_showType.Text + " " + dtp_selected.Value.Date.ToString("d") + " (" + cmb_Documents.Text + ") ";
+					cls_AccountReports.time = BusinessDate.Display(DateTime.Now);
+					cls_AccountReports.type = "كشف اليومية بـ" + cmb_currency.Text + " " + cmb_showType.Text + " " + BusinessDate.Display(dtp_selected.Value) + " (" + cmb_Documents.Text + ") ";
 					cls_AccountReports.ExchangeNameA = Program.dal.ExchangeNameA;
 					cls_AccountReports.ExchangeNameE = Program.dal.ExchangeNameE;
 					cls_AccountReports.AddressA = Program.dal.AddressA;
@@ -695,8 +685,8 @@ namespace Station_System.PL
 					cls_SendData_ToReports.param8 = dgv_currency.Rows[index].Cells["المقابل مدين"].Value.ToString();
 					cls_SendData_ToReports.param9 = dgv_currency.Rows[index].Cells["المقابل دائن"].Value.ToString();
 					cls_SendData_ToReports.username = clsSettings.userName;
-					cls_SendData_ToReports.time = DateTime.Now.ToString("dd/MM/yyyy");
-					cls_SendData_ToReports.type = "كشف اليومية بـ" + cmb_currency.Text + " " + cmb_showType.Text + " " + dtp_selected.Value.Date.ToString("d") + " (" + cmb_Documents.Text + ") ";
+					cls_SendData_ToReports.time = BusinessDate.Display(DateTime.Now);
+					cls_SendData_ToReports.type = "كشف اليومية بـ" + cmb_currency.Text + " " + cmb_showType.Text + " " + BusinessDate.Display(dtp_selected.Value) + " (" + cmb_Documents.Text + ") ";
 					cls_SendData_ToReports.ExchangeNameA = Program.dal.ExchangeNameA;
 					cls_SendData_ToReports.ExchangeNameE = Program.dal.ExchangeNameE;
 					cls_SendData_ToReports.AddressA = Program.dal.AddressA;

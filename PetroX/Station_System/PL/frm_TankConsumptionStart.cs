@@ -194,7 +194,7 @@ namespace Station_System.PL
 				Name = "dtpEffectiveAt",
 				AccessibleName = "تاريخ ووقت بدء الاستهلاك",
 				Format = DateTimePickerFormat.Custom,
-				CustomFormat = "yyyy/MM/dd   HH:mm:ss",
+				CustomFormat = "dd/MM/yyyy   HH:mm:ss",
 				Value = DateTime.Now,
 				Dock = DockStyle.Fill,
 				Font = PetroXTypography.Create(12f),
@@ -481,6 +481,7 @@ namespace Station_System.PL
 
 		private async void RefreshAsync()
 		{
+			using var operation = dataAcess.Presentation.OperationProgress.Begin(this);
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			if (busy || !FinishEdit())
 			{
@@ -560,6 +561,7 @@ namespace Station_System.PL
 
 		private async void TankSelectionChanged(object sender, EventArgs e)
 		{
+			using var operation = dataAcess.Presentation.OperationProgress.Begin(this);
 			if (binding || busy)
 			{
 				return;
@@ -869,6 +871,7 @@ namespace Station_System.PL
 
 		private async void SaveAsync()
 		{
+			using var operation = dataAcess.Presentation.OperationProgress.Begin(this, "جاري تنفيذ العملية ...");
 			if (busy || loadedTankId <= 0 || pumps == null || !FinishEdit())
 			{
 				return;

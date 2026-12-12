@@ -85,6 +85,10 @@ namespace Station_System.PL
             Controls.Add(RecordTemplates.Host(Page, "branchDirectoryScreen"));
             UpdateAvailability();
             Load += (sender, e) => Reload(null);
+            AccountDirectoryUpdates.Watch(this, () =>
+            {
+                if (ready) RefreshAccountChoices(BranchDirectoryRepository.Load().Accounts);
+            });
         }
 
         private TextBox TextEditor(string name, int maxLength, int tabIndex, FlowDirection direction = FlowDirection.RightToLeft, bool multiline = false)
@@ -127,6 +131,34 @@ namespace Station_System.PL
         }
 
         private long? SelectedID() => SelectedBranch?.Row.Field<long>("ID");
+
+        private void RefreshAccountChoices(DataTable choices)
+        {
+            var selection = account.SelectedItem as DataRowView;
+            long? selectedID = selection?.Row.Field<long?>("AccountID");
+            bool explicitlyUnlinked = selection != null && !selectedID.HasValue;
+            var captions = choices.AsEnumerable().Where(row => !row.IsNull("AccountID"))
+                .ToDictionary(row => row.Field<long>("AccountID"), row => row["AccountCaption"]);
+            account.ItemsSource = choices.DefaultView;
+            if (selectedID.HasValue && captions.ContainsKey(selectedID.Value)) account.SelectedValue = selectedID.Value;
+            else account.SelectedIndex = explicitlyUnlinked ? 0 : -1;
+
+            // Preserve the selected branch's original version and its unsaved editor fields.
+            if (!(Page.Records.ItemsSource is DataView branches)) return;
+            var caption = branches.Table.Columns["AccountCaption"];
+            bool readOnly = caption.ReadOnly;
+            try
+            {
+                caption.ReadOnly = false;
+                foreach (DataRow row in branches.Table.Rows)
+                {
+                    var id = row.Field<long?>("AccountID");
+                    var value = id.HasValue && captions.TryGetValue(id.Value, out var name) ? name : DBNull.Value;
+                    if (!Equals(row[caption], value)) row[caption] = value;
+                }
+            }
+            finally { caption.ReadOnly = readOnly; }
+        }
 
         private bool Reload(long? selectedID)
         {

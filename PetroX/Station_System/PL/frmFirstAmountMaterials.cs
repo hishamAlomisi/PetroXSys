@@ -108,6 +108,11 @@ namespace Station_System.PL
 			events.addFocus(txtAmount, autoComplate: false);
 			events.addFocus(cmbFirstAccountId);
 			events.addFocus(txtNote, autoComplate: false);
+			InitializeForOpening(InitializeOpeningData);
+		}
+
+		private void InitializeOpeningData()
+		{
 			initalData();
 		}
 
@@ -197,7 +202,7 @@ namespace Station_System.PL
 		{
 			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true);
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
-			dgvPumps.DataSource = Requests.getData("select sett.id as [رقم],materialName as [المادة],CONVERT(varchar(64), (CAST(quantity AS decimal(38,18)))) as [الكمية],CONVERT(varchar(64), (CAST(buyPrice AS decimal(38,18)))) as[سعر شراء اللتر],CONVERT(varchar(64), (CAST(abs(amount) AS decimal(38,18)))) as[القيمة],'لتر' as[الوحدة],accountName as [حساب الرصيد الافتتاحي],convert(varchar,ed.thedate,103) as[التاريخ],ed.notes as [ملاحظات],userName as[المستخدم],ed.enterTime as [وقت الادخال],sett.EntryID,sett.quantity as tankInvoiceQuantity\r\nfrom tblFirstAmountMaterials as sett,tblEntries as ed,tblusers as u,tblAccounts,tblMaterials\r\nwhere sett.firstAccountID=tblAccounts.id and ed.userID=u.id and sett.materialID=tblMaterials.id and sett.entryID=ed.id " + (dtp_show.Enabled ? (" and ed.thedate=" + dataTypes.dataBaseDateFormat(dtp_show.Value)) : ""));
+			dgvPumps.DataSource = Requests.getData("select sett.id as [رقم],materialName as [المادة],CONVERT(varchar(64), (CAST(quantity AS decimal(38,18)))) as [الكمية],CONVERT(varchar(64), (CAST(buyPrice AS decimal(38,18)))) as[سعر شراء اللتر],CONVERT(varchar(64), (CAST(abs(amount) AS decimal(38,18)))) as[القيمة],'لتر' as[الوحدة],accountName as [حساب الرصيد الافتتاحي],convert(varchar,ed.thedate,103) as[التاريخ],ed.notes as [ملاحظات],userName as[المستخدم],ed.enterTime as [وقت الادخال],sett.EntryID,sett.quantity as tankInvoiceQuantity\r\nfrom tblFirstAmountMaterials as sett,tblEntries as ed,tblusers as u,tblAccounts,tblMaterials\r\nwhere sett.firstAccountID=tblAccounts.id and ed.userID=u.id and sett.materialID=tblMaterials.id and sett.entryID=ed.id " + (dtp_show.Enabled ? (" and " + ReportDateRange.Day(dtp_show.Value).Predicate("ed.thedate")) : ""));
 			if (dgvPumps.Columns.Count > 2)
 			{
 				dgvPumps.Columns["EntryID"].Visible = false;

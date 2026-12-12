@@ -12,12 +12,14 @@ namespace Station_System
     internal sealed class RecordLedger : DataGridViewX
     {
         private Font headerFont, rowFont;
+        private bool measuringRenderedText;
         private readonly NativeGridCommands commands;
         private static Color ColorOf(string hex) => ColorTranslator.FromHtml(hex);
 
         internal RecordLedger(string name, Form owner)
         {
             Name=name;
+            NativeDateGrid.Attach(this);
             PaintEnhancedSelection=false;
             EditingControlShowing+=(sender,args)=>
             {
@@ -87,9 +89,25 @@ namespace Station_System
         protected override void OnCellFormatting(DataGridViewCellFormattingEventArgs e)
         {
             base.OnCellFormatting(e);
+            if (measuringRenderedText && e.ColumnIndex >= 0)
+            {
+                string display = DisplayNumbers.CellText(e.Value, Columns[e.ColumnIndex].HeaderText);
+                if (display != null)
+                {
+                    e.Value = display;
+                    e.FormattingApplied = true;
+                }
+            }
             if (rowFont == null) return;
             PetroXDisplay.SetGridFont(e.CellStyle, rowFont);
             e.CellStyle.Padding = DefaultCellStyle.Padding;
+        }
+
+        internal void ResizeToRenderedText(DataGridViewColumn column)
+        {
+            measuringRenderedText = true;
+            try { AutoResizeColumn(column.Index, DataGridViewAutoSizeColumnMode.AllCellsExceptHeader); }
+            finally { measuringRenderedText = false; }
         }
 
         protected override void PaintBackground(Graphics graphics,Rectangle clip,Rectangle bounds)

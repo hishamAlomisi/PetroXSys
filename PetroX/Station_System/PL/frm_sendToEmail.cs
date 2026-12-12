@@ -24,6 +24,8 @@ namespace Station_System.PL
 
 		private BackgroundWorker backgroundWorker1;
 
+		private IDisposable workerProgress;
+
 		private ProgressBar progressBar1;
 
 		private Button btn_click;
@@ -56,6 +58,8 @@ namespace Station_System.PL
 
 		private void backgroundWorker1_RunWorkerCompleted(object sender, RunWorkerCompletedEventArgs e)
 		{
+			workerProgress?.Dispose();
+			workerProgress = null;
 			progressBar1.Visible = false;
 			lbl_progress.Enabled = false;
 			lbl_progress.Text = "";
@@ -117,6 +121,7 @@ namespace Station_System.PL
 				lbl_progress.Text = "جاري ارسال النسخة الاحتياطية الى الايميل .....";
 				btn_click.Enabled = false;
 				backgroundWorker1.RunWorkerAsync();
+				workerProgress = dataAcess.Presentation.OperationProgress.Begin(this, "جاري إرسال النسخة الاحتياطية ...");
 			}
 		}
 
@@ -128,6 +133,7 @@ namespace Station_System.PL
 
 		protected override void Dispose(bool disposing)
 		{
+			if (disposing) workerProgress?.Dispose();
 			if (disposing && components != null)
 			{
 				components.Dispose();

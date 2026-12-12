@@ -19,9 +19,9 @@ namespace Station_System.PL
 
 		private string result;
 
-		private string proc_id;
+		private string proc_id = "";
 
-		private string gu_id;
+		private string gu_id = "";
 
 		private Cls_Permissions per = new Cls_Permissions();
 
@@ -51,8 +51,6 @@ namespace Station_System.PL
 
 		private ComboBoxEx cmb_UserStatu;
 
-		private ComboBoxEx cmb_UserGroup;
-
 		private GroupBox groupBox4;
 
 		private GroupBox groupBox1;
@@ -60,8 +58,6 @@ namespace Station_System.PL
 		private GroupBox groupBox3;
 
 		private Label label8;
-
-		private Label label7;
 
 		private Label label5;
 
@@ -155,15 +151,25 @@ namespace Station_System.PL
 			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true, includeReferenceRecords: true);
 			try
 			{
-				dgv_currency.DataSource = Requests.getData(@"SELECT v.ID, v.[اسم المستخدم], g.UserGroupName AS [مجموعة المستخدمين], v.[مجموعة الصلاحيات],
-       v.[حالة المستخدم], v.[ملاحظات], v.[المستخدم], v.[وقت الإدخال], v.gu_id, u.UserGroupID
-FROM dbo.vewUsers v JOIN dbo.tblUsers u ON u.ID=v.ID JOIN dbo.tblUserGroup g ON g.ID=u.UserGroupID");
-				dgv_currency.Columns["UserGroupID"].Visible = false;
-				dgv_currency.Columns[0].Visible = false;
+				var users = Requests.getData(@"SELECT u.ID, u.UserName AS [اسم المستخدم], g.UserGroupName AS [مجموعة المستخدمين],
+       permission.GroupName AS [مجموعة الصلاحيات], u.UserState AS [حالة المستخدم], u.Notes AS [ملاحظات],
+       enteredBy.UserName AS [المستخدم], u.EnterTime AS [وقت الإدخال], link.ID AS gu_id,
+       link.GroupID AS PermissionGroupID, u.BranchID,
+       COALESCE(NULLIF(branch.BranchNameArabic,N''),NULLIF(branch.BranchNameEnglish,N''),CONVERT(nvarchar(30),u.BranchID)) AS BranchName
+FROM dbo.tblUsers u LEFT JOIN dbo.tblUserGroup g ON g.ID=u.UserGroupID
+JOIN dbo.tbl_PermissionsGroup_users link ON link.UserID=u.ID
+JOIN dbo.tbl_PermissionsGroup permission ON permission.ID=link.GroupID
+LEFT JOIN dbo.tblUsers enteredBy ON enteredBy.ID=u.UserID
+LEFT JOIN dbo.tblBranches branch ON branch.ID=u.BranchID
+WHERE u.UserID<>0");
+				if (users.Columns.Contains("error")) throw new InvalidOperationException(Convert.ToString(users.Rows[0][0]));
+				dgv_currency.DataSource = users;
+				dgv_currency.Columns["PermissionGroupID"].Visible = false;
+				dgv_currency.Columns["ID"].Visible = false;
 				dgv_currency.Columns["gu_id"].Visible = false;
 				txt_notes.Text = "";
 				txt_UserName.Text = "";
-				cmb_UserGroup.Text = "";
+				proc_id = gu_id = "";
 				dgv_currency.ClearSelection();
 			}
 			catch (Exception ex)
@@ -172,6 +178,7 @@ FROM dbo.vewUsers v JOIN dbo.tblUsers u ON u.ID=v.ID JOIN dbo.tblUserGroup g ON 
 			}
 			btn_delete.Enabled = false;
 			btn_update.Enabled = false;
+			btn_DelPass.Enabled = false;
 		}
 
 		private void dtp2_ValueChanged(object sender, EventArgs e)
@@ -197,15 +204,15 @@ FROM dbo.vewUsers v JOIN dbo.tblUsers u ON u.ID=v.ID JOIN dbo.tblUserGroup g ON 
 		{
 			try
 			{
-				if (dgv_currency.CurrentRow.Cells[0].Value.ToString() != "")
+				var cells = dgv_currency.CurrentRow?.Cells;
+				if (cells != null && long.TryParse(Convert.ToString(cells["ID"].Value), out long userID))
 				{
-					proc_id = dgv_currency.CurrentRow.Cells[0].Value.ToString();
-					txt_UserName.Text = dgv_currency.CurrentRow.Cells[1].Value.ToString();
-					cmb_UserGroup.SelectedValue = dgv_currency.CurrentRow.Cells["UserGroupID"].Value;
-					cmb_PermGroup.Text = dgv_currency.CurrentRow.Cells[3].Value.ToString();
-					cmb_UserStatu.Text = dgv_currency.CurrentRow.Cells[4].Value.ToString();
-					txt_notes.Text = dgv_currency.CurrentRow.Cells[5].Value.ToString();
-					gu_id = dgv_currency.CurrentRow.Cells[8].Value.ToString();
+					proc_id = userID.ToString();
+					txt_UserName.Text = Convert.ToString(cells["اسم المستخدم"].Value);
+					cmb_PermGroup.SelectedValue = cells["PermissionGroupID"].Value;
+					cmb_UserStatu.Text = Convert.ToString(cells["حالة المستخدم"].Value);
+					txt_notes.Text = Convert.ToString(cells["ملاحظات"].Value);
+					gu_id = Convert.ToString(cells["gu_id"].Value);
 					btn_delete.Enabled = true;
 					btn_update.Enabled = true;
 					btn_DelPass.Enabled = true;
@@ -217,7 +224,6 @@ FROM dbo.vewUsers v JOIN dbo.tblUsers u ON u.ID=v.ID JOIN dbo.tblUserGroup g ON 
 					txt_UserName.Text = "";
 					cmb_PermGroup.Text = "";
 					txt_notes.Text = "";
-					cmb_UserGroup.Text = "";
 					btn_DelPass.Enabled = false;
 					btn_delete.Enabled = false;
 					btn_update.Enabled = false;
@@ -235,45 +241,21 @@ FROM dbo.vewUsers v JOIN dbo.tblUsers u ON u.ID=v.ID JOIN dbo.tblUserGroup g ON 
 
 		public void edit()
 		{
+			if (!long.TryParse(proc_id, out long userID) || !long.TryParse(gu_id, out long permissionLinkID))
+			{
+				MessageBox.Show("يجب اختيار سجل أولاً", "تعديل", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				return;
+			}
+			if (!TryReadUser(out long permissionGroupID)) return;
+			if (MessageBox.Show("سيتم تعديل البيانات السابقة. هل أنت متأكد؟", "تعديل", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+				return;
 			try
 			{
-				if (txt_UserName.Text == "" || cmb_PermGroup.SelectedIndex < 0 || gu_id == "" || cmb_UserGroup.SelectedIndex < 0)
-				{
-					MessageBox.Show("يجب تعبئة كافة الحقول", "تعديل", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					return;
-				}
-				DialogResult dialogResult = MessageBox.Show("سيتم تعديل البيانات السابقة  \n هل انت متأكد؟", "تعديل", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-				if (!proc_id.Equals(""))
-				{
-					if (dialogResult != DialogResult.Yes)
-					{
-						return;
-					}
-					new DataTable();
-					if (Requests.getData("select * from tblusers where username='" + txt_UserName.Text + "' and id<>" + proc_id).Rows.Count > 0)
-					{
-						cls_Messages.Error_M("لايمكن تكرار اسم المستخدم لمستخدم آخر");
-						return;
-					}
-					result = Program.dal.ExecuteCommandCustom("update tblusers set username='" + txt_UserName.Text + "',notes='" + txt_notes.Text + "',userstate='" + cmb_UserStatu.Text + "',usergroupid=" + cmb_UserGroup.SelectedValue.ToString() + ",userid=" + clsSettings.userID + " where id=" + proc_id + ";\r\n                                update tbl_PermissionsGroup_users set groupID=" + cmb_PermGroup.SelectedValue.ToString() + "\r\nwhere userID=" + proc_id + " and id=" + gu_id + ";", dataAcess.ReferenceKind.Permissions);
-					if (Convert.ToInt32(result) > 0)
-					{
-						MessageBox.Show("تمت العملية بنجــــــاح", "تعديل", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-						refresh();
-					}
-					else
-					{
-						MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b", "تعديل", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					}
-				}
-				else
-				{
-					MessageBox.Show("يجب   اختيار سجل اولا\u064b", "تعديل ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				}
+				UserAdministrationRepository.Save(userID, permissionLinkID, permissionGroupID, txt_UserName.Text, cmb_UserStatu.Text, txt_notes.Text);
+				MessageBox.Show("تمت العملية بنجاح", "تعديل", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				refresh();
 			}
-			catch
-			{
-			}
+			catch (Exception error) { MessageBox.Show(error.Message, "تعديل", MessageBoxButtons.OK, MessageBoxIcon.Error); }
 		}
 
 		private void btn_delete_Click(object sender, EventArgs e)
@@ -392,12 +374,6 @@ FROM dbo.vewUsers v JOIN dbo.tblUsers u ON u.ID=v.ID JOIN dbo.tblUserGroup g ON 
 
 		public void get_info()
 		{
-			DataTable dataTable = new DataTable();
-			dataTable = Requests.getData("select id,usergroupname from tblusergroup order by id");
-			cmb_UserGroup.DataSource = dataTable;
-			cmb_UserGroup.DisplayMember = "usergroupname";
-			cmb_UserGroup.ValueMember = "id";
-			cmb_UserGroup.Text = "";
 			DataTable dataTable2 = new DataTable();
 			dataTable2 = Requests.getData("select * from tbl_PermissionsGroup ");
 			cmb_PermGroup.DataSource = dataTable2;
@@ -480,36 +456,22 @@ FROM dbo.vewUsers v JOIN dbo.tblUsers u ON u.ID=v.ID JOIN dbo.tblUserGroup g ON 
 
 		public void addUser()
 		{
+			if (!TryReadUser(out long permissionGroupID)) return;
 			try
 			{
-				if (txt_UserName.Text != "" && cmb_PermGroup.SelectedIndex >= 0 && cmb_UserGroup.SelectedIndex >= 0)
-				{
-					new DataTable();
-					if (Requests.getData("select * from tblusers where username='" + txt_UserName.Text + "'").Rows.Count > 0)
-					{
-						cls_Messages.Error_M("لايمكن تكرار اسم المستخدم لمستخدم آخر");
-						return;
-					}
-					string query = string.Concat("insert into tblusers (UserName,UserGroupID,UserState,Notes,UserPassword,UserID,EnterTime) values('", txt_UserName.Text, "',", cmb_UserGroup.SelectedValue.ToString(), ",'", cmb_UserStatu.Text, "','", txt_notes.Text, "','0',", clsSettings.userID, ",'", DateTime.Now.ToString(), "');\r\ninsert into tbl_PermissionsGroup_users (groupID,userID) values(", cmb_PermGroup.SelectedValue, ",(select top 1 id from tblusers where UserName='", txt_UserName.Text, "' and UserGroupID=", cmb_UserGroup.SelectedValue.ToString(), " order by id desc));\r\n                        ");
-					result = Program.dal.ExecuteCommandCustom(query, dataAcess.ReferenceKind.Permissions);
-					if (Convert.ToInt16(result) > 0)
-					{
-						refresh();
-					}
-					else
-					{
-						MessageBox.Show("خطأ في الاضافة");
-					}
-				}
-				else
-				{
-					MessageBox.Show("يجب تعبئة كافة الحقول");
-				}
+				UserAdministrationRepository.Save(0, 0, permissionGroupID, txt_UserName.Text, cmb_UserStatu.Text, txt_notes.Text);
+				refresh();
 			}
-			catch (Exception ex)
-			{
-				MessageBox.Show(ex.Message);
-			}
+			catch (Exception error) { MessageBox.Show(error.Message, "إضافة", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+		}
+
+		private bool TryReadUser(out long permissionGroupID)
+		{
+			bool hasPermissionGroup = long.TryParse(Convert.ToString(cmb_PermGroup.SelectedValue), out permissionGroupID);
+			if (!string.IsNullOrWhiteSpace(txt_UserName.Text) && cmb_PermGroup.SelectedIndex >= 0 && hasPermissionGroup)
+				return true;
+			MessageBox.Show("أدخل اسم المستخدم واختر مجموعة الصلاحيات.", Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			return false;
 		}
 
 		private void btn_add_Click(object sender, EventArgs e)
@@ -542,7 +504,6 @@ FROM dbo.vewUsers v JOIN dbo.tblUsers u ON u.ID=v.ID JOIN dbo.tblUserGroup g ON 
 			System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle4 = new System.Windows.Forms.DataGridViewCellStyle();
 			System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle5 = new System.Windows.Forms.DataGridViewCellStyle();
 			this.cmb_UserStatu = new DevComponents.DotNetBar.Controls.ComboBoxEx();
-			this.cmb_UserGroup = new DevComponents.DotNetBar.Controls.ComboBoxEx();
 			this.btn_add = new System.Windows.Forms.Button();
 			this.txt_notes = new DevComponents.DotNetBar.Controls.TextBoxX();
 			this.txt_UserName = new DevComponents.DotNetBar.Controls.TextBoxX();
@@ -558,7 +519,6 @@ FROM dbo.vewUsers v JOIN dbo.tblUsers u ON u.ID=v.ID JOIN dbo.tblUserGroup g ON 
 			this.groupBox1 = new System.Windows.Forms.GroupBox();
 			this.groupBox3 = new System.Windows.Forms.GroupBox();
 			this.label8 = new System.Windows.Forms.Label();
-			this.label7 = new System.Windows.Forms.Label();
 			this.label5 = new System.Windows.Forms.Label();
 			this.label4 = new System.Windows.Forms.Label();
 			this.pnl_header = new DevComponents.DotNetBar.PanelEx();
@@ -587,22 +547,6 @@ FROM dbo.vewUsers v JOIN dbo.tblUsers u ON u.ID=v.ID JOIN dbo.tblUserGroup g ON 
 			this.cmb_UserStatu.Size = new System.Drawing.Size(267, 28);
 			this.cmb_UserStatu.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
 			this.cmb_UserStatu.TabIndex = 2;
-			this.cmb_UserGroup.AutoCompleteMode = System.Windows.Forms.AutoCompleteMode.SuggestAppend;
-			this.cmb_UserGroup.AutoCompleteSource = System.Windows.Forms.AutoCompleteSource.ListItems;
-			this.cmb_UserGroup.DisabledBackColor = System.Drawing.Color.FromArgb(128, 255, 128);
-			this.cmb_UserGroup.DisplayMember = "Text";
-			this.cmb_UserGroup.DrawMode = System.Windows.Forms.DrawMode.OwnerDrawFixed;
-			this.cmb_UserGroup.FocusHighlightColor = System.Drawing.Color.LightGreen;
-			this.cmb_UserGroup.FocusHighlightEnabled = true;
-			this.cmb_UserGroup.FormattingEnabled = true;
-			this.cmb_UserGroup.ItemHeight = 22;
-			this.cmb_UserGroup.Location = new System.Drawing.Point(511, 59);
-			this.cmb_UserGroup.Margin = new System.Windows.Forms.Padding(3, 4, 3, 4);
-			this.cmb_UserGroup.Name = "cmb_UserGroup";
-			this.cmb_UserGroup.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
-			this.cmb_UserGroup.Size = new System.Drawing.Size(267, 28);
-			this.cmb_UserGroup.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
-			this.cmb_UserGroup.TabIndex = 1;
 			this.btn_add.Font = new System.Drawing.Font("Tahoma", 8f);
 			this.btn_add.Image = Station_System.Properties.Resources.OK1;
 			this.btn_add.ImageAlign = System.Drawing.ContentAlignment.MiddleRight;
@@ -637,7 +581,7 @@ FROM dbo.vewUsers v JOIN dbo.tblUsers u ON u.ID=v.ID JOIN dbo.tblUserGroup g ON 
 			this.txt_UserName.FocusHighlightEnabled = true;
 			this.txt_UserName.Location = new System.Drawing.Point(511, 27);
 			this.txt_UserName.Margin = new System.Windows.Forms.Padding(3, 4, 3, 4);
-			this.txt_UserName.Multiline = true;
+			this.txt_UserName.Multiline = false;
 			this.txt_UserName.Name = "txt_UserName";
 			this.txt_UserName.PreventEnterBeep = true;
 			this.txt_UserName.Size = new System.Drawing.Size(266, 26);
@@ -815,11 +759,9 @@ FROM dbo.vewUsers v JOIN dbo.tblUsers u ON u.ID=v.ID JOIN dbo.tblUserGroup g ON 
 			this.groupBox3.Controls.Add(this.txt_notes);
 			this.groupBox3.Controls.Add(this.label8);
 			this.groupBox3.Controls.Add(this.label1);
-			this.groupBox3.Controls.Add(this.label7);
 			this.groupBox3.Controls.Add(this.label5);
 			this.groupBox3.Controls.Add(this.label4);
 			this.groupBox3.Controls.Add(this.cmb_PermGroup);
-			this.groupBox3.Controls.Add(this.cmb_UserGroup);
 			this.groupBox3.Controls.Add(this.txt_UserName);
 			this.groupBox3.Font = new System.Drawing.Font("Tahoma", 8f);
 			this.groupBox3.Location = new System.Drawing.Point(5, 57);
@@ -838,15 +780,6 @@ FROM dbo.vewUsers v JOIN dbo.tblUsers u ON u.ID=v.ID JOIN dbo.tblUserGroup g ON 
 			this.label8.Size = new System.Drawing.Size(85, 14);
 			this.label8.TabIndex = 112;
 			this.label8.Text = "حالة المستخدم";
-			this.label7.AutoSize = true;
-			this.label7.Font = new System.Drawing.Font("Tahoma", 7f);
-			this.label7.ForeColor = System.Drawing.Color.Black;
-			this.label7.ImeMode = System.Windows.Forms.ImeMode.NoControl;
-			this.label7.Location = new System.Drawing.Point(782, 64);
-			this.label7.Name = "label7";
-			this.label7.Size = new System.Drawing.Size(31, 14);
-			this.label7.TabIndex = 112;
-			this.label7.Text = "الفرع";
 			this.label5.AutoSize = true;
 			this.label5.Font = new System.Drawing.Font("Tahoma", 7f);
 			this.label5.ForeColor = System.Drawing.Color.Black;
@@ -864,7 +797,7 @@ FROM dbo.vewUsers v JOIN dbo.tblUsers u ON u.ID=v.ID JOIN dbo.tblUserGroup g ON 
 			this.label4.Name = "label4";
 			this.label4.Size = new System.Drawing.Size(79, 14);
 			this.label4.TabIndex = 112;
-			this.label4.Text = "ملاحـــــــــظات";
+			this.label4.Text = "ملاحظات";
 			this.pnl_header.CanvasColor = System.Drawing.SystemColors.Control;
 			this.pnl_header.ColorSchemeStyle = DevComponents.DotNetBar.eDotNetBarStyle.Office2000;
 			this.pnl_header.DisabledBackColor = System.Drawing.Color.Empty;
@@ -887,7 +820,7 @@ FROM dbo.vewUsers v JOIN dbo.tblUsers u ON u.ID=v.ID JOIN dbo.tblUserGroup g ON 
 			this.pnl_header.Style.GradientAngle = 255;
 			this.pnl_header.Style.UseMnemonic = false;
 			this.pnl_header.TabIndex = 237;
-			this.pnl_header.Text = "دليـــل المستخدمــين";
+			this.pnl_header.Text = "إدارة المستخدمين";
 			this.tableLayoutPanel1.ColumnCount = 1;
 			this.tableLayoutPanel1.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100f));
 			this.tableLayoutPanel1.Controls.Add(this.dgv_currency, 0, 1);
@@ -938,7 +871,7 @@ FROM dbo.vewUsers v JOIN dbo.tblUsers u ON u.ID=v.ID JOIN dbo.tblUserGroup g ON 
 			this.RightToLeft = System.Windows.Forms.RightToLeft.Yes;
 			this.RightToLeftLayout = true;
 			base.StartPosition = System.Windows.Forms.FormStartPosition.CenterParent;
-			this.Text = "ادارة المستخدمين";
+			this.Text = "إدارة المستخدمين";
 			base.WindowState = System.Windows.Forms.FormWindowState.Maximized;
 			base.FormClosing += new System.Windows.Forms.FormClosingEventHandler(frm_SimpleTies_FormClosing);
 			base.Load += new System.EventHandler(frm_SimpleTies_Load);

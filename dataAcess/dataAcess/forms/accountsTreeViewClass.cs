@@ -145,7 +145,7 @@ namespace dataAcess.forms
 			}
 		}
 
-		private string getCheckedAccounts()
+		internal string getCheckedAccounts()
 		{
 			StringBuilder stringBuilder = new StringBuilder("0");
 			if (treeView.Nodes.Count > 0)

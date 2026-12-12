@@ -481,7 +481,7 @@ namespace Station_System.PL
 				try
 				{
 					DataTable dataTable = new DataTable();
-					dataTable = Requests.getData("select us.username as [المستخدمين الموجودين في المجموعة],us.id,UserGroupName as [مجموعة المستخدمين] from tblUserGroup,tblusers us,tbl_PermissionsGroup_users gu\r\n where us.UserGroupID=tblUserGroup.ID and gu.userID = us.ID and gu.groupID = " + dgv_groups.CurrentRow.Cells[1].Value);
+					dataTable = Requests.getData("select us.username as [المستخدمين الموجودين في المجموعة],us.id,UserGroupName as [مجموعة المستخدمين] from tblusers us left join tblUserGroup on us.UserGroupID=tblUserGroup.ID join tbl_PermissionsGroup_users gu on gu.userID=us.ID where gu.groupID = " + dgv_groups.CurrentRow.Cells[1].Value);
 					dgv_users.DataSource = dataTable;
 					dgv_users.DefaultCellStyle.Font = new Font("Tahoma", 8.5f, FontStyle.Bold);
 					dgv_users.Columns[0].Width = 450;

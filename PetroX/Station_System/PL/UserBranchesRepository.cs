@@ -87,6 +87,7 @@ SELECT ID,UserID,BranchID,Notes,LinkVersion FROM dbo.tblUsersBranches ORDER BY U
             RequireSchema(connection);
             using var command = new SqlCommand(@"SELECT b.ID," + BranchCaption + @" AS BranchCaption,b.AccountID
 FROM dbo.tblUsers u
+JOIN dbo.tblUsersBranches defaultLink ON defaultLink.UserID=u.ID AND defaultLink.BranchID=u.DefaultBranchID
 JOIN dbo.tblUsersBranches link ON link.UserID=u.ID AND link.BranchID=CASE WHEN @selected=0 THEN u.DefaultBranchID ELSE @selected END
 JOIN dbo.tblBranches b ON b.ID=link.BranchID
 WHERE u.ID=@user;", connection);
@@ -96,7 +97,7 @@ WHERE u.ID=@user;", connection);
             if (!reader.Read())
                 throw new InvalidOperationException(selectedBranchID == 0
                     ? "رُفض الدخول: لم يُحدد لك فرع افتراضي متاح. راجع مسؤول النظام."
-                    : "رُفض الدخول: ليس لديك ربط بالفرع المحدد. راجع مسؤول النظام.");
+                    : "رُفض الدخول: تحقق من ربطك بالفرع المحدد وتعيين فرع افتراضي. راجع مسؤول النظام.");
             return new LoginBranch { ID = reader.GetInt64(0), Name = reader.GetString(1), AccountID = reader.IsDBNull(2) ? (long?)null : reader.GetInt64(2) };
         }
 

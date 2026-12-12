@@ -39,13 +39,15 @@ namespace dataAcess
 				{
 					databaseAuth = Settings.Default.databaseAuth;
 				}
-				con = new SqlConnection("Data Source=" + server.Trim() + ";Initial Catalog=" + database.Trim() + ";Integrated Security=" + databaseAuth.Trim() + (databaseAuth.Trim().EndsWith(";") ? "" : ";"));
-				if (await openConnection())
+				var connection = new SqlConnection("Data Source=" + server.Trim() + ";Initial Catalog=" + database.Trim() + ";Integrated Security=" + databaseAuth.Trim() + (databaseAuth.Trim().EndsWith(";") ? "" : ";"));
+				con = connection;
+				try
 				{
-					await BranchDatabase.RefreshInstallationAsync(con, System.Threading.CancellationToken.None);
-					await closeConnection();
+					await BranchDatabase.OpenAsync(connection, System.Threading.CancellationToken.None).ConfigureAwait(false);
+					await BranchDatabase.RefreshInstallationAsync(connection, System.Threading.CancellationToken.None).ConfigureAwait(false);
 					return true;
 				}
+				finally { connection.Close(); }
 			}
 			catch
 			{

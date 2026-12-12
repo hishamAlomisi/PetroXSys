@@ -41,7 +41,7 @@ namespace dataAcess.forms
                 bool amount=i==2 || i==4;
                 var binding=new Binding("["+header+"]"){Mode=BindingMode.OneWay};
                 if(amount) binding.Converter=AmountText.Instance;
-                if(i==7){ binding.StringFormat="yyyy/MM/dd"; binding.ConverterCulture=CultureInfo.InvariantCulture; }
+                if(i==7){ binding.StringFormat="dd/MM/yyyy"; binding.ConverterCulture=CultureInfo.InvariantCulture; }
                 Page.Columns.Add(new DataGridTextColumn{Header=header,Binding=binding,
                     Width=new DataGridLength(i==6 || i==8 ? 1.65 : 1,DataGridLengthUnitType.Star),
                     MinWidth=(i==7 || amount)?84:62,

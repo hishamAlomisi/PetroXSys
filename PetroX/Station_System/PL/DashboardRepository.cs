@@ -190,7 +190,7 @@ namespace Station_System.PL
                 foreach (DataRow row in table.Rows)
                 {
                     context.ThrowIfCancellationRequested();
-                    rows.Add(new DashboardDailySale { Date = Convert.ToDateTime(row["SaleDate"]).Date, Liters = Number(row["Liters"]) });
+                    rows.Add(new DashboardDailySale { Date = BusinessDate.Read(row["SaleDate"]).Date, Liters = Number(row["Liters"]) });
                 }
                 result.DailySales = rows;
             }

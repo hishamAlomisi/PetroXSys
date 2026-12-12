@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Report xmlns="http://schemas.microsoft.com/sqlserver/reporting/2008/01/reportdefinition" xmlns:rd="http://schemas.microsoft.com/SQLServer/reporting/reportdesigner">
   <Body>
     <ReportItems>
@@ -6,92 +6,33 @@
         <TablixBody>
           <TablixColumns>
             <TablixColumn>
-              <Width>3.34711cm</Width>
+              <Width>3.4014cm</Width>
             </TablixColumn>
             <TablixColumn>
-              <Width>1.85987cm</Width>
+              <Width>1.89004cm</Width>
             </TablixColumn>
             <TablixColumn>
-              <Width>2.00899cm</Width>
+              <Width>2.04158cm</Width>
             </TablixColumn>
             <TablixColumn>
-              <Width>2.16268cm</Width>
+              <Width>2.19776cm</Width>
             </TablixColumn>
             <TablixColumn>
-              <Width>2.33251cm</Width>
+              <Width>2.37035cm</Width>
             </TablixColumn>
             <TablixColumn>
-              <Width>2.56045cm</Width>
+              <Width>2.60198cm</Width>
             </TablixColumn>
             <TablixColumn>
-              <Width>2.52717cm</Width>
+              <Width>2.56816cm</Width>
             </TablixColumn>
             <TablixColumn>
-              <Width>2.78357cm</Width>
+              <Width>2.82872cm</Width>
             </TablixColumn>
           </TablixColumns>
           <TablixRows>
             <TablixRow>
-              <Height>1.97583cm</Height>
-              <TablixCells>
-                <TablixCell>
-                  <CellContents>
-                    <Textbox Name="Textbox10">
-                      <CanGrow>true</CanGrow>
-                      <KeepTogether>true</KeepTogether>
-                      <Paragraphs>
-                        <Paragraph>
-                          <TextRuns>
-                            <TextRun>
-                              <Value>=Parameters!reportTitle.Value</Value>
-                              <Style>
-                                <FontFamily>Arial Black</FontFamily>
-                                <FontWeight>Bold</FontWeight>
-                              </Style>
-                            </TextRun>
-                          </TextRuns>
-                          <Style>
-                            <TextAlign>Center</TextAlign>
-                          </Style>
-                        </Paragraph>
-                      </Paragraphs>
-                      <rd:DefaultName>Textbox10</rd:DefaultName>
-                      <Style>
-                        <Border>
-                          <Style>Solid</Style>
-                          <Width>0.5pt</Width>
-                        </Border>
-                        <TopBorder>
-                          <Style>None</Style>
-                        </TopBorder>
-                        <LeftBorder>
-                          <Style>None</Style>
-                        </LeftBorder>
-                        <RightBorder>
-                          <Style>None</Style>
-                        </RightBorder>
-                        <VerticalAlign>Middle</VerticalAlign>
-                        <PaddingLeft>2pt</PaddingLeft>
-                        <PaddingRight>2pt</PaddingRight>
-                        <PaddingTop>2pt</PaddingTop>
-                        <PaddingBottom>2pt</PaddingBottom>
-                        <Direction>RTL</Direction>
-                      </Style>
-                    </Textbox>
-                    <ColSpan>8</ColSpan>
-                  </CellContents>
-                </TablixCell>
-                <TablixCell />
-                <TablixCell />
-                <TablixCell />
-                <TablixCell />
-                <TablixCell />
-                <TablixCell />
-                <TablixCell />
-              </TablixCells>
-            </TablixRow>
-            <TablixRow>
-              <Height>0.6cm</Height>
+              <Height>.70cm</Height>
               <TablixCells>
                 <TablixCell>
                   <CellContents>
@@ -105,7 +46,7 @@
                               <Value>بيانات الحساب</Value>
                               <Style>
                                 <FontFamily>Segoe UI</FontFamily>
-                                <FontSize>9pt</FontSize>
+                                <FontSize>10pt</FontSize>
                                 <FontWeight>Bold</FontWeight>
                               </Style>
                             </TextRun>
@@ -146,7 +87,7 @@
                               <Value>رصيد اخر الفترة</Value>
                               <Style>
                                 <FontFamily>Segoe UI</FontFamily>
-                                <FontSize>9pt</FontSize>
+                                <FontSize>10pt</FontSize>
                                 <FontWeight>Bold</FontWeight>
                               </Style>
                             </TextRun>
@@ -187,7 +128,7 @@
                               <Value>حركة الفترة</Value>
                               <Style>
                                 <FontFamily>Segoe UI</FontFamily>
-                                <FontSize>9pt</FontSize>
+                                <FontSize>10pt</FontSize>
                                 <FontWeight>Bold</FontWeight>
                               </Style>
                             </TextRun>
@@ -228,7 +169,7 @@
                               <Value>رصيد اول الفترة</Value>
                               <Style>
                                 <FontFamily>Segoe UI</FontFamily>
-                                <FontSize>9pt</FontSize>
+                                <FontSize>10pt</FontSize>
                                 <FontWeight>Bold</FontWeight>
                               </Style>
                             </TextRun>
@@ -260,7 +201,7 @@
               </TablixCells>
             </TablixRow>
             <TablixRow>
-              <Height>0.6cm</Height>
+              <Height>.70cm</Height>
               <TablixCells>
                 <TablixCell>
                   <CellContents>
@@ -274,7 +215,7 @@
                               <Value>اسم الحساب</Value>
                               <Style>
                                 <FontFamily>Segoe UI</FontFamily>
-                                <FontSize>9pt</FontSize>
+                                <FontSize>10pt</FontSize>
                                 <FontWeight>Bold</FontWeight>
                               </Style>
                             </TextRun>
@@ -313,7 +254,7 @@
                               <Value>رقم الحساب</Value>
                               <Style>
                                 <FontFamily>Segoe UI</FontFamily>
-                                <FontSize>9pt</FontSize>
+                                <FontSize>10pt</FontSize>
                                 <FontWeight>Bold</FontWeight>
                               </Style>
                             </TextRun>
@@ -352,7 +293,7 @@
                               <Value>دائن</Value>
                               <Style>
                                 <FontFamily>Segoe UI</FontFamily>
-                                <FontSize>9pt</FontSize>
+                                <FontSize>10pt</FontSize>
                                 <FontWeight>Bold</FontWeight>
                               </Style>
                             </TextRun>
@@ -391,7 +332,7 @@
                               <Value>مدين</Value>
                               <Style>
                                 <FontFamily>Segoe UI</FontFamily>
-                                <FontSize>9pt</FontSize>
+                                <FontSize>10pt</FontSize>
                                 <FontWeight>Bold</FontWeight>
                               </Style>
                             </TextRun>
@@ -430,7 +371,7 @@
                               <Value>دائن</Value>
                               <Style>
                                 <FontFamily>Segoe UI</FontFamily>
-                                <FontSize>9pt</FontSize>
+                                <FontSize>10pt</FontSize>
                                 <FontWeight>Bold</FontWeight>
                               </Style>
                             </TextRun>
@@ -469,7 +410,7 @@
                               <Value>مدين</Value>
                               <Style>
                                 <FontFamily>Segoe UI</FontFamily>
-                                <FontSize>9pt</FontSize>
+                                <FontSize>10pt</FontSize>
                                 <FontWeight>Bold</FontWeight>
                               </Style>
                             </TextRun>
@@ -508,7 +449,7 @@
                               <Value>دائن</Value>
                               <Style>
                                 <FontFamily>Segoe UI</FontFamily>
-                                <FontSize>9pt</FontSize>
+                                <FontSize>10pt</FontSize>
                                 <FontWeight>Bold</FontWeight>
                               </Style>
                             </TextRun>
@@ -547,7 +488,7 @@
                               <Value>مدين</Value>
                               <Style>
                                 <FontFamily>Segoe UI</FontFamily>
-                                <FontSize>9pt</FontSize>
+                                <FontSize>10pt</FontSize>
                                 <FontWeight>Bold</FontWeight>
                               </Style>
                             </TextRun>
@@ -577,7 +518,7 @@
               </TablixCells>
             </TablixRow>
             <TablixRow>
-              <Height>0.6cm</Height>
+              <Height>.64cm</Height>
               <TablixCells>
                 <TablixCell>
                   <CellContents>
@@ -591,7 +532,7 @@
                               <Value>=Fields!param7.Value</Value>
                               <Style>
                                 <FontFamily>Segoe UI</FontFamily>
-                                <FontSize>7.5pt</FontSize>
+                                <FontSize>9.5pt</FontSize>
                                 <FontWeight>=IIF(Fields!param8.Value="100","Normal","Bold")</FontWeight>
                                 <Color>=IIF(Fields!param8.Value="1","White","Black")</Color>
                               </Style>
@@ -610,9 +551,11 @@
                         </Border>
                         <BackgroundColor>=Switch(Fields!param8.Value="0" And Fields!param9.Value="0","#FCE8E6",Fields!param8.Value="0","#D8E5D1",Fields!param8.Value="1","#17365D",Fields!param8.Value="2","#EAF1F8",True,"White")</BackgroundColor>
                         <VerticalAlign>Middle</VerticalAlign>
-                        <PaddingTop>2pt</PaddingTop>
-                        <PaddingBottom>2pt</PaddingBottom>
+                        <PaddingTop>0.6pt</PaddingTop>
+                        <PaddingBottom>0.6pt</PaddingBottom>
                         <Direction>RTL</Direction>
+                        <PaddingLeft>1.2pt</PaddingLeft>
+                        <PaddingRight>1.2pt</PaddingRight>
                       </Style>
                     </Textbox>
                   </CellContents>
@@ -629,7 +572,7 @@
                               <Value>=Fields!param6.Value</Value>
                               <Style>
                                 <FontFamily>Segoe UI</FontFamily>
-                                <FontSize>7.5pt</FontSize>
+                                <FontSize>9.5pt</FontSize>
                                 <FontWeight>=IIF(Fields!param8.Value="100","Normal","Bold")</FontWeight>
                                 <Color>=IIF(Fields!param8.Value="1","White","Black")</Color>
                               </Style>
@@ -648,9 +591,11 @@
                         </Border>
                         <BackgroundColor>=Switch(Fields!param8.Value="0" And Fields!param9.Value="0","#FCE8E6",Fields!param8.Value="0","#D8E5D1",Fields!param8.Value="1","#17365D",Fields!param8.Value="2","#EAF1F8",True,"White")</BackgroundColor>
                         <VerticalAlign>Middle</VerticalAlign>
-                        <PaddingTop>2pt</PaddingTop>
-                        <PaddingBottom>2pt</PaddingBottom>
+                        <PaddingTop>0.6pt</PaddingTop>
+                        <PaddingBottom>0.6pt</PaddingBottom>
                         <Direction>RTL</Direction>
+                        <PaddingLeft>1.2pt</PaddingLeft>
+                        <PaddingRight>1.2pt</PaddingRight>
                       </Style>
                     </Textbox>
                   </CellContents>
@@ -667,7 +612,7 @@
                               <Value>=Fields!param5.Value</Value>
                               <Style>
                                 <FontFamily>Segoe UI</FontFamily>
-                                <FontSize>7.5pt</FontSize>
+                                <FontSize>9.5pt</FontSize>
                                 <FontWeight>=IIF(Fields!param8.Value="100","Normal","Bold")</FontWeight>
                                 <Color>=IIF(Fields!param8.Value="1","White","Black")</Color>
                               </Style>
@@ -686,9 +631,11 @@
                         </Border>
                         <BackgroundColor>=Switch(Fields!param8.Value="0" And Fields!param9.Value="0","#FCE8E6",Fields!param8.Value="0","#D8E5D1",Fields!param8.Value="1","#17365D",Fields!param8.Value="2","#EAF1F8",True,"White")</BackgroundColor>
                         <VerticalAlign>Middle</VerticalAlign>
-                        <PaddingTop>2pt</PaddingTop>
-                        <PaddingBottom>2pt</PaddingBottom>
+                        <PaddingTop>0.6pt</PaddingTop>
+                        <PaddingBottom>0.6pt</PaddingBottom>
                         <Direction>RTL</Direction>
+                        <PaddingLeft>1.2pt</PaddingLeft>
+                        <PaddingRight>1.2pt</PaddingRight>
                       </Style>
                     </Textbox>
                   </CellContents>
@@ -705,7 +652,7 @@
                               <Value>=Fields!param4.Value</Value>
                               <Style>
                                 <FontFamily>Segoe UI</FontFamily>
-                                <FontSize>7.5pt</FontSize>
+                                <FontSize>9.5pt</FontSize>
                                 <FontWeight>=IIF(Fields!param8.Value="100","Normal","Bold")</FontWeight>
                                 <Color>=IIF(Fields!param8.Value="1","White","Black")</Color>
                               </Style>
@@ -724,9 +671,11 @@
                         </Border>
                         <BackgroundColor>=Switch(Fields!param8.Value="0" And Fields!param9.Value="0","#FCE8E6",Fields!param8.Value="0","#D8E5D1",Fields!param8.Value="1","#17365D",Fields!param8.Value="2","#EAF1F8",True,"White")</BackgroundColor>
                         <VerticalAlign>Middle</VerticalAlign>
-                        <PaddingTop>2pt</PaddingTop>
-                        <PaddingBottom>2pt</PaddingBottom>
+                        <PaddingTop>0.6pt</PaddingTop>
+                        <PaddingBottom>0.6pt</PaddingBottom>
                         <Direction>RTL</Direction>
+                        <PaddingLeft>1.2pt</PaddingLeft>
+                        <PaddingRight>1.2pt</PaddingRight>
                       </Style>
                     </Textbox>
                   </CellContents>
@@ -743,7 +692,7 @@
                               <Value>=Fields!param3.Value</Value>
                               <Style>
                                 <FontFamily>Segoe UI</FontFamily>
-                                <FontSize>8pt</FontSize>
+                                <FontSize>9.5pt</FontSize>
                                 <FontWeight>=IIF(Fields!param8.Value="100","Normal","Bold")</FontWeight>
                                 <Color>=IIF(Fields!param8.Value="1","White","Black")</Color>
                               </Style>
@@ -762,9 +711,11 @@
                         </Border>
                         <BackgroundColor>=Switch(Fields!param8.Value="0" And Fields!param9.Value="0","#FCE8E6",Fields!param8.Value="0","#D8E5D1",Fields!param8.Value="1","#17365D",Fields!param8.Value="2","#EAF1F8",True,"White")</BackgroundColor>
                         <VerticalAlign>Middle</VerticalAlign>
-                        <PaddingTop>2pt</PaddingTop>
-                        <PaddingBottom>2pt</PaddingBottom>
+                        <PaddingTop>0.6pt</PaddingTop>
+                        <PaddingBottom>0.6pt</PaddingBottom>
                         <Direction>RTL</Direction>
+                        <PaddingLeft>1.2pt</PaddingLeft>
+                        <PaddingRight>1.2pt</PaddingRight>
                       </Style>
                     </Textbox>
                   </CellContents>
@@ -781,7 +732,7 @@
                               <Value>=Fields!param2.Value</Value>
                               <Style>
                                 <FontFamily>Segoe UI</FontFamily>
-                                <FontSize>8pt</FontSize>
+                                <FontSize>9.5pt</FontSize>
                                 <FontWeight>=IIF(Fields!param8.Value="100","Normal","Bold")</FontWeight>
                                 <Color>=IIF(Fields!param8.Value="1","White","Black")</Color>
                               </Style>
@@ -800,9 +751,11 @@
                         </Border>
                         <BackgroundColor>=Switch(Fields!param8.Value="0" And Fields!param9.Value="0","#FCE8E6",Fields!param8.Value="0","#D8E5D1",Fields!param8.Value="1","#17365D",Fields!param8.Value="2","#EAF1F8",True,"White")</BackgroundColor>
                         <VerticalAlign>Middle</VerticalAlign>
-                        <PaddingTop>2pt</PaddingTop>
-                        <PaddingBottom>2pt</PaddingBottom>
+                        <PaddingTop>0.6pt</PaddingTop>
+                        <PaddingBottom>0.6pt</PaddingBottom>
                         <Direction>RTL</Direction>
+                        <PaddingLeft>1.2pt</PaddingLeft>
+                        <PaddingRight>1.2pt</PaddingRight>
                       </Style>
                     </Textbox>
                   </CellContents>
@@ -819,7 +772,7 @@
                               <Value>=Fields!param1.Value</Value>
                               <Style>
                                 <FontFamily>Segoe UI</FontFamily>
-                                <FontSize>8pt</FontSize>
+                                <FontSize>9.5pt</FontSize>
                                 <FontWeight>=IIF(Fields!param8.Value="100","Normal","Bold")</FontWeight>
                                 <Color>=IIF(Fields!param8.Value="1","White","Black")</Color>
                               </Style>
@@ -838,9 +791,11 @@
                         </Border>
                         <BackgroundColor>=Switch(Fields!param8.Value="0" And Fields!param9.Value="0","#FCE8E6",Fields!param8.Value="0","#D8E5D1",Fields!param8.Value="1","#17365D",Fields!param8.Value="2","#EAF1F8",True,"White")</BackgroundColor>
                         <VerticalAlign>Middle</VerticalAlign>
-                        <PaddingTop>2pt</PaddingTop>
-                        <PaddingBottom>2pt</PaddingBottom>
+                        <PaddingTop>0.6pt</PaddingTop>
+                        <PaddingBottom>0.6pt</PaddingBottom>
                         <Direction>RTL</Direction>
+                        <PaddingLeft>1.2pt</PaddingLeft>
+                        <PaddingRight>1.2pt</PaddingRight>
                       </Style>
                     </Textbox>
                   </CellContents>
@@ -857,7 +812,7 @@
                               <Value>=Fields!param0.Value</Value>
                               <Style>
                                 <FontFamily>Segoe UI</FontFamily>
-                                <FontSize>8pt</FontSize>
+                                <FontSize>9.5pt</FontSize>
                                 <FontWeight>=IIF(Fields!param8.Value="100","Normal","Bold")</FontWeight>
                                 <Color>=IIF(Fields!param8.Value="1","White","Black")</Color>
                               </Style>
@@ -876,9 +831,11 @@
                         </Border>
                         <BackgroundColor>=Switch(Fields!param8.Value="0" And Fields!param9.Value="0","#FCE8E6",Fields!param8.Value="0","#D8E5D1",Fields!param8.Value="1","#17365D",Fields!param8.Value="2","#EAF1F8",True,"White")</BackgroundColor>
                         <VerticalAlign>Middle</VerticalAlign>
-                        <PaddingTop>2pt</PaddingTop>
-                        <PaddingBottom>2pt</PaddingBottom>
+                        <PaddingTop>0.6pt</PaddingTop>
+                        <PaddingBottom>0.6pt</PaddingBottom>
                         <Direction>RTL</Direction>
+                        <PaddingLeft>1.2pt</PaddingLeft>
+                        <PaddingRight>1.2pt</PaddingRight>
                       </Style>
                     </Textbox>
                   </CellContents>
@@ -908,22 +865,19 @@
             <TablixMember>
               <KeepWithGroup>After</KeepWithGroup>
               <RepeatOnNewPage>true</RepeatOnNewPage>
-            </TablixMember>
-            <TablixMember>
-              <KeepWithGroup>After</KeepWithGroup>
-              <RepeatOnNewPage>true</RepeatOnNewPage>
               <KeepTogether>true</KeepTogether>
             </TablixMember>
             <TablixMember>
               <Group Name="Details" />
+              <KeepTogether>true</KeepTogether>
             </TablixMember>
           </TablixMembers>
         </TablixRowHierarchy>
         <DataSetName>DataSet1</DataSetName>
-        <Top>0.20377cm</Top>
-        <Left>0.22104cm</Left>
-        <Height>3.77583cm</Height>
-        <Width>19.58235cm</Width>
+        <Top>0cm</Top>
+        <Left>0cm</Left>
+        <Height>2.04cm</Height>
+        <Width>19.9cm</Width>
         <Style>
           <Border>
             <Style>Solid</Style>
@@ -943,294 +897,31 @@
           </RightBorder>
         </Style>
       </Tablix>
-      <Textbox Name="Textbox65">
-        <CanGrow>true</CanGrow>
-        <KeepTogether>true</KeepTogether>
-        <Paragraphs>
-          <Paragraph>
-            <TextRuns>
-              <TextRun>
-                <Value>المحاسب</Value>
-                <Style>
-                  <FontWeight>Bold</FontWeight>
-                </Style>
-              </TextRun>
-            </TextRuns>
-            <Style>
-              <TextAlign>Center</TextAlign>
-            </Style>
-          </Paragraph>
-          <Paragraph>
-            <TextRuns>
-              <TextRun>
-                <Value>...............................</Value>
-                <Style />
-              </TextRun>
-            </TextRuns>
-            <Style>
-              <TextAlign>Center</TextAlign>
-            </Style>
-          </Paragraph>
-        </Paragraphs>
-        <rd:DefaultName>Textbox60</rd:DefaultName>
-        <Top>4.73305cm</Top>
-        <Left>14.83655cm</Left>
-        <Height>1.30397cm</Height>
-        <Width>4.92321cm</Width>
-        <ZIndex>1</ZIndex>
-        <Style>
-          <Border>
-            <Style>None</Style>
-          </Border>
-          <PaddingLeft>2pt</PaddingLeft>
-          <PaddingRight>2pt</PaddingRight>
-          <PaddingTop>2pt</PaddingTop>
-          <PaddingBottom>2pt</PaddingBottom>
-          <Direction>RTL</Direction>
-        </Style>
-      </Textbox>
-      <Textbox Name="Textbox66">
-        <CanGrow>true</CanGrow>
-        <KeepTogether>true</KeepTogether>
-        <Paragraphs>
-          <Paragraph>
-            <TextRuns>
-              <TextRun>
-                <Value>مسؤول الحسابات</Value>
-                <Style>
-                  <FontWeight>Bold</FontWeight>
-                </Style>
-              </TextRun>
-            </TextRuns>
-            <Style>
-              <TextAlign>Center</TextAlign>
-            </Style>
-          </Paragraph>
-          <Paragraph>
-            <TextRuns>
-              <TextRun>
-                <Value>...............................</Value>
-                <Style />
-              </TextRun>
-            </TextRuns>
-            <Style>
-              <TextAlign>Center</TextAlign>
-            </Style>
-          </Paragraph>
-        </Paragraphs>
-        <rd:DefaultName>Textbox60</rd:DefaultName>
-        <Top>4.69777cm</Top>
-        <Left>2.3283cm</Left>
-        <Height>1.30397cm</Height>
-        <Width>4.92321cm</Width>
-        <ZIndex>2</ZIndex>
-        <Style>
-          <Border>
-            <Style>None</Style>
-          </Border>
-          <PaddingLeft>2pt</PaddingLeft>
-          <PaddingRight>2pt</PaddingRight>
-          <PaddingTop>2pt</PaddingTop>
-          <PaddingBottom>2pt</PaddingBottom>
-          <Direction>RTL</Direction>
-        </Style>
-      </Textbox>
     </ReportItems>
-    <Height>6.32806cm</Height>
+    <Height>2.04cm</Height>
     <Style />
   </Body>
-  <Width>20.00001cm</Width>
+  <Width>19.9cm</Width>
   <Page>
     <PageHeader>
-      <Height>3.20145cm</Height>
+      <Height>1.85cm</Height>
       <PrintOnFirstPage>true</PrintOnFirstPage>
       <PrintOnLastPage>true</PrintOnLastPage>
       <ReportItems>
-        <Textbox Name="Textbox35">
+        <Textbox Name="ReportHeading">
           <CanGrow>true</CanGrow>
           <KeepTogether>true</KeepTogether>
           <Paragraphs>
             <Paragraph>
               <TextRuns>
                 <TextRun>
-                  <Value>=Parameters!arabicName.Value</Value>
+                  <Value>=Parameters!reportTitle.Value</Value>
                   <Style>
-                    <FontFamily>beIN Black </FontFamily>
-                    <FontSize>14pt</FontSize>
+                    <FontFamily>Segoe UI</FontFamily>
+                    <FontSize>13.5pt</FontSize>
                     <FontWeight>Bold</FontWeight>
+                    <Color>White</Color>
                   </Style>
-                </TextRun>
-              </TextRuns>
-              <Style>
-                <TextAlign>Right</TextAlign>
-              </Style>
-            </Paragraph>
-            <Paragraph>
-              <TextRuns>
-                <TextRun>
-                  <Value>=Parameters!arabicAddress.Value</Value>
-                  <Style>
-                    <FontFamily>beIN Black </FontFamily>
-                    <FontWeight>Bold</FontWeight>
-                  </Style>
-                </TextRun>
-              </TextRuns>
-              <Style>
-                <TextAlign>Right</TextAlign>
-              </Style>
-            </Paragraph>
-            <Paragraph>
-              <TextRuns>
-                <TextRun>
-                  <Value>تلفون :</Value>
-                  <Style>
-                    <FontFamily>beIN Black </FontFamily>
-                    <FontSize>9pt</FontSize>
-                    <FontWeight>Normal</FontWeight>
-                  </Style>
-                </TextRun>
-                <TextRun>
-                  <Value>=Parameters!tell.Value</Value>
-                  <Style>
-                    <FontFamily>beIN Black </FontFamily>
-                    <FontSize>9pt</FontSize>
-                    <FontWeight>Normal</FontWeight>
-                  </Style>
-                </TextRun>
-              </TextRuns>
-              <Style>
-                <TextAlign>Right</TextAlign>
-              </Style>
-            </Paragraph>
-          </Paragraphs>
-          <rd:DefaultName>Textbox29</rd:DefaultName>
-          <Top>0.03458cm</Top>
-          <Left>8.17194cm</Left>
-          <Height>2.95534cm</Height>
-          <Width>11.80211cm</Width>
-          <Style>
-            <Border>
-              <Style>None</Style>
-            </Border>
-            <VerticalAlign>Top</VerticalAlign>
-            <PaddingLeft>2pt</PaddingLeft>
-            <PaddingRight>2pt</PaddingRight>
-            <Direction>RTL</Direction>
-          </Style>
-        </Textbox>
-        <Image Name="Image2">
-          <Source>Database</Source>
-          <Value>=Parameters!image_param.Value</Value>
-          <MIMEType>image/png</MIMEType>
-          <Sizing>Fit</Sizing>
-          <Top>0.03458cm</Top>
-          <Left>8.27596cm</Left>
-          <Height>3cm</Height>
-          <Width>3.5cm</Width>
-          <ZIndex>1</ZIndex>
-          <Style>
-            <Border>
-              <Style>None</Style>
-            </Border>
-          </Style>
-        </Image>
-        <Textbox Name="Textbox36">
-          <CanGrow>true</CanGrow>
-          <KeepTogether>true</KeepTogether>
-          <Paragraphs>
-            <Paragraph>
-              <TextRuns>
-                <TextRun>
-                  <Value>=Parameters!englishName.Value</Value>
-                  <Style>
-                    <FontFamily>beIN Black </FontFamily>
-                    <FontSize>14pt</FontSize>
-                    <FontWeight>Bold</FontWeight>
-                  </Style>
-                </TextRun>
-              </TextRuns>
-              <Style>
-                <TextAlign>Left</TextAlign>
-              </Style>
-            </Paragraph>
-            <Paragraph>
-              <TextRuns>
-                <TextRun>
-                  <Value>=Parameters!englishAddress.Value</Value>
-                  <Style>
-                    <FontFamily>beIN Black </FontFamily>
-                    <FontWeight>Bold</FontWeight>
-                  </Style>
-                </TextRun>
-              </TextRuns>
-              <Style>
-                <TextAlign>Left</TextAlign>
-              </Style>
-            </Paragraph>
-            <Paragraph>
-              <TextRuns>
-                <TextRun>
-                  <Value>tell:</Value>
-                  <Style>
-                    <FontFamily>beIN Black </FontFamily>
-                    <FontSize>9pt</FontSize>
-                    <FontWeight>Normal</FontWeight>
-                  </Style>
-                </TextRun>
-                <TextRun>
-                  <Value>=Parameters!tell.Value</Value>
-                  <Style>
-                    <FontFamily>beIN Black </FontFamily>
-                    <FontSize>9pt</FontSize>
-                    <FontWeight>Normal</FontWeight>
-                  </Style>
-                </TextRun>
-              </TextRuns>
-              <Style>
-                <TextAlign>Left</TextAlign>
-              </Style>
-            </Paragraph>
-          </Paragraphs>
-          <rd:DefaultName>Textbox29</rd:DefaultName>
-          <Top>0.03458cm</Top>
-          <Left>0.02595cm</Left>
-          <Height>2.95534cm</Height>
-          <Width>11.64599cm</Width>
-          <ZIndex>2</ZIndex>
-          <Style>
-            <Border>
-              <Style>None</Style>
-            </Border>
-            <VerticalAlign>Top</VerticalAlign>
-            <PaddingLeft>2pt</PaddingLeft>
-            <PaddingRight>2pt</PaddingRight>
-            <Direction>LTR</Direction>
-          </Style>
-        </Textbox>
-      </ReportItems>
-      <Style>
-        <Border>
-          <Style>None</Style>
-        </Border>
-        <BottomBorder>
-          <Style>Solid</Style>
-        </BottomBorder>
-      </Style>
-    </PageHeader>
-    <PageFooter>
-      <Height>1.21708cm</Height>
-      <PrintOnFirstPage>true</PrintOnFirstPage>
-      <PrintOnLastPage>true</PrintOnLastPage>
-      <ReportItems>
-        <Textbox Name="Textbox14">
-          <CanGrow>true</CanGrow>
-          <KeepTogether>true</KeepTogether>
-          <Paragraphs>
-            <Paragraph>
-              <TextRuns>
-                <TextRun>
-                  <Value>=Globals!PageNumber</Value>
-                  <Style />
                 </TextRun>
               </TextRuns>
               <Style>
@@ -1238,111 +929,242 @@
               </Style>
             </Paragraph>
           </Paragraphs>
-          <rd:DefaultName>Textbox14</rd:DefaultName>
-          <Top>0.17639cm</Top>
-          <Left>9.09849cm</Left>
-          <Height>0.6cm</Height>
-          <Width>2.5cm</Width>
+          <Top>0.15cm</Top>
+          <Left>0.55cm</Left>
+          <Height>1.46cm</Height>
+          <Width>18.8cm</Width>
           <Style>
-            <Border>
-              <Style>None</Style>
-            </Border>
-            <PaddingLeft>2pt</PaddingLeft>
-            <PaddingRight>2pt</PaddingRight>
-            <PaddingTop>2pt</PaddingTop>
-            <PaddingBottom>2pt</PaddingBottom>
-          </Style>
-        </Textbox>
-        <Textbox Name="Textbox63">
-          <CanGrow>true</CanGrow>
-          <KeepTogether>true</KeepTogether>
-          <Paragraphs>
-            <Paragraph>
-              <TextRuns>
-                <TextRun>
-                  <Value> المستخدم : </Value>
-                  <Style>
-                    <FontWeight>Normal</FontWeight>
-                  </Style>
-                </TextRun>
-                <TextRun>
-                  <Value>=First(Fields!username.Value, "DataSet1")</Value>
-                  <Style>
-                    <FontWeight>Normal</FontWeight>
-                  </Style>
-                </TextRun>
-              </TextRuns>
-              <Style>
-                <TextAlign>Right</TextAlign>
-              </Style>
-            </Paragraph>
-          </Paragraphs>
-          <rd:DefaultName>Textbox60</rd:DefaultName>
-          <Top>0.17639cm</Top>
-          <Left>13.1055cm</Left>
-          <Height>0.6cm</Height>
-          <Width>6.4404cm</Width>
-          <ZIndex>1</ZIndex>
-          <Style>
-            <Border>
-              <Style>None</Style>
-            </Border>
-            <PaddingLeft>2pt</PaddingLeft>
-            <PaddingRight>2pt</PaddingRight>
-            <PaddingTop>2pt</PaddingTop>
-            <PaddingBottom>2pt</PaddingBottom>
+            <BackgroundColor>#011446</BackgroundColor>
+            <VerticalAlign>Middle</VerticalAlign>
             <Direction>RTL</Direction>
-          </Style>
-        </Textbox>
-        <Textbox Name="Textbox62">
-          <CanGrow>true</CanGrow>
-          <KeepTogether>true</KeepTogether>
-          <Paragraphs>
-            <Paragraph>
-              <TextRuns>
-                <TextRun>
-                  <Value>=Globals!ExecutionTime</Value>
-                  <Style>
-                    <FontWeight>Normal</FontWeight>
-                  </Style>
-                </TextRun>
-              </TextRuns>
-              <Style>
-                <TextAlign>Left</TextAlign>
-              </Style>
-            </Paragraph>
-          </Paragraphs>
-          <rd:DefaultName>Textbox60</rd:DefaultName>
-          <Top>0.17639cm</Top>
-          <Left>0.02638cm</Left>
-          <Height>0.6cm</Height>
-          <Width>6.4404cm</Width>
-          <ZIndex>2</ZIndex>
-          <Style>
-            <Border>
-              <Style>None</Style>
-            </Border>
             <PaddingLeft>2pt</PaddingLeft>
             <PaddingRight>2pt</PaddingRight>
-            <PaddingTop>2pt</PaddingTop>
-            <PaddingBottom>2pt</PaddingBottom>
-            <Direction>RTL</Direction>
           </Style>
         </Textbox>
       </ReportItems>
-      <Style>
-        <Border>
-          <Style>None</Style>
-        </Border>
-        <TopBorder>
-          <Style>Solid</Style>
-        </TopBorder>
-      </Style>
+    </PageHeader>
+    <PageFooter>
+      <Height>1.83cm</Height>
+      <PrintOnFirstPage>true</PrintOnFirstPage>
+      <PrintOnLastPage>true</PrintOnLastPage>
+      <ReportItems>
+        <Rectangle Name="Endorsements">
+          <ReportItems>
+            <Textbox Name="Textbox65">
+              <CanGrow>true</CanGrow>
+              <KeepTogether>true</KeepTogether>
+              <Paragraphs>
+                <Paragraph>
+                  <TextRuns>
+                    <TextRun>
+                      <Value>المحاسب</Value>
+                      <Style>
+                        <FontWeight>Bold</FontWeight>
+                      </Style>
+                    </TextRun>
+                  </TextRuns>
+                  <Style>
+                    <TextAlign>Center</TextAlign>
+                  </Style>
+                </Paragraph>
+                <Paragraph>
+                  <TextRuns>
+                    <TextRun>
+                      <Value>...............................</Value>
+                      <Style />
+                    </TextRun>
+                  </TextRuns>
+                  <Style>
+                    <TextAlign>Center</TextAlign>
+                  </Style>
+                </Paragraph>
+              </Paragraphs>
+              <rd:DefaultName>Textbox60</rd:DefaultName>
+              <Top>0.16cm</Top>
+              <Left>10.149cm</Left>
+              <Height>0.94cm</Height>
+              <Width>9.751cm</Width>
+              <ZIndex>1</ZIndex>
+              <Style>
+                <Border>
+                  <Style>None</Style>
+                </Border>
+                <PaddingLeft>2pt</PaddingLeft>
+                <PaddingRight>2pt</PaddingRight>
+                <PaddingTop>2pt</PaddingTop>
+                <PaddingBottom>2pt</PaddingBottom>
+                <Direction>RTL</Direction>
+              </Style>
+            </Textbox>
+            <Textbox Name="Textbox66">
+              <CanGrow>true</CanGrow>
+              <KeepTogether>true</KeepTogether>
+              <Paragraphs>
+                <Paragraph>
+                  <TextRuns>
+                    <TextRun>
+                      <Value>مسؤول الحسابات</Value>
+                      <Style>
+                        <FontWeight>Bold</FontWeight>
+                      </Style>
+                    </TextRun>
+                  </TextRuns>
+                  <Style>
+                    <TextAlign>Center</TextAlign>
+                  </Style>
+                </Paragraph>
+                <Paragraph>
+                  <TextRuns>
+                    <TextRun>
+                      <Value>...............................</Value>
+                      <Style />
+                    </TextRun>
+                  </TextRuns>
+                  <Style>
+                    <TextAlign>Center</TextAlign>
+                  </Style>
+                </Paragraph>
+              </Paragraphs>
+              <rd:DefaultName>Textbox60</rd:DefaultName>
+              <Top>0.16cm</Top>
+              <Left>0cm</Left>
+              <Height>0.94cm</Height>
+              <Width>9.751cm</Width>
+              <ZIndex>2</ZIndex>
+              <Style>
+                <Border>
+                  <Style>None</Style>
+                </Border>
+                <PaddingLeft>2pt</PaddingLeft>
+                <PaddingRight>2pt</PaddingRight>
+                <PaddingTop>2pt</PaddingTop>
+                <PaddingBottom>2pt</PaddingBottom>
+                <Direction>RTL</Direction>
+              </Style>
+            </Textbox>
+          </ReportItems>
+          <KeepTogether>true</KeepTogether>
+          <Top>0cm</Top>
+          <Left>0cm</Left>
+          <Width>19.9cm</Width>
+          <Height>1.1cm</Height>
+          <Visibility>
+            <Hidden>=Globals!PageNumber &lt;&gt; Globals!TotalPages</Hidden>
+          </Visibility>
+          <Style />
+        </Rectangle>
+        <Line Name="AuditSeparator">
+          <Top>1.1cm</Top>
+          <Left>0cm</Left>
+          <Height>0cm</Height>
+          <Width>19.9cm</Width>
+          <Style>
+            <Border>
+              <Style>Solid</Style>
+              <Width>0.8pt</Width>
+            </Border>
+          </Style>
+        </Line>
+        <Textbox Name="PrintedAt">
+          <CanGrow>true</CanGrow>
+          <KeepTogether>true</KeepTogether>
+          <Paragraphs>
+            <Paragraph>
+              <TextRuns>
+                <TextRun>
+                  <Value>=CDate(Globals!ExecutionTime).ToString("dd/MM/yyyy  HH:mm", System.Globalization.CultureInfo.InvariantCulture)</Value>
+                  <Style>
+                    <FontFamily>Segoe UI</FontFamily>
+                    <FontSize>9pt</FontSize>
+                    <Color>#171C25</Color>
+                  </Style>
+                </TextRun>
+              </TextRuns>
+              <Style>
+                <TextAlign>Center</TextAlign>
+              </Style>
+            </Paragraph>
+          </Paragraphs>
+          <Top>1.15cm</Top>
+          <Left>0cm</Left>
+          <Height>0.58cm</Height>
+          <Width>5.97cm</Width>
+          <Style>
+            <VerticalAlign>Middle</VerticalAlign>
+            <Direction>LTR</Direction>
+            <PaddingLeft>2pt</PaddingLeft>
+            <PaddingRight>2pt</PaddingRight>
+          </Style>
+        </Textbox>
+        <Textbox Name="PageCounter">
+          <CanGrow>true</CanGrow>
+          <KeepTogether>true</KeepTogether>
+          <Paragraphs>
+            <Paragraph>
+              <TextRuns>
+                <TextRun>
+                  <Value>="الصفحة " &amp; Globals!PageNumber &amp; " من " &amp; Globals!TotalPages</Value>
+                  <Style>
+                    <FontFamily>Segoe UI</FontFamily>
+                    <FontSize>10pt</FontSize>
+                    <FontWeight>Bold</FontWeight>
+                    <Color>#171C25</Color>
+                  </Style>
+                </TextRun>
+              </TextRuns>
+              <Style>
+                <TextAlign>Center</TextAlign>
+              </Style>
+            </Paragraph>
+          </Paragraphs>
+          <Top>1.15cm</Top>
+          <Left>5.97cm</Left>
+          <Height>0.58cm</Height>
+          <Width>7.96cm</Width>
+          <Style>
+            <VerticalAlign>Middle</VerticalAlign>
+            <Direction>RTL</Direction>
+            <PaddingLeft>2pt</PaddingLeft>
+            <PaddingRight>2pt</PaddingRight>
+          </Style>
+        </Textbox>
+        <Textbox Name="PrintedBy">
+          <CanGrow>true</CanGrow>
+          <KeepTogether>true</KeepTogether>
+          <Paragraphs>
+            <Paragraph>
+              <TextRuns>
+                <TextRun>
+                  <Value>="مستخدم الطباعة: " &amp; First(Fields!username.Value, "DataSet1")</Value>
+                  <Style>
+                    <FontFamily>Segoe UI</FontFamily>
+                    <FontSize>9pt</FontSize>
+                    <Color>#171C25</Color>
+                  </Style>
+                </TextRun>
+              </TextRuns>
+              <Style>
+                <TextAlign>Center</TextAlign>
+              </Style>
+            </Paragraph>
+          </Paragraphs>
+          <Top>1.15cm</Top>
+          <Left>13.93cm</Left>
+          <Height>0.58cm</Height>
+          <Width>5.97cm</Width>
+          <Style>
+            <VerticalAlign>Middle</VerticalAlign>
+            <Direction>RTL</Direction>
+            <PaddingLeft>2pt</PaddingLeft>
+            <PaddingRight>2pt</PaddingRight>
+          </Style>
+        </Textbox>
+      </ReportItems>
     </PageFooter>
     <PageHeight>29.7cm</PageHeight>
     <PageWidth>21cm</PageWidth>
-    <LeftMargin>0.4cm</LeftMargin>
-    <RightMargin>0.4cm</RightMargin>
+    <LeftMargin>0.55cm</LeftMargin>
+    <RightMargin>0.55cm</RightMargin>
     <TopMargin>0.5cm</TopMargin>
     <BottomMargin>0.5cm</BottomMargin>
     <ColumnSpacing>1.27cm</ColumnSpacing>
@@ -1365,26 +1187,6 @@
         <CommandText>/* Local Query */</CommandText>
       </Query>
       <Fields>
-        <Field Name="AddressA">
-          <DataField>AddressA</DataField>
-          <rd:TypeName>System.String</rd:TypeName>
-        </Field>
-        <Field Name="AddressE">
-          <DataField>AddressE</DataField>
-          <rd:TypeName>System.String</rd:TypeName>
-        </Field>
-        <Field Name="date">
-          <DataField>date</DataField>
-          <rd:TypeName>System.String</rd:TypeName>
-        </Field>
-        <Field Name="ExchangeNameA">
-          <DataField>ExchangeNameA</DataField>
-          <rd:TypeName>System.String</rd:TypeName>
-        </Field>
-        <Field Name="ExchangeNameE">
-          <DataField>ExchangeNameE</DataField>
-          <rd:TypeName>System.String</rd:TypeName>
-        </Field>
         <Field Name="param0">
           <DataField>param0</DataField>
           <rd:TypeName>System.String</rd:TypeName>
@@ -1393,52 +1195,8 @@
           <DataField>param1</DataField>
           <rd:TypeName>System.String</rd:TypeName>
         </Field>
-        <Field Name="param10">
-          <DataField>param10</DataField>
-          <rd:TypeName>System.String</rd:TypeName>
-        </Field>
-        <Field Name="param11">
-          <DataField>param11</DataField>
-          <rd:TypeName>System.String</rd:TypeName>
-        </Field>
-        <Field Name="param12">
-          <DataField>param12</DataField>
-          <rd:TypeName>System.String</rd:TypeName>
-        </Field>
-        <Field Name="param13">
-          <DataField>param13</DataField>
-          <rd:TypeName>System.String</rd:TypeName>
-        </Field>
-        <Field Name="param14">
-          <DataField>param14</DataField>
-          <rd:TypeName>System.String</rd:TypeName>
-        </Field>
-        <Field Name="param15">
-          <DataField>param15</DataField>
-          <rd:TypeName>System.String</rd:TypeName>
-        </Field>
-        <Field Name="param16">
-          <DataField>param16</DataField>
-          <rd:TypeName>System.String</rd:TypeName>
-        </Field>
-        <Field Name="param17">
-          <DataField>param17</DataField>
-          <rd:TypeName>System.String</rd:TypeName>
-        </Field>
-        <Field Name="param18">
-          <DataField>param18</DataField>
-          <rd:TypeName>System.String</rd:TypeName>
-        </Field>
-        <Field Name="param19">
-          <DataField>param19</DataField>
-          <rd:TypeName>System.String</rd:TypeName>
-        </Field>
         <Field Name="param2">
           <DataField>param2</DataField>
-          <rd:TypeName>System.String</rd:TypeName>
-        </Field>
-        <Field Name="param20">
-          <DataField>param20</DataField>
           <rd:TypeName>System.String</rd:TypeName>
         </Field>
         <Field Name="param3">
@@ -1467,18 +1225,6 @@
         </Field>
         <Field Name="param9">
           <DataField>param9</DataField>
-          <rd:TypeName>System.String</rd:TypeName>
-        </Field>
-        <Field Name="Tell">
-          <DataField>Tell</DataField>
-          <rd:TypeName>System.String</rd:TypeName>
-        </Field>
-        <Field Name="time">
-          <DataField>time</DataField>
-          <rd:TypeName>System.String</rd:TypeName>
-        </Field>
-        <Field Name="type">
-          <DataField>type</DataField>
           <rd:TypeName>System.String</rd:TypeName>
         </Field>
         <Field Name="username">

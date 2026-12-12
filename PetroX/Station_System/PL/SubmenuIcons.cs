@@ -101,6 +101,7 @@ namespace Station_System.PL
             ["tanksSetupToolStripMenuItem"] = new Icon(Tank,Gear,Tone.Violet),
             ["tankTransferToolStripMenuItem"] = new Icon(Tank,Transfer),
             ["tankConsumptionStartToolStripMenuItem"] = new Icon(Tank,"M15,13.5 L22,18 15,22.5 Z",Tone.Mint),
+            ["tankBalanceToolStripMenuItem"] = new Icon(Tank,Equal,Tone.Mint),
             ["تقريرحركةالمبيعاتToolStripMenuItem"] = new Icon(Report,Out,Tone.Mint),
             ["تقريرحركةالمشترياتToolStripMenuItem"] = new Icon(Report,In,Tone.Gold),
             ["تقريرعامالحركةاليوميةToolStripMenuItem"] = new Icon(Report,Calendar),

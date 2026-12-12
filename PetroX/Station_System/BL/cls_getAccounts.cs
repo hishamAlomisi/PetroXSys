@@ -17,7 +17,7 @@ namespace Station_System.BL
 
 
 
-		public string add_new_account(string[] paramin)
+		public string add_new_account(string[] paramin, Form origin = null)
 		{
 			if (paramin != null)
 			{
@@ -37,7 +37,7 @@ namespace Station_System.BL
 				array[6] = new SqlParameter("@user_id", SqlDbType.VarChar, 20);
 				array[6].Value = paramin[6];
 				result = Requests.setDataWithStoredProcedure("AddNewAcco", array);
-				if (result == "ok") initialClass.RefreshAccounts();
+				if (result == "ok") initialClass.AccountDirectorySaved(origin);
 			}
 			if (!(result.ToLower() == "ok"))
 			{
@@ -96,7 +96,7 @@ namespace Station_System.BL
 				null,
 				null
 			};
-			array2[4].Value = DateTime.Now.ToString();
+			array2[4].Value = BusinessDate.SqlTimestamp(DateTime.Now);
 			array2[5] = new SqlParameter("@userid", SqlDbType.BigInt);
 			array2[5].Value = clsSettings.userID.ToString();
 			array2[6] = new SqlParameter("@docID", SqlDbType.BigInt);
@@ -119,7 +119,7 @@ namespace Station_System.BL
 		{
 			SqlParameter[] array = new SqlParameter[parameters.Length];
 			array[0] = new SqlParameter("@user_id", SqlDbType.BigInt);
-			array[1] = new SqlParameter("@thedate", SqlDbType.DateTime);
+			array[1] = new SqlParameter("@thedate", SqlDbType.VarChar, 8);
 			array[2] = new SqlParameter("@notes", SqlDbType.VarChar);
 			array[3] = new SqlParameter("@insert_type", SqlDbType.VarChar, 50);
 			array[4] = new SqlParameter("@entertime", SqlDbType.VarChar, 50);
@@ -148,7 +148,7 @@ namespace Station_System.BL
 		{
 			SqlParameter[] array = new SqlParameter[parameters.Length];
 			array[0] = new SqlParameter("@user_id", SqlDbType.BigInt);
-			array[1] = new SqlParameter("@thedate", SqlDbType.DateTime);
+			array[1] = new SqlParameter("@thedate", SqlDbType.VarChar, 8);
 			array[2] = new SqlParameter("@notes", SqlDbType.VarChar);
 			array[3] = new SqlParameter("@insert_type", SqlDbType.VarChar, 50);
 			array[4] = new SqlParameter("@entertime", SqlDbType.VarChar, 50);
@@ -178,7 +178,7 @@ namespace Station_System.BL
 		{
 			SqlParameter[] array = new SqlParameter[parameters.Length + 1];
 			array[0] = new SqlParameter("@user_id", SqlDbType.BigInt);
-			array[1] = new SqlParameter("@thedate", SqlDbType.DateTime);
+			array[1] = new SqlParameter("@thedate", SqlDbType.VarChar, 8);
 			array[2] = new SqlParameter("@notes", SqlDbType.VarChar);
 			array[3] = new SqlParameter("@Entry_id", SqlDbType.BigInt);
 			array[4] = new SqlParameter("@entertime", SqlDbType.VarChar, 50);
@@ -211,7 +211,7 @@ namespace Station_System.BL
 			{
 				SqlParameter[] array = new SqlParameter[parameters.Length + 2];
 				array[0] = new SqlParameter("@user_id", SqlDbType.BigInt);
-				array[1] = new SqlParameter("@thedate", SqlDbType.DateTime);
+				array[1] = new SqlParameter("@thedate", SqlDbType.VarChar, 8);
 				array[2] = new SqlParameter("@notes", SqlDbType.VarChar);
 				array[3] = new SqlParameter("@Entry_id", SqlDbType.BigInt);
 				array[4] = new SqlParameter("@entertime", SqlDbType.VarChar, 50);
@@ -257,7 +257,7 @@ namespace Station_System.BL
 		{
 			SqlParameter[] array = new SqlParameter[parameters.Length];
 			array[0] = new SqlParameter("@user_id", SqlDbType.BigInt);
-			array[1] = new SqlParameter("@thedate", SqlDbType.DateTime);
+			array[1] = new SqlParameter("@thedate", SqlDbType.VarChar, 8);
 			array[2] = new SqlParameter("@notes", SqlDbType.VarChar);
 			array[3] = new SqlParameter("@insert_type", SqlDbType.VarChar, 50);
 			array[4] = new SqlParameter("@entertime", SqlDbType.VarChar, 50);
@@ -285,7 +285,7 @@ namespace Station_System.BL
 		{
 			SqlParameter[] array = new SqlParameter[parameters.Length];
 			array[0] = new SqlParameter("@user_id", SqlDbType.BigInt);
-			array[1] = new SqlParameter("@thedate", SqlDbType.DateTime);
+			array[1] = new SqlParameter("@thedate", SqlDbType.VarChar, 8);
 			array[2] = new SqlParameter("@notes", SqlDbType.VarChar);
 			array[3] = new SqlParameter("@deb", SqlDbType.BigInt);
 			array[4] = new SqlParameter("@entertime", SqlDbType.VarChar, 50);
@@ -344,7 +344,7 @@ namespace Station_System.BL
 			return false;
 		}
 
-		public string deleted(string acco_id, string pro_type)
+		public string deleted(string acco_id, string pro_type, Form origin = null)
 		{
 			if (acco_id == null)
 			{
@@ -361,7 +361,7 @@ namespace Station_System.BL
 				array[1] = new SqlParameter("@process_type", SqlDbType.VarChar, 50);
 				array[1].Value = pro_type;
 				result = Requests.setDataWithStoredProcedure("sp_delete", array);
-				if (result == "ok" && pro_type == "account") initialClass.RefreshAccounts();
+				if (result == "ok" && pro_type == "account") initialClass.AccountDirectorySaved(origin);
 				if (result == "ok" && pro_type == "currency") initialClass.RefreshCurrencies();
 			}
 			if (!(result.ToLower() == "ok"))
@@ -371,7 +371,7 @@ namespace Station_System.BL
 			return "1";
 		}
 
-		public string Edit_account(string[] paramin)
+		public string Edit_account(string[] paramin, Form origin = null)
 		{
 			if (paramin != null)
 			{
@@ -393,7 +393,7 @@ namespace Station_System.BL
 				array[7] = new SqlParameter("@acco_id", SqlDbType.BigInt);
 				array[7].Value = paramin[7];
 				result = Requests.setDataWithStoredProcedure("EditAccount", array);
-				if (result == "ok") initialClass.RefreshAccounts();
+				if (result == "ok") initialClass.AccountDirectorySaved(origin);
 			}
 			if (!(result.ToLower() == "ok"))
 			{
@@ -546,7 +546,7 @@ namespace Station_System.BL
 		{
 			SqlParameter[] array = new SqlParameter[parameters.Length];
 			array[0] = new SqlParameter("@user_id", SqlDbType.BigInt);
-			array[1] = new SqlParameter("@thedate", SqlDbType.DateTime);
+			array[1] = new SqlParameter("@thedate", SqlDbType.VarChar, 8);
 			array[2] = new SqlParameter("@notes", SqlDbType.VarChar);
 			array[3] = new SqlParameter("@deb", SqlDbType.VarChar, 20);
 			array[4] = new SqlParameter("@entertime", SqlDbType.VarChar, 50);

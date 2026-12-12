@@ -87,6 +87,7 @@ namespace dataAcess.forms
 
 		private async Task CheckAsync(bool checkServer)
 		{
+			using var operation = dataAcess.Presentation.OperationProgress.Begin(this);
 			ResetVerification();
 			int version = probeVersion;
 			bool server = false, valid = false;
@@ -151,7 +152,7 @@ namespace dataAcess.forms
 		private async void btnNewDB_Click(object sender, EventArgs e)
 		{
 			ResetVerification();
-			if (Settings.Default.databaseType == "backUp") dataBase.specialNewDatabase();
+			if (Settings.Default.databaseType == "backUp") await dataBase.specialNewDatabase();
 			else dataBase.createNewDataBase();
 			if (!IsDisposed) await CheckAsync(true);
 		}
@@ -165,6 +166,7 @@ namespace dataAcess.forms
 
 		private async void btnRestoreDb_Click(object sender, EventArgs e)
 		{
+			using var operation = dataAcess.Presentation.OperationProgress.Begin(this, "جاري تنفيذ العملية ...");
 			ResetVerification();
 			dataBase.restorDataBase();
 			if (!IsDisposed) await CheckAsync(true);
@@ -172,6 +174,7 @@ namespace dataAcess.forms
 
 		private async void UpdateDatabase_Click(object sender, EventArgs e)
 		{
+			using var operation = dataAcess.Presentation.OperationProgress.Begin(this, "جاري تنفيذ العملية ...");
 			if (updating || verifiedConnection == null) return;
 			string target = verifiedConnection;
 			if (target != ConnectionString(Settings.Default.database)) { await CheckAsync(false); return; }
@@ -180,14 +183,16 @@ namespace dataAcess.forms
 			tableLayoutPanel1.Enabled = buttonX2.Enabled = false;
 			UseWaitCursor = true;
 			string result;
-			var progress = new Progress<string>(key => { if (updating && !IsDisposed) status.Text = "جارٍ تطبيق " + key; });
+			var progress = new Progress<string>(key => { if (updating && !IsDisposed) status.Text = "جارٍ فحص " + key; });
 			try
 			{
 				using (var connection = new SqlConnection(target))
 				{
 					int count = await DatabaseUpdate.ApplyAsync(connection, progress);
-					result = count == 0 ? "قاعدة البيانات محدّثة بالفعل." : "اكتمل تحديث قاعدة البيانات. عدد التحديثات المطبقة: " + count;
+					result = DatabaseUpdate.ResultMessage(count);
 				}
+				if (!IsDisposed && !Disposing)
+					MessageBox.Show(this, result, btnUpdateDatabase.Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
 			}
 			catch (Exception ex)
 			{

@@ -1,3 +1,4 @@
+using dataAcess;
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -192,7 +193,7 @@ namespace Station_System.PL
             {
                 using (var brush = new SolidBrush(Accents[0])) g.FillEllipse(brush, positions[i].X - 3, positions[i].Y - 3, 6, 6);
                 Text(g, points[i].Value.HasValue ? Format(points[i].Value.Value) : "—", new RectangleF(positions[i].X - 42, positions[i].Y - 21, 84, 18), small, Ink, StringAlignment.Center, false);
-                Text(g, points[i].Date.HasValue ? points[i].Date.Value.ToString("MM/dd") : points[i].Label,
+                Text(g, points[i].Date.HasValue ? BusinessDate.Display(points[i].Date.Value) : points[i].Label,
                     new RectangleF(positions[i].X - 40, plot.Bottom + 5, 80, 22), small, Muted, StringAlignment.Center);
             }
         }

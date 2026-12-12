@@ -98,6 +98,7 @@ namespace Station_System.PL
         }
         private async void ProcessRefreshQueueAsync()
         {
+            using var operation = dataAcess.Presentation.OperationProgress.Begin(this);
             if (refreshRunning || IsDisposed || Disposing) return;
             refreshRunning = true;
             try

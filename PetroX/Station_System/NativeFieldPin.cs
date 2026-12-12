@@ -139,7 +139,8 @@ namespace Station_System
             try
             {
                 input.Dock=DockStyle.None;input.Anchor=AnchorStyles.Top|AnchorStyles.Left;
-                host.Controls.Add(input);host.Controls.Add(pin);
+                PetroXCompactFields.AddToFieldHost(host, input);
+                host.Controls.Add(pin);
                 if(table!=null){table.Controls.Add(host,cell.Column,cell.Row);table.SetColumnSpan(host,columns);table.SetRowSpan(host,rows);}
                 else parent.Controls.Add(host);
                 parent.Controls.SetChildIndex(host,index);

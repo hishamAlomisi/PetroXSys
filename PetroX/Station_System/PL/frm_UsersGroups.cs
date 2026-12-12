@@ -83,7 +83,7 @@ namespace Station_System.PL
 			InitializeComponent();
 			dataAcess.Presentation.BranchRecordScreen.Configure(this, refresh, dgv_currency);
 			layoutSettings.checkTableLay(this);
-			frms = this;
+			InitializeForOpening(() => frms = this);
 		}
 
 		private void insertRols(string gr_id)
@@ -136,7 +136,7 @@ namespace Station_System.PL
 					"',",
 					clsSettings.userID,
 					",'",
-					DateTime.Now.ToString(),
+					BusinessDate.SqlTimestamp(DateTime.Now),
 					"')"
 				});
 				result = Program.dal.ExecuteCommandCustom(query, dataAcess.ReferenceKind.Permissions);

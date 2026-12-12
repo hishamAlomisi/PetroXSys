@@ -403,7 +403,7 @@ namespace Station_System
                 {
                     RecordDisplay.Apply(host.Page, Current);
                     if (root is dataAcess.forms.frmMultiReceipt voucher)
-                        RecordDisplay.Apply(voucher.HistoryPage, Current);
+                        RecordDisplay.ApplyCompactGrid(host.Page, voucher.HistoryRecords, Current);
                     if (root is Form nativeOwner && host.Page.CustomLedger is System.Windows.Forms.Integration.WindowsFormsHost nativeHost &&
                         nativeHost.Child is DataGridView nativeLedger)
                         RecordNativeStyle.ApplyGrid(nativeLedger, Current, nativeOwner);
@@ -414,7 +414,7 @@ namespace Station_System
                     dataAcess.Presentation.BranchRecordScreen.AttachHeading(pageForm, host.Page.Heading);
                     if (host.Page.CustomLedger == null) WpfGridCommands.Attach(host.Page.Records, pageForm);
                     if (root is dataAcess.forms.frmMultiReceipt voucher)
-                        WpfGridCommands.Attach(voucher.HistoryPage.Records, pageForm);
+                        WpfGridCommands.Attach(voucher.HistoryRecords, pageForm);
                 }
                 return;
             }
@@ -859,6 +859,7 @@ namespace Station_System
                 dataAcess.events.ConfigureFocusBackground(e.Control, Color.FromArgb(Current.GridCell.BackArgb));
                 e.Control.BackColor = Color.LightSkyBlue;
             };
+            NativeDateGrid.Attach(grid);
             grid.CellFormatting += delegate(object sender, DataGridViewCellFormattingEventArgs e)
             {
                 DisplayStyle style = Current.GridCell;
@@ -1056,7 +1057,7 @@ namespace Station_System
         {
             string format = "dd/MM/yyyy";
             string previous = picker.CustomFormat ?? "";
-            if (picker.Format == DateTimePickerFormat.Custom && previous == "yyyy") return previous;
+            if (picker.Format == DateTimePickerFormat.Custom && previous.Length > 0 && previous.IndexOf('d') < 0) return previous;
             int time = previous.IndexOf("HH", StringComparison.Ordinal);
             if (time < 0) time = previous.IndexOf("hh", StringComparison.Ordinal);
             if (time >= 0) format += "   " + previous.Substring(time);

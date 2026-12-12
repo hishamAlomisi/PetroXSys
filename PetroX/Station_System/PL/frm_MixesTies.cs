@@ -76,10 +76,6 @@ namespace Station_System.PL
 
 		private CultureInfo culturez = new CultureInfo("en-US");
 
-		private string amount11;
-
-		private string amount22;
-
 		private ReportDataSource rs = new ReportDataSource();
 
 		private DataTable dtxx = new DataTable();
@@ -250,7 +246,7 @@ namespace Station_System.PL
 				return;
 			}
 			dtsd = new DataTable();
-			dtsd = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + events.DetectDateTimeFormat(dgv_mixTises.CurrentRow.Cells[9].Value, culturez).ToString("M/d/yyyy") + "' ORDER BY tblLockProsesses. id DESC");
+			dtsd = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + BusinessDate.SqlText(events.DetectDateTimeFormat(dgv_mixTises.CurrentRow.Cells[9].Value, culturez)) + "' ORDER BY tblLockProsesses. id DESC");
 			if (dtsd.Rows.Count > 0)
 			{
 				MessageBox.Show(" لايمكن اتمام عملية الحذف بسبب قيود اقفال العمليات  ", "حذف قيد ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
@@ -287,7 +283,7 @@ namespace Station_System.PL
 				return;
 			}
 			dtsd = new DataTable();
-			dtsd = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + dtp_date.Value.Date.ToString("M/d/yyyy") + "' ORDER BY tblLockProsesses. id DESC");
+			dtsd = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + BusinessDate.SqlText(dtp_date.Value) + "' ORDER BY tblLockProsesses. id DESC");
 			if (dtsd.Rows.Count > 0)
 			{
 				MessageBox.Show(" لايمكن اتمام العملية  بسبب قيود اقفال العمليات  ", "اضافة قيد ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
@@ -375,9 +371,9 @@ namespace Station_System.PL
 				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
 				return;
 			}
-			dtxx = Requests.getData("SELECT round(abs(dbo.tblEntriesDetails.Amount) ,3) as amount1,                   dbo.tblCurrencies.CurrencyName AS العملة,  dbo.tblAccounts.AccountName AS[اسم الحساب], 0 as am2 , '' as c2 , '' as ac2    FROM         dbo.tblEntriesDetails INNER JOIN dbo.tblEntries On dbo.tblEntries.ID = dbo.tblEntriesDetails.ParentID INNER JOIN                       dbo.tblCurrencies ON dbo.tblEntriesDetails.CurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblAccounts ON dbo.tblEntriesDetails.AccountID = dbo.tblAccounts.ID where dbo.tblEntriesDetails.Amount<0 and tblEntriesDetails.parentID=" + txt_number.Text + " order by dbo.tblCurrencies.CurrencyName");
+			dtxx = Requests.getData("SELECT abs(dbo.tblEntriesDetails.Amount) as amount1,                   dbo.tblCurrencies.CurrencyName AS العملة,  dbo.tblAccounts.AccountName AS[اسم الحساب], CAST(0 AS decimal(38,18)) as am2 , '' as c2 , '' as ac2    FROM         dbo.tblEntriesDetails INNER JOIN dbo.tblEntries On dbo.tblEntries.ID = dbo.tblEntriesDetails.ParentID INNER JOIN                       dbo.tblCurrencies ON dbo.tblEntriesDetails.CurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblAccounts ON dbo.tblEntriesDetails.AccountID = dbo.tblAccounts.ID where dbo.tblEntriesDetails.Amount<0 and tblEntriesDetails.parentID=" + txt_number.Text + " order by dbo.tblCurrencies.CurrencyName");
 			DataTable dataTable = new DataTable();
-			dataTable = Requests.getData("SELECT round(abs(dbo.tblEntriesDetails.Amount) ,3) as amount2,                   dbo.tblCurrencies.CurrencyName AS العملة2,  dbo.tblAccounts.AccountName AS[2اسم الحساب]    FROM         dbo.tblEntriesDetails INNER JOIN dbo.tblEntries On dbo.tblEntries.ID = dbo.tblEntriesDetails.ParentID INNER JOIN                       dbo.tblCurrencies ON dbo.tblEntriesDetails.CurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblAccounts ON dbo.tblEntriesDetails.AccountID = dbo.tblAccounts.ID where dbo.tblEntriesDetails.Amount>0 and tblEntriesDetails.parentID=" + txt_number.Text + " order by dbo.tblCurrencies.CurrencyName");
+			dataTable = Requests.getData("SELECT abs(dbo.tblEntriesDetails.Amount) as amount2,                   dbo.tblCurrencies.CurrencyName AS العملة2,  dbo.tblAccounts.AccountName AS[2اسم الحساب]    FROM         dbo.tblEntriesDetails INNER JOIN dbo.tblEntries On dbo.tblEntries.ID = dbo.tblEntriesDetails.ParentID INNER JOIN                       dbo.tblCurrencies ON dbo.tblEntriesDetails.CurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblAccounts ON dbo.tblEntriesDetails.AccountID = dbo.tblAccounts.ID where dbo.tblEntriesDetails.Amount>0 and tblEntriesDetails.parentID=" + txt_number.Text + " order by dbo.tblCurrencies.CurrencyName");
 			for (int i = 0; i < dataTable.Rows.Count; i++)
 			{
 				if (dtxx.Rows.Count != i)
@@ -419,7 +415,7 @@ namespace Station_System.PL
 				return;
 			}
 			dtsd = new DataTable();
-			dtsd = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + dtp_date.Value.ToString("M/d/yyyy") + "' ORDER BY tblLockProsesses. id DESC");
+			dtsd = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + BusinessDate.SqlText(dtp_date.Value) + "' ORDER BY tblLockProsesses. id DESC");
 			if (dtsd.Rows.Count > 0)
 			{
 				MessageBox.Show(" لايمكن اتمام عملية الحذف بسبب قيود اقفال العمليات  ", "الغاء قيد ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
@@ -439,11 +435,11 @@ namespace Station_System.PL
 					null,
 					null
 				};
-				array[1] = dtp_date.Value.Date.ToString("M/d/yyyy");
+				array[1] = BusinessDate.SqlText(dtp_date.Value);
 				array[2] = txt_tiesNotes.Text;
 				array[3] = txt_number.Text;
-				array[4] = DateTime.Now.ToString();
-				array[5] = DateTime.Now.Year.ToString();
+				array[4] = BusinessDate.SqlTimestamp(DateTime.Now);
+				array[5] = dtp_date.Value.Year.ToString(System.Globalization.CultureInfo.InvariantCulture);
 				try { result = bl.AddEdite_MixesTies(array, "delete", "قيد مزدوج"); }
 				catch (Exception ex) { MessageBox.Show(ex.Message); return; }
 				if (result != "-1" && result != "0")
@@ -455,10 +451,10 @@ namespace Station_System.PL
 						string columnsName = colName;
 						string description = cellsValue;
 						string descriptionNew = cellsNewValues;
-						string thedate = DateTime.Now.ToString("M/d/yyyy", culturez);
+						string thedate = BusinessDate.SqlText(DateTime.Now);
 						string userid = clsSettings.userID.ToString();
 						DateTime now = DateTime.Now;
-						Program.dal.insertAll_intoHistory(docid, "حذف", "قيد مزدوج", columnsName, description, descriptionNew, thedate, userid, now.ToString());
+						Program.dal.insertAll_intoHistory(docid, "حذف", "قيد مزدوج", columnsName, description, descriptionNew, thedate, userid, BusinessDate.SqlTimestamp(now));
 					}
 					txt_number.Text = "";
 					MessageBox.Show("تمت العملية بنجــــــاح", " الغاء القيد", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
@@ -499,11 +495,11 @@ namespace Station_System.PL
 					null,
 					null
 				};
-				array[1] = dtp_date.Value.Date.ToString("M/d/yyyy");
+				array[1] = BusinessDate.SqlText(dtp_date.Value);
 				array[2] = txt_tiesNotes.Text;
 				array[3] = txt_number.Text;
-				array[4] = DateTime.Now.ToString();
-				array[5] = DateTime.Now.Year.ToString();
+				array[4] = BusinessDate.SqlTimestamp(DateTime.Now);
+				array[5] = dtp_date.Value.Year.ToString(System.Globalization.CultureInfo.InvariantCulture);
 				try { result = bl.AddEdite_MixesTies(array, "delete", "قيد مزدوج"); }
 				catch (Exception ex) { MessageBox.Show(ex.Message); return; }
 				Close();
@@ -525,9 +521,9 @@ namespace Station_System.PL
 				return;
 			}
 			dtsd = new DataTable();
-			dtsd = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + events.DetectDateTimeFormat(dgv_mixTises.CurrentRow.Cells[9].Value, culturez).ToString("M/d/yyyy") + "' ORDER BY tblLockProsesses. id DESC");
+			dtsd = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + BusinessDate.SqlText(events.DetectDateTimeFormat(dgv_mixTises.CurrentRow.Cells[9].Value, culturez)) + "' ORDER BY tblLockProsesses. id DESC");
 			dtsd2 = new DataTable();
-			dtsd2 = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + dtp_date.Value.Date.ToString("M/d/yyyy") + "' ORDER BY tblLockProsesses. id DESC");
+			dtsd2 = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + BusinessDate.SqlText(dtp_date.Value) + "' ORDER BY tblLockProsesses. id DESC");
 			if (dtsd.Rows.Count > 0 || dtsd2.Rows.Count > 0)
 			{
 				MessageBox.Show(" لايمكن اتمام عملية الحذف بسبب قيود اقفال العمليات  ", "تعديل قيد ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
@@ -880,7 +876,7 @@ namespace Station_System.PL
 					"$",
 					null
 				};
-				array[14] = dtp_date.Value.Date.ToString("M/d/yyyy");
+				array[14] = BusinessDate.SqlText(dtp_date.Value);
 				cellsValue = string.Concat(array);
 				indexRow = txt_number.Text;
 			}
@@ -899,7 +895,7 @@ namespace Station_System.PL
 		public void insert_ties()
 		{
 			dtsd = new DataTable();
-			dtsd = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + dtp_date.Value.Date.ToString("M/d/yyyy") + "' ORDER BY tblLockProsesses. id DESC");
+			dtsd = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + BusinessDate.SqlText(dtp_date.Value) + "' ORDER BY tblLockProsesses. id DESC");
 			if (dtsd.Rows.Count > 0)
 			{
 				MessageBox.Show(" لايمكن اتمام العملية بسبب قيود اقفال العمليات  ", "اضافة قيد ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
@@ -908,11 +904,11 @@ namespace Station_System.PL
 			string[] array = new string[12]
 			{
 				clsSettings.userID.ToString(),
-				dtp_date.Value.Date.ToString("M/d/yyyy"),
+				BusinessDate.SqlText(dtp_date.Value),
 				txt_Notes.Text,
 				txt_number.Text,
-				DateTime.Now.ToString(),
-				DateTime.Now.Year.ToString(),
+				BusinessDate.SqlTimestamp(DateTime.Now),
+				dtp_date.Value.Year.ToString(System.Globalization.CultureInfo.InvariantCulture),
 				"insert",
 				null,
 				null,
@@ -963,28 +959,20 @@ namespace Station_System.PL
 				list.Clear();
 				for (int i = 0; i < dtxx.Rows.Count; i++)
 				{
-					amount11 = "";
-					amount22 = "";
-					if (dtxx.Rows[i][0].ToString() != "0")
-					{
-						amount11 = FormatNumber(Convert.ToDouble(dtxx.Rows[i][0].ToString()));
-					}
-					if (dtxx.Rows[i][3].ToString() != "0")
-					{
-						amount22 = FormatNumber(Convert.ToDouble(dtxx.Rows[i][3].ToString()));
-					}
+					decimal debit = DisplayNumbers.ReadAmount(dtxx.Rows[i][0], CultureInfo.InvariantCulture);
+					decimal credit = DisplayNumbers.ReadAmount(dtxx.Rows[i][3], CultureInfo.InvariantCulture);
 					Cls_PassDataToReport cls_PassDataToReport = new Cls_PassDataToReport
 					{
 						number = txt_number.Text,
-						amount = amount11,
+						amount = debit == 0 ? "" : DisplayNumbers.Format(debit),
 						currency = dtxx.Rows[i][1].ToString(),
 						accountname = dtxx.Rows[i][2].ToString(),
 						accountname2 = dtxx.Rows[i][5].ToString(),
-						mcamount = amount22,
+						mcamount = credit == 0 ? "" : DisplayNumbers.Format(credit),
 						currency2 = dtxx.Rows[i][4].ToString(),
 						username = clsSettings.userName
 					};
-					cls_PassDataToReport.date = dtp_date.Value.Date.ToString("dd/MM/yyyy");
+					cls_PassDataToReport.date = dtp_date.Value.Date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
 					cls_PassDataToReport.prints = "قيد " + txt_tiesStatues.Text;
 					cls_PassDataToReport.type = "سند قيد مزدوج ";
 					cls_PassDataToReport.ExchangeNameA = Program.dal.ExchangeNameA;
@@ -998,13 +986,13 @@ namespace Station_System.PL
 				rs.Value = list;
 				if (!Station_System.Properties.Settings.Default.showDoc)
 				{
-					new Cls_print().PrintWithoutShow("Station_System." + Station_System.Properties.Settings.Default.RptName + ".MixesTies.rdlc", rs);
+					new Cls_print().PrintWithoutShow("Station_System.Report.MixesTies.rdlc", rs);
 					return;
 				}
 				frm_ShowReport frm_ShowReport = new frm_ShowReport();
 				frm_ShowReport.reportViewer1.LocalReport.DataSources.Clear();
 				frm_ShowReport.reportViewer1.LocalReport.DataSources.Add(rs);
-				frm_ShowReport.reportViewer1.LocalReport.ReportEmbeddedResource = "Station_System." + Station_System.Properties.Settings.Default.RptName + ".MixesTies.rdlc";
+				frm_ShowReport.reportViewer1.LocalReport.ReportEmbeddedResource = "Station_System.Report.MixesTies.rdlc";
 				frm_ShowReport.ShowDialog();
 			}
 			catch
@@ -1049,7 +1037,7 @@ namespace Station_System.PL
 		{
 			if (txt_number.Text == "0") return;
 			dtsd = new DataTable();
-			dtsd = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + dtp_date.Value.Date.ToString("M/d/yyyy") + "' ORDER BY tblLockProsesses. id DESC");
+			dtsd = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + BusinessDate.SqlText(dtp_date.Value) + "' ORDER BY tblLockProsesses. id DESC");
 			if (dtsd.Rows.Count > 0)
 			{
 				MessageBox.Show(" لايمكن اتمام عملية الترحيل بسبب قيود اقفال العمليات  ", "ترحيل قيد ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
@@ -1063,14 +1051,14 @@ namespace Station_System.PL
 			string[] array = new string[6]
 			{
 				clsSettings.userID.ToString(),
-				dtp_date.Text,
+				BusinessDate.SqlText(dtp_date.Value),
 				txt_tiesNotes.Text,
 				txt_number.Text,
 				null,
 				null
 			};
-			array[4] = DateTime.Now.ToString();
-			array[5] = DateTime.Now.Year.ToString();
+			array[4] = BusinessDate.SqlTimestamp(DateTime.Now);
+			array[5] = dtp_date.Value.Year.ToString(System.Globalization.CultureInfo.InvariantCulture);
 			try { result = bl.AddEdite_MixesTies(array, "send", "قيد مزدوج"); }
 			catch (Exception ex) { MessageBox.Show(ex.Message); return; }
 			if (result != "-1" && result != "0")
@@ -1082,10 +1070,10 @@ namespace Station_System.PL
 					string columnsName = colName;
 					string description = cellsValue;
 					string descriptionNew = cellsNewValues;
-					string thedate = DateTime.Now.ToString("M/d/yyyy", culturez);
+					string thedate = BusinessDate.SqlText(DateTime.Now);
 					string userid = clsSettings.userID.ToString();
 					DateTime now = DateTime.Now;
-					Program.dal.insertAll_intoHistory(docid, "ترحيل", "قيد مزدوج", columnsName, description, descriptionNew, thedate, userid, now.ToString());
+					Program.dal.insertAll_intoHistory(docid, "ترحيل", "قيد مزدوج", columnsName, description, descriptionNew, thedate, userid, BusinessDate.SqlTimestamp(now));
 				}
 				txt_number.Text = "";
 				referesh();
@@ -1102,7 +1090,7 @@ namespace Station_System.PL
 			}
 			else
 			{
-				theDate = " and tblEntries.thedate='" + dtp2.Value.Date.ToString("M/d/yyyy") + "'";
+				theDate = " and " + ReportDateRange.Day(dtp2.Value).Predicate("tblEntries.thedate");
 			}
 			string query = "SELECT tblEntries.id from tblEntries Where  dbo.tblEntries.DocType='قيد مزدوج' and tblEntries.debited=" + types + " " + theDate + AccountVisibility.DocumentAnd("tblEntries.id") + " order by tblEntries.id";
 			DtMixesTies = Requests.getData(query);
@@ -1305,7 +1293,7 @@ namespace Station_System.PL
 		private void unsendTies()
 		{
 			dtsd = new DataTable();
-			dtsd = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + dtp_date.Value.Date.ToString("M/d/yyyy") + "' ORDER BY tblLockProsesses. id DESC");
+			dtsd = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + BusinessDate.SqlText(dtp_date.Value) + "' ORDER BY tblLockProsesses. id DESC");
 			if (dtsd.Rows.Count > 0)
 			{
 				MessageBox.Show(" لايمكن اتمام عملية الغاء الترحيل بسبب قيود اقفال العمليات  ", " الغاء ترحيل قيد  ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
@@ -1320,11 +1308,11 @@ namespace Station_System.PL
 				null,
 				null
 			};
-			array[1] = dtp_date.Value.Date.ToString("M/d/yyyy");
+			array[1] = BusinessDate.SqlText(dtp_date.Value);
 			array[2] = txt_tiesNotes.Text;
 			array[3] = txt_number.Text;
-			array[4] = DateTime.Now.ToString();
-			array[5] = DateTime.Now.Year.ToString();
+			array[4] = BusinessDate.SqlTimestamp(DateTime.Now);
+			array[5] = dtp_date.Value.Year.ToString(System.Globalization.CultureInfo.InvariantCulture);
 			try { result = bl.AddEdite_MixesTies(array, "unsend", "قيد مزدوج"); }
 			catch (Exception ex) { MessageBox.Show(ex.Message); return; }
 			if (result != "-1" && result != "0")
@@ -1336,10 +1324,10 @@ namespace Station_System.PL
 					string columnsName = colName;
 					string description = cellsValue;
 					string descriptionNew = cellsNewValues;
-					string thedate = DateTime.Now.ToString("M/d/yyyy", culturez);
+					string thedate = BusinessDate.SqlText(DateTime.Now);
 					string userid = clsSettings.userID.ToString();
 					DateTime now = DateTime.Now;
-					Program.dal.insertAll_intoHistory(docid, "الغاء ترحيل", "قيد مزدوج", columnsName, description, descriptionNew, thedate, userid, now.ToString());
+					Program.dal.insertAll_intoHistory(docid, "الغاء ترحيل", "قيد مزدوج", columnsName, description, descriptionNew, thedate, userid, BusinessDate.SqlTimestamp(now));
 				}
 				txt_number.Text = "";
 				referesh();

@@ -5,7 +5,7 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries><ui:RecordStyleResources/></ResourceDictionary.MergedDictionaries>
             <Style x:Key="VoucherTab" TargetType="TabItem">
-                <Setter Property="Padding" Value="12,5"/>
+                <Setter Property="Padding" Value="10,6"/>
                 <Setter Property="Foreground" Value="#234C78"/>
                 <Setter Property="Template">
                     <Setter.Value>
@@ -17,10 +17,12 @@
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">
                                     <Setter TargetName="TabFace" Property="Background" Value="#DEECFC"/>
+                                    <Setter TargetName="TabFace" Property="BorderBrush" Value="#DEECFC"/>
                                 </Trigger>
                                 <Trigger Property="IsSelected" Value="True">
                                     <Setter TargetName="TabFace" Property="Background" Value="#CFE3FA"/>
                                     <Setter TargetName="TabFace" Property="BorderBrush" Value="#246FB1"/>
+                                    <Setter Property="Foreground" Value="#103969"/>
                                     <Setter Property="FontWeight" Value="Bold"/>
                                 </Trigger>
                                 <Trigger Property="IsKeyboardFocused" Value="True">
@@ -37,62 +39,87 @@
             <Style x:Key="VoucherTabsStyle" TargetType="TabControl">
                 <Setter Property="FontFamily" Value="Segoe UI"/>
                 <Setter Property="FontSize" Value="13"/>
-                <Setter Property="Background" Value="#F6F8FE"/>
                 <Setter Property="ItemContainerStyle" Value="{StaticResource VoucherTab}"/>
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="TabControl">
-                            <Grid Background="{TemplateBinding Background}" ClipToBounds="True" KeyboardNavigation.TabNavigation="Local">
-                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                                <TabPanel IsItemsHost="True" FlowDirection="RightToLeft" HorizontalAlignment="Center" Margin="0,6,0,0"/>
-                                <ContentPresenter x:Name="PART_SelectedContentHost" Grid.Row="1" ContentSource="SelectedContent"
-                                                  HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+                            <Grid>
+                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                <UniformGrid Rows="1" IsItemsHost="True" FlowDirection="RightToLeft" Margin="0,0,0,7"
+                                             KeyboardNavigation.DirectionalNavigation="Cycle"/>
+                                <!-- Both panes take part in measurement so the details grid stays in place. -->
+                                <ContentPresenter x:Name="EntryContent" Grid.Row="1"
+                                    Content="{Binding Items[0].Content, RelativeSource={RelativeSource TemplatedParent}}"/>
+                                <ContentPresenter x:Name="HistoryContent" Grid.Row="1" Visibility="Hidden"
+                                    Content="{Binding Items[1].Content, RelativeSource={RelativeSource TemplatedParent}}"/>
                             </Grid>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="SelectedIndex" Value="1">
+                                    <Setter TargetName="EntryContent" Property="Visibility" Value="Hidden"/>
+                                    <Setter TargetName="HistoryContent" Property="Visibility" Value="Visible"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>
             </Style>
         </ResourceDictionary>
     </UserControl.Resources>
-    <Grid>
-        <Grid x:Name="EntryFields">
-            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="14"/><ColumnDefinition/></Grid.ColumnDefinitions>
-            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-            <Grid Grid.Column="2">
-                <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="6"/><ColumnDefinition/></Grid.ColumnDefinitions>
-                <ui:InputField Caption="التاريخ" CaptionGroup="MultiDate"><ui:DateSelector x:Name="EntryDate" KeyboardNavigation.TabIndex="1" AutomationProperties.Name="تاريخ السند"/></ui:InputField>
-                <ui:InputField Grid.Column="2" Caption="رقم السند"><ComboBox x:Name="Number" Style="{StaticResource Choice}" DisplayMemberPath="Number" SelectedValuePath="EntryID"/></ui:InputField>
-            </Grid>
-            <ui:InputField Caption="الصندوق" CaptionGroup="MultiLeft"><ui:AccountEntry x:Name="Fund" KeyboardNavigation.TabIndex="0"/></ui:InputField>
-            <ui:InputField Grid.Column="2" Grid.Row="1" Grid.RowSpan="2" Caption="الملاحظات" CaptionGroup="MultiRight"
-                Height="Auto" MinHeight="27" FillAvailableHeight="True" Margin="0" VerticalContentAlignment="Top">
-                <TextBox x:Name="Notes" Style="{StaticResource TextEntry}" FlowDirection="RightToLeft" TextWrapping="Wrap"
-                    AcceptsReturn="True" VerticalScrollBarVisibility="Auto" MaxLength="1500" TabIndex="2"/>
-            </ui:InputField>
-            <ui:InputField Grid.Row="1" Caption="الفرع" CaptionGroup="MultiLeft"><ComboBox x:Name="Branch" IsEnabled="False" IsTabStop="False" Style="{StaticResource Choice}" TabIndex="3"/></ui:InputField>
-            <StackPanel Grid.Row="2" Orientation="Horizontal" FlowDirection="RightToLeft" HorizontalAlignment="Right">
-                <ui:RecordFilter x:Name="Filter" Orientation="Horizontal"/>
-                <CheckBox x:Name="UserOnly" Content="بيانات المستخدم" Margin="8,0" VerticalAlignment="Center"/>
+    <TabControl Style="{StaticResource VoucherTabsStyle}" SelectedIndex="0">
+        <TabItem Header="إضافة سند">
+            <StackPanel>
+                <Grid x:Name="EntryFields">
+                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="14"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                    <Grid Grid.Column="2">
+                        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="6"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                        <ui:InputField Caption="التاريخ" CaptionGroup="MultiDate"><ui:DateSelector x:Name="EntryDate" KeyboardNavigation.TabIndex="1" AutomationProperties.Name="تاريخ السند"/></ui:InputField>
+                        <ui:InputField Grid.Column="2" Caption="رقم السند"><ComboBox x:Name="Number" Style="{StaticResource Choice}" DisplayMemberPath="Number" SelectedValuePath="EntryID"/></ui:InputField>
+                    </Grid>
+                    <ui:InputField Caption="الصندوق" CaptionGroup="MultiLeft"><ui:AccountEntry x:Name="Fund" KeyboardNavigation.TabIndex="0"/></ui:InputField>
+                    <ui:InputField Grid.Column="2" Grid.Row="1" Grid.RowSpan="2" Caption="الملاحظات" CaptionGroup="MultiRight"
+                        Height="Auto" MinHeight="27" FillAvailableHeight="True" Margin="0" VerticalContentAlignment="Top">
+                        <TextBox x:Name="Notes" Style="{StaticResource TextEntry}" FlowDirection="RightToLeft" TextWrapping="Wrap"
+                            AcceptsReturn="True" VerticalScrollBarVisibility="Auto" MaxLength="1500" TabIndex="2"/>
+                    </ui:InputField>
+                    <ui:InputField Grid.Row="1" Caption="الفرع" CaptionGroup="MultiLeft"><ComboBox x:Name="Branch" IsEnabled="False" IsTabStop="False" Style="{StaticResource Choice}" TabIndex="3"/></ui:InputField>
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" FlowDirection="RightToLeft" HorizontalAlignment="Right">
+                        <ui:RecordFilter x:Name="Filter" Orientation="Horizontal"/>
+                        <CheckBox x:Name="UserOnly" Content="بيانات المستخدم" Margin="8,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <TextBlock x:Name="Feedback" Grid.Row="3" Grid.ColumnSpan="3" TextWrapping="Wrap" FlowDirection="RightToLeft" Foreground="#874355" AutomationProperties.LiveSetting="Polite">
+                        <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers></Style></TextBlock.Style>
+                    </TextBlock>
+                </Grid>
             </StackPanel>
-            <TextBlock x:Name="Feedback" Grid.Row="3" Grid.ColumnSpan="3" TextWrapping="Wrap" FlowDirection="RightToLeft" Foreground="#874355" AutomationProperties.LiveSetting="Polite">
-                <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers></Style></TextBlock.Style>
-            </TextBlock>
-        </Grid>
-        <StackPanel x:Name="HistoryFields">
-            <WrapPanel FlowDirection="RightToLeft" HorizontalAlignment="Center">
-                <ui:RecordFilter x:Name="HistoryFilter" Orientation="Horizontal" Margin="0,0,4,0"/>
-                <ui:InputField x:Name="HistoryEndField" Caption="إلى" MinWidth="164" VerticalAlignment="Top" Visibility="Collapsed">
-                    <ui:DateSelector x:Name="HistoryEndDate" AutomationProperties.Name="إلى تاريخ"/>
-                </ui:InputField>
-            </WrapPanel>
-            <TextBlock x:Name="HistoryStatus" TextWrapping="Wrap" FlowDirection="RightToLeft" Foreground="#874355"
-                       AutomationProperties.LiveSetting="Polite">
-                <TextBlock.Style>
-                    <Style TargetType="TextBlock">
-                        <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers>
-                    </Style>
-                </TextBlock.Style>
-            </TextBlock>
-        </StackPanel>
-    </Grid>
+        </TabItem>
+        <TabItem x:Name="HistoryTab" Header="عرض السندات">
+            <StackPanel>
+                <WrapPanel FlowDirection="RightToLeft" HorizontalAlignment="Right" Margin="0,0,0,3">
+                    <ui:RecordFilter x:Name="HistoryFilter" Orientation="Horizontal" Margin="0,0,4,0" VerticalAlignment="Center"/>
+                    <ui:InputField x:Name="HistoryEndField" Caption="إلى" MinWidth="164" VerticalAlignment="Center" Visibility="Collapsed">
+                        <ui:DateSelector x:Name="HistoryEndDate" AutomationProperties.Name="إلى تاريخ"/>
+                    </ui:InputField>
+                    <ui:RecordButton x:Name="btnHistoryRefresh" Content="تحديث" Style="{StaticResource RefreshAction}" MinWidth="82"/>
+                </WrapPanel>
+                <Border Background="#D8E7FB" BorderBrush="#AEC5E4" BorderThickness="1" CornerRadius="4" Padding="1">
+                    <Grid ClipToBounds="True">
+                        <ui:LedgerPaper x:Name="HistoryPaper" IsHitTestVisible="False"/>
+                        <DataGrid x:Name="HistoryLedger" Height="87" FlowDirection="RightToLeft" Background="Transparent"
+                                  BorderThickness="0" HeadersVisibility="Column" AutoGenerateColumns="False"
+                                  CanUserAddRows="False" CanUserDeleteRows="False" CanUserReorderColumns="False"
+                                  CanUserResizeRows="False" CanUserSortColumns="True" IsReadOnly="True" SelectionMode="Single" SelectionUnit="FullRow"
+                                  AlternationCount="2" RowHeight="27" ColumnHeaderHeight="33"
+                                  ColumnHeaderStyle="{StaticResource LedgerHeader}" RowStyle="{StaticResource LedgerRow}"
+                                  CellStyle="{StaticResource LedgerCell}" GridLinesVisibility="None"
+                                  ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                  AutomationProperties.Name="السندات المحفوظة"/>
+                        <TextBlock x:Name="HistoryStatus" TextWrapping="Wrap" FlowDirection="RightToLeft" Foreground="#874355"
+                                   Margin="8,36,8,4" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Background="#EDF3FD" IsHitTestVisible="False" AutomationProperties.LiveSetting="Polite"/>
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </TabItem>
+    </TabControl>
 </UserControl>

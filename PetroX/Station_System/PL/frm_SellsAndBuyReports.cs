@@ -1,4 +1,6 @@
 using System;
+using System.Threading.Tasks;
+using System.Threading;
 using System.ComponentModel;
 using System.Data;
 using System.Drawing;
@@ -100,7 +102,7 @@ namespace Station_System.PL
 		{
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			DataTable dataTable = new DataTable();
-			dataTable = bl.get_accounts("GetAllAccounts");
+			dataTable = AccountListSource.Read(() => bl.get_accounts("GetAllAccounts"));
 			cmb_Accounts.DataSource = dataTable;
 			cmb_Accounts.DisplayMember = dataTable.Columns[2].ToString();
 			cmb_Accounts.ValueMember = dataTable.Columns[0].ToString();
@@ -226,27 +228,10 @@ namespace Station_System.PL
 		{
 			try
 			{
-				if (cmb_showType.SelectedValue.ToString() == "toDay")
-				{
-					date_type = "thed<='" + dtp_selected.Value.Date.ToString("M/d/yyyy") + "'";
-				}
-				else if (cmb_showType.SelectedValue.ToString() == "OneDay")
-				{
-					date_type = "thed='" + dtp_selected.Value.Date.ToString("M/d/yyyy") + "'";
-				}
-				else if (cmb_showType.SelectedValue.ToString() == "between")
-				{
-					dtp_selected2.Visible = true;
-					date_type = "thed between '" + dtp_selected.Value.Date.ToString("M/d/yyyy") + "' and '" + dtp_selected2.Value.Date.ToString("M/d/yyyy") + "'";
-				}
-				else if (cmb_showType.SelectedValue.ToString() == "OneMounth")
-				{
-					date_type = "month(thed)='" + dtp_selected.Value.Date.Month + "'";
-				}
-				else if (cmb_showType.SelectedValue.ToString() == "Oneyear")
-				{
-					date_type = "year(thed)='" + dtp_selected.Value.Date.Year + "'";
-				}
+				string mode = Convert.ToString(cmb_showType.SelectedValue);
+				if (string.IsNullOrEmpty(mode)) { date_type = "1=0"; return; }
+				if (mode == "between") dtp_selected2.Visible = true;
+				date_type = ReportDateRange.ForMode(mode, dtp_selected.Value, dtp_selected2.Value).Predicate(dataTypes.StoredDateSql("thed", 101));
 			}
 			catch
 			{
@@ -288,14 +273,16 @@ namespace Station_System.PL
 			}
 		}
 
-		public void chose_account()
+		public void chose_account() => _ = RunReportAsync(ChooseAccountAsync);
+
+		private async Task ChooseAccountAsync(CancellationToken token)
 		{
 			if (btn_allAccounts.Checked)
 			{
 				if (cmb_accountsGroup.SelectedIndex > 0)
 				{
 					DataTable dataTable = new DataTable();
-					dataTable = Requests.getData("select accountslist from tblAccountsGroups where id=" + cmb_accountsGroup.SelectedValue);
+					dataTable = await ReadReportAsync("select accountslist from tblAccountsGroups where id=" + cmb_accountsGroup.SelectedValue, token);
 					select_account = "  accountid in(" + dataTable.Rows[0][0].ToString() + ") and ";
 				}
 				else if (cmb_accountsGroup.SelectedIndex == 0)
@@ -309,7 +296,9 @@ namespace Station_System.PL
 			}
 		}
 
-		public void sellsAndBuys_Reports()
+		public void sellsAndBuys_Reports() => _ = RunReportAsync(LoadReportAsync);
+
+		private async Task LoadReportAsync(CancellationToken token)
 		{
 			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
 			try
@@ -319,7 +308,7 @@ namespace Station_System.PL
 				select_vewname();
 				get_selectCurrency();
 				get_showType();
-				chose_account();
+				await ChooseAccountAsync(token);
 				if (btn_details.Checked)
 				{
 					select_report = "select accountname as [حساب المبلغ],CONVERT(varchar(64), (CAST(abs(amount) AS decimal(38,18)))) as [المبلغ],currency as [العملة],CONVERT(varchar(64), (CAST(abs(mcamount) AS decimal(38,18)))) as [القيمة],mccurrency as [ع.القيمة],price as [السعر],thed as [التاريخ],notes as [ملاحظــات] from " + vewname + " where " + select_account + " " + currency_select + " " + date_type + " order by thed";
@@ -330,8 +319,8 @@ namespace Station_System.PL
 					select_report = "select accountname as [حساب المبلغ],CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18)))) as [المبلغ],currency as [العملة],CONVERT(varchar(64), (CAST(abs(sum(mcamount)) AS decimal(38,18)))) as [القيمة],mccurrency as [ع.القيمة],ROUND((sum(mcamount) /sum(amount)), 3) as [السعر] from " + vewname + " where " + select_account + " " + currency_select + " " + date_type + " group by currency,mccurrency,accountname ";
 					totales = "select '  الأجمــــالي ' as [حساب المبلغ],CONVERT(varchar(64), (CAST(abs(sum(amount)) AS decimal(38,18)))) as [المبلغ],currency as [العملة],CONVERT(varchar(64), (CAST(abs(sum(mcamount)) AS decimal(38,18)))) as [القيمة],mccurrency as [ع.القيمة],ROUND((sum(mcamount) /sum(amount)), 3)  as [السعر] from " + vewname + " where " + select_account + " " + currency_select + " " + date_type + " group by currency,mccurrency ";
 				}
-				dt = Requests.getData(select_report);
-				dt3 = Requests.getData(totales);
+				dt = await ReadReportAsync(select_report, token);
+				dt3 = await ReadReportAsync(totales, token);
 				if (dt3.Rows.Count > 0)
 				{
 					dataAcess.Presentation.GridSummaryRows.Mark(dt.Rows.Add());
@@ -357,7 +346,7 @@ namespace Station_System.PL
 				}
 				dgv_currency.ClearSelection();
 			}
-			catch (Exception ex)
+			catch (Exception ex) when (!token.IsCancellationRequested)
 			{
 				MessageBox.Show(ex.Message);
 			}
@@ -365,7 +354,7 @@ namespace Station_System.PL
 
 		private void cmb_showType_SelectedIndexChanged(object sender, EventArgs e)
 		{
-			if (cmb_showType.SelectedValue.ToString() == "between")
+			if (Convert.ToString(cmb_showType.SelectedValue) == "between")
 			{
 				dtp_selected2.Visible = true;
 				lblTo.Visible = true;

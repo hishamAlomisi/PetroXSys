@@ -19,6 +19,7 @@
     <None Remove="dataAcess.Reports.MixesTies.rdlc" />
     <None Remove="dataAcess.Reports.MultiReceipt.rdlc" />
     <EmbeddedResource Include="dataAcess.Reports.MultiReceipt.rdlc" LogicalName="dataAcess.Reports.MultiReceipt.rdlc" />
+    <EmbeddedResource Include="dataAcess.Reports.VoucherNotice.rdlc" LogicalName="dataAcess.Reports.VoucherNotice.rdlc" />
     <None Remove="dataAcess.Reports.ReceiveFundRpt.rdlc" />
     <None Remove="dataAcess.Reports.rptAllAccounts.rdlc" />
     <None Remove="dataAcess.Reports.rptAllAccountsByOneCurrency.rdlc" />
@@ -39,19 +40,21 @@
   </ItemGroup>
   <ItemGroup>
     <Reference Include="System.Data" />
+    <Reference Include="QRCoder">
+      <HintPath>..\lib\QRCoder.dll</HintPath>
+    </Reference>
     <Reference Include="DevComponents.DotNetBar2">
       <HintPath>..\lib\DevComponents.DotNetBar2.dll</HintPath>
     </Reference>
     <Reference Include="Microsoft.VisualBasic" />
-    <Reference Include="Microsoft.ReportViewer.WinForms">
-      <HintPath>..\lib\Microsoft.ReportViewer.WinForms.dll</HintPath>
-    </Reference>
     <Reference Include="System.Data.DataSetExtensions" />
     <Reference Include="System.Core" />
     <Reference Include="PresentationFramework" />
     <Reference Include="PresentationCore" />
     <Reference Include="WindowsBase" />
     <Reference Include="System.Runtime.Serialization" />
+    <PackageReference Include="Microsoft.ReportingServices.ReportViewerControl.Winforms" Version="150.1652.0" />
+    <PackageReference Include="Microsoft.SqlServer.Types" Version="14.0.1016.290" />
     <PackageReference Include="Microsoft.SqlServer.TransactSql.ScriptDom" Version="161.9142.1" />
   </ItemGroup>
   <ItemGroup>

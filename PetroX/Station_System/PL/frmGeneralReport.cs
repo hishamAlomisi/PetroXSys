@@ -1,4 +1,6 @@
 using System;
+using System.Threading.Tasks;
+using System.Threading;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
@@ -28,7 +30,7 @@ namespace Station_System.PL
 
 		private string query = "";
 
-		private string title = "";
+		private AccountReportTitle title = new AccountReportTitle();
 
 		private ReportDataSource rs = new ReportDataSource();
 
@@ -94,6 +96,7 @@ namespace Station_System.PL
 		{
 			InitializeComponent();
 			dataAcess.Presentation.BranchRecordScreen.ConfigureReport(this, getReport, dgvMaterials);
+			StationReportStyles.Attach(dgvMaterials, "نوع الحركة");
 			layoutSettings.checkTableLay(this);
 			DataTable dataSource = new DataTable
 			{
@@ -109,6 +112,11 @@ namespace Station_System.PL
 			cmbSaleRptType.DataSource = dataSource;
 			cmbSaleRptType.DisplayMember = "theText";
 			cmbSaleRptType.ValueMember = "theValue";
+			InitializeForOpening(InitializeOpeningData);
+		}
+
+		private void InitializeOpeningData()
+		{
 			DataTable dataTable = new DataTable();
 			dataTable = ReferenceData.Accounts("fatherNumber='1237' and accounttype='فرعي'");
 			DataRow dataRow = dataTable.NewRow();
@@ -203,32 +211,30 @@ namespace Station_System.PL
 
 		private string getWhere()
 		{
-			string text = "";
-			title = cmbShowType.Text;
-			if (cmbShowType.SelectedValue.ToString() == "between")
-			{
-				text = text + " and convert(datetime,thedate) between '" + dtpSale.Value.Date.ToString("M/d/yyyy") + "' and '" + dtpSale_2.Value.Date.ToString("M/d/yyyy") + "' ";
-				title = title + " " + dtpSale.Value.Date.ToString("dd/MM/yyyy") + " الى " + dtpSale_2.Value.Date.ToString("dd/MM/yyyy");
-			}
-			else
-			{
-				text = text + " and " + cmbShowType.SelectedValue.ToString() + ((cmbShowType.SelectedIndex == 3) ? dtpSale.Value.Date.Month.ToString() : ((cmbShowType.SelectedIndex == 4) ? dtpSale.Value.Date.ToString("yyyy") : ("'" + dtpSale.Value.Date.ToString("M/d/yyyy") + "'")));
-				title = title + " " + ((cmbShowType.SelectedIndex == 3) ? dtpSale.Value.Date.Month.ToString() : ((cmbShowType.SelectedIndex == 4) ? dtpSale.Value.Date.ToString("yyyy") : ("'" + dtpSale.Value.Date.ToString("dd/MM/yyyy") + "'")));
-			}
+			var date = dtpSale.Value.Date;
+			var end = dtpSale_2.Value.Date;
+			int mode = cmbShowType.SelectedIndex;
+			var period = ReportDateRange.ForIndex(mode, date, end);
+			string text = " and " + period.Predicate("theDate") + " ";
+			title = new AccountReportTitle(cmbShowType.Text + " " + (mode == 2 ? BusinessDate.Display(date) + " الى " + BusinessDate.Display(end)
+				: mode == 3 ? date.ToString("MM/yyyy", System.Globalization.CultureInfo.InvariantCulture)
+				: mode == 4 ? date.ToString("yyyy", System.Globalization.CultureInfo.InvariantCulture) : BusinessDate.Display(date)));
 			if (cmbStorageAccount.SelectedIndex > 0)
 			{
 				text = text + " and storageID=" + cmbStorageAccount.SelectedValue;
-				title = title + " مخزون " + cmbStorageAccount.Text;
+				title.AppendAccount(" مخزون ", cmbStorageAccount.SelectedValue, cmbStorageAccount.Text);
 			}
 			if (cmbMaterialSale.SelectedIndex > 0)
 			{
 				text = text + " and materialID=" + cmbMaterialSale.SelectedValue;
-				title = title + " مادة " + cmbMaterialSale.Text;
+				title.Append(" مادة " + cmbMaterialSale.Text);
 			}
 			return text;
 		}
 
-		private void getReport()
+		private void getReport() => _ = RunReportAsync(LoadReportAsync);
+
+		private async Task LoadReportAsync(CancellationToken token)
 		{
 			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
 			if (cmbSaleRptType.SelectedIndex < 0)
@@ -238,7 +244,6 @@ namespace Station_System.PL
 				return;
 			}
 			string text = getWhere();
-			dgvMaterials.DataSource = null;
 			if (cmbSaleRptType.SelectedIndex == 0)
 			{
 				query = "select [__PetroXSummary], id as [الرقم],materialName as[المادة],convert(varchar,thedate,103) as [التاريخ],Doctype as [نوع الحركة],\r\nnotes as[ملاحظات],unit as[الوحدة],CONVERT(varchar(64), (CAST(abs(incom) AS decimal(38,18)))) as [الوارد],\r\nCONVERT(varchar(64), (CAST(abs(incomPrice) AS decimal(38,18)))) as [سعر الوارد],\r\nCONVERT(varchar(64), (CAST(abs(incomAmount) AS decimal(38,18)))) as [قيمة الوارد],\r\nCONVERT(varchar(64), (CAST(abs(outcom) AS decimal(38,18)))) as [المنصرف],\r\nCONVERT(varchar(64), (CAST(abs(outcomPrice) AS decimal(38,18)))) as [سعر المنصرف],\r\nCONVERT(varchar(64), (CAST(abs(outcomAmount) AS decimal(38,18)))) as [قيمة المنصرف],\r\nCONVERT(varchar(64), (CAST(abs(amanat) AS decimal(38,18)))) as [منصرف امانات],\r\nCONVERT(varchar(64), (CAST(currentQuintity AS decimal(38,18)))) as [رصيد الكميات]\r\n from (\r\nselect 0 AS [__PetroXSummary], max(id)+1 as id,'اجمالي '+materialName as materialName," + (chkByDat.Checked ? "convert(varchar,thedate,103)" : "''") + " as thedate," + (chkByDat.Checked ? "'اجمالي يوم '+convert(varchar,thedate,103)" : "'اجمالي'") + " as DocType,'اجمالي حركة اليومية' as Notes,'لتر' as unit,\r\nsum(incom) as incom,case when sum(incomAmount)<>0 and sum(incom)<>0 then round(sum(incomAmount)/sum(incom),3) else 0 end as incomPrice,sum(incomAmount) as incomAmount,sum(outcom) as outcom,\r\ncase when sum(outcomAmount)<>0 and sum(outcom)<>0 then round(sum(outcomAmount)/sum(outcom),3) else 0 end as outcomPrice,sum(outcomAmount) as outcomAmount,case when  sum(incom)!=0 and sum(outcom)!=0 then  sum(incom)-sum(outcom) else 0 end as currentQuintity,storageID,materialID,sum(amanat) as amanat\r\nfrom vewAllDaily where materialID<>0 " + text + " group by " + (chkByDat.Checked ? "thedate," : "") + "materialName,storageID,materialID\r\nUNION all\r\n";
@@ -265,13 +270,10 @@ namespace Station_System.PL
 				query = "select [__PetroXSummary], id as [الرقم],materialName as[المادة],convert(varchar,thedate,103) as [التاريخ],Doctype as [نوع الحركة],\r\nnotes as[ملاحظات],unit as[الوحدة],\r\nCONVERT(varchar(64), (CAST(abs(outcom) AS decimal(38,18)))) as [المنصرف],\r\nCONVERT(varchar(64), (CAST(abs(outcomPrice) AS decimal(38,18)))) as [سعر المنصرف],\r\nCONVERT(varchar(64), (CAST(abs(outcomAmount) AS decimal(38,18)))) as [قيمة المنصرف],\r\nCONVERT(varchar(64), (CAST(abs(amanat) AS decimal(38,18)))) as [منصرف امانات]\r\n from (" + (chkByDat.Checked ? "" : "select 0 AS [__PetroXSummary], * from vewAllDaily\r\nUNION all") + "\r\nselect " + (chkByDat.Checked ? "0" : "1") + " AS [__PetroXSummary], max(id)+1 as id,'اجمالي '+materialName as materialName,thedate as thedate,'اجمالي يوم '+convert(varchar,thedate,103) as DocType,'اجمالي حركة اليومية' as Notes,'لتر' as unit,\r\nsum(incom) as incom,case when sum(incomAmount)<>0 and sum(incom)<>0 then round(sum(incomAmount)/sum(incom),3) else 0 end as incomPrice,sum(incomAmount) as incomAmount,sum(outcom) as outcom,\r\ncase when sum(outcomAmount)<>0 and sum(outcom)<>0 then round(sum(outcomAmount)/sum(outcom),3) else 0 end as outcomPrice,sum(outcomAmount) as outcomAmount, 0 as currentQuintity,storageID,materialID,sum(amanat) as amanat\r\nfrom vewAllDaily group by materialName,thedate,storageID,materialID\r\nUNION all\r\nselect 1 AS [__PetroXSummary], max(id)+2 as id,'الاجمالي ' as materialName,max(thedate) as thedate,'الاجمالي '+materialName as DocType,'اجمالي الكل' as Notes,'لتر' as unit,\r\nsum(incom) as incom,0 as incomPrice,sum(incomAmount) as incomAmount,sum(outcom) as outcom,\r\n0 as outcomPrice,sum(outcomAmount) as outcomAmount, 0 as currentQuintity,storageID,materialID,sum(amanat) as amanat\r\nfrom vewAllDaily where materialID<>0 " + text + " group by storageID,materialID,materialName) as cc\r\nwhere outcom<>0 " + text + "  order by thedate,id,materialName";
 			}
 			DataTable dataTable = new DataTable();
-			dataTable = dataAcess.Presentation.GridSummaryRows.Extract(Requests.getData(query));
+			dataTable = await ReadReportAsync(query, token, extractSummaries: true);
 			dgvMaterials.DataSource = dataTable;
 			if (dgvMaterials.Columns.Contains("نوع الحركة"))
 			{
-				(from DataGridViewRow row in dgvMaterials.Rows
-					where row.Cells["نوع الحركة"].FormattedValue != null && row.Cells["نوع الحركة"].FormattedValue.ToString().Contains("اجمالي")
-					select row.DefaultCellStyle.BackColor = Color.Lavender).Count();
 				DataGridViewColumn dataGridViewColumn = dgvMaterials.Columns[3];
 				int num = (dgvMaterials.Columns[4].Width = 150);
 				dataGridViewColumn.Width = num;
@@ -394,7 +396,7 @@ namespace Station_System.PL
 			}
 			rs.Value = list;
 			rs.Name = "DataSet1";
-			frmShowReport frmShowReport = new frmShowReport(cmbSaleRptType.Text + " " + title, new ReportParameter[1]
+			frmShowReport frmShowReport = title.CreatePreview(cmbSaleRptType.Text, new ReportParameter[1]
 			{
 				new ReportParameter("userName", clsSettings.userName)
 			});

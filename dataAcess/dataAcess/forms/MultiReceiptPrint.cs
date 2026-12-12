@@ -32,9 +32,9 @@ namespace dataAcess.forms
             IList<DailySalesPaymentAccount> accounts,MultiVoucherStore store)
         {
             if(lines.Count==0)throw new InvalidOperationException("لا توجد صفوف محفوظة للطباعة.");
-            string info="رقم السند: "+header.Number+"     التاريخ: "+header.Date.ToString("dd/MM/yyyy",CultureInfo.InvariantCulture)+
-                "     الصندوق: "+header.FundName+"     "+(header.Posted?"مرحل":"غير مرحل");
-            var report=new frmShowReport(store.DocumentType,new[]{new ReportParameter("receiptInfo",info),new ReportParameter("receiptNotes",header.Notes??"")});
+            var report=new frmShowReport(store.DocumentType,new[] {
+                new ReportParameter("receiptStatus",header.Posted ? "مرحل" : "غير مرحل"),
+                new ReportParameter("receiptNotes",header.Notes ?? ""), new ReportParameter("printUser",clsSettings.userName) });
             report.Text=store.DocumentType;
             report.reportViewer1.LocalReport.ReportEmbeddedResource="dataAcess.Reports.MultiReceipt.rdlc";
             report.reportViewer1.LocalReport.DataSources.Add(new ReportDataSource("DataSet1",CreateRows(header,lines,currencies,accounts,store.DocumentType)));

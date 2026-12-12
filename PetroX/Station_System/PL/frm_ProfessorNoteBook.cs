@@ -5,6 +5,7 @@ using System.Data;
 using System.Data.SqlClient;
 using System.Drawing;
 using System.Globalization;
+using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -31,6 +32,7 @@ namespace Station_System.PL
 		private Task lookupsLoad;
 		private (SqlConnection Connection, long BranchId, string UserId)? lookupSession;
 		private bool accountListReady;
+		private bool refreshingAccountList;
 		private bool summaryStylesPending;
 		private bool closing;
 
@@ -39,6 +41,11 @@ namespace Station_System.PL
 
 		private bool LookupsReady => lookupSession == CurrentSession;
 		private bool AccountSelectionReady => LookupsReady && accountListReady && accountRead == null;
+
+		private sealed class ProfessorPrintRow : Cls_AccountReports
+		{
+			public long? accountID { get; set; }
+		}
 
 		private sealed class ReadRequest
 		{
@@ -117,7 +124,7 @@ namespace Station_System.PL
 
 		private DataTable dtTest = new DataTable();
 
-		private string rptTitle = "";
+		private (string AccountId, string AccountName, string Details) rptTitle;
 
 		private IContainer components;
 
@@ -192,7 +199,8 @@ namespace Station_System.PL
 		public frm_ProfessorNoteBook()
 		{
 			InitializeComponent();
-			dataAcess.Presentation.BranchRecordScreen.ConfigureReport(this, getReport, dgv_currency);
+			dataAcess.Presentation.BranchRecordScreen.ConfigureReport(this, RefreshOpenReport, dgv_currency);
+			AccountDirectoryUpdates.Watch(this, RefreshAccountList);
 			dgv_currency.Scroll += (s, e) => QueueSummaryStyles();
 			dgv_currency.SizeChanged += (s, e) => QueueSummaryStyles();
 			dgv_currency.VisibleChanged += (s, e) => QueueSummaryStyles();
@@ -375,12 +383,13 @@ namespace Station_System.PL
 
 		private void cmb_accounts_TextChanged_1(object sender, EventArgs e)
 		{
-			if (!LookupsReady || closing || !chk_onaccount.Checked || !NativeInputState.Focused(cmb_accounts)) return;
+			if (refreshingAccountList || !LookupsReady || closing || !chk_onaccount.Checked || !NativeInputState.Focused(cmb_accounts)) return;
 			SearchAccounts(cmb_accounts.Text);
 		}
 
 		private async void SearchAccounts(string text)
 		{
+			using var operation = dataAcess.Presentation.OperationProgress.Begin(this);
 			string pattern = text.Length == 0 ? null : AccountTypingSearch.NameLikePattern(text);
 			var request = new ReadRequest();
 			accountRead?.Cancel();
@@ -635,6 +644,7 @@ namespace Station_System.PL
 
 		private async Task LoadLookupsAsync()
 		{
+			using var operation = dataAcess.Presentation.OperationProgress.Begin(this);
 			var request = new ReadRequest();
 			openingRead = request;
 			DataTable accounts = null, currencies = null;
@@ -771,11 +781,12 @@ namespace Station_System.PL
 			}
 		}
 
-		private bool TryGetReportFilters(out (string Currency, string Date, string Account) filters, out string title)
+		private bool TryGetReportFilters(out (string Currency, string Date, string Account) filters,
+			out (string AccountId, string AccountName, string Details) title)
 		{
 			filters = default;
-			title = "تقرير حسابات دفتر الاستاذ ";
-			string currency = "", account = users2;
+			title = default;
+			string currency = "", account = users2, selectedAccountId = null, selectedAccountName = null;
 			if (chk_onaccount.Checked)
 			{
 				if (!AccountSelectionReady || lb_accounts.SelectedIndex < 0)
@@ -784,51 +795,54 @@ namespace Station_System.PL
 					NativeInputState.Focus(cmb_accounts);
 					return false;
 				}
-				account = " and accountID in(" + lb_accounts.SelectedValue + ") ";
-				title += " لحساب " + lb_accounts.Text;
+				selectedAccountId = Convert.ToString(lb_accounts.SelectedValue, CultureInfo.InvariantCulture);
+				selectedAccountName = lb_accounts.Text;
+				account = " and accountID in(" + selectedAccountId + ") ";
 			}
+			string details = " كافة العملات";
 			if (cmb_currency.SelectedIndex > 0)
 			{
 				currency = " and currencyID=" + cmb_currency.SelectedValue;
-				title += "بـ " + cmb_currency.Text;
+				details = " بـ " + cmb_currency.Text;
 			}
-			else title += " كافة العملات";
 
 			DateTime date = dtp_selected.Value.Date;
-			string dateFilter;
-			switch (Convert.ToString(cmb_showType.SelectedValue))
+			string mode = Convert.ToString(cmb_showType.SelectedValue);
+			switch (mode)
 			{
 				case "toDay":
-					dateFilter = " and convert(varchar,thed,103)<='" + date.ToString("dd/MM/yyyy") + "' ";
-					title += " حتى تاريخ " + date.ToString("yyyy/MM/dd");
+					details += " حتى تاريخ " + BusinessDate.Display(date);
 					break;
 				case "OneDay":
-					dateFilter = " and convert(varchar,thed,103)='" + date.ToString("dd/MM/yyyy") + "' ";
-					title += " خلال تاريخ " + date.ToString("yyyy/MM/dd");
+					details += " خلال تاريخ " + BusinessDate.Display(date);
 					break;
 				case "between":
 					DateTime end = dtp_selected2.Value.Date;
-					dateFilter = " and convert(varchar,thed,103) between '" + date.ToString("dd/MM/yyyy") +
-						"' and '" + end.ToString("dd/MM/yyyy") + "' ";
-					title += " خلال الفترة من " + date.ToString("yyyy/MM/dd") + " الى " + end.ToString("yyyy/MM/dd");
+					details += " خلال الفترة من " + BusinessDate.Display(date) + " الى " + BusinessDate.Display(end);
 					break;
 				case "OneMounth":
-					dateFilter = " and month(thed)='" + date.Month + "' ";
-					title += " خلال شهر " + date.ToString("yyyy/MM");
+					details += " خلال شهر " + date.ToString("yyyy/MM", CultureInfo.InvariantCulture);
 					break;
 				case "Oneyear":
-					dateFilter = " and year(thed)='" + date.Year + "' ";
-					title += " خلال سنة " + date.ToString("yyyy");
+					details += " خلال سنة " + date.Year.ToString(CultureInfo.InvariantCulture);
 					break;
 				default:
 					return false;
 			}
+			string dateFilter = " and " + ReportDateRange.ForMode(mode, date, dtp_selected2.Value).Predicate("thed") + " ";
 			filters = (currency, dateFilter, account);
+			title = (selectedAccountId, selectedAccountName, details);
 			return true;
+		}
+
+		private void RefreshOpenReport()
+		{
+			if (!chk_onaccount.Checked || (AccountSelectionReady && lb_accounts.SelectedIndex >= 0)) getReport();
 		}
 
 		public async void getReport()
 		{
+			using var operation = dataAcess.Presentation.OperationProgress.Begin(this);
 			if (closing || IsDisposed || Disposing) return;
 			using var branchScope = BranchRecordScreen.Use(this);
 			var request = new ReadRequest();
@@ -852,10 +866,10 @@ namespace Station_System.PL
 					finally { if (ReferenceEquals(lookupsLoad, load)) lookupsLoad = null; }
 				}
 				if (!CanPublish(reportRead, request) || !LookupsReady ||
-					!TryGetReportFilters(out var filters, out string title)) return;
+					!TryGetReportFilters(out var filters, out var title)) return;
 				rows = await FinancialReportDataLoader.RunAsync("دفتر الأستاذ العام",
 					session => ReadReport(session, filters), request.Token, commandTimeoutSeconds: 30);
-				if (!CanPublish(reportRead, request)) return;
+				if (!CanPublish(reportRead, request) || ReportAccountRemoved(title)) return;
 
 				var previous = dtTest;
 				var rowSizing = dgv_currency.AutoSizeRowsMode;
@@ -980,6 +994,47 @@ namespace Station_System.PL
 			}
 		}
 
+		private void RefreshAccountList()
+		{
+			if (!LookupsReady) return;
+			accountRead?.Cancel();
+			accountRead = null;
+			string previous = Convert.ToString(lb_accounts.SelectedValue);
+			bool editingSearch = chk_onaccount.Checked && (previous.Length == 0 || cmb_accounts.Text != lb_accounts.Text);
+			DataTable catalog = ReferenceData.Accounts("accounttype<>'رئيسي'", AccountVisibility.Report);
+			if (editingSearch && !string.IsNullOrWhiteSpace(cmb_accounts.Text))
+			{
+				var matches = catalog.Clone();
+				foreach (DataRow row in catalog.Rows)
+					if (AccountTypingSearch.Matches(Convert.ToString(row["accountname"]), Convert.ToString(row["accountnumber"]), cmb_accounts.Text))
+						matches.ImportRow(row);
+				catalog = matches;
+			}
+			refreshingAccountList = true;
+			try
+			{
+				BindAccounts(catalog);
+				lb_accounts.ClearSelected();
+				var selected = catalog.AsEnumerable().FirstOrDefault(row => Convert.ToString(row["id"]) == previous);
+				if (selected != null) lb_accounts.SelectedValue = selected["id"];
+				accountid = selected == null ? "0" : previous;
+				if (!editingSearch && chk_onaccount.Checked) cmb_accounts.Text = selected == null ? "" : Convert.ToString(selected["accountname"]);
+			}
+			finally { refreshingAccountList = false; }
+			accountListReady = true;
+			UpdateAccountControls();
+			if (ReportAccountRemoved(rptTitle))
+			{
+				dgv_currency.DataSource = null;
+				dtTest.Dispose();
+				dtTest = new DataTable();
+				rptTitle = default;
+			}
+		}
+
+		private static bool ReportAccountRemoved((string AccountId, string AccountName, string Details) title) =>
+			title.AccountId != null && string.IsNullOrEmpty(AccountDirectoryUpdates.CurrentName(title.AccountId, title.AccountName));
+
 		private void lb_accounts_Click(object sender, EventArgs e)
 		{
 			if (!AccountSelectionReady) return;
@@ -1047,6 +1102,13 @@ namespace Station_System.PL
 		{
 			try
 			{
+				var heading = rptTitle;
+				string CurrentTitle()
+				{
+					string name = AccountDirectoryUpdates.CurrentName(heading.AccountId, heading.AccountName);
+					return "تقرير حسابات دفتر الاستاذ" + (string.IsNullOrEmpty(name) ? "" : " لحساب " + name) + heading.Details;
+				}
+				string title = CurrentTitle();
 				int cellCount = dgv_currency.GetCellCount(DataGridViewElementStates.Selected);
 				ListBox listBox = new ListBox();
 				int num = 0;
@@ -1077,25 +1139,28 @@ namespace Station_System.PL
 					}
 					num2 = listBox.Items.Count;
 				}
-				List<Cls_AccountReports> list = new List<Cls_AccountReports>();
-				list.Clear();
+				var list = new List<ProfessorPrintRow>();
 				for (int j = 0; j < num2; j++)
 				{
 					int index = ((cellCount <= 0 || type <= 0) ? j : Convert.ToInt32(listBox.Items[j]));
-					Cls_AccountReports cls_AccountReports = new Cls_AccountReports
+					var row = dgv_currency.Rows[index];
+					var record = row.DataBoundItem as DataRowView;
+					string accountKey = Convert.ToString(record?["accountID"], CultureInfo.InvariantCulture);
+					var cls_AccountReports = new ProfessorPrintRow
 					{
-						maden = dgv_currency.Rows[index].Cells["مدين"].Value.ToString(),
-						daen = dgv_currency.Rows[index].Cells["دائن"].Value.ToString(),
-						currency = dgv_currency.Rows[index].Cells["العملة"].Value.ToString(),
-						accountname = dgv_currency.Rows[index].Cells["اسم الحساب"].Value.ToString(),
-						notes = dgv_currency.Rows[index].Cells["نوع المستند"].Value.ToString(),
-						date = dgv_currency.Rows[index].Cells["التاريخ"].Value.ToString(),
+						accountID = long.TryParse(accountKey, NumberStyles.Integer, CultureInfo.InvariantCulture, out long id) && id > 0 ? id : (long?)null,
+						maden = row.Cells["مدين"].Value.ToString(),
+						daen = row.Cells["دائن"].Value.ToString(),
+						currency = row.Cells["العملة"].Value.ToString(),
+						accountname = row.Cells["اسم الحساب"].Value.ToString(),
+						notes = row.Cells["نوع المستند"].Value.ToString(),
+						date = Convert.ToString(row.Cells["التاريخ"].FormattedValue),
 						username = clsSettings.userName,
-						statue = dgv_currency.Rows[index].Cells["رقم المستند"].Value.ToString(),
-						total = dgv_currency.Rows[index].Cells["رقم القيد"].Value.ToString()
+						statue = row.Cells["رقم المستند"].Value.ToString(),
+						total = row.Cells["رقم القيد"].Value.ToString()
 					};
 					cls_AccountReports.time = DateTime.Now.ToString("T");
-					cls_AccountReports.type = rptTitle;
+					cls_AccountReports.type = title;
 					cls_AccountReports.ExchangeNameA = Program.dal.ExchangeNameA;
 					cls_AccountReports.ExchangeNameE = Program.dal.ExchangeNameE;
 					cls_AccountReports.AddressA = Program.dal.AddressA;
@@ -1115,6 +1180,7 @@ namespace Station_System.PL
 				frm_ShowReport.reportViewer1.LocalReport.DataSources.Clear();
 				frm_ShowReport.reportViewer1.LocalReport.DataSources.Add(rs);
 				frm_ShowReport.reportViewer1.LocalReport.ReportEmbeddedResource = RPT;
+				DisplayNumbers.SetPrintAccountText(frm_ShowReport.reportViewer1.LocalReport, "type", CurrentTitle);
 				frm_ShowReport.ShowDialog();
 			}
 			catch (Exception ex)

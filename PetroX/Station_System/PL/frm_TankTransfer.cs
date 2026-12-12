@@ -422,6 +422,7 @@ namespace Station_System.PL
 
 		private async void ChangeSelected(bool remove)
 		{
+			using var operation = dataAcess.Presentation.OperationProgress.Begin(this, "جاري تنفيذ العملية ...");
 			if (busy || selected == null) return;
 			long source = SelectedId(cmbSourceTank), target = SelectedId(cmbTargetTank);
 			decimal quantity = numQuantity.Value;
@@ -433,7 +434,16 @@ namespace Station_System.PL
 			int version = ++operationVersion;
 			SetBusy(true);
 			try {
-				await Task.Run(() => TankRepository.ChangeTransfer(record,source,target,quantity,remove));
+				bool changed = await TankCapacityCheck.SaveAsync(this, approval => Task.Run(() =>
+				{
+					TankRepository.ChangeTransfer(record, source, target, quantity, remove, approval);
+					return true;
+				}));
+				if (!changed)
+				{
+					if (IsCurrent(version)) { SetBusy(false); ShowStatus("تم إلغاء العملية.", false); }
+					return;
+				}
 				if (!IsCurrent(version)) return;
 				selected = null;
 				SetBusy(false);
@@ -444,6 +454,7 @@ namespace Station_System.PL
 
 		private async void LoadDataAsync(bool loadRecords = true)
 		{
+			using var operation = dataAcess.Presentation.OperationProgress.Begin(this);
 			if (busy)
 			{
 				return;
@@ -507,7 +518,7 @@ namespace Station_System.PL
 			DataRow dataRow = SelectedTank(cmbSourceTank);
 			DataRow dataRow2 = SelectedTank(cmbTargetTank);
 			lblSourceDetails.Text = ((dataRow == null) ? "اختر الخزان الذي سيتم التفريغ منه." : string.Concat("المادة: ", dataRow["materialName"], "   •   المتوفر: ", Liters(Value(dataRow, "availableLiters")), " لتر   •   السعة: ", Liters(Value(dataRow, "capacityLiters")), " لتر"));
-			lblTargetDetails.Text = ((dataRow2 == null) ? "اختر الخزان الذي سيستقبل الكمية." : string.Concat("المادة: ", dataRow2["materialName"], "   •   المتوفر: ", Liters(Value(dataRow2, "availableLiters")), " لتر   •   السعة: ", Liters(Value(dataRow2, "capacityLiters")), " لتر   •   المتبقي: ", Liters(Value(dataRow2, "capacityLiters") - Value(dataRow2, "availableLiters")), " لتر"));
+			lblTargetDetails.Text = ((dataRow2 == null) ? "اختر الخزان الذي سيستقبل الكمية." : string.Concat("المادة: ", dataRow2["materialName"], "   •   المتوفر: ", Liters(Value(dataRow2, "availableLiters")), " لتر   •   السعة: ", Liters(Value(dataRow2, "capacityLiters")), " لتر   •   المتبقي: ", Liters(Math.Max(0m, Value(dataRow2, "capacityLiters") - Value(dataRow2, "availableLiters"))), " لتر"));
 			bool flag = false;
 			string text;
 			if (dataRow == null || dataRow2 == null)
@@ -527,7 +538,6 @@ namespace Station_System.PL
 			else
 			{
 				decimal num = Value(dataRow, "availableLiters");
-				decimal val = Value(dataRow2, "capacityLiters") - Value(dataRow2, "availableLiters");
 				decimal targetBalance=Value(dataRow2,"availableLiters");
 				if (selected != null) {
 					long oldSource=(long)selected["sourceTankId"], oldTarget=(long)selected["targetTankId"];
@@ -535,17 +545,20 @@ namespace Station_System.PL
 					long source=SelectedId(cmbSourceTank), target=SelectedId(cmbTargetTank);
 					num += source==oldSource ? oldQuantity : source==oldTarget ? -oldQuantity : 0;
 					targetBalance += target==oldSource ? oldQuantity : target==oldTarget ? -oldQuantity : 0;
-					val=Value(dataRow2,"capacityLiters")-targetBalance;
 				}
-				decimal num2 = Math.Min(num, val);
-				text = "الحد المتاح للتفريغ: " + Liters(num2) + " لتر";
-				if (numQuantity.Value > num2)
+				text = "المتاح في المصدر: " + Liters(num) + " لتر";
+				if (numQuantity.Value > num)
 				{
-					text += "\nالكمية المدخلة تتجاوز الحد المتاح.";
+					text += "\nالكمية المدخلة تتجاوز رصيد المصدر.";
 					flag = true;
 				}
 				else if (numQuantity.Value > 0m)
 				{
+					if (targetBalance + numQuantity.Value > Value(dataRow2, "capacityLiters"))
+					{
+						text += "   •   سيتجاوز رصيد الهدف سعة الخزان.";
+						flag = true;
+					}
 					text = text + "   •   بعد التفريغ — المصدر: " + Liters(num - numQuantity.Value) + " لتر، الهدف: " + Liters(targetBalance + numQuantity.Value) + " لتر";
 				}
 			}
@@ -590,10 +603,6 @@ namespace Station_System.PL
 			{
 				return InputError(numQuantity, "كمية التفريغ أكبر من الكمية المتوفرة في الخزان المصدر.");
 			}
-			if (quantity > Value(dataRow2, "capacityLiters") - Value(dataRow2, "availableLiters"))
-			{
-				return InputError(numQuantity, "كمية التفريغ أكبر من السعة المتبقية في الخزان الهدف.");
-			}
 			return true;
 		}
 
@@ -607,6 +616,7 @@ namespace Station_System.PL
 
 		private async void TransferAsync()
 		{
+			using var operation = dataAcess.Presentation.OperationProgress.Begin(this, "جاري تنفيذ العملية ...");
 			if (busy || !ready || !TryReadInput(out var sourceId, out var targetId, out var quantity))
 			{
 				return;
@@ -617,11 +627,16 @@ namespace Station_System.PL
 			ShowStatus("جاري تنفيذ التفريغ…", error: false);
 			try
 			{
-				await Task.Run(delegate
+				transferred = await TankCapacityCheck.SaveAsync(this, approval => Task.Run(() =>
 				{
-					TankRepository.Transfer(sourceId, targetId, quantity);
-				});
-				transferred = true;
+					TankRepository.Transfer(sourceId, targetId, quantity, approval);
+					return true;
+				}));
+				if (!transferred)
+				{
+					if (IsCurrent(version)) ShowStatus("تم إلغاء التفريغ.", error: false);
+					return;
+				}
 				if (!IsCurrent(version))
 				{
 					return;

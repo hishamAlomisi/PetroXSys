@@ -39,6 +39,8 @@ namespace Station_System.PL
 
 		private BackgroundWorker backgroundWorker1;
 
+		private IDisposable workerProgress;
+
 		private TableLayoutPanel tableLayoutPanel1;
 
 		private Button button1;
@@ -80,13 +82,13 @@ namespace Station_System.PL
 						null,
 						null
 					};
-					array[5] = DateTime.Now.ToString("M/d/yyyy");
+					array[5] = BusinessDate.SqlText(DateTime.Now);
 					array[6] = "','";
 					array[7] = dataAcess.Properties.Settings.Default.database;
 					array[8] = "',";
 					array[9] = clsSettings.userID;
 					array[10] = ",'";
-					array[11] = DateTime.Now.ToString();
+					array[11] = BusinessDate.SqlTimestamp(DateTime.Now);
 					array[12] = "')";
 					result = Program.dal.ExecuteCommandCustom(string.Concat(array));
 					isstart = true;
@@ -106,6 +108,8 @@ namespace Station_System.PL
 
 		private void frm_databaseBackUp_Load(object sender, EventArgs e)
 		{
+			if (backgroundWorker1.IsBusy)
+				workerProgress = dataAcess.Presentation.OperationProgress.Begin(this, label1.Text);
 		}
 
 		public void email_send(string backup_path)
@@ -196,6 +200,7 @@ namespace Station_System.PL
 			{
 				sendEmail = true;
 				backgroundWorker1.RunWorkerAsync();
+				workerProgress = dataAcess.Presentation.OperationProgress.Begin(this, "جاري إرسال النسخة الاحتياطية ...");
 			}
 			else if (MessageBox.Show("لايوجد اتصال بالأنترنت", "خطأ", MessageBoxButtons.RetryCancel, MessageBoxIcon.Hand) == DialogResult.Retry)
 			{
@@ -209,6 +214,8 @@ namespace Station_System.PL
 
 		private void backgroundWorker1_RunWorkerCompleted(object sender, RunWorkerCompletedEventArgs e)
 		{
+			workerProgress?.Dispose();
+			workerProgress = null;
 			if (!isstart)
 			{
 				if (sendEmail)
@@ -250,6 +257,7 @@ namespace Station_System.PL
 
 		protected override void Dispose(bool disposing)
 		{
+			if (disposing) workerProgress?.Dispose();
 			if (disposing && components != null)
 			{
 				components.Dispose();

@@ -12,6 +12,8 @@ namespace Station_System.PL
 		{
 			public long MaterialId;
 
+			public string Name;
+
 			public decimal CapacityLiters;
 
 			public decimal AvailableLiters;
@@ -21,7 +23,10 @@ namespace Station_System.PL
 
 		private const decimal MaximumLiters = 999999999999999.999m;
 
-		internal const string CreateSchemaSql = "\nSET XACT_ABORT ON;\nDECLARE @lockResult int;\nEXEC @lockResult = sys.sp_getapplock\n    @Resource = N'Station_System.tblStation_Tanks.schema',\n    @LockMode = N'Exclusive', @LockOwner = N'Transaction', @LockTimeout = 10000;\nIF @lockResult < 0\nBEGIN\n    RAISERROR(N'تعذر تهيئة جدول الخزانات؛ أعد المحاولة.', 16, 1);\n    RETURN;\nEND;\nIF OBJECT_ID(N'dbo.tblStation_Tanks', N'U') IS NULL\nBEGIN\n    CREATE TABLE dbo.tblStation_Tanks\n    (\n        id bigint IDENTITY(1,1) NOT NULL CONSTRAINT PK_tblStation_Tanks PRIMARY KEY,\n        tankName nvarchar(150) NOT NULL,\n        materialID bigint NOT NULL,\n        capacityLiters decimal(18,3) NOT NULL,\n        availableLiters decimal(18,3) NOT NULL,\n        CreatedAt datetime NOT NULL CONSTRAINT DF_tblStation_Tanks_CreatedAt DEFAULT (GETDATE()),\n        UpdatedAt datetime NOT NULL CONSTRAINT DF_tblStation_Tanks_UpdatedAt DEFAULT (GETDATE()),\n        CONSTRAINT UQ_tblStation_Tanks_tankName UNIQUE (tankName),\n        CONSTRAINT FK_tblStation_Tanks_tblMaterials FOREIGN KEY (materialID) REFERENCES dbo.tblMaterials(id),\n        CONSTRAINT CK_tblStation_Tanks_tankName CHECK (LEN(LTRIM(RTRIM(tankName))) > 0),\n        CONSTRAINT CK_tblStation_Tanks_capacityLiters CHECK (capacityLiters > 0),\n        CONSTRAINT CK_tblStation_Tanks_availableLiters CHECK (availableLiters >= 0 AND availableLiters <= capacityLiters)\n    );\nEND;\nIF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.tblStation_Tanks') AND name=N'UX_tblStation_Tanks_id_material')\n    CREATE UNIQUE INDEX UX_tblStation_Tanks_id_material ON dbo.tblStation_Tanks(id,materialID);\nIF OBJECT_ID(N'dbo.tblStation_TankMovements', N'U') IS NULL\nBEGIN\n    CREATE TABLE dbo.tblStation_TankMovements\n    (\n        id bigint IDENTITY(1,1) NOT NULL CONSTRAINT PK_tblStation_TankMovements PRIMARY KEY,\n        tankID bigint NOT NULL,\n        materialID bigint NOT NULL,\n        direction smallint NOT NULL,\n        quantityLiters decimal(18,3) NOT NULL,\n        movementDate datetime2(3) NOT NULL CONSTRAINT DF_tblStation_TankMovements_date DEFAULT(GETDATE()),\n        movementMethod nvarchar(100) NOT NULL,\n        relatedTankID bigint NULL,\n        operationID uniqueidentifier NULL,\n        userID bigint NULL,\n        notes nvarchar(250) NULL,\n        CONSTRAINT FK_tblStation_TankMovements_tankMaterial FOREIGN KEY(tankID,materialID) REFERENCES dbo.tblStation_Tanks(id,materialID),\n        CONSTRAINT FK_tblStation_TankMovements_relatedTank FOREIGN KEY(relatedTankID) REFERENCES dbo.tblStation_Tanks(id),\n        CONSTRAINT FK_tblStation_TankMovements_material FOREIGN KEY(materialID) REFERENCES dbo.tblMaterials(id),\n        CONSTRAINT CK_tblStation_TankMovements_direction CHECK(direction IN (-1,1)),\n        CONSTRAINT CK_tblStation_TankMovements_quantity CHECK(quantityLiters>0),\n        CONSTRAINT CK_tblStation_TankMovements_method CHECK(LEN(LTRIM(RTRIM(movementMethod)))>0)\n    );\n    CREATE INDEX IX_tblStation_TankMovements_tankDate ON dbo.tblStation_TankMovements(tankID,movementDate,id)\n        INCLUDE(materialID,direction,quantityLiters,movementMethod);\n    CREATE UNIQUE INDEX UX_tblStation_TankMovements_operation ON dbo.tblStation_TankMovements(operationID,tankID)\n        WHERE operationID IS NOT NULL;\n    -- Existing quantities form a baseline on migration day; old transfer history is not invented.\n    INSERT INTO dbo.tblStation_TankMovements(tankID,materialID,direction,quantityLiters,movementDate,movementMethod,notes)\n        SELECT id,materialID,1,availableLiters,GETDATE(),N'رصيد افتتاحي',N'رصيد الخزان عند تهيئة سجل الحركات'\n        FROM dbo.tblStation_Tanks WITH(UPDLOCK,HOLDLOCK) WHERE availableLiters>0;\nEND;";
+		internal static readonly Lazy<string> CapacityMigration = new Lazy<string>(() =>
+			DatabaseUpdate.ReadMigration("Station/006-tank-capacity-overflow.sql"));
+
+		internal const string CreateSchemaSql = "\nSET XACT_ABORT ON;\nDECLARE @lockResult int;\nEXEC @lockResult = sys.sp_getapplock\n    @Resource = N'Station_System.tblStation_Tanks.schema',\n    @LockMode = N'Exclusive', @LockOwner = N'Transaction', @LockTimeout = 10000;\nIF @lockResult < 0\nBEGIN\n    RAISERROR(N'تعذر تهيئة جدول الخزانات؛ أعد المحاولة.', 16, 1);\n    RETURN;\nEND;\nIF OBJECT_ID(N'dbo.tblStation_Tanks', N'U') IS NULL\nBEGIN\n    CREATE TABLE dbo.tblStation_Tanks\n    (\n        id bigint IDENTITY(1,1) NOT NULL CONSTRAINT PK_tblStation_Tanks PRIMARY KEY,\n        tankName nvarchar(150) NOT NULL,\n        materialID bigint NOT NULL,\n        capacityLiters decimal(18,3) NOT NULL,\n        availableLiters decimal(18,3) NOT NULL,\n        CreatedAt datetime NOT NULL CONSTRAINT DF_tblStation_Tanks_CreatedAt DEFAULT (GETDATE()),\n        UpdatedAt datetime NOT NULL CONSTRAINT DF_tblStation_Tanks_UpdatedAt DEFAULT (GETDATE()),\n        CONSTRAINT UQ_tblStation_Tanks_tankName UNIQUE (tankName),\n        CONSTRAINT FK_tblStation_Tanks_tblMaterials FOREIGN KEY (materialID) REFERENCES dbo.tblMaterials(id),\n        CONSTRAINT CK_tblStation_Tanks_tankName CHECK (LEN(LTRIM(RTRIM(tankName))) > 0),\n        CONSTRAINT CK_tblStation_Tanks_capacityLiters CHECK (capacityLiters > 0),\n        CONSTRAINT CK_tblStation_Tanks_nonnegativeAvailable CHECK (availableLiters >= 0)\n    );\nEND;\nIF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.tblStation_Tanks') AND name=N'UX_tblStation_Tanks_id_material')\n    CREATE UNIQUE INDEX UX_tblStation_Tanks_id_material ON dbo.tblStation_Tanks(id,materialID);\nIF OBJECT_ID(N'dbo.tblStation_TankMovements', N'U') IS NULL\nBEGIN\n    CREATE TABLE dbo.tblStation_TankMovements\n    (\n        id bigint IDENTITY(1,1) NOT NULL CONSTRAINT PK_tblStation_TankMovements PRIMARY KEY,\n        tankID bigint NOT NULL,\n        materialID bigint NOT NULL,\n        direction smallint NOT NULL,\n        quantityLiters decimal(28,9) NOT NULL,\n        movementDate datetime2(3) NOT NULL CONSTRAINT DF_tblStation_TankMovements_date DEFAULT(GETDATE()),\n        movementMethod nvarchar(100) NOT NULL,\n        relatedTankID bigint NULL,\n        operationID uniqueidentifier NULL,\n        userID bigint NULL,\n        notes nvarchar(250) NULL,\n        CONSTRAINT FK_tblStation_TankMovements_tankMaterial FOREIGN KEY(tankID,materialID) REFERENCES dbo.tblStation_Tanks(id,materialID),\n        CONSTRAINT FK_tblStation_TankMovements_relatedTank FOREIGN KEY(relatedTankID) REFERENCES dbo.tblStation_Tanks(id),\n        CONSTRAINT FK_tblStation_TankMovements_material FOREIGN KEY(materialID) REFERENCES dbo.tblMaterials(id),\n        CONSTRAINT CK_tblStation_TankMovements_direction CHECK(direction IN (-1,1)),\n        CONSTRAINT CK_tblStation_TankMovements_quantity CHECK(quantityLiters>0),\n        CONSTRAINT CK_tblStation_TankMovements_method CHECK(LEN(LTRIM(RTRIM(movementMethod)))>0)\n    );\n    CREATE INDEX IX_tblStation_TankMovements_tankDate ON dbo.tblStation_TankMovements(tankID,movementDate,id)\n        INCLUDE(materialID,direction,quantityLiters,movementMethod);\n    CREATE UNIQUE INDEX UX_tblStation_TankMovements_operation ON dbo.tblStation_TankMovements(operationID,tankID)\n        WHERE operationID IS NOT NULL;\n    -- Existing quantities form a baseline on migration day; old transfer history is not invented.\n    INSERT INTO dbo.tblStation_TankMovements(tankID,materialID,direction,quantityLiters,movementDate,movementMethod,notes)\n        SELECT id,materialID,1,availableLiters,GETDATE(),N'رصيد افتتاحي',N'رصيد الخزان عند تهيئة سجل الحركات'\n        FROM dbo.tblStation_Tanks WITH(UPDLOCK,HOLDLOCK) WHERE availableLiters>0;\nEND;";
 
 		internal const string MaterialStockSql = "\nSELECT CAST(COALESCE(s.Liters,0)+COALESCE(a.Liters,0) AS decimal(18,3)) AS availableLiters\nFROM dbo.tblMaterials m\nOUTER APPLY\n(\n    SELECT SUM(ed.quitity) AS Liters\n    FROM dbo.tblStation_EntriesDetails ed\n    INNER JOIN dbo.tblEntries en ON en.id=ed.entryID\n    WHERE ed.materialID=m.id AND en.theDate<=@asOfDate\n) s\nOUTER APPLY\n(\n    SELECT SUM(inS.quantity) AS Liters\n    FROM dbo.tblAmanatStore inS\n    INNER JOIN dbo.tblAccounts ac ON ac.id=inS.accountID\n    WHERE inS.materialID=m.id AND inS.theDate<=@asOfDate\n) a\nWHERE m.id=@materialId";
 
@@ -71,7 +76,7 @@ namespace Station_System.PL
 			using (SqlConnection connection = OpenConnection())
 			{
 				EnsureSchema(connection);
-				return Read(connection, "SELECT t.id,t.tankName,t.materialID,m.materialName,t.capacityLiters,\n                    CAST(ISNULL(b.balance,0) AS decimal(18,3)) AS availableLiters\n                    FROM dbo.tblStation_Tanks t INNER JOIN dbo.tblMaterials m ON m.id=t.materialID\n                    LEFT JOIN (SELECT tankID,SUM(direction*quantityLiters) AS balance\n                        FROM dbo.tblStation_TankMovements GROUP BY tankID) b ON b.tankID=t.id\n                    ORDER BY t.tankName,t.id");
+				return Read(connection, "SELECT t.id,t.tankName,t.materialID,m.materialName,t.capacityLiters,\n                    CAST(ISNULL(b.balance,0) AS decimal(28,9)) AS availableLiters\n                    FROM dbo.tblStation_Tanks t INNER JOIN dbo.tblMaterials m ON m.id=t.materialID\n                    LEFT JOIN (SELECT tankID,SUM(direction*quantityLiters) AS balance\n                        FROM dbo.tblStation_TankMovements GROUP BY tankID) b ON b.tankID=t.id\n                    ORDER BY t.tankName,t.id");
 			}
 		}
 
@@ -80,12 +85,12 @@ namespace Station_System.PL
 			return SaveCore(id, tankName, materialId, capacityLiters, availableLiters, null);
 		}
 
-		public static long SaveFromSnapshot(long id, string tankName, long materialId, decimal capacityLiters, decimal availableLiters, decimal expectedAvailableLiters)
+		public static long SaveFromSnapshot(long id, string tankName, long materialId, decimal capacityLiters, decimal availableLiters, decimal expectedAvailableLiters, TankCapacityCheck approval = null)
 		{
-			return SaveCore(id, tankName, materialId, capacityLiters, availableLiters, expectedAvailableLiters);
+			return SaveCore(id, tankName, materialId, capacityLiters, availableLiters, expectedAvailableLiters, approval);
 		}
 
-		private static long SaveCore(long id, string tankName, long materialId, decimal capacityLiters, decimal availableLiters, decimal? expectedAvailableLiters)
+		private static long SaveCore(long id, string tankName, long materialId, decimal capacityLiters, decimal availableLiters, decimal? expectedAvailableLiters, TankCapacityCheck approval = null)
 		{
 			tankName = (tankName ?? "").Trim();
 			if (id < 0)
@@ -104,11 +109,12 @@ namespace Station_System.PL
 			{
 				throw new ArgumentException("سعة الخزان يجب أن تكون أكبر من صفر وضمن الحد المسموح.", "capacityLiters");
 			}
-			if (availableLiters < 0m || availableLiters > capacityLiters)
+			if (availableLiters < 0m || availableLiters > MaximumLiters)
 			{
-				throw new ArgumentException("الكمية المتوفرة يجب ألا تكون سالبة أو أكبر من سعة الخزان.", "availableLiters");
+				throw new ArgumentException("الكمية المتوفرة خارج النطاق المسموح.", "availableLiters");
 			}
-			if (decimal.Round(capacityLiters, 3) != capacityLiters || decimal.Round(availableLiters, 3) != availableLiters)
+			if (decimal.Round(capacityLiters, 3) != capacityLiters ||
+				(decimal.Round(availableLiters, 3) != availableLiters && availableLiters != expectedAvailableLiters))
 			{
 				throw new ArgumentException("يمكن إدخال اللترات بثلاث خانات عشرية كحد أقصى.");
 			}
@@ -136,6 +142,21 @@ namespace Station_System.PL
 								throw new InvalidOperationException("لا يمكن تغيير مادة خزان له حركات مسجلة. أنشئ خزان\u064bا للمادة الجديدة.");
 							}
 						}
+						DateTime movementDate = DateTime.Now;
+						decimal previousBalance = transferTank?.AvailableLiters ?? 0m;
+						decimal change = availableLiters - previousBalance;
+						if (change > 0m)
+						{
+							decimal peak = id == 0 ? 0m : PeakBalanceFrom(sqlConnection, sqlTransaction, id, movementDate, previousBalance);
+							var check = new TankCapacityCheck();
+							check.Record(id, tankName, peak + change - capacityLiters);
+							check.RequireApproval(approval);
+						}
+						else if (transferTank != null && availableLiters > capacityLiters &&
+							availableLiters - capacityLiters > previousBalance - transferTank.CapacityLiters)
+						{
+							throw new InvalidOperationException("لا يمكن تخفيض سعة الخزان بما يزيد التجاوز في رصيده الحالي.");
+						}
 						long num;
 						using (SqlCommand sqlCommand = sqlConnection.CreateCommand())
 						{
@@ -153,10 +174,9 @@ namespace Station_System.PL
 							}
 							num = Convert.ToInt64(sqlCommand.ExecuteScalar(), CultureInfo.InvariantCulture);
 						}
-						decimal num2 = availableLiters - (transferTank?.AvailableLiters ?? 0m);
-						if (num2 != 0m)
+						if (change != 0m)
 						{
-							InsertMovement(sqlConnection, sqlTransaction, num, materialId, (num2 > 0m) ? 1 : (-1), Math.Abs(num2), DateTime.Now, (id == 0L) ? "رصيد افتتاحي" : "تسوية الخزانات", null, null, (id == 0L) ? "الكمية المدخلة عند إنشاء الخزان" : "تعديل الكمية المتوفرة من شاشة تهيئة الخزانات");
+							InsertMovement(sqlConnection, sqlTransaction, num, materialId, (change > 0m) ? 1 : (-1), Math.Abs(change), movementDate, (id == 0L) ? "رصيد افتتاحي" : "تسوية الخزانات", null, null, (id == 0L) ? "الكمية المدخلة عند إنشاء الخزان" : "تعديل الكمية المتوفرة من شاشة تهيئة الخزانات");
 						}
 						sqlTransaction.Commit();
 						return num;
@@ -227,7 +247,7 @@ namespace Station_System.PL
 				return Read(connection, PetroX.Inventory.TankTransferSql.List + " ORDER BY m.movementDate,m.id");
 		}
 
-		public static void ChangeTransfer(DataRow record, long source, long target, decimal quantity, bool remove)
+		public static void ChangeTransfer(DataRow record, long source, long target, decimal quantity, bool remove, TankCapacityCheck approval = null)
 		{
 			using (var connection = OpenConnection())
 			using (var transaction = connection.BeginTransaction())
@@ -241,12 +261,15 @@ namespace Station_System.PL
 				command.Parameters.Add("@target", SqlDbType.BigInt).Value = target;
 				AddLiters(command, "@quantity", quantity);
 				command.Parameters.Add("@remove", SqlDbType.Bit).Value = remove;
-				command.ExecuteNonQuery();
+				var capacity = new TankCapacityCheck();
+				using (var reader = command.ExecuteReader())
+					while (reader.Read()) capacity.Record(reader.GetInt64(0), reader.GetString(1), reader.GetDecimal(2));
+				capacity.RequireApproval(approval);
 				transaction.Commit();
 			}
 		}
 
-		public static void Transfer(long sourceTankId, long targetTankId, decimal quantityLiters)
+		public static void Transfer(long sourceTankId, long targetTankId, decimal quantityLiters, TankCapacityCheck approval = null)
 		{
 			if (sourceTankId <= 0)
 			{
@@ -297,12 +320,12 @@ namespace Station_System.PL
 						{
 							throw new InvalidOperationException("كمية التفريغ أكبر من الكمية المتوفرة في الخزان المصدر.");
 						}
-						if (quantityLiters > transferTank4.CapacityLiters - transferTank4.AvailableLiters)
-						{
-							throw new InvalidOperationException("كمية التفريغ أكبر من السعة المتبقية في الخزان الهدف.");
-						}
-						Guid value = Guid.NewGuid();
 						DateTime now = DateTime.Now;
+						decimal peak = PeakBalanceFrom(sqlConnection, sqlTransaction, targetTankId, now, transferTank4.AvailableLiters);
+						var capacity = new TankCapacityCheck();
+						capacity.Record(targetTankId, transferTank4.Name, peak + quantityLiters - transferTank4.CapacityLiters);
+						capacity.RequireApproval(approval);
+						Guid value = Guid.NewGuid();
 						InsertMovement(sqlConnection, sqlTransaction, sourceTankId, transferTank3.MaterialId, -1, quantityLiters, now, "تفريغ إلى خزان آخر", targetTankId, value, null);
 						InsertMovement(sqlConnection, sqlTransaction, targetTankId, transferTank4.MaterialId, 1, quantityLiters, now, "تفريغ من خزان آخر", sourceTankId, value, null);
 						using (SqlCommand sqlCommand = sqlConnection.CreateCommand())
@@ -341,7 +364,7 @@ namespace Station_System.PL
 			{
 				sqlCommand.Transaction = transaction;
 				sqlCommand.CommandTimeout = 30;
-				sqlCommand.CommandText = "SELECT materialID,capacityLiters\n                    FROM dbo.tblStation_Tanks WITH (UPDLOCK,HOLDLOCK) WHERE id=@id";
+				sqlCommand.CommandText = "SELECT materialID,capacityLiters,tankName\n                    FROM dbo.tblStation_Tanks WITH (UPDLOCK,HOLDLOCK) WHERE id=@id";
 				sqlCommand.Parameters.Add("@id", SqlDbType.BigInt).Value = id;
 				using (SqlDataReader sqlDataReader = sqlCommand.ExecuteReader())
 				{
@@ -352,7 +375,8 @@ namespace Station_System.PL
 					transferTank = new TransferTank
 					{
 						MaterialId = sqlDataReader.GetInt64(0),
-						CapacityLiters = sqlDataReader.GetDecimal(1)
+						CapacityLiters = sqlDataReader.GetDecimal(1),
+						Name = sqlDataReader.GetString(2)
 					};
 				}
 			}
@@ -360,10 +384,33 @@ namespace Station_System.PL
 			{
 				sqlCommand2.Transaction = transaction;
 				sqlCommand2.CommandTimeout = 30;
-				sqlCommand2.CommandText = "SELECT ISNULL(SUM(direction*quantityLiters),0) FROM dbo.tblStation_TankMovements WHERE tankID=@id";
+				sqlCommand2.CommandText = "SELECT ISNULL(SUM(direction*quantityLiters),0) FROM dbo.tblStation_TankMovements WITH(UPDLOCK,HOLDLOCK) WHERE tankID=@id";
 				sqlCommand2.Parameters.Add("@id", SqlDbType.BigInt).Value = id;
 				transferTank.AvailableLiters = Convert.ToDecimal(sqlCommand2.ExecuteScalar(), CultureInfo.InvariantCulture);
 				return transferTank;
+			}
+		}
+
+		// The ledger can contain future-dated receipts or withdrawals. Walking only
+		// those movements backwards gives the highest balance affected by an addition now.
+		private static decimal PeakBalanceFrom(SqlConnection connection, SqlTransaction transaction,
+			long tankId, DateTime date, decimal endingBalance)
+		{
+			using (var command = new SqlCommand(@"
+SELECT direction,quantityLiters FROM dbo.tblStation_TankMovements WITH(UPDLOCK,HOLDLOCK)
+WHERE tankID=@tank AND movementDate>CONVERT(datetime2(3),@date)
+ORDER BY movementDate DESC,id DESC;", connection, transaction))
+			{
+				command.Parameters.Add("@tank", SqlDbType.BigInt).Value = tankId;
+				command.Parameters.Add("@date", SqlDbType.DateTime2).Value = date;
+				decimal balance = endingBalance, peak = balance;
+				using (var reader = command.ExecuteReader())
+					while (reader.Read())
+					{
+						balance -= reader.GetInt16(0) * reader.GetDecimal(1);
+						peak = Math.Max(peak, balance);
+					}
+				return peak;
 			}
 		}
 
@@ -379,7 +426,7 @@ namespace Station_System.PL
 			}
 		}
 
-		private static void InsertMovement(SqlConnection connection, SqlTransaction transaction, long tankId, long materialId, int direction, decimal quantity, DateTime movementDate, string method, long? relatedTankId, Guid? operationId, string notes)
+		internal static void InsertMovement(SqlConnection connection, SqlTransaction transaction, long tankId, long materialId, int direction, decimal quantity, DateTime movementDate, string method, long? relatedTankId, Guid? operationId, string notes)
 		{
 			using (SqlCommand sqlCommand = connection.CreateCommand())
 			{
@@ -390,7 +437,10 @@ namespace Station_System.PL
 				sqlCommand.Parameters.Add("@tank", SqlDbType.BigInt).Value = tankId;
 				sqlCommand.Parameters.Add("@material", SqlDbType.BigInt).Value = materialId;
 				sqlCommand.Parameters.Add("@direction", SqlDbType.SmallInt).Value = direction;
-				AddLiters(sqlCommand, "@quantity", quantity);
+				var liters = sqlCommand.Parameters.Add("@quantity", SqlDbType.Decimal);
+				liters.Precision = 28;
+				liters.Scale = 9;
+				liters.Value = quantity;
 				sqlCommand.Parameters.Add("@date", SqlDbType.DateTime2).Value = movementDate;
 				sqlCommand.Parameters.Add("@method", SqlDbType.NVarChar, 100).Value = method;
 				sqlCommand.Parameters.Add("@related", SqlDbType.BigInt).Value = (relatedTankId.HasValue ? ((object)relatedTankId.Value) : DBNull.Value);
@@ -412,7 +462,8 @@ namespace Station_System.PL
 		internal static SqlConnection OpenConnection()
 		{
 			int groupUser_id = Program.groupUser_id;
-			if (!long.TryParse(clsSettings.userID, out var result) || result <= 0 || groupUser_id <= 0 || Program.Perm_groupID <= 0)
+			if (!long.TryParse(clsSettings.userID, out var result) || result <= 0 ||
+				(groupUser_id <= 0 && clsSettings.BranchID <= 0) || Program.Perm_groupID <= 0)
 			{
 				throw new InvalidOperationException("يجب تسجيل الدخول قبل فتح تهيئة الخزانات.");
 			}
@@ -423,7 +474,7 @@ namespace Station_System.PL
 				using (SqlCommand sqlCommand = sqlConnection.CreateCommand())
 				{
 					sqlCommand.CommandTimeout = 30;
-					sqlCommand.CommandText = "SELECT COUNT(*) FROM dbo.tblUsers WHERE id=@userId AND UserGroupID=@userGroup";
+					sqlCommand.CommandText = "SELECT COUNT(*) FROM dbo.tblUsers WHERE id=@userId AND ISNULL(UserGroupID,0)=@userGroup";
 					sqlCommand.Parameters.Add("@userId", SqlDbType.BigInt).Value = result;
 					sqlCommand.Parameters.Add("@userGroup", SqlDbType.Int).Value = groupUser_id;
 					if (Convert.ToInt32(sqlCommand.ExecuteScalar(), CultureInfo.InvariantCulture) != 1)
@@ -440,12 +491,17 @@ namespace Station_System.PL
 			}
 		}
 
-		private static void EnsureSchema(SqlConnection connection)
+		internal static void EnsureSchema(SqlConnection connection)
 		{
 			using (SqlCommand sqlCommand = connection.CreateCommand())
 			{
 				sqlCommand.CommandTimeout = 30;
-				sqlCommand.CommandText = "SELECT CASE WHEN OBJECT_ID(N'dbo.tblStation_Tanks',N'U') IS NOT NULL AND OBJECT_ID(N'dbo.tblStation_TankMovements',N'U') IS NOT NULL THEN 1 ELSE NULL END";
+				sqlCommand.CommandText = @"SELECT CASE WHEN OBJECT_ID(N'dbo.tblStation_Tanks',N'U') IS NOT NULL
+					AND OBJECT_ID(N'dbo.tblStation_TankMovements',N'U') IS NOT NULL
+					AND OBJECT_ID(N'dbo.CK_tblStation_Tanks_nonnegativeAvailable',N'C') IS NOT NULL
+					AND NOT EXISTS (SELECT 1 FROM sys.columns WHERE object_id=OBJECT_ID(N'dbo.tblStation_TankMovements')
+						AND name=N'quantityLiters' AND precision=18 AND scale=3)
+					THEN 1 ELSE NULL END";
 				object obj = sqlCommand.ExecuteScalar();
 				if (obj != null && obj != DBNull.Value)
 				{
@@ -460,7 +516,7 @@ namespace Station_System.PL
 					{
 						sqlCommand2.Transaction = sqlTransaction;
 						sqlCommand2.CommandTimeout = 30;
-						sqlCommand2.CommandText = "\nSET XACT_ABORT ON;\nDECLARE @lockResult int;\nEXEC @lockResult = sys.sp_getapplock\n    @Resource = N'Station_System.tblStation_Tanks.schema',\n    @LockMode = N'Exclusive', @LockOwner = N'Transaction', @LockTimeout = 10000;\nIF @lockResult < 0\nBEGIN\n    RAISERROR(N'تعذر تهيئة جدول الخزانات؛ أعد المحاولة.', 16, 1);\n    RETURN;\nEND;\nIF OBJECT_ID(N'dbo.tblStation_Tanks', N'U') IS NULL\nBEGIN\n    CREATE TABLE dbo.tblStation_Tanks\n    (\n        id bigint IDENTITY(1,1) NOT NULL CONSTRAINT PK_tblStation_Tanks PRIMARY KEY,\n        tankName nvarchar(150) NOT NULL,\n        materialID bigint NOT NULL,\n        capacityLiters decimal(18,3) NOT NULL,\n        availableLiters decimal(18,3) NOT NULL,\n        CreatedAt datetime NOT NULL CONSTRAINT DF_tblStation_Tanks_CreatedAt DEFAULT (GETDATE()),\n        UpdatedAt datetime NOT NULL CONSTRAINT DF_tblStation_Tanks_UpdatedAt DEFAULT (GETDATE()),\n        CONSTRAINT UQ_tblStation_Tanks_tankName UNIQUE (tankName),\n        CONSTRAINT FK_tblStation_Tanks_tblMaterials FOREIGN KEY (materialID) REFERENCES dbo.tblMaterials(id),\n        CONSTRAINT CK_tblStation_Tanks_tankName CHECK (LEN(LTRIM(RTRIM(tankName))) > 0),\n        CONSTRAINT CK_tblStation_Tanks_capacityLiters CHECK (capacityLiters > 0),\n        CONSTRAINT CK_tblStation_Tanks_availableLiters CHECK (availableLiters >= 0 AND availableLiters <= capacityLiters)\n    );\nEND;\nIF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID(N'dbo.tblStation_Tanks') AND name=N'UX_tblStation_Tanks_id_material')\n    CREATE UNIQUE INDEX UX_tblStation_Tanks_id_material ON dbo.tblStation_Tanks(id,materialID);\nIF OBJECT_ID(N'dbo.tblStation_TankMovements', N'U') IS NULL\nBEGIN\n    CREATE TABLE dbo.tblStation_TankMovements\n    (\n        id bigint IDENTITY(1,1) NOT NULL CONSTRAINT PK_tblStation_TankMovements PRIMARY KEY,\n        tankID bigint NOT NULL,\n        materialID bigint NOT NULL,\n        direction smallint NOT NULL,\n        quantityLiters decimal(18,3) NOT NULL,\n        movementDate datetime2(3) NOT NULL CONSTRAINT DF_tblStation_TankMovements_date DEFAULT(GETDATE()),\n        movementMethod nvarchar(100) NOT NULL,\n        relatedTankID bigint NULL,\n        operationID uniqueidentifier NULL,\n        userID bigint NULL,\n        notes nvarchar(250) NULL,\n        CONSTRAINT FK_tblStation_TankMovements_tankMaterial FOREIGN KEY(tankID,materialID) REFERENCES dbo.tblStation_Tanks(id,materialID),\n        CONSTRAINT FK_tblStation_TankMovements_relatedTank FOREIGN KEY(relatedTankID) REFERENCES dbo.tblStation_Tanks(id),\n        CONSTRAINT FK_tblStation_TankMovements_material FOREIGN KEY(materialID) REFERENCES dbo.tblMaterials(id),\n        CONSTRAINT CK_tblStation_TankMovements_direction CHECK(direction IN (-1,1)),\n        CONSTRAINT CK_tblStation_TankMovements_quantity CHECK(quantityLiters>0),\n        CONSTRAINT CK_tblStation_TankMovements_method CHECK(LEN(LTRIM(RTRIM(movementMethod)))>0)\n    );\n    CREATE INDEX IX_tblStation_TankMovements_tankDate ON dbo.tblStation_TankMovements(tankID,movementDate,id)\n        INCLUDE(materialID,direction,quantityLiters,movementMethod);\n    CREATE UNIQUE INDEX UX_tblStation_TankMovements_operation ON dbo.tblStation_TankMovements(operationID,tankID)\n        WHERE operationID IS NOT NULL;\n    -- Existing quantities form a baseline on migration day; old transfer history is not invented.\n    INSERT INTO dbo.tblStation_TankMovements(tankID,materialID,direction,quantityLiters,movementDate,movementMethod,notes)\n        SELECT id,materialID,1,availableLiters,GETDATE(),N'رصيد افتتاحي',N'رصيد الخزان عند تهيئة سجل الحركات'\n        FROM dbo.tblStation_Tanks WITH(UPDLOCK,HOLDLOCK) WHERE availableLiters>0;\nEND;";
+						sqlCommand2.CommandText = CreateSchemaSql + "\n" + CapacityMigration.Value;
 						sqlCommand2.ExecuteNonQuery();
 					}
 					sqlTransaction.Commit();

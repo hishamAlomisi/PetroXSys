@@ -521,7 +521,7 @@
                         <Paragraph>
                           <TextRuns>
                             <TextRun>
-                              <Value>=Fields!param5.Value</Value>
+                              <Value>=Fields!param8.Value &amp; Fields!param5.Value &amp; Fields!param7.Value</Value>
                               <Style>
                                 <FontFamily>Segoe UI</FontFamily>
                                 <FontSize>7.5pt</FontSize>

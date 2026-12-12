@@ -59,7 +59,7 @@ namespace Station_System.PL
                     using (var reader = command.ExecuteReader())
                     {
                         if (!reader.Read()) return false;
-                        document = new StatementDocument(Convert.ToInt64(reader[0]), Convert.ToInt64(reader[1]), Convert.ToString(reader[2]), Convert.ToDateTime(reader[3]));
+                        document = new StatementDocument(Convert.ToInt64(reader[0]), Convert.ToInt64(reader[1]), Convert.ToString(reader[2]), BusinessDate.Read(reader[3]));
                         if (reader.Read()) return false;
                     }
                 }
