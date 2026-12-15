@@ -58,9 +58,10 @@ namespace Station_System.PL
             button5.TabIndex++;
             bulk.Click += (s, e) =>
             {
+                if (!dataAcess.BranchPermissions.Check(this, "Bulk")) return;
                 try
                 {
-                    using var dialog = new AccountCeilingBulkDialog(CanUse(btn_add), CanUse(btn_update), CanUse(btn_delete));
+                    using var dialog = new AccountCeilingBulkDialog(true, true, true);
                     if (dialog.ShowDialog(this) == DialogResult.OK) refresh();
                 }
                 catch (Exception ex) { MessageBox.Show(this, ex.Message, bulk.Text, MessageBoxButtons.OK, MessageBoxIcon.Error); }
@@ -90,9 +91,6 @@ namespace Station_System.PL
             Column("UserName", "المستخدم", 80);
             Column("EnterTime", "وقت الإدخال", 100);
         }
-
-        private bool CanUse(Button button) => !applayPermissions.IsMenuRestricted(Name, button.Name) &&
-            Convert.ToString(button.Tag).IndexOf("false", StringComparison.OrdinalIgnoreCase) < 0;
 
         private void LoadRecords(bool keepEntry)
         {

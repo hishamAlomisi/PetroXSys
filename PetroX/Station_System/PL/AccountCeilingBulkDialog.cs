@@ -285,7 +285,7 @@ namespace Station_System.PL
         {
             long id = (long)row.Tag;
             bool saved = originals.ContainsKey(id);
-            if (saved && (!canDelete || !Confirm("هل تريد إزالة سجل التسقيف للحساب «" + row.Cells[Account].Value +
+            if (saved && (!canDelete || !dataAcess.BranchPermissions.Check("frm_AccountsCeiling", "Delete") || !Confirm("هل تريد إزالة سجل التسقيف للحساب «" + row.Cells[Account].Value +
                 "» من الجدول؟\nسيُحذف السجل من قاعدة البيانات عند تأكيد الحفظ."))) return;
 
             if (grid.IsCurrentCellInEditMode && grid.CurrentRow == row) grid.CancelEdit();
@@ -467,6 +467,9 @@ namespace Station_System.PL
                 if (record != null) edits.Add(id, record);
             }
             if (edits.Count == 0) return;
+            if (removed.Count > 0 && !dataAcess.BranchPermissions.Check("frm_AccountsCeiling", "Delete")) return;
+            if (changed.Any(id => originals.ContainsKey(id)) && !dataAcess.BranchPermissions.Check("frm_AccountsCeiling", "Edit")) return;
+            if (changed.Any(id => !originals.ContainsKey(id)) && !dataAcess.BranchPermissions.Check("frm_AccountsCeiling", "Add")) return;
             if (removed.Count > 0 && !Confirm($"هل تريد حفظ التغييرات وحذف سجلات التسقيف المحددة من قاعدة البيانات (العدد {removed.Count})؟"))
                 return;
             try

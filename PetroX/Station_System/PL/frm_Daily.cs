@@ -25,7 +25,6 @@ namespace Station_System.PL
 
 		private DataTable dtAccounts = new DataTable();
 
-		private Cls_Permissions per = new Cls_Permissions();
 
 		private string docs;
 
@@ -167,6 +166,7 @@ namespace Station_System.PL
 
 		private void btn_allAccounts_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.CheckOpen(GetType().Name)) return;
 			btn_allAccounts.Checked = true;
 			if (btn_allAccounts.Checked)
 			{
@@ -181,6 +181,7 @@ namespace Station_System.PL
 
 		private void btn_OneAccount_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.CheckOpen(GetType().Name)) return;
 			btn_OneAccount.Checked = true;
 			if (btn_OneAccount.Checked)
 			{
@@ -204,7 +205,6 @@ namespace Station_System.PL
 
 		private void frm_Daily_Load(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 			dtp_selected2.Format = DateTimePickerFormat.Custom;
 			dtp_selected2.CustomFormat = "dd/MM/yyyy";
 			dtp_selected.Format = DateTimePickerFormat.Custom;
@@ -449,6 +449,7 @@ namespace Station_System.PL
 
 		private void button2_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.CheckOpen(GetType().Name)) return;
 			getDetails();
 		}
 
@@ -619,12 +620,8 @@ namespace Station_System.PL
 
 		private void button6_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else if (chk_totales.Checked)
+			if (!dataAcess.BranchPermissions.CheckOpen(GetType().Name)) return;
+			if (chk_totales.Checked)
 			{
 				printSelected(0);
 			}
@@ -711,12 +708,7 @@ namespace Station_System.PL
 
 		private void button7_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				return;
-			}
+			if (!dataAcess.BranchPermissions.CheckOpen(GetType().Name)) return;
 			int cellCount = dgv_currency.GetCellCount(DataGridViewElementStates.Selected);
 			if (dgv_currency.Rows.Count > 1 && cellCount > 0 && !dgv_currency.CurrentRow.Index.Equals(dgv_currency.Rows.Count - 1))
 			{

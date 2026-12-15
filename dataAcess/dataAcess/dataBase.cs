@@ -45,48 +45,67 @@ namespace dataAcess
 
 		public static async Task specialNewDatabase()
 		{
-			SqlConnection originalConnection = dataAccessLayer.con;
 			try
 			{
-				SaveFileDialog saveFileDialog = new SaveFileDialog();
-				saveFileDialog.Filter = " | *.mdf";
-				await dataAccessLayer.openConnection();
-				if (saveFileDialog.ShowDialog() != DialogResult.OK || Path.GetFileNameWithoutExtension(saveFileDialog.FileName).Equals(""))
-				{
+				using var dialog = new SaveFileDialog { Filter = " | *.mdf", DefaultExt = "mdf", RestoreDirectory = true };
+				if (dialog.ShowDialog() != DialogResult.OK || string.IsNullOrWhiteSpace(Path.GetFileNameWithoutExtension(dialog.FileName)))
 					return;
-				}
-				string fileNameWithoutExtension = Path.GetFileNameWithoutExtension(saveFileDialog.FileName);
-				string text = Directory.GetCurrentDirectory() + "\\New_Db.bak";
-				string text2 = saveFileDialog.FileName;
-				DataTable dataTable = new DataTable();
-				dataTable = events.getMybackUpPath(text);
-				text2 = text2.Substring(0, text2.IndexOf('.'));
-				int num = new SqlCommand(string.Concat("use master;CREATE DATABASE [", fileNameWithoutExtension, "] ON  PRIMARY   (NAME = N'", fileNameWithoutExtension, "', FILENAME = N'", text2, ".mdf' , SIZE = 3072KB , FILEGROWTH = 1024KB )  LOG ON (NAME = N'", fileNameWithoutExtension, "_log', FILENAME = N'", text2, "_log.ldf', SIZE = 1024KB, FILEGROWTH = 10 %) ; RESTORE DATABASE ", fileNameWithoutExtension, " FROM  DISK = N'", text, "' WITH  FILE = 1,  MOVE N'" + ((dataTable.Rows.Count > 0) ? dataTable.Rows[0][0].ToString() : "FOREX_DATA_Data") + "' TO N'", text2, ".mdf',  MOVE N'" + ((dataTable.Rows.Count > 1) ? dataTable.Rows[1][0].ToString() : "FOREX_DATA_Log") + "' TO N'", text2, "_log.ldf',  NOUNLOAD,  REPLACE,  STATS = 10;"), dataAccessLayer.con).ExecuteNonQuery();
-				new SqlCommand("use " + Settings.Default.database + ";", dataAccessLayer.con).ExecuteNonQuery();
-				string text3 = num.ToString();
-				if (text3.Contains("percent processed") || text3 == "-1")
+
+				string backupPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "New_Db.bak");
+				string database = await CreateDatabaseFromBackupAsync(dialog.FileName, backupPath);
+				if (MessageBox.Show("تم انشاء قاعدة بيانات جديدة \n هل ترغب بالاتصال بقاعدة البيانات الجديدة وتعيينها افتراضية؟", "انشاء قاعدة بيانات جديدة", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) == DialogResult.Yes)
 				{
-					if (MessageBox.Show("تم انشاء قاعدة بيانات جديدة \n هل ترغب بالاتصال بقاعدة البيانات الجديدة وتعيينها افتراضية؟", "انشاء قاعدة بيانات جديدة", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) == DialogResult.Yes)
-					{
-						Settings.Default.database = fileNameWithoutExtension;
-						Settings.Default.Save();
-						registeryClass.setRegistingValue("database", fileNameWithoutExtension);
-						await inital();
-					}
-				}
-				else
-				{
-					MessageBox.Show(text3, "انشاء قاعدة بيانات جديدة", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+					Settings.Default.database = database;
+					Settings.Default.Save();
+					registeryClass.setRegistingValue("database", database);
+					await inital();
 				}
 			}
 			catch (Exception ex)
 			{
 				MessageBox.Show(ex.Message);
 			}
-			finally
+		}
+
+		private static async Task<string> CreateDatabaseFromBackupAsync(string dataPath, string backupPath)
+		{
+			// Setup can run before the application has a connection or a usable default database.
+			string connectionString = dataAccessLayer.SetupConnectionString("master");
+			if (connectionString == null) throw new InvalidOperationException("تحقق من إعدادات الخادم.");
+			string database = Path.GetFileNameWithoutExtension(dataPath);
+			string logPath = Path.Combine(Path.GetDirectoryName(dataPath), database + "_log.ldf");
+			using var connection = new SqlConnection(connectionString);
+			await connection.OpenAsync();
+
+			string dataName = null, logName = null;
+			using (var files = new SqlCommand("RESTORE FILELISTONLY FROM DISK = @backup", connection))
 			{
-				originalConnection?.Close();
+				files.Parameters.Add("@backup", SqlDbType.NVarChar).Value = backupPath;
+				using var reader = await files.ExecuteReaderAsync();
+				while (await reader.ReadAsync())
+				{
+					string type = reader["Type"].ToString();
+					if (type == "D") dataName = reader["LogicalName"].ToString();
+					if (type == "L") logName = reader["LogicalName"].ToString();
+				}
 			}
+			if (dataName == null || logName == null)
+				throw new InvalidOperationException("تعذر تحديد ملفات البيانات والسجل في النسخة الاحتياطية.");
+
+			using var restore = new SqlCommand(@"
+				IF DB_ID(@database) IS NOT NULL
+					RAISERROR(N'توجد قاعدة بيانات بهذا الاسم بالفعل. اختر اسماً آخر.', 16, 1);
+				ELSE
+					RESTORE DATABASE @database FROM DISK = @backup WITH FILE = 1,
+						MOVE @dataName TO @dataPath, MOVE @logName TO @logPath;", connection);
+			restore.Parameters.Add("@database", SqlDbType.NVarChar).Value = database;
+			restore.Parameters.Add("@backup", SqlDbType.NVarChar).Value = backupPath;
+			restore.Parameters.Add("@dataName", SqlDbType.NVarChar).Value = dataName;
+			restore.Parameters.Add("@logName", SqlDbType.NVarChar).Value = logName;
+			restore.Parameters.Add("@dataPath", SqlDbType.NVarChar).Value = Path.ChangeExtension(dataPath, ".mdf");
+			restore.Parameters.Add("@logPath", SqlDbType.NVarChar).Value = logPath;
+			await restore.ExecuteNonQueryAsync();
+			return database;
 		}
 
 		public static async Task<bool> specialAutoNewDatabase()

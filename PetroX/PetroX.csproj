@@ -543,14 +543,6 @@
       <LogicalName>Station_System.PL.stationSystem.frmAddAjoor.resources</LogicalName>
       <DependentUpon>frmAddAjoor.cs</DependentUpon>
     </EmbeddedResource>
-    <EmbeddedResource Update="Station_System\PL\stationSystem\tss.resx">
-      <LogicalName>Station_System.PL.stationSystem.tss.resources</LogicalName>
-      <DependentUpon>tss.cs</DependentUpon>
-    </EmbeddedResource>
-    <EmbeddedResource Update="Station_System\PL\xDialog\Form1.resx">
-      <LogicalName>Station_System.PL.xDialog.Form1.resources</LogicalName>
-      <DependentUpon>Form1.cs</DependentUpon>
-    </EmbeddedResource>
     <EmbeddedResource Update="Station_System\Properties\Resources.resx">
       <LogicalName>Station_System.Properties.Resources.resources</LogicalName>
       <DependentUpon>Resources.cs</DependentUpon>

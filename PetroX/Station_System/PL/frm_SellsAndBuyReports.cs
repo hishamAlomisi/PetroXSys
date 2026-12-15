@@ -21,7 +21,6 @@ namespace Station_System.PL
 
 		private string date_type;
 
-		private Cls_Permissions per = new Cls_Permissions();
 
 		private string currency_select;
 
@@ -171,6 +170,7 @@ namespace Station_System.PL
 
 		private void btn_allAccounts_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Accounts")) return;
 			btn_allAccounts.Checked = true;
 			if (btn_allAccounts.Checked)
 			{
@@ -187,6 +187,7 @@ namespace Station_System.PL
 
 		private void btn_OneAccount_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Account")) return;
 			btn_OneAccount.Checked = true;
 			if (btn_OneAccount.Checked)
 			{
@@ -203,19 +204,20 @@ namespace Station_System.PL
 
 		private void btn_totales_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Total")) return;
 			btn_totales.Checked = true;
 			btn_details.Checked = false;
 		}
 
 		private void btn_details_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Detail")) return;
 			btn_totales.Checked = false;
 			btn_details.Checked = true;
 		}
 
 		private void frm_SellsAndBuyReports_Load(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 			dtp_selected2.Format = DateTimePickerFormat.Custom;
 			dtp_selected2.CustomFormat = "dd/MM/yyyy";
 			dtp_selected.Format = DateTimePickerFormat.Custom;
@@ -368,6 +370,7 @@ namespace Station_System.PL
 
 		private void button2_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Refresh")) return;
 			sellsAndBuys_Reports();
 		}
 
@@ -380,7 +383,8 @@ namespace Station_System.PL
 		{
 			if (e.KeyCode == Keys.Return)
 			{
-				sellsAndBuys_Reports();
+				e.SuppressKeyPress = true;
+				button2.PerformClick();
 			}
 		}
 
@@ -454,6 +458,7 @@ namespace Station_System.PL
 
 		private void button6_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "PrintAll")) return;
 		}
 
 		private void cmb_Accounts_Click(object sender, EventArgs e)

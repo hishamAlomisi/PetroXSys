@@ -23,6 +23,8 @@ namespace Station_System.PL
 {
 	public class frmDailySalse2 : dataAcess.BaseForm
 	{
+		private System.DateTime? loadedTransactionDate;
+
 		private DataTable dtMaterials = new DataTable();
 
 		private DataTable dtAllAccounts = new DataTable();
@@ -613,6 +615,7 @@ namespace Station_System.PL
 		{
 			var costs = new System.Text.StringBuilder("DECLARE @cost float; SET @cost=0;");
 			if (!dgvPumps.EndEdit()) return false;
+			if (!dataAcess.TransactionDate.Confirm(this, dtp.Value, isEdit ? loadedTransactionDate : null)) return false;
 			try { RefreshDraftAmanatRows(); }
 			catch (Exception ex) { msg.errorMsg(ex.Message); return false; }
 			foreach (DataGridViewRow row in dgvPumps.Rows)
@@ -971,6 +974,7 @@ namespace Station_System.PL
 
 		private void btnAddPump_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "AddDetail")) return;
 			if (dataAcess.Presentation.NativeInputState.Focused(cmbPump))
 			{
 				pumpChanged();
@@ -1020,6 +1024,7 @@ namespace Station_System.PL
 
 		private void btnPumpEdit_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "EditDetail")) return;
 			if (addNewRow(isEdit: true))
 			{
 				refdgvRows();
@@ -1036,6 +1041,7 @@ namespace Station_System.PL
 
 		private void btnPumpDelete_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "DeleteDetail")) return;
 			if (rowIndex < 0 || rowIndex >= dgvPumps.Rows.Count)
 			{
 				msg.errorMsg("يجب تحديد سجل لحذفه");
@@ -1311,6 +1317,7 @@ JOIN dbo.tblAccounts AS difference ON sale.deffAccountID=difference.id";
 
 		private void buttonX1_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "New")) return;
 			if (!CanLeaveInvoice()) return;
 			if (!invoiceHistoryCurrent && !getAllBills()) return;
 			if ((!invoiceDetailsCurrent || beginInsert || reallyEdit) && !getBillRows()) return;
@@ -1326,6 +1333,7 @@ JOIN dbo.tblAccounts AS difference ON sale.deffAccountID=difference.id";
 
 		private void buttonX6_Click_1(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Add")) return;
 			if (!checkPumpsModel()) return;
 			if (Station_System.Properties.Settings.Default.AutoPrint) printSelected();
 			ResetInvoice();
@@ -1333,6 +1341,7 @@ JOIN dbo.tblAccounts AS difference ON sale.deffAccountID=difference.id";
 
 		private void buttonX8_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Cancel")) return;
 			bool saved = BillEntryID != "" && BillEntryID != "0";
 			if ((!beginInsert && !saved) || !msg.questionMsg("هل ترغب في الغاء الفاتورة؟"))
 			{
@@ -1410,6 +1419,7 @@ JOIN dbo.tblAccounts AS difference ON sale.deffAccountID=difference.id";
 
 		private void buttonX9_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Edit")) return;
 			if (!clickedForEdit || !reallyEdit)
 				msg.warningMsg("لم تقم باجراء اي تعديلات لحفظها");
 			else if (checkPumpsModel(isEdit: true))
@@ -1508,6 +1518,7 @@ JOIN dbo.tblAccounts AS difference ON sale.deffAccountID=difference.id";
 			SelectSavedAccount(cmbPaidAccount, invoice["deffAccountID"], Convert.ToString(invoice["deffAccount"]));
 			txtNote.Text = invoice["ملاحظات"].ToString();
 			dtp.Value = getDateVaule(invoice["التاريخ"]);
+			loadedTransactionDate = dtp.Value;
 			if (cmbTime.DataSource != null && !invoice.IsNull("shiftID")) cmbTime.SelectedValue = invoice["shiftID"];
 			calcAmount();
 			btnPumpEdit.Enabled = btnPumpDelete.Enabled = buttonX6.Enabled = false;
@@ -1575,6 +1586,7 @@ JOIN dbo.tblAccounts AS difference ON sale.deffAccountID=difference.id";
 
 		private void printSelected()
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Print")) return;
 			if (dgvPumps.Rows.Count > 1)
 			{
 				double num = 0.0;
@@ -1642,7 +1654,6 @@ JOIN dbo.tblAccounts AS difference ON sale.deffAccountID=difference.id";
 
 		private void frmDailySalse2_Load_1(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 		}
 
 		private void txtBillNumber_TextChanged(object sender, EventArgs e)

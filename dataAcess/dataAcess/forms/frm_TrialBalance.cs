@@ -177,7 +177,10 @@ namespace dataAcess.forms
 			InitializeComponent();
 			chkIncludeAccountTree.Checked = AccountTreeLayoutSettings.Load(layoutSettingsPath);
 			chkIncludeAccountTree.CheckedChanged += IncludeAccountTree_CheckedChanged;
-			dataAcess.Presentation.BranchRecordScreen.ConfigureReport(this, () => _ = getAllAccountReport(), dgv);
+			dataAcess.Presentation.BranchRecordScreen.ConfigureReport(this, () =>
+			{
+				if (dataAcess.BranchPermissions.Check(this, "Refresh")) _ = getAllAccountReport();
+			}, dgv);
 			layoutSettings.checkTableLay(this);
 			typeof(Control).GetProperty("DoubleBuffered", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(dgv, true, null);
 			treeClass = new accountsTreeViewClass(ref treeVew, isCheckBoxes: true, checkGeneral: true, loadImmediately: false);
@@ -815,6 +818,7 @@ namespace dataAcess.forms
 
 		private async void btnRefersh_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Refresh")) return;
 			if (reportRequestCancellation != null)
 			{
 				btnRefersh.Enabled = false;
@@ -917,11 +921,14 @@ namespace dataAcess.forms
 			frmShowReport.Show();
 		}
 
-		private void btnPrintOne1_Click(object sender, EventArgs e) => print(1);
+		private void btnPrintOne1_Click(object sender, EventArgs e)
+		{
+			if (!dataAcess.BranchPermissions.Check(this, "PrintSelected")) return;
+			print(1);
+		}
 
 		private void frm_TrialBalance_Load_1(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 		}
 
 		private void dgv_CellPainting(object sender, DataGridViewCellPaintingEventArgs e)
@@ -935,6 +942,7 @@ namespace dataAcess.forms
 
 		private void btnPrintAll1_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "PrintAll")) return;
 			print(0);
 		}
 

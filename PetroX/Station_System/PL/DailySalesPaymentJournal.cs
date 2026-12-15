@@ -101,6 +101,11 @@ namespace Station_System.PL
 		}
 
 		public static DailySalesPaymentPlan Restore(decimal invoiceTotal, DataTable entries, IEnumerable<DailySalesPaymentAccount> accounts, string legacyPushType, long? differenceAccountId, string savedInvoiceNote = null, string invoiceNumber = null)
+			=> RestoreWithDetails(invoiceTotal, entries, accounts, legacyPushType, savedInvoiceNote, invoiceNumber, null);
+
+		internal static DailySalesPaymentPlan RestoreWithDetails(decimal invoiceTotal, DataTable entries,
+			IEnumerable<DailySalesPaymentAccount> accounts, string legacyPushType, string savedInvoiceNote,
+			string invoiceNumber, List<DataRow> paymentDetails)
 		{
 			if (entries == null)
 			{
@@ -145,6 +150,7 @@ namespace Station_System.PL
 				decimal amount = kind == DailySalesPaymentKind.Receipt ? signedAmount : -signedAmount;
 				if (amount <= 0m) throw new InvalidOperationException("إشارة مبلغ التدفيع المحفوظ غير صالحة.");
 				plan.Lines.Add(new DailySalesPaymentLine(accountId, amount, kind, note, suggestedPrefix));
+				paymentDetails?.Add(row);
 			}
 			if (plan.Remaining != 0m)
 				throw new InvalidOperationException("قيود التدفيع المحفوظة لا تطابق إجمالي الفاتورة والقبوضات.");

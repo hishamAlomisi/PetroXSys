@@ -61,8 +61,6 @@ namespace dataAcess.forms
         private DataRow lastSelectedRow;
         private bool singleBalanceManuallyDisabled;
         private bool managedOpen;
-        private readonly HashSet<string> restrictedControls = new HashSet<string>(StringComparer.Ordinal);
-        private bool Allowed(Control control) => !restrictedControls.Contains(control.Name);
 
         public frmAccountsReports() : this(true) { }
 
@@ -73,6 +71,7 @@ namespace dataAcess.forms
             layoutSettingsPath = settingsPath;
             using var timing = FormOpeningTiming.Measure("Account statement form");
             InitializeComponent();
+            BranchRecordScreen.SetReportAction(this, () => superTabControl1.SelectedIndex == 1 ? "RefreshAccount" : "RefreshAll");
             BranchRecordScreen.ConfigureReport(this, () => { if (superTabControl1.SelectedIndex == 1) buttonX2_Click(btnRefresh2, EventArgs.Empty); else btnRefersh_Click(btnRefersh, EventArgs.Empty); }, dgv);
             bool includeTree = AccountTreeLayoutSettings.Load(layoutSettingsPath);
             view.SetIncludeAccountTree(includeTree);
@@ -91,7 +90,6 @@ namespace dataAcess.forms
             if (loadLookups)
             {
                 AccountDirectoryUpdates.Watch(this, RefreshStatementDirectory);
-                Load += (sender, args) => applayPermissions.getFormPermission(this);
                 Shown += async (sender, args) =>
                 {
                     if (!managedOpen) await LoadLookupsAsync(CancellationToken.None);
@@ -235,24 +233,6 @@ namespace dataAcess.forms
             Page.FitCard();
         }
 
-        public void ApplyRestrictedControls(ICollection<string> controlNames)
-        {
-            restrictedControls.Clear();
-            restrictedControls.UnionWith(controlNames);
-            foreach (Control control in new Control[] {
-                btnRefersh, btnRefresh2, btnPrintAll1, btnPrintAll2, btnPrintOne1, btnPrintOne2, btnEditDoc, btnEditDoc2,
-                view.btnClose, view.buttonX6, cmbRptType1, cmbShowType1, cmbShowType2, cmbAccountType,
-                cmbCurrency1, cmbCurrency2, cmbDoc, txtAccountName, lbxAccounts, dtp_1, dtp_2, dtpTo_1, dtpTo_2,
-                chkHideZero, chkHideEradat, chkShowEradatDetails, chkWithDetials, chkWithoutBackAmount, chkInvoiceDetails,
-                view.treeVew, superTabControl1, dgv })
-            {
-                bool permitted = Allowed(control);
-                if (control is RecordButton action) action.Permitted = permitted;
-                else if (!permitted) control.IsEnabled = false;
-            }
-            if (controlNames.Contains("buttonX5")) view.btnClose.Permitted = view.buttonX6.Permitted = false;
-        }
-
         private static void BindChoice(ComboBox choice, DataTable source, string display, string value)
         {
             choice.DisplayMemberPath = display;
@@ -333,8 +313,7 @@ namespace dataAcess.forms
             dtLbxAccounts = accounts;
             selectedAccounts = null;
             getLstAccounts();
-            btnRefersh.IsEnabled = Allowed(btnRefersh);
-            btnRefresh2.IsEnabled = Allowed(btnRefresh2);
+            btnRefersh.IsEnabled = btnRefresh2.IsEnabled = true;
         }
 
         private void RefreshStatementDirectory()
@@ -405,6 +384,7 @@ namespace dataAcess.forms
                 account = matches.Length == 1 ? matches[0] : null;
             }
             if (account == null) return false;
+            if (!BranchPermissions.Check(this, "RefreshAccount")) return false;
 
             // A user can change the tree or leave a search on the single-account tab after the report was run.
             string accountId = Convert.ToString(account["id"]);

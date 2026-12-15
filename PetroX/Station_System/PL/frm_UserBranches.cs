@@ -33,7 +33,7 @@ namespace Station_System.PL
         public event PropertyChangedEventHandler PropertyChanged;
     }
 
-    public sealed class frm_UserBranches : BaseForm, IRecordPageHost, IHostedFormPermissionOwner
+    public sealed class frm_UserBranches : BaseForm, IRecordPageHost
     {
         private readonly ComboBox user, defaultBranch;
         private readonly TextBox notes;
@@ -41,7 +41,7 @@ namespace Station_System.PL
         private readonly TextBlock feedback;
         private readonly Button add, edit, delete;
         private readonly ObservableCollection<BranchAccessChoice> choices = new ObservableCollection<BranchAccessChoice>();
-        private readonly HashSet<string> restricted = new HashSet<string>(StringComparer.Ordinal);
+
         private DataSet data;
         private UserBranchSnapshot snapshot;
         private bool reading, ready;
@@ -115,7 +115,7 @@ namespace Station_System.PL
 
             RecordTemplates.AddAction(Page, RecordAction.Exit, "إغلاق").Click += (sender, args) => Close();
             RecordTemplates.AddAction(Page, RecordAction.Refresh, "تحديث").Click += (sender, args) => Reload(snapshot?.UserID);
-            RecordTemplates.AddAction(Page, RecordAction.Cancel, "إلغاء").Click += (sender, args) => ReadUser();
+            RecordTemplates.AddAction(Page, RecordAction.Cancel, "إلغاء").Click += (sender, args) => { if (dataAcess.BranchPermissions.Check(this, "Cancel")) ReadUser(); };
             delete = RecordTemplates.AddAction(Page, RecordAction.Remove, "حذف");
             edit = RecordTemplates.AddAction(Page, RecordAction.Edit, "تعديل");
             add = RecordTemplates.AddAction(Page, RecordAction.Add, "إضافة");
@@ -244,15 +244,12 @@ namespace Station_System.PL
 
         private void Save(bool editing)
         {
+            if (!dataAcess.BranchPermissions.Check(this, editing ? "Edit" : "Add")) return;
             if (!(editing ? edit : add).IsEnabled) return;
             if (snapshot == null) { ShowFeedback("اختر المستخدم أولاً."); return; }
             bool existing = snapshot.Versions.Count > 0;
             // Both buttons can save the selection. Enforce the permission for the actual write.
-            if (restricted.Contains(existing ? edit.Name : add.Name))
-            {
-                ShowFeedback(existing ? "ليس لديك صلاحية تعديل ربط المستخدم بالفروع." : "ليس لديك صلاحية إضافة ربط المستخدم بالفروع.");
-                return;
-            }
+            if (existing != editing && !dataAcess.BranchPermissions.Check(this, existing ? "Edit" : "Add")) return;
             if (!editing && existing && Forms.MessageBox.Show("المستخدم مرتبط بالفروع مسبقاً. هل تريد تعديل ربطه بالاختيارات الحالية؟",
                 Text, Forms.MessageBoxButtons.YesNo, Forms.MessageBoxIcon.Question) != Forms.DialogResult.Yes) return;
             try
@@ -267,6 +264,7 @@ namespace Station_System.PL
 
         private void Delete()
         {
+            if (!dataAcess.BranchPermissions.Check(this, "Delete")) return;
             if (!delete.IsEnabled) return;
             if (snapshot == null || snapshot.Versions.Count == 0) { ShowFeedback("اختر مستخدماً له ربط محفوظ أولاً."); return; }
             string confirmation = clsSettings.IsAdministrationBranch
@@ -290,18 +288,11 @@ namespace Station_System.PL
             feedback.Visibility = message.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         }
 
-        void IHostedFormPermissions.ApplyRestrictedControls(ICollection<string> names)
-        {
-            restricted.Clear();
-            restricted.UnionWith(names);
-            UpdateAvailability();
-        }
-
         private void UpdateAvailability()
         {
-            add.IsEnabled = ready && !restricted.Contains(add.Name);
-            edit.IsEnabled = ready && !restricted.Contains(edit.Name);
-            delete.IsEnabled = ready && !restricted.Contains(delete.Name);
+            add.IsEnabled = ready;
+            edit.IsEnabled = ready;
+            delete.IsEnabled = ready;
             user.IsEnabled = ready;
             branches.IsEnabled = defaultBranch.IsEnabled = notes.IsEnabled = ready;
         }

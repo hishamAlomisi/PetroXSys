@@ -40,7 +40,6 @@ namespace Station_System.PL
 
 		private string group2;
 
-		private Cls_Permissions per = new Cls_Permissions();
 
 		private cls_login bl1 = new cls_login();
 
@@ -111,6 +110,7 @@ namespace Station_System.PL
 
 		private void button4_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "PrintSelected")) return;
 			int cellCount = dgv_currency.GetCellCount(DataGridViewElementStates.Selected);
 			if (dgv_currency.Rows.Count > 1 && cellCount > 0 && !dgv_currency.CurrentRow.Index.Equals(dgv_currency.Rows.Count - 1))
 			{
@@ -120,6 +120,7 @@ namespace Station_System.PL
 
 		private void button3_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "PrintAll")) return;
 			printSelectedONE(0);
 		}
 
@@ -599,6 +600,7 @@ namespace Station_System.PL
 
 		private void button1_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Refresh")) return;
 			if (lb_accounts.CheckedItems.Count > 0)
 			{
 				if (!cmb_NoPrevAmount.Checked && cmb_OneShowType.SelectedValue.ToString() != "toDay")
@@ -689,7 +691,6 @@ namespace Station_System.PL
 
 		private void frm_CurrenciesExchDeff_Load(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 			dtp_OneSelected2.Format = DateTimePickerFormat.Custom;
 			dtp_OneSelected2.CustomFormat = "dd/MM/yyyy";
 			dtp_OneSelected.Format = DateTimePickerFormat.Custom;

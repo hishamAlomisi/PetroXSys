@@ -113,6 +113,7 @@ namespace Station_System.PL
 			btnFetchStock.FlatAppearance.MouseOverBackColor = Color.FromArgb(225, 241, 253);
 			btnFetchStock.Click += delegate
 			{
+				if (!dataAcess.BranchPermissions.Check(this, "Fetch")) return;
 				FetchStockAsync();
 			};
 			tips = new ToolTip();
@@ -313,6 +314,7 @@ namespace Station_System.PL
 
 		private async void DeleteSelected(object sender,EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Delete")) return;
 			using var operation = dataAcess.Presentation.OperationProgress.Begin(this, "جاري تنفيذ العملية ...");
 			if(busy || selectedTankId<=0 || gridTanks.SelectedRows.Count==0) return;
 			var row=((DataRowView)gridTanks.SelectedRows[0].DataBoundItem).Row;
@@ -597,6 +599,7 @@ namespace Station_System.PL
 
 		private async void Save_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, selectedTankId > 0 ? "Edit" : "Add")) return;
 			using var operation = dataAcess.Presentation.OperationProgress.Begin(this, "جاري تنفيذ العملية ...");
 			if (busy || !ready || !TryReadInput(out var name, out var materialId, out var capacity, out var available))
 			{

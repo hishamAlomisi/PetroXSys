@@ -146,38 +146,28 @@ namespace Station_System.PL
 
         private static List<DashboardItemDefinition> FilterLegacyDefaultAccess(QueryContext context, List<DashboardItemDefinition> definitions)
         {
-            using (var admin = context.Read("SELECT COUNT_BIG(*) FROM dbo.tbl_PermissionsGroup_users WHERE UserID=@user AND GroupID=1"))
-                if (Number(admin.Rows[0][0]) > 0) return definitions;
-            using (var groups = context.Read("SELECT COUNT_BIG(*) FROM dbo.tbl_PermissionsGroup_users WHERE UserID=@user AND GroupID=@permissionGroup",
-                new SqlParameter("@permissionGroup", SqlDbType.Int) { Value = Program.Perm_groupID }))
-                if (Number(groups.Rows[0][0]) == 0) return new List<DashboardItemDefinition>();
-            using (var permissions = context.Read(@"SELECT p.ObjectName AS FormName,p.thevalues AS ControlName,r.RolStatu AS Allowed
-                FROM dbo.tblPermissions p INNER JOIN dbo.tblRols r ON r.PermissionID=p.ID WHERE r.GroupID=@permissionGroup",
-                new SqlParameter("@permissionGroup", SqlDbType.Int) { Value = Program.Perm_groupID }))
+            if (dataAcess.BranchPermissions.IsAdministrator) return definitions;
+            bool sales = dataAcess.BranchPermissions.CanOpen("frmDailySalse3") || dataAcess.BranchPermissions.CanOpen("frmGeneralReport");
+            bool stock = dataAcess.BranchPermissions.CanOpen("frmStoreReport");
+            bool pumps = dataAcess.BranchPermissions.CanOpen("frmPumps");
+            bool cash = dataAcess.BranchPermissions.CanOpen("frm_FoundAmounts");
+            bool accounts = dataAcess.BranchPermissions.CanOpen("frmAccountsReports");
+            return definitions.Where(d =>
             {
-                bool sales = CanRead(Program.Perm_groupID, permissions, "شاشةالمبيعات3ToolStripMenuItem", "frmDailySalse3", "المحطاتToolStripMenuItem")
-                    || CanRead(Program.Perm_groupID, permissions, "تقريرعامالحركةاليوميةToolStripMenuItem", "frmGeneralReport", "تقاريرالمحطةToolStripMenuItem");
-                bool stock = CanRead(Program.Perm_groupID, permissions, "تقريرالمخزونToolStripMenuItem", "frmStoreReport", "تقاريرالمحطةToolStripMenuItem");
-                bool pumps = CanRead(Program.Perm_groupID, permissions, "تهيئةنظامالمحطاتToolStripMenuItem", "frmPumps", "المحطاتToolStripMenuItem");
-                bool cash = CanRead(Program.Perm_groupID, permissions, "نقديةالصندوقToolStripMenuItem", "frm_FoundAmounts", "ts6");
-                bool accounts = CanRead(Program.Perm_groupID, permissions, "كشفحسابToolStripMenuItem", "frmAccountsReports", "ts6");
-                return definitions.Where(d =>
+                if (d.SourceKind == "Accounts") return accounts;
+                if (d.SourceKind == "Stock" || d.SourceKind == "Tanks") return stock;
+                int index;
+                if (TryMetricIndex(d.BuiltinKey, out index)) return index == 2 ? stock : index == 0 || index == 1 || index == 3 ? sales : accounts;
+                switch (d.BuiltinKey)
                 {
-                    if (d.SourceKind == "Accounts") return accounts;
-                    if (d.SourceKind == "Stock" || d.SourceKind == "Tanks") return stock;
-                    int index;
-                    if (TryMetricIndex(d.BuiltinKey, out index)) return index == 2 ? stock : index == 0 || index == 1 || index == 3 ? sales : accounts;
-                    switch (d.BuiltinKey)
-                    {
-                        case "section:sales": case "section:shifts": return sales;
-                        case "section:tanks": return stock;
-                        case "section:pumps": return pumps;
-                        case "section:payments": return cash;
-                        case "section:debts": return accounts;
-                        default: return false;
-                    }
-                }).ToList();
-            }
+                    case "section:sales": case "section:shifts": return sales;
+                    case "section:tanks": return stock;
+                    case "section:pumps": return pumps;
+                    case "section:payments": return cash;
+                    case "section:debts": return accounts;
+                    default: return false;
+                }
+            }).ToList();
         }
 
         private static DashboardValuePoint ClonePoint(DashboardValuePoint point)

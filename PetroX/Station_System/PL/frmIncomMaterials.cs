@@ -13,12 +13,12 @@ using Forms = System.Windows.Forms;
 
 namespace Station_System.PL
 {
-    public class frmIncomMaterials : dataAcess.BaseForm, IHostedFormPermissions, IRecordPageHost
+    public class frmIncomMaterials : dataAcess.BaseForm, IRecordPageHost
     {
         private IncomeView view;
         public RecordPage Page => view?.Page;
         private List<DailySalesPaymentAccount> accounts;
-        private readonly HashSet<string> restricted=new HashSet<string>(StringComparer.Ordinal);
+
         private IncomeRecord CurrentRecord => view.Ledger.SelectedItem as IncomeRecord;
         private bool ByDate => view.FilterMode.SelectedIndex==0;
 
@@ -37,8 +37,11 @@ namespace Station_System.PL
             view.FilterMode.SelectedIndex=0;
             LoadMaterials();
             ResetEntry();
-            view.FilterMode.SelectionChanged+=(s,e)=>RefreshLedger();
-            view.FilterDate.ValueChanged+=(s,e)=> { if(ByDate) RefreshLedger(); };
+            view.FilterMode.SelectionChanged+=(s,e)=>
+            {
+                view.FilterDateBorder.Visibility=ByDate ? Visibility.Visible : Visibility.Hidden;
+                ApplyAvailability();
+            };
         }
 
         private void RefreshAccounts()
@@ -86,32 +89,13 @@ namespace Station_System.PL
 
         internal void ApplyIncomeDisplay(DisplayPreferences prefs) => view?.ApplyDisplay(prefs);
 
-        void IHostedFormPermissions.ApplyRestrictedControls(ICollection<string> names)
-        {
-            restricted.Clear();
-            restricted.UnionWith(names);
-            ApplyAvailability();
-        }
-
         private void ApplyAvailability()
         {
             bool selected=CurrentRecord!=null;
-            view.AddButton.IsEnabled=!restricted.Contains("btnAddPump");
-            view.EditButton.IsEnabled=selected && !restricted.Contains("btnPumpEdit");
-            view.RemoveButton.IsEnabled=selected && !restricted.Contains("btnPumpDelete");
-            view.PrintButton.IsEnabled=selected && !restricted.Contains("btnPrint");
-            view.RefreshButton.IsEnabled=!restricted.Contains("btnPumpRef");
-            view.ExitButton.IsEnabled=!restricted.Contains("buttonX4");
-            view.Account.IsEnabled=!restricted.Contains("cmbAccounts");
-            view.Account.LookupEnabled=!restricted.Contains("incomeAccountSearch");
-            view.Material.IsEnabled=!restricted.Contains("cmbMaterial");
-            view.Quantity.IsEnabled=!restricted.Contains("txtQuantity");
-            view.Percent.IsEnabled=!restricted.Contains("txtPercent");
-            view.Notes.IsEnabled=!restricted.Contains("txtNote");
-            view.EntryDate.IsEnabled=!restricted.Contains("dtp");
-            view.FilterMode.IsEnabled=!restricted.Contains("cmbShow");
-            view.FilterDate.IsEnabled=ByDate && !restricted.Contains("dtp_show");
-            view.Ledger.IsEnabled=!restricted.Contains("dgvPumps");
+            view.EditButton.IsEnabled=selected;
+            view.RemoveButton.IsEnabled=selected;
+            view.PrintButton.IsEnabled=selected;
+            view.FilterDate.IsEnabled=ByDate;
         }
 
         private void LoadMaterials()
@@ -138,7 +122,9 @@ namespace Station_System.PL
             return true;
         }
 
-        private void RefreshLedger()
+        private void RefreshLedger() => ShowLedger(0);
+
+        private void ShowLedger(long storeId)
         {
             using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true);
             using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
@@ -149,9 +135,23 @@ namespace Station_System.PL
                 from tblIncomAmanat a join tblAmanatStore s on a.storeEntryID=s.id
                 join tblMaterials m on s.materialID=m.id join " + AccountVisibility.ReportSource("dbo.tblAccounts","ac","ID") + @" on s.accountID=ac.id
                 join tblUsers u on s.userID=u.id";
-            var table=Requests.getData(query+(ByDate ? " where " + ReportDateRange.Day(view.FilterDate.Value).Predicate("s.thedate") : ""));
+            string filter = storeId > 0 ? " where s.id=" + storeId.ToString(CultureInfo.InvariantCulture)
+                : ByDate ? " where " + ReportDateRange.Day(view.FilterDate.Value).Predicate("s.thedate") : "";
+            var table=Requests.getData(query+filter);
             if(HasError(table)) return;
-            view.Ledger.ItemsSource = new ObservableCollection<IncomeRecord>(table.AsEnumerable().Select(row => new IncomeRecord(row)));
+            if (storeId == 0)
+                view.Ledger.ItemsSource = new ObservableCollection<IncomeRecord>(table.AsEnumerable().Select(row => new IncomeRecord(row)));
+            else
+            {
+                if (table.Rows.Count != 1) throw new InvalidOperationException("تم الحفظ وتعذر عرض السند. حدّث السجلات لعرضه.");
+                var saved = new IncomeRecord(table.Rows[0]);
+                if (!(view.Ledger.ItemsSource is ObservableCollection<IncomeRecord> records))
+                    view.Ledger.ItemsSource = records = new ObservableCollection<IncomeRecord>();
+                var previous = records.FirstOrDefault(row => row.StoreId == storeId);
+                if (previous != null) records.Remove(previous);
+                records.Add(saved);
+                view.Ledger.ScrollIntoView(saved);
+            }
             ResetEntry();
         }
 
@@ -223,35 +223,45 @@ namespace Station_System.PL
 
         private void SaveRecord(bool editing)
         {
+            if (!dataAcess.BranchPermissions.Check(this, editing ? "Edit" : "Add")) return;
             var record=CurrentRecord;
             if(editing && record==null || !ReadValues(out var quantity,out var percent)) return;
             long accountId=view.Account.SelectedAccount.Id, materialId=(long)view.Material.SelectedValue;
             if(editing && (!msg.questionMsg("هل ترغب في تعديل السجل المحدد؟") || !CheckLast(record,accountId,materialId))) return;
+            if (!dataAcess.TransactionDate.Confirm(this, view.EntryDate.Value, editing ? record?.Date : null)) return;
             var date=dataTypes.dataBaseDateFormat(view.EntryDate.Value);
             var note=view.Notes.Text.Trim().Replace("'","''");
-            var query=editing ? FormattableString.Invariant($@"update tblAmanatStore set accountID={accountId},materialID={materialId},quantity={quantity},
-                  thedate={date},userID={clsSettings.userID} where id={record.StoreId};
-                  update tblIncomAmanat set notes=N'{note}',percents={percent} where storeEntryID={record.StoreId};")
-                : FormattableString.Invariant($@"declare @storeEntryID bigint;
-                  insert into tblAmanatStore (materialID,quantity,accountID,thedate,userID,EnterTime) values({materialId},{quantity},{accountId},{date},{clsSettings.userID},'{BusinessDate.SqlTimestamp(DateTime.Now)}');
+            var query=editing ? FormattableString.Invariant($@"set @storeEntryID={record.StoreId};
+                  update tblAmanatStore set accountID={accountId},materialID={materialId},quantity={quantity},
+                  thedate={date},userID={clsSettings.userID} where id=@storeEntryID;
+                  update tblIncomAmanat set notes=N'{note}',percents={percent} where storeEntryID=@storeEntryID;")
+                : FormattableString.Invariant($@"insert into tblAmanatStore (materialID,quantity,accountID,thedate,userID,EnterTime) values({materialId},{quantity},{accountId},{date},{clsSettings.userID},'{BusinessDate.SqlTimestamp(DateTime.Now)}');
                   set @storeEntryID=scope_identity();
                   insert into tblIncomAmanat (storeEntryID,percents,notes) values(@storeEntryID,{percent},N'{note}');");
-            var result=Requests.setDataWithTransaction(query);
-            if(!string.Equals(result,"ok",StringComparison.OrdinalIgnoreCase)) { msg.errorMsg(result); return; }
-            if(editing) msg.infMsg();
-            RefreshLedger();
+            try
+            {
+                long storeId = AmanatPosting.Save(query);
+                if(editing) msg.infMsg();
+                ShowLedger(storeId);
+            }
+            catch (Exception ex) { msg.errorMsg(ex.Message); }
         }
 
         private void DeleteRecord()
         {
+            if (!dataAcess.BranchPermissions.Check(this, "Delete")) return;
             var record=CurrentRecord;
             if(record!=null && CheckLast(record,record.AccountId,record.MaterialId) &&
                 Requests.deleteWithParam("tblAmanatStore",new[]{"id"},new[]{record.StoreId.ToString(CultureInfo.InvariantCulture)}))
-                RefreshLedger();
+            {
+                (view.Ledger.ItemsSource as ObservableCollection<IncomeRecord>)?.Remove(record);
+                ResetEntry();
+            }
         }
 
         private void PrintIncome()
         {
+            if (!dataAcess.BranchPermissions.Check(this, "Print")) return;
             var r=CurrentRecord;
             if(r==null) return;
             var values=new[]{r.Id.ToString(),r.Account,r.Material,r.QuantityText,r.PercentText,r.DateText,r.Note,r.User,r.RawTime};

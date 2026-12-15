@@ -49,6 +49,7 @@ namespace Station_System.PL
 
 		private void btn_accept_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Save")) return;
 			if (!(txt_frm_ChangePassword.Text != "") || !(txt_com_password.Text != ""))
 			{
 				MessageBox.Show("لايمكن وضع قيم فارغة", "تعيين كلمة مرور", MessageBoxButtons.OK, MessageBoxIcon.Hand);

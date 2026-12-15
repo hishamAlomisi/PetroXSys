@@ -16,7 +16,7 @@ using dataAcess.queries;
 
 namespace dataAcess.forms
 {
-	public partial class frmSpending : BaseForm, dataAcess.Presentation.IRecordPageHost, IHostedFormPermissionOwner
+	public partial class frmSpending : BaseForm, dataAcess.Presentation.IRecordPageHost
 	{
 		public override bool OpenStatementDocument(dataAcess.Presentation.StatementDocument document)
 		{
@@ -228,10 +228,6 @@ namespace dataAcess.forms
 		{
 			if (idEdite)
 			{
-				if (!msg.questionMsg("هل ترغب في تعديل بيانات السجل المحدد؟"))
-				{
-					return false;
-				}
 				if (EntryID == "" || EntryID == "0")
 				{
 					msg.errorMsg("يجب تحديد سجل لتعديله");
@@ -256,7 +252,8 @@ namespace dataAcess.forms
 			}
 			if (idEdite)
 			{
-				if (selectedDate.Date != dtpDate.Value.Date && !msg.questionWarningMsg("انت على وشك الاضافة بتاريخ مختلف هل ترغب بالاضافة على اية حال؟"))
+				if (!TransactionDate.Confirm(this, dtpDate.Value, selectedDate) ||
+					!msg.questionMsg("هل ترغب في تعديل بيانات السجل المحدد؟"))
 				{
 					return false;
 				}
@@ -268,7 +265,7 @@ namespace dataAcess.forms
 				AllQuery += updateQuery.q6_end();
 				return true;
 			}
-			if (DateTime.Now.Date != dtpDate.Value.Date && !msg.questionWarningMsg("انت على وشك الاضافة بتاريخ مختلف هل ترغب بالاضافة على اية حال؟"))
+			if (!TransactionDate.Confirm(this, dtpDate.Value))
 			{
 				return false;
 			}
@@ -301,7 +298,7 @@ namespace dataAcess.forms
 			if (isInsert)
 			{
 				using var saved = Requests.getData(RecordsQuery(entryId));
-				dataAcess.Presentation.SavedVoucherRecords.ShowSaved(dtViews, saved, BindRecords, Page.Records);
+				dataAcess.Presentation.SavedVoucherRecords.ShowSaved(dgv.DataSource as DataTable ?? dtViews, saved, BindRecords, Page.Records);
 				clear();
 				return;
 			}
@@ -309,11 +306,14 @@ namespace dataAcess.forms
 			clear();
 		}
 
-		private string RecordsQuery(long entryId = 0) => "SELECT dbo.tblSpending.id AS الرقم, dbo.tblSpending.ThePay AS الصرف,CONVERT(varchar(64), (CAST(abs(tblSpending.PayAmount) AS decimal(38,18))))  AS [مبلغ الصرف], dbo.tblCurrencies.CurrencyName AS [عملة الصرف], CONVERT(varchar(64), (CAST(abs(tblSpending.AccountAmount) AS decimal(38,18)))) AS [مبلغ الحساب], tblCurrencies_1.CurrencyName AS [عملة الحساب], dbo.tblAccounts.AccountName AS [اسم الحساب],tblEntries. TheDate AS التاريخ, dbo.tblSpending.Notes AS ملاحظات, dbo.tblSpending.Monawalat AS مناولة, tblAccounts_1.AccountName AS الصندوق, dbo.tblUsers.UserName AS المستخدم, dbo.tblSpending.Prints AS الطبعات, dbo.tblSpending.EnterTime AS [وقت الإدخال],tblSpending.EntryID,dbo.tblAccounts.AccountNumber AS PrintAccountNumber FROM dbo.tblSpending INNER JOIN dbo.tblCurrencies ON dbo.tblSpending.PayCurrencyID = dbo.tblCurrencies.ID INNER JOIN dbo.tblCurrencies tblCurrencies_1 ON dbo.tblSpending.AccountCurrencyID = tblCurrencies_1.ID INNER JOIN dbo.tblAccounts ON dbo.tblSpending.fromAccountID = dbo.tblAccounts.ID INNER JOIN dbo.tblAccounts tblAccounts_1 ON dbo.tblSpending.ToAccountID = tblAccounts_1.ID INNER JOIN dbo.tblUsers ON dbo.tblSpending.UserID = dbo.tblUsers.ID, tblentries where  tblSpending.EntryID=tblentries.id and tblSpending.id<>0 " + (chkUser.Checked ? ("and tblSpending.UserID=" + clsSettings.userID + " ") : "") + (dtpShow.Enabled && entryId <= 0 ? (" and " + ReportDateRange.Day(dtpShow.Value).Predicate("tblentries.TheDate") + " ") : "") + (entryId > 0 ? " and tblSpending.EntryID=" + entryId.ToString(System.Globalization.CultureInfo.InvariantCulture) : "") + " order by tblSpending.id desc";
+		private bool UserOnly => !BranchPermissions.CanViewOthers || chkUser.Checked;
+
+		private string RecordsQuery(long entryId = 0) => "SELECT dbo.tblSpending.id AS الرقم, dbo.tblSpending.ThePay AS الصرف,CONVERT(varchar(64), (CAST(abs(tblSpending.PayAmount) AS decimal(38,18))))  AS [مبلغ الصرف], dbo.tblCurrencies.CurrencyName AS [عملة الصرف], CONVERT(varchar(64), (CAST(abs(tblSpending.AccountAmount) AS decimal(38,18)))) AS [مبلغ الحساب], tblCurrencies_1.CurrencyName AS [عملة الحساب], dbo.tblAccounts.AccountName AS [اسم الحساب],tblEntries. TheDate AS التاريخ, dbo.tblSpending.Notes AS ملاحظات, dbo.tblSpending.Monawalat AS مناولة, tblAccounts_1.AccountName AS الصندوق, dbo.tblUsers.UserName AS المستخدم, dbo.tblSpending.Prints AS الطبعات, dbo.tblSpending.EnterTime AS [وقت الإدخال],tblSpending.EntryID,dbo.tblAccounts.AccountNumber AS PrintAccountNumber FROM dbo.tblSpending INNER JOIN dbo.tblCurrencies ON dbo.tblSpending.PayCurrencyID = dbo.tblCurrencies.ID INNER JOIN dbo.tblCurrencies tblCurrencies_1 ON dbo.tblSpending.AccountCurrencyID = tblCurrencies_1.ID INNER JOIN dbo.tblAccounts ON dbo.tblSpending.fromAccountID = dbo.tblAccounts.ID INNER JOIN dbo.tblAccounts tblAccounts_1 ON dbo.tblSpending.ToAccountID = tblAccounts_1.ID INNER JOIN dbo.tblUsers ON dbo.tblSpending.UserID = dbo.tblUsers.ID, tblentries where  tblSpending.EntryID=tblentries.id and tblSpending.id<>0 " + (UserOnly ? ("and tblSpending.UserID=" + clsSettings.userID + " ") : "") + (dtpShow.Enabled && entryId <= 0 ? (" and " + ReportDateRange.Day(dtpShow.Value).Predicate("tblentries.TheDate") + " ") : "") + (entryId > 0 ? " and tblSpending.EntryID=" + entryId.ToString(System.Globalization.CultureInfo.InvariantCulture) : "") + " order by tblSpending.id desc";
 
 		private void BindRecords(DataTable records)
 		{
 			dtViews = records;
+			cellClick = false;
 			using (Presentation.FormOpeningTiming.Measure("Spending bind ledger")) dgv.DataSource = dtViews;
 			if (dgv.Columns.Contains("وقت الإدخال"))
 			{
@@ -381,9 +381,10 @@ namespace dataAcess.forms
 
 		private void select()
 		{
-			if (dgv.Rows.Count > 1 && dgv.CurrentCell.RowIndex < dgv.Rows.Count - 1 && dgv.CurrentCell.RowIndex >= 0)
+			if (dgv.CurrentCell != null && dgv.CurrentRow?.DataBoundItem is DataRowView selected && !dgv.CurrentRow.IsNewRow)
 			{
-				rowIndex = dgv.CurrentCell.RowIndex;
+				dtViews = selected.Row.Table;
+				rowIndex = dtViews.Rows.IndexOf(selected.Row);
 				EntryID = getFormatedValues(dgv.Rows[dgv.CurrentCell.RowIndex].Cells["EntryID"]);
 				txtNumber.Text = getFormatedValues(dgv.Rows[dgv.CurrentCell.RowIndex].Cells[0]);
 				txtAmount.Text = getFormatedValues(dgv.Rows[dgv.CurrentCell.RowIndex].Cells[2]);
@@ -425,6 +426,7 @@ namespace dataAcess.forms
 
 		private void btnEdit_Click(object sender, EventArgs e)
 		{
+			if (!BranchPermissions.Check(this, "Edit")) return;
 			if (checkValues(idEdite: true))
 			{
 				string text = AccountCeilingPosting.RunBatch(AllQuery,Convert.ToInt64(EntryID),DebitPlan());
@@ -454,6 +456,7 @@ namespace dataAcess.forms
 
 		private void btnDelete_Click(object sender, EventArgs e)
 		{
+			if (!BranchPermissions.Check(this, "Delete")) return;
 			if (EntryID == "" || EntryID == "0" || rowIndex < 0)
 			{
 				msg.errorMsg("يجب تحديد سجل بشكل صحيح");
@@ -525,11 +528,13 @@ namespace dataAcess.forms
 
 		private void buttonX1_Click(object sender, EventArgs e)
 		{
+			if (!BranchPermissions.Check(this, "Print")) return;
 			if (dgv.CurrentRow?.DataBoundItem is DataRowView record) PrintVoucher(record.Row);
 		}
 
 		public void prints(int rowIndex)
 		{
+			if (!BranchPermissions.Check(this, "Print")) return;
 			if (rowIndex >= 0 && rowIndex < dtViews.Rows.Count) PrintVoucher(dtViews.Rows[rowIndex]);
 		}
 
@@ -549,7 +554,7 @@ namespace dataAcess.forms
 		private void btnSearch_Click(object sender, EventArgs e)
 		{
 			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true);
-			new frmSearch("SELECT  dbo.tblSpending.id AS الرقم, dbo.tblSpending.ThePay AS الدفع,CONVERT(varchar(64), (CAST(abs(tblSpending.PayAmount) AS decimal(38,18))))  AS [مبلغ الدفع], dbo.tblCurrencies.CurrencyName AS [عملة الدفع], CONVERT(varchar(64), (CAST(abs(tblSpending.AccountAmount) AS decimal(38,18)))) AS [مبلغ الحساب], tblCurrencies_1.CurrencyName AS [عملة الحساب], dbo.tblAccounts.AccountName AS [اسم الحساب], " + dataTypes.VoucherDateSql("dbo.tblSpending") + " AS التاريخ, dbo.tblSpending.Notes AS ملاحظات, dbo.tblSpending.Monawalat AS مناولة, tblAccounts_1.AccountName AS الصندوق, dbo.tblUsers.UserName AS المستخدم, dbo.tblSpending.Prints AS الطبعات, dbo.tblSpending.EnterTime AS [وقت الإدخال],tblSpending.EntryID,dbo.tblAccounts.AccountNumber AS PrintAccountNumber FROM dbo.tblSpending LEFT JOIN dbo.tblEntries AS journal ON journal.ID=dbo.tblSpending.EntryID INNER JOIN dbo.tblCurrencies ON dbo.tblSpending.PayCurrencyID = dbo.tblCurrencies.ID INNER JOIN dbo.tblCurrencies tblCurrencies_1 ON dbo.tblSpending.AccountCurrencyID = tblCurrencies_1.ID INNER JOIN dbo.tblAccounts ON dbo.tblSpending.FromAccountID = dbo.tblAccounts.ID INNER JOIN dbo.tblAccounts tblAccounts_1 ON dbo.tblSpending.ToAccountID = tblAccounts_1.ID INNER JOIN dbo.tblUsers ON dbo.tblSpending.UserID = dbo.tblUsers.ID order by id desc", ref dgv).ShowDialog();
+			new frmSearch("SELECT  dbo.tblSpending.id AS الرقم, dbo.tblSpending.ThePay AS الصرف,CONVERT(varchar(64), (CAST(abs(tblSpending.PayAmount) AS decimal(38,18))))  AS [مبلغ الصرف], dbo.tblCurrencies.CurrencyName AS [عملة الصرف], CONVERT(varchar(64), (CAST(abs(tblSpending.AccountAmount) AS decimal(38,18)))) AS [مبلغ الحساب], tblCurrencies_1.CurrencyName AS [عملة الحساب], dbo.tblAccounts.AccountName AS [اسم الحساب], " + dataTypes.VoucherDateSql("dbo.tblSpending") + " AS التاريخ, dbo.tblSpending.Notes AS ملاحظات, dbo.tblSpending.Monawalat AS مناولة, tblAccounts_1.AccountName AS الصندوق, dbo.tblUsers.UserName AS المستخدم, dbo.tblSpending.Prints AS الطبعات, dbo.tblSpending.EnterTime AS [وقت الإدخال],tblSpending.EntryID,dbo.tblAccounts.AccountNumber AS PrintAccountNumber FROM dbo.tblSpending LEFT JOIN dbo.tblEntries AS journal ON journal.ID=dbo.tblSpending.EntryID INNER JOIN dbo.tblCurrencies ON dbo.tblSpending.PayCurrencyID = dbo.tblCurrencies.ID INNER JOIN dbo.tblCurrencies tblCurrencies_1 ON dbo.tblSpending.AccountCurrencyID = tblCurrencies_1.ID INNER JOIN dbo.tblAccounts ON dbo.tblSpending.FromAccountID = dbo.tblAccounts.ID INNER JOIN dbo.tblAccounts tblAccounts_1 ON dbo.tblSpending.ToAccountID = tblAccounts_1.ID INNER JOIN dbo.tblUsers ON dbo.tblSpending.UserID = dbo.tblUsers.ID" + (UserOnly ? " WHERE dbo.tblSpending.UserID=" + clsSettings.userID : "") + " order by dbo.tblSpending.id desc", ref dgv).ShowDialog();
 		}
 
 		private void frmSpending_Shown(object sender, EventArgs e)
@@ -562,12 +567,12 @@ namespace dataAcess.forms
 			dataClass.ComboboxShowType(ref cmbShowType, ref dtpShow);
 			initial();
 			initialClass.chkUserPerm(chkUser);
-			applayPermissions.getFormPermission(this);
 			clear();
 		}
 
 		private void btnAdd_Click(object sender, EventArgs e)
 		{
+			if (!BranchPermissions.Check(this, "Add")) return;
 			if (checkValues())
 			{
 				try

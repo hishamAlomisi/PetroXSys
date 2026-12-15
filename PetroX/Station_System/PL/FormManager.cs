@@ -56,6 +56,7 @@ namespace Station_System.PL
         {
             VerifyUiThread();
             if (disposed) return;
+            if (!BranchPermissions.CheckOpen(BranchPermissions.Route(type.Name, caption))) return;
             var key = (caption, type);
             if (tabs.SelectFormTab(caption, type))
             {
@@ -78,8 +79,6 @@ namespace Station_System.PL
                     using (FormOpeningTiming.Measure(type.Name + " prepare tab"))
                     {
                         form.WindowState = FormWindowState.Normal;
-                        if (reopening) applayPermissions.RefreshHostedPermission(form);
-                        else applayPermissions.getFormPermission(form);
                         form.AccessibleName = caption;
                         BranchRecordScreen.MarkHosted(form);
                         PetroXDisplay.Apply(form);
@@ -192,7 +191,7 @@ namespace Station_System.PL
             Application.Idle -= PreloadAfterShellPaint;
             if (disposed || owner.IsDisposed || !owner.Visible) return;
             FormOpeningTiming.Record("Process entry to main shell idle (includes login)", Program.StartupTiming);
-            var batch = registered.Where(item => CanOpen(item.Value)).Select(item => item.Key).ToArray();
+            var batch = registered.Where(item => CanOpen(item.Value, item.Key.Type)).Select(item => item.Key).ToArray();
             if (batch.Length == 0) return;
             using var cancellation = new CancellationTokenSource();
             using var progress = OperationProgress.Preparing(owner, batch[0].Caption);
@@ -238,13 +237,14 @@ namespace Station_System.PL
             var queued = replacements.ToArray();
             replacements.Clear();
             foreach (var key in queued)
-                if (!owner.Disposing && CanOpen(registered[key])) TryPrepare(key);
+                if (!owner.Disposing && CanOpen(registered[key], key.Type)) TryPrepare(key);
         }
 
-        private bool CanOpen(ToolStripItem item)
+        private bool CanOpen(ToolStripItem item, Type type)
         {
+            if (!BranchPermissions.CanOpen(BranchPermissions.Route(type.Name, item.Text))) return false;
             for (; item != null; item = item.OwnerItem)
-                if (!item.Available || !item.Enabled || applayPermissions.IsMenuRestricted(owner.GetType().Name, item.Name))
+                if (!item.Available || !item.Enabled)
                     return false;
             return true;
         }

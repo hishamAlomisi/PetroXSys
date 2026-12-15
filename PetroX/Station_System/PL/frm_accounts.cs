@@ -38,7 +38,6 @@ namespace Station_System.PL
 
 		private DataTable dt_generalaccounts = new DataTable();
 
-		private Cls_Permissions per = new Cls_Permissions();
 
 		private cls_login bl1 = new cls_login();
 
@@ -457,25 +456,13 @@ namespace Station_System.PL
 
 		private void btn_add_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else
-			{
-				insert();
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Add")) return;
+			insert();
 		}
 
 		private void btn_delete_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				return;
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Delete")) return;
 			try
 			{
 				if (!checkAccounts())
@@ -553,12 +540,8 @@ namespace Station_System.PL
 
 		private void btn_update_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else if (!(cmb_g_accounts.Text != "") || cmb_g_accounts.Text.Contains("شجرة الحسابات"))
+			if (!dataAcess.BranchPermissions.Check(this, "Edit")) return;
+			if (!(cmb_g_accounts.Text != "") || cmb_g_accounts.Text.Contains("شجرة الحسابات"))
 			{
 				MessageBox.Show("ليس لديك صلاحية لتعديل الحسابات الرئيسية في شجرة الحسابات", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 			}
@@ -585,38 +568,18 @@ namespace Station_System.PL
 
 		private void button2_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else
-			{
-				new frm_Searsh(dgv_accounts, Ser, Text).ShowDialog();
-			}
+			new frm_Searsh(dgv_accounts, Ser, Text).ShowDialog();
 		}
 
 		private void button3_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else
-			{
-				printSelected(0);
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "PrintAll")) return;
+			printSelected(0);
 		}
 
 		private void button4_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				return;
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "PrintSelected")) return;
 			int cellCount = dgv_accounts.GetCellCount(DataGridViewElementStates.Selected);
 			if (dgv_accounts.Rows.Count > 1 && cellCount > 0 && !dgv_accounts.CurrentRow.Index.Equals(dgv_accounts.Rows.Count - 1))
 			{
@@ -769,7 +732,6 @@ namespace Station_System.PL
 
 		private void frm_accounts_Load(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 			cmb_acco_type.Text = cmb_acco_type.Items[0].ToString();
 			cmb_acco_refrences.Text = cmb_acco_refrences.Items[0].ToString();
 			get_infotest();

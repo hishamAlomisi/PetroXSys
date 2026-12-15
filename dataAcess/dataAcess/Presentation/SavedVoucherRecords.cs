@@ -5,13 +5,12 @@ using System.Windows.Controls;
 
 namespace dataAcess.Presentation
 {
-    internal static class SavedVoucherRecords
+    public static class SavedVoucherRecords
     {
         internal static void ShowSaved(DataTable visible, DataTable saved, Action<DataTable> bind, DataGrid grid)
         {
             var records = Include(visible, saved);
             bind(records);
-            if (saved.Rows.Count == 0) return;
 
             // Scroll without selecting the row and refilling the cleared editors.
             var lastSaved = records.Rows[records.Rows.Count - 1];
@@ -19,17 +18,33 @@ namespace dataAcess.Presentation
             if (item != null) grid.ScrollIntoView(item);
         }
 
-        internal static DataTable Include(DataTable visible, DataTable saved, string key = "EntryID")
+        public static DataTable Include(DataTable visible, DataTable saved, string key = "EntryID")
         {
-            var result = visible != null && visible.Columns.Count > 0 ? visible.Copy() : saved.Clone();
-            foreach (DataRow row in saved.Rows)
-            {
-                long id = Convert.ToInt64(row[key]);
-                foreach (DataRow existing in result.AsEnumerable().Where(item => Convert.ToInt64(item[key]) == id).ToArray())
-                    result.Rows.Remove(existing);
-                result.ImportRow(row);
-            }
+            if (saved == null || !saved.Columns.Contains(key) || saved.Rows.Count == 0)
+                throw new InvalidOperationException("تم الحفظ وتعذر عرض السند. حدّث السجلات لعرضه.");
+
+            var result = visible != null && visible.Columns.Contains(key) ? visible.Copy() : saved.Clone();
+            var ids = new System.Collections.Generic.HashSet<long>(saved.AsEnumerable().Select(row => Convert.ToInt64(row[key])));
+            foreach (var existing in result.AsEnumerable().Where(row => ids.Contains(Convert.ToInt64(row[key]))).ToArray())
+                result.Rows.Remove(existing);
+
+            foreach (DataRow row in saved.Rows) result.ImportRow(row);
+            if (visible != null && visible.Columns.Contains(key)) result.DefaultView.Sort = visible.DefaultView.Sort;
             return result;
+        }
+
+        public static void ScrollToSaved(System.Windows.Forms.DataGridView grid, DataTable records)
+        {
+            if (!grid.IsHandleCreated || records.Rows.Count == 0 || grid.DisplayedRowCount(true) == 0) return;
+
+            var lastSaved = records.Rows[records.Rows.Count - 1];
+            foreach (System.Windows.Forms.DataGridViewRow row in grid.Rows)
+            {
+                if (!(row.DataBoundItem is DataRowView item) || item.Row != lastSaved) continue;
+                if (row.Visible && !row.Frozen && (!row.Displayed || grid.GetRowDisplayRectangle(row.Index, true).Height < row.Height))
+                    grid.FirstDisplayedScrollingRowIndex = row.Index;
+                break;
+            }
         }
     }
 }

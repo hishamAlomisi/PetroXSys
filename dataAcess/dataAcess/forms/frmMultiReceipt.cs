@@ -16,16 +16,17 @@ using W=System.Windows.Controls;
 
 namespace dataAcess.forms
 {
-    public class frmMultiReceipt : BaseForm,IHostedFormPermissionOwner,IRecordPageHost
+    public class frmMultiReceipt : BaseForm,IRecordPageHost
     {
         private readonly MultiReceiptView view;
         private readonly MultiVoucherStore store;
         private readonly OpeningRecords history;
         private readonly ObservableCollection<MultiReceiptLine> lines=new ObservableCollection<MultiReceiptLine>();
-        private readonly HashSet<string> restricted=new HashSet<string>(StringComparer.Ordinal);
+
         private MultiReceiptHeader header;
         private readonly HashSet<long> savedEntries = new HashSet<long>();
-        private bool ready, restoring, creating, headerDirty, canViewOtherUsers;
+        private bool resetHistory;
+        private bool ready, restoring, creating, headerDirty;
         private DateTime filterDate=DateTime.Today;
         private int filterMode;
         private bool filterUser;
@@ -34,7 +35,7 @@ namespace dataAcess.forms
         public RecordPage Page => view.Page;
         public System.Windows.Controls.DataGrid HistoryRecords => view.HistoryLedger;
         private bool ByDate => view.Filter.Mode.SelectedIndex==0;
-        private bool UserOnly => !canViewOtherUsers || view.UserOnly.IsChecked==true;
+        private bool UserOnly => !BranchPermissions.CanViewOthers || view.UserOnly.IsChecked==true;
         private bool Editable => ready && (creating || header!=null && !header.Posted);
         private bool PendingRows => lines.Any(line=>line.ID==0?line.HasInput:line.Dirty);
         public static void PrepareDatabase() => MultiReceiptStore.EnsureSchema();
@@ -51,8 +52,8 @@ namespace dataAcess.forms
             AccountDirectoryUpdates.Watch(this, RefreshAccountChoices);
             history=new OpeningRecords(view.Dispatcher, this);
             view.HistoryRefreshRequested+=(sender,args)=>QueueHistoryRefresh();
-            view.HistoryFilterReset+=(sender,args)=>savedEntries.Clear();
-            view.HistoryLeft+=(sender,args)=>CancelHistory();
+            view.HistoryFilterReset+=(sender,args)=>resetHistory=true;
+            view.HistoryLeft+=(sender,args)=>{resetHistory=false;CancelHistory();};
             view.HistoryDocumentRequested+=OpenFromHistory;
             Disposed+=(sender,args)=>CancelHistory();
             view.Page.Records.ItemsSource=lines;
@@ -71,12 +72,11 @@ namespace dataAcess.forms
             view.Notes.TextChanged+=(sender,args)=>HeaderChanged();
             view.Filter.Mode.SelectionChanged+=(sender,args)=>FilterChanged();
             view.Filter.Date.ValueChanged+=(sender,args)=>FilterChanged();
-            view.UserOnly.Checked+=(sender,args)=>FilterChanged();view.UserOnly.Unchecked+=(sender,args)=>FilterChanged();
-            Load+=(sender,args)=>{applayPermissions.getFormPermission(this);LoadData();};
+            VoucherControlBindings.BindUserFilter(view.UserOnly, FilterChanged);
+            Load+=(sender,args)=>{LoadData();};
             FormClosing+=(sender,args)=>{if(!CanLeave())args.Cancel=true;};
             ApplyAvailability();
         }
-        private bool Allowed(string name) => !restricted.Contains(name);
         private void HeaderChanged() {if(!restoring && Editable)headerDirty=true;}
         private bool CanLeave() => !(creating || headerDirty || PendingRows) || msg.questionWarningMsg("توجد بيانات غير محفوظة. هل تريد تركها والمتابعة؟");
         private void Error(Exception exception) => view.Feedback.Text=exception.Message;
@@ -88,7 +88,7 @@ namespace dataAcess.forms
             ready=false;restoring=true;
             try
             {
-                canViewOtherUsers=initialClass.CanViewOtherUsers();view.UserOnly.IsChecked=!canViewOtherUsers;
+                view.UserOnly.IsChecked=!BranchPermissions.CanViewOthers;
                 view.Accounts=Accounts(AccountVisibility.Filter(dataClass.dtAllAccounts,"id",store.AccountPermission),"");
                 var funds=Accounts(ReferenceData.Funds(store.FundPermission),"");
                 view.Fund.SetAccounts(funds);
@@ -123,8 +123,7 @@ namespace dataAcess.forms
             }
             try
             {
-                var table=store.List(ByDate?(DateTime?)view.Filter.Date.Value:null,UserOnly);
-                savedEntries.Clear();
+                var table=store.List(ByDate?(DateTime?)view.Filter.Date.Value:null,UserOnly,include:savedEntries);
                 filterDate=view.Filter.Date.Value;filterMode=view.Filter.Mode.SelectedIndex;filterUser=view.UserOnly.IsChecked==true;
                 BindHeaders(table,0);
                 if(table.Rows.Count>0)OpenDocument(Convert.ToInt64(table.Rows[0]["EntryID"]));else Clear();
@@ -184,7 +183,7 @@ namespace dataAcess.forms
             finally {restoring=false;}ApplyAvailability();
         }
 
-        private bool CanUseHistory => ready && !IsDisposed && !Disposing && Allowed("dgv") && view.HistorySelected;
+        private bool CanUseHistory => ready && !IsDisposed && !Disposing && view.HistorySelected;
         private static (SqlConnection Connection,string User,long Branch) Session =>
             (dataAccessLayer.con,clsSettings.userID,clsSettings.BranchID);
 
@@ -257,11 +256,14 @@ namespace dataAcess.forms
             bool IsCurrent()=>CanUseHistory && request==historySelection && session==Session && userOnly==UserOnly;
             try
             {
+                bool reset=resetHistory;
+                resetHistory=false;
                 if(!TryHistoryRange(out DateTime? from,out DateTime? before))return;
-                long[] include=savedEntries.ToArray();
+                long[] include=reset ? Array.Empty<long>() : savedEntries.ToArray();
                 await history.LoadAsync(token=>store.ListHistoryAsync(from,before,userOnly,token,include),table=>
                 {
                     if(!IsCurrent()){table.Dispose();return;}
+                    if(reset)savedEntries.Clear();
                     view.BindHistory(table);
                     view.HistoryFeedback=table.Rows.Count==0?"لا توجد سندات مطابقة.":"";
                 });
@@ -333,7 +335,8 @@ namespace dataAcess.forms
         }
         private void BeginNew()
         {
-            if(!ready || creating || !Allowed("btnNew") || !CanLeave())return;
+            if (!BranchPermissions.Check(this, "New")) return;
+            if(!ready || creating || !CanLeave())return;
             Clear();restoring=true;
             try
             {
@@ -346,8 +349,10 @@ namespace dataAcess.forms
         }
         private void SaveHeader(bool editing)
         {
-            if(!Editable || !Allowed(editing?"btnEdit":"btnAdd") || editing==creating)return;
+            if (!BranchPermissions.Check(this, editing ? "Edit" : "Add")) return;
+            if(!Editable || editing==creating)return;
             if(!view.EntryDate.TryCommit()){view.Feedback.Text="تحقق من تاريخ السند.";return;}
+            if (!dataAcess.TransactionDate.Confirm(this, view.EntryDate.Value, editing ? header?.Date : null)) return;
             if(view.Fund.SelectedAccount==null){view.Feedback.Text="اختر الصندوق من نتائج البحث.";view.Fund.Editor.Focus();return;}
             try
             {
@@ -384,12 +389,14 @@ namespace dataAcess.forms
         }
         private void SaveLine(MultiReceiptLine line)
         {
-            if(header==null || header.Posted || !Allowed("dgv") || !Allowed(line.ID==0?"btnAddDetail":"btnEditDetail"))return;
+            if (!BranchPermissions.Check(this, line.ID == 0 ? "AddDetail" : "EditDetail")) return;
+            if(header==null || header.Posted)return;
             if(headerDirty){view.Feedback.Text="احفظ تعديل بيانات السند بزر تعديل قبل حفظ الصف.";return;}
             if(!line.HasInput)return;
             if(!view.Accounts.Any(account=>account.Id==line.AccountID)){view.Feedback.Text="اختر حساباً متاحاً من نتائج البحث.";return;}
             try
             {
+                if (!dataAcess.TransactionDate.Confirm(this, header.Date)) return;
                 var saved=store.SaveLine(header,line);
                 line.ID=saved.ID;line.EntryID=saved.EntryID;line.DebitDetailID=saved.DebitDetailID;line.CreditDetailID=saved.CreditDetailID;
                 line.Version=saved.Version;line.EnterTime=saved.EnterTime;line.UserID=saved.UserID;line.MarkSaved();
@@ -402,7 +409,8 @@ namespace dataAcess.forms
         }
         private void DeleteLine(MultiReceiptLine line)
         {
-            if(header==null || header.Posted || !Allowed("dgv") || !Allowed("btnDeleteDetail"))return;
+            if (!BranchPermissions.Check(this, "DeleteDetail")) return;
+            if(header==null || header.Posted)return;
             if(line.ID==0){if(line.HasInput && msg.questionMsg("هل تريد مسح بيانات الصف غير المحفوظ؟")){lines.Remove(line);AppendBlank();}return;}
             if(!msg.questionMsg("هل تريد حذف الصف وطرفيه المحاسبيين؟"))return;
             try {store.DeleteLine(header,line);lines.Remove(line);AppendBlank();ApplyAvailability();view.Feedback.Text="تم حذف الصف.";}
@@ -410,7 +418,8 @@ namespace dataAcess.forms
         }
         private void SetPosted(bool posted)
         {
-            if(header==null || !Allowed(posted?"btnPost":"btnUnpost"))return;
+            if (!BranchPermissions.Check(this, posted ? "Post" : "Unpost")) return;
+            if(header==null)return;
             if(headerDirty || PendingRows){view.Feedback.Text="احفظ التعديلات والصف الحالي قبل تغيير حالة الترحيل.";return;}
             if(!msg.questionMsg(posted?"هل تريد ترحيل السند وإيقاف التعديل عليه؟":"هل تريد إلغاء ترحيل السند؟"))return;
             try {long entry=header.EntryID;store.Post(header,posted);OpenDocument(entry);view.Feedback.Text=posted?"تم الترحيل.":"تم إلغاء الترحيل؛ يمكنك تعديل السند.";}
@@ -418,7 +427,8 @@ namespace dataAcess.forms
         }
         private void DeleteDocument()
         {
-            if(header==null || header.Posted || !Allowed("btnDelete") || !msg.questionMsg("هل تريد حذف السند بكافة صفوفه وطرفي كل صف؟"))return;
+            if (!BranchPermissions.Check(this, "Delete")) return;
+            if(header==null || header.Posted || !msg.questionMsg("هل تريد حذف السند بكافة صفوفه وطرفي كل صف؟"))return;
             try {store.Delete(header);
                 savedEntries.Remove(header.EntryID);
                 Clear();ReloadHeaders(0);view.Feedback.Text="تم حذف السند.";}
@@ -426,33 +436,31 @@ namespace dataAcess.forms
         }
         private void PrintDocument()
         {
-            if(header==null || !Allowed("btnPrint"))return;
+            if (!BranchPermissions.Check(this, "Print")) return;
+            if(header==null)return;
             if(headerDirty || PendingRows){view.Feedback.Text="احفظ التعديلات قبل طباعة السند.";return;}
             try {MultiReceiptPrint.Show(store.Load(header.EntryID),store.Lines(header.EntryID),view.Currencies,view.Accounts,store);}
             catch(Exception exception){Error(exception);}
         }
-        void IHostedFormPermissions.ApplyRestrictedControls(ICollection<string> names)
-        {restricted.Clear();restricted.UnionWith(names);if(view!=null)ApplyAvailability();}
         private void ApplyAvailability()
         {
             bool saved=ready && header!=null && header.EntryID>0 && header.Number>0;
             bool edit=saved && !header.Posted;
             bool hasRows=lines.Any(line=>line.ID>0);
-            view.New.IsEnabled=ready && !creating && Allowed("btnNew");
-            view.Add.IsEnabled=ready && creating && Allowed("btnAdd");
-            view.Edit.IsEnabled=edit && Allowed("btnEdit");view.Remove.IsEnabled=edit && Allowed("btnDelete");
-            view.Post.IsEnabled=edit && hasRows && Allowed("btnPost");view.Unpost.IsEnabled=saved && header.Posted && Allowed("btnUnpost");
-            view.Print.IsEnabled=saved && hasRows && Allowed("btnPrint");view.Exit.IsEnabled=Allowed("btnClose");
-            view.Fund.IsEnabled=Editable && Allowed("cmbFund");view.Notes.IsEnabled=Editable && Allowed("txtNote");
-            view.EntryDate.IsEnabled=Editable && Allowed("dtpDate");
+            view.New.IsEnabled=ready && !creating;
+            view.Add.IsEnabled=ready && creating;
+            view.Edit.IsEnabled=edit;view.Remove.IsEnabled=edit;
+            view.Post.IsEnabled=edit && hasRows;view.Unpost.IsEnabled=saved && header.Posted;
+            view.Print.IsEnabled=saved && hasRows;
+            view.Fund.IsEnabled=Editable;view.Notes.IsEnabled=Editable;
+            view.EntryDate.IsEnabled=Editable;
             view.Number.IsEnabled=ready && !creating;
-            view.Page.Records.IsEnabled=saved && Allowed("dgv");
+            view.Page.Records.IsEnabled=saved;
             view.Page.Records.IsReadOnly=!edit;
-            view.Filter.Mode.IsEnabled=ready && !creating && Allowed("cmbShowType");
-            view.Filter.Date.IsEnabled=ready && !creating && ByDate && Allowed("dtpShow");
-            view.UserOnly.IsEnabled=ready && !creating && canViewOtherUsers && Allowed("chkUser");
-            view.SetHistoryAvailability(ready && Allowed("dgv"), ready && Allowed("cmbShowType"),
-                ready && Allowed("dtpShow"), ready && Allowed("dgv"));
+            view.Filter.Mode.IsEnabled=ready && !creating;
+            view.Filter.Date.IsEnabled=ready && !creating && ByDate;
+            view.UserOnly.IsEnabled=ready && !creating;
+            view.SetHistoryAvailability(ready, ready, ready, ready);
         }
     }
 

@@ -77,51 +77,6 @@ namespace Station_System.BL
 				if (dtC.Rows.Count <= 0)
 				{
 					resul = Requests.setDataWithTransaction("IF (NOT EXISTS (SELECT 1 FROM sysobjects WHERE name = 'tbl_PermissionsGroup'))  BEGIN      EXECUTE('" + cls_SalsePoints.tbl_PermissionsGroup().Replace("'", "''") + "');                     END; ");
-					DataTable dataTable = new DataTable();
-					dataTable = Requests.getData("select * from tblpermissions");
-					if (dataTable.Rows.Count <= 0)
-					{
-						resul = Requests.setDataWithTransaction(cls_newPerm.getPer());
-						dataTable = new DataTable();
-						dataTable = Requests.getData("select id from tblpermissions");
-						if (dataTable.Rows.Count > 0)
-						{
-							dtC = new DataTable();
-							dtC = Requests.getData("select ID from tbl_PermissionsGroup");
-							if (dtC.Rows.Count > 0)
-							{
-								for (int i = 0; i < dataTable.Rows.Count; i++)
-								{
-									for (int j = 0; j < dtC.Rows.Count; j++)
-									{
-										resul = Requests.setDataWithTransaction("insert into tblRols (PermissionID,GroupID,RolStatu) values(" + dataTable.Rows[i][0].ToString() + "," + dtC.Rows[j][0].ToString() + ",1)");
-									}
-								}
-							}
-						}
-					}
-					else
-					{
-						dataTable = new DataTable();
-						dataTable = Requests.getData("select * from tblRols");
-						if (dataTable.Rows.Count <= 0)
-						{
-							dataTable = new DataTable();
-							dataTable = Requests.getData("select * from tblpermissions");
-							dtC = new DataTable();
-							dtC = Requests.getData("select ID from tbl_PermissionsGroup");
-							if (dtC.Rows.Count > 0)
-							{
-								for (int k = 0; k < dataTable.Rows.Count; k++)
-								{
-									for (int l = 0; l < dtC.Rows.Count; l++)
-									{
-										resul = Requests.setDataWithTransaction("insert into tblRols (PermissionID,GroupID,RolStatu) values(" + dataTable.Rows[k][0].ToString() + "," + dtC.Rows[l][0].ToString() + ",1)");
-									}
-								}
-							}
-						}
-					}
 					test++;
 					dtC = new DataTable();
 					dtC = Requests.getData("select * from tblaccounts where id=103");

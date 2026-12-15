@@ -56,7 +56,6 @@ namespace Station_System.PL
 
 		private DataTable dtsd2;
 
-		private Cls_Permissions per = new Cls_Permissions();
 
 		private int x;
 
@@ -223,6 +222,7 @@ namespace Station_System.PL
 
 		private void btn_add_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Add")) return;
 			if (cmb_to_account.SelectedIndex <= -1)
 			{
 				MessageBox.Show("اسم الحساب هذا غير صحيح", "قيد بسيط ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
@@ -251,11 +251,7 @@ namespace Station_System.PL
 				{
 					MessageBox.Show(" لايمكن الاضافة بهذا التاريخ بسبب قيود اقفال العمليات  ", " قيد بسيط", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 				}
-				else if (DateTime.Now.Date == dtp_date.Value.Date)
-				{
-					add_new();
-				}
-				else if (MessageBox.Show("انت على وشك الاضافة بتاريخ مختلف \n هل تريد المتابعة ؟", " قيد بسيط", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+				else if (dataAcess.TransactionDate.Confirm(this, dtp_date.Value))
 				{
 					add_new();
 				}
@@ -264,64 +260,53 @@ namespace Station_System.PL
 
 		private void btn_delete_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
+			if (!dataAcess.BranchPermissions.Check(this, "Delete")) return;
+			if (!bl.checkAccountProteced(cmb_from_account) || !bl.checkAccountProteced(cmb_to_account))
 			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				return;
+			}
+			dtsd = new DataTable();
+			dtsd = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + dgv_currency.CurrentRow.Cells[6].Value?.ToString() + "' ORDER BY tblLockProsesses. id DESC");
+			if (dtsd.Rows.Count > 0 && dtsd.Columns.Count > 1)
+			{
+				MessageBox.Show(" لايمكن اتمام عملية الحذف بسبب قيود اقفال العمليات  ", "حذف ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 			}
 			else
 			{
-				if (!bl.checkAccountProteced(cmb_from_account) || !bl.checkAccountProteced(cmb_to_account))
+				if (MessageBox.Show("سيتم حذف البيانات نهائيا\u064b \n هل انت متأكد؟", "حذف قيد بسيط ", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) != DialogResult.Yes)
 				{
 					return;
 				}
-				dtsd = new DataTable();
-				dtsd = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + dgv_currency.CurrentRow.Cells[6].Value?.ToString() + "' ORDER BY tblLockProsesses. id DESC");
-				if (dtsd.Rows.Count > 0 && dtsd.Columns.Count > 1)
+				if (process_id == 0.0)
 				{
-					MessageBox.Show(" لايمكن اتمام عملية الحذف بسبب قيود اقفال العمليات  ", "حذف ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+					MessageBox.Show("يجب تحديد سجل لحذفه", "قيد بسيط ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+					return;
 				}
-				else
+				result = bl.deleted(process_id.ToString(), "simpleTies");
+				getColumnsName();
+				string docid = dgv_currency.CurrentRow.Cells[0].Value.ToString();
+				string columnsName = colName;
+				string description = cellsValue;
+				string descriptionNew = cellsNewValues;
+				string thedate = BusinessDate.SqlText(DateTime.Now);
+				string userid = clsSettings.userID.ToString();
+				DateTime now = DateTime.Now;
+				Program.dal.insertAll_intoHistory(docid, "حذف", "قيد بسيط", columnsName, description, descriptionNew, thedate, userid, BusinessDate.SqlTimestamp(now));
+				if (!(result != "-1") || !(result != "0"))
 				{
-					if (MessageBox.Show("سيتم حذف البيانات نهائيا\u064b \n هل انت متأكد؟", "حذف قيد بسيط ", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) != DialogResult.Yes)
-					{
-						return;
-					}
-					if (process_id == 0.0)
-					{
-						MessageBox.Show("يجب تحديد سجل لحذفه", "قيد بسيط ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-						return;
-					}
-					result = bl.deleted(process_id.ToString(), "simpleTies");
-					getColumnsName();
-					string docid = dgv_currency.CurrentRow.Cells[0].Value.ToString();
-					string columnsName = colName;
-					string description = cellsValue;
-					string descriptionNew = cellsNewValues;
-					string thedate = BusinessDate.SqlText(DateTime.Now);
-					string userid = clsSettings.userID.ToString();
-					DateTime now = DateTime.Now;
-					Program.dal.insertAll_intoHistory(docid, "حذف", "قيد بسيط", columnsName, description, descriptionNew, thedate, userid, BusinessDate.SqlTimestamp(now));
-					if (!(result != "-1") || !(result != "0"))
-					{
-						MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b", " قيد بسيط", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-						return;
-					}
-					del();
-					MessageBox.Show("تمت العملية بنجاح", " عملية الحذف", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-					clear();
+					MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b", " قيد بسيط", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+					return;
 				}
+				del();
+				MessageBox.Show("تمت العملية بنجاح", " عملية الحذف", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				clear();
 			}
 		}
 
 		private void btn_update_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else if (process_id == 0.0)
+			if (!dataAcess.BranchPermissions.Check(this, "Edit")) return;
+			if (process_id == 0.0)
 			{
 				MessageBox.Show("يجب تحديد سجل لتعديله", "قيد بسيط ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 			}
@@ -355,11 +340,7 @@ namespace Station_System.PL
 				{
 					MessageBox.Show(" لايمكن اتمام عملية التعديل بسبب قيود اقفال العمليات  ", "تعديل ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 				}
-				else if (events.DetectDateTimeFormat(dgv_currency.CurrentRow.Cells[6].Value, culturez).Date == dtp_date.Value.Date)
-				{
-					edit();
-				}
-				else if (MessageBox.Show("انت على وشك الاضافة بتاريخ مختلف \n هل تريد المتابعة ؟", "تعديل", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+				else if (dataAcess.TransactionDate.Confirm(this, dtp_date.Value, events.DetectDateTimeFormat(dgv_currency.CurrentRow.Cells[6].Value, culturez).Date))
 				{
 					edit();
 				}
@@ -381,38 +362,18 @@ namespace Station_System.PL
 
 		private void button2_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else
-			{
-				new frm_Searsh(dgv_currency, Ser, Text).ShowDialog();
-			}
+			new frm_Searsh(dgv_currency, Ser, Text).ShowDialog();
 		}
 
 		private void button3_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else
-			{
-				printSelected(0);
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Print")) return;
+			printSelected(0);
 		}
 
 		private void button4_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				return;
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Print")) return;
 			if (process_id == 0.0)
 			{
 				MessageBox.Show("قم بتحديد صف لطباعته");
@@ -441,12 +402,7 @@ namespace Station_System.PL
 
 		private void button4_Click_1(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				return;
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Print")) return;
 			int cellCount = dgv_currency.GetCellCount(DataGridViewElementStates.Selected);
 			if (dgv_currency.Rows.Count > 1 && cellCount > 0 && !dgv_currency.CurrentRow.Index.Equals(dgv_currency.Rows.Count - 1))
 			{
@@ -469,6 +425,7 @@ namespace Station_System.PL
 
 		private void buttonUser_Click(object sender, EventArgs e)
 		{
+			if (buttonUser.Checked && !dataAcess.BranchPermissions.Check("frm_Users", "ViewOthers")) return;
 			currentTime = "";
 			if (!buttonUser.Checked)
 			{
@@ -746,7 +703,6 @@ namespace Station_System.PL
 
 		private void frm_SimpleTies_Load(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 			dtp_date.Format = DateTimePickerFormat.Custom;
 			dtp_date.CustomFormat = "dd/MM/yyyy";
 			dtp2.Format = DateTimePickerFormat.Custom;

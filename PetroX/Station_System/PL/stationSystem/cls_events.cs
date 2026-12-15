@@ -9,7 +9,6 @@ namespace Station_System.PL.stationSystem
 	{
 		private BalloonTip ballon = new BalloonTip();
 
-		public static DataTable dtPerm = new DataTable();
 
 		public cls_events()
 		{

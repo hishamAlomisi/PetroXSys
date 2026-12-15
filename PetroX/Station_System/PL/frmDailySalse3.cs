@@ -22,8 +22,10 @@ using dataAcess.forms;
 
 namespace Station_System.PL
 {
-	public class frmDailySalse3 : dataAcess.BaseForm, IRecordPageHost, IHostedFormPermissions
+	public class frmDailySalse3 : dataAcess.BaseForm, IRecordPageHost
 	{
+		private System.DateTime? loadedTransactionDate;
+
 		public override bool OpenStatementDocument(dataAcess.Presentation.StatementDocument document)
 		{
 			string entry = document.EntryId.ToString(CultureInfo.InvariantCulture);
@@ -175,10 +177,6 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 		private DailySalesPaymentPlan dailySalesPaymentPlan;
 
 		private string dailySalesPaymentPlanKey;
-
-		private string dailySalesPaymentPumpEditKey;
-
-		private bool dailySalesPaymentPumpEdited;
 
 		private string dailySalesPaymentSql;
 
@@ -415,7 +413,18 @@ VALUES(@st_EntryID,{pump},{material},CONVERT(float,{Number("القراءة ال�
 					return false;
 				}
 			}
-			var postingPumpRows = PostingPumpRows(isEdit);
+			List<DataRow> postingPumpRows;
+			bool writePumpRows;
+			try
+			{
+				postingPumpRows = PostingPumpRows(isEdit);
+				writePumpRows = !isEdit || QuickEntryPumpWorkers.PumpRowsChanged((DataTable)dgvPumps.DataSource, dtBillRows, view.Number.Text);
+			}
+			catch (Exception ex) when (ex is FormatException || ex is OverflowException || ex is ArgumentException)
+			{
+				msg.errorMsg("تعذر قراءة بيانات المضخات. راجع الأرقام والقراءات قبل الحفظ.");
+				return false;
+			}
 			if (postingPumpRows.Count == 0)
 			{
 				msg.errorMsg("لايمكن حفظ فاتورة فارغة");
@@ -429,8 +438,8 @@ VALUES(@st_EntryID,{pump},{material},CONVERT(float,{Number("القراءة ال�
 			{
 				return false;
 			}
-			bool writePumpRows = !isEdit || dailySalesPaymentPumpEdited && dailySalesPaymentPumpEditKey == DailySalesPaymentInvoiceKey;
-			if (!ConfirmDailySalesPayments(isEdit, postingPumpRows, writePumpRows))
+			if (!dataAcess.TransactionDate.Confirm(this, view.InvoiceDate.Value, isEdit ? loadedTransactionDate : null)) return false;
+			if (!ConfirmDailySalesPayments(isEdit, postingPumpRows, writePumpRows, out var edit))
 			{
 				return false;
 			}
@@ -445,10 +454,8 @@ VALUES(@st_EntryID,{pump},{material},CONVERT(float,{Number("القراءة ال�
 			}
 			if (isEdit)
 			{
-				if (!checkLast("تعديل"))
-				{
-					return false;
-				}
+				if (edit.PaymentsOnly)
+					return SaveDailySalesEdit(edit, BuildDailySalesPaymentSql(), null);
 				allQuery = DailySalesPaymentJournal.ConcatSqlValues(new object[31]
 				{
 					"declare @EntryID as varchar(20),@st_EntryID as varchar(20),@docID as varchar(20),@saleAccountID as varchar(20),@buyPrice as float \r\nbegin\r\nset @EntryID=",
@@ -497,19 +504,11 @@ VALUES(@st_EntryID,{pump},{material},CONVERT(float,{Number("القراءة ال�
 					allQuery += "SET @buyPrice=" + costQuery + ";\r\n";
 				}
 				allQuery += BuildAutomaticInvoicePostingsSql(postingPumpRows);
-				allQuery = DailySalesEventsLockSql + allQuery;
 				if (writePumpRows) allQuery += ApplyDailySalesEditRowsSql;
 				allQuery += BuildDailySalesPaymentSql();
 				if (writePumpRows) allQuery += "update tblPumps set currentRead=tblStation_DailySalse.currentRead from tblStation_DailySalse where \r\n tblStation_DailySalse.pumpID = tblPumps.id and tblStation_DailySalse.st_EntryID = (select top 1 st_EntryID from tblStation_DailySalse order by id desc);";
 				allQuery += "\r\nend";
-				string text = PostDailySalesInvoice(allQuery, Convert.ToInt64(BillEntryID), BuildCeilingPlan(costs));
-				if (text == "ok")
-				{
-					msg.infMsg();
-					return true;
-				}
-				msg.errorMsg(text);
-				return false;
+				return SaveDailySalesEdit(edit, allQuery, BuildCeilingPlan(costs));
 			}
 			for (int j = 0; j < dgvPumps.Rows.Count - 1; j++)
 			{
@@ -920,6 +919,7 @@ VALUES(@st_EntryID,{pump},{material},CONVERT(float,{Number("القراءة ال�
 
 		private void buttonX1_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "New")) return;
 			if (beginInsert && reallyAdd)
 			{
 				clickedForEdit = false;
@@ -967,6 +967,7 @@ VALUES(@st_EntryID,{pump},{material},CONVERT(float,{Number("القراءة ال�
 
 		private void buttonX6_Click_1(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Add")) return;
 			if (view.Total.Text.Trim() == "" || view.Total.Text.Trim() == "0")
 			{
 				msg.errorMsg("لاتوجد قيم لحفظها");
@@ -991,6 +992,7 @@ VALUES(@st_EntryID,{pump},{material},CONVERT(float,{Number("القراءة ال�
 
 		private void buttonX8_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Cancel")) return;
 			if (billRowIndex <= -1 || billRowIndex >= dataGridViewX1.Rows.Count - 1 || !msg.questionMsg("هل ترغب في الغاء الفاتورة؟"))
 			{
 				return;
@@ -1076,6 +1078,7 @@ VALUES(@st_EntryID,{pump},{material},CONVERT(float,{Number("القراءة ال�
 
 		private void buttonX9_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Edit")) return;
 			if (view.Total.Text.Trim() == "" || view.Total.Text.Trim() == "0")
 			{
 				msg.errorMsg("لاتوجد قيم لحفظها");
@@ -1147,6 +1150,7 @@ VALUES(@st_EntryID,{pump},{material},CONVERT(float,{Number("القراءة ال�
 				view.Account.SelectId(dataGridViewX1.CurrentRow.Cells["pushAccountID"].Value);
 				view.Notes.Text = dataGridViewX1.Rows[dataGridViewX1.CurrentCell.RowIndex].Cells["ملاحظات"].Value.ToString();
 				view.InvoiceDate.Value = getDateVaule(dataGridViewX1.Rows[dataGridViewX1.CurrentCell.RowIndex].Cells["التاريخ"].Value);
+				loadedTransactionDate = view.InvoiceDate.Value;
 				if (dgvPumps.Rows.Count <= 1 && view.Number.Text.Trim() != "" &&
 					!dtBillRows.AsEnumerable().Any(row => row.RowState != DataRowState.Deleted &&
 						Convert.ToString(row["st_EntryID"]) == view.Number.Text && QuickEntryPumpWorkers.ReadId(row["pumpID"]) > 0))
@@ -1211,6 +1215,7 @@ VALUES(@st_EntryID,{pump},{material},CONVERT(float,{Number("القراءة ال�
 
 		private void ShowSavedPaymentReport(int rowIndex)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "PaymentReport")) return;
 			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
 			long entryId = SavedEntryId(rowIndex);
 			if (entryId == 0) return;
@@ -1296,12 +1301,12 @@ ORDER BY p.id";
 
 		private void buttonX7_Click_1(object sender, EventArgs e)
 		{
-			if (!view.InvoiceDate.TryCommit()) return;
 			printSelected();
 		}
 
 		private void printSelected()
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Print") || !view.InvoiceDate.TryCommit()) return;
 			if (dgvPumps.Rows.Count <= 1)
 			{
 				return;
@@ -1359,7 +1364,6 @@ ORDER BY p.id";
 
 		private void frmDailySalse3_Load_1(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 		}
 
 		private string lastPumpText;
@@ -1400,7 +1404,6 @@ ORDER BY p.id";
 			if (newText == oldText || (decimal.TryParse(NumberBox.Normalize(oldText), NumberStyles.Number, CultureInfo.InvariantCulture, out var oldValue) &&
 				decimal.TryParse(NumberBox.Normalize(newText), NumberStyles.Number, CultureInfo.InvariantCulture, out var newValue) && oldValue == newValue)) return;
 
-			MarkDailySalesPaymentPumpEdit();
 			string column = dgvPumps.Columns[e.ColumnIndex].Name;
 			if (column == "القراءة الحالية" || column == "القراءة السابقة" || column == "سعر اللتر" || column == "amanat")
 			{
@@ -1590,14 +1593,6 @@ ORDER BY p.id";
 			Load+=frmDailySalse3_Load_1;
 		}
 
-		void IHostedFormPermissions.ApplyRestrictedControls(ICollection<string> names) => view.ApplyRestrictedControls(names);
-
-		private void MarkDailySalesPaymentPumpEdit()
-		{
-			dailySalesPaymentPumpEditKey = DailySalesPaymentInvoiceKey;
-			dailySalesPaymentPumpEdited = true;
-		}
-
 		private void RefreshAccountChoices()
 		{
 			dtAllAccounts = ReferenceData.Accounts("accounttype='فرعي'");
@@ -1616,13 +1611,12 @@ ORDER BY p.id";
 		{
 			dailySalesPaymentPlan = null;
 			dailySalesPaymentPlanKey = null;
-			dailySalesPaymentPumpEdited = false;
-			dailySalesPaymentPumpEditKey = null;
 			dailySalesPaymentSql = null;
 		}
 
-		private bool ConfirmDailySalesPayments(bool isEdit, IReadOnlyList<DataRow> pumpRows, bool writePumpRows)
+		private bool ConfirmDailySalesPayments(bool isEdit, IReadOnlyList<DataRow> pumpRows, bool writePumpRows, out DailySalesInvoiceEdit edit)
 		{
+			edit = null;
 			try
 			{
 				var accounts = DailySalesPaymentAccountCatalog.FromDataTable(dtAllAccounts);
@@ -1633,9 +1627,15 @@ ORDER BY p.id";
 				var receipts = DailySalesPaymentAccountCatalog.FromDataTable(allowed.Receipts, BranchDatabase.IsInstalled);
 				var other = DailySalesPaymentAccountCatalog.FromDataTable(allowed.Other, BranchDatabase.IsInstalled);
 				decimal invoiceTotal = pumpRows.Sum(row => QuickEntryPumpWorkers.Number(row["القيمة"]));
-				var plan = GetDailySalesPaymentPlan(isEdit, accounts, invoiceTotal);
-				if (writePumpRows)
-					plan.InvoiceTotal = invoiceTotal;
+				var cached = dailySalesPaymentPlanKey == DailySalesPaymentKey ? dailySalesPaymentPlan?.Clone() : null;
+				var plan = isEdit
+					? LoadDailySalesSavedPayments(long.Parse(BillEntryID, CultureInfo.InvariantCulture), accounts, out edit)
+					: cached ?? NewDailySalesPaymentPlan(accounts, invoiceTotal);
+				edit?.ValidateChanges(writePumpRows, view.InvoiceDate.Value, Convert.ToInt64(view.Shift.SelectedValue),
+					Convert.ToInt64(view.Currency.SelectedValue), view.Notes.Text);
+				decimal targetTotal = writePumpRows ? invoiceTotal : plan.InvoiceTotal;
+				if (isEdit && cached != null && !edit.PaymentsOnly) plan = cached;
+				plan.InvoiceTotal = targetTotal;
 
 				using var dialog = new frmDailySalesPayment(plan, cash, bank, credit, receipts, other);
 				if (isEdit) dialog.ShowSavedAccountNames(accounts);
@@ -1645,8 +1645,10 @@ ORDER BY p.id";
 				plan = dialog.PaymentPlan;
 				string error = plan.Validate(cash, bank, credit, receipts, other);
 				if (error.Length > 0) throw new InvalidOperationException(error);
-				string postingSql = PrepareDailySalesPaymentSql(plan);
 				ApplyDailySalesPaymentPlan(plan, accounts.Concat(other));
+				string postingSql = edit?.PaymentsOnly == true
+					? edit.BuildPaymentUpdate(plan, ChoiceText(view.PaymentType), view.Account.SelectedAccount.Id, Convert.ToInt64(clsSettings.userID), DateTime.Now)
+					: PrepareDailySalesPaymentSql(plan);
 				dailySalesPaymentPlan = plan.Clone();
 				dailySalesPaymentPlanKey = DailySalesPaymentKey;
 				dailySalesPaymentSql = postingSql;
@@ -1663,16 +1665,8 @@ ORDER BY p.id";
 			}
 		}
 
-		private DailySalesPaymentPlan GetDailySalesPaymentPlan(bool isEdit, List<DailySalesPaymentAccount> accounts, decimal invoiceTotal)
+		private DailySalesPaymentPlan NewDailySalesPaymentPlan(List<DailySalesPaymentAccount> accounts, decimal invoiceTotal)
 		{
-			if (this.dailySalesPaymentPlan != null && dailySalesPaymentPlanKey == DailySalesPaymentKey)
-			{
-				return this.dailySalesPaymentPlan.Clone();
-			}
-			if (isEdit && long.TryParse(BillEntryID, out var result) && result > 0)
-			{
-				return LoadDailySalesSavedPayments(result, accounts);
-			}
 			DailySalesPaymentPlan dailySalesPaymentPlan = new DailySalesPaymentPlan(invoiceTotal);
 			long? accountId = SelectedDailySalesAccountId(view.Account.SelectedAccount?.Id);
 			decimal num = (view.Paid.TryNumber(out var exactAmount) ? exactAmount : 0m);
@@ -1696,32 +1690,21 @@ ORDER BY p.id";
 			return dailySalesPaymentPlan;
 		}
 
-		private DailySalesPaymentPlan LoadDailySalesSavedPayments(long entryId, List<DailySalesPaymentAccount> accounts)
+		private DailySalesPaymentPlan LoadDailySalesSavedPayments(long entryId, List<DailySalesPaymentAccount> accounts, out DailySalesInvoiceEdit edit)
 		{
 			using var connection = TankRepository.OpenConnection();
 			using var transaction = connection.BeginTransaction(IsolationLevel.RepeatableRead);
-			var plan = LoadDailySalesSavedPayments(connection, transaction, entryId, accounts, out _);
+			var details = new List<DataRow>();
+			var plan = LoadDailySalesSavedPayments(connection, transaction, entryId, accounts, out var invoice, details);
+			edit = new DailySalesInvoiceEdit(invoice, details);
 			transaction.Commit();
 			return plan;
 		}
 
 		private static DailySalesPaymentPlan LoadDailySalesSavedPayments(SqlConnection connection, SqlTransaction transaction,
-			long entryId, List<DailySalesPaymentAccount> accounts, out DataRow invoice)
+			long entryId, List<DailySalesPaymentAccount> accounts, out DataRow invoice, List<DataRow> paymentDetails = null)
 		{
-			using var header = new DataTable();
-			using (var command = BranchDatabase.ReadCommand(@"SELECT s.id,s.note,s.billTotal,s.currencyID,s.pushType,s.deffAccountID,e.TheDate,c.CurrencyName
-FROM dbo.tblStation_Entries s JOIN dbo.tblEntries e ON e.ID=s.entryID
-LEFT JOIN dbo.tblCurrencies c ON c.ID=s.currencyID
-WHERE s.entryID=@entry", connection, transaction))
-			{
-				command.Parameters.Add("@entry", SqlDbType.BigInt).Value = entryId;
-				using var reader = command.ExecuteReader();
-				header.Load(reader);
-			}
-			if (header.Rows.Count != 1)
-				throw new InvalidOperationException("تعذر قراءة بيانات الفاتورة الأصلية.");
-
-			invoice = header.Rows[0];
+			invoice = DailySalesInvoiceEdit.ReadHeader(connection, transaction, entryId, forUpdate: false);
 			long currencyId = Convert.ToInt64(invoice["currencyID"], CultureInfo.InvariantCulture);
 			int metadataVersion;
 			using (var check = new SqlCommand(@"SELECT CASE WHEN OBJECT_ID(N'dbo.tblDailySalesPaymentDetails', N'U') IS NULL THEN 0
@@ -1731,7 +1714,7 @@ WHEN COL_LENGTH(N'dbo.tblDailySalesPaymentDetails',N'SuggestedPrefix') IS NULL T
 			if (metadataVersion == 2) metadata += ",p.SuggestedPrefix";
 			string join = metadataVersion == 0 ? "" : " LEFT JOIN " + DailySalesPaymentJournal.PaymentDetailsTable + " p ON p.DetailID=d.ID";
 			using var entries = new DataTable();
-			using (var command = BranchDatabase.ReadCommand("SELECT d.ID AS DetailID,d.AccountID,d.Amount,d.Notes" + metadata +
+			using (var command = BranchDatabase.ReadCommand("SELECT d.ID AS DetailID,d.AccountID,d.Amount,d.MCAmount,d.Notes" + metadata +
 				" FROM dbo.tblEntriesDetails d" + join + " WHERE d.ParentID=@entry AND d.CurrencyID=@currency ORDER BY d.ID", connection, transaction))
 			{
 				command.Parameters.Add("@entry", SqlDbType.BigInt).Value = entryId;
@@ -1739,9 +1722,9 @@ WHEN COL_LENGTH(N'dbo.tblDailySalesPaymentDetails',N'SuggestedPrefix') IS NULL T
 				using var reader = command.ExecuteReader();
 				entries.Load(reader);
 			}
-			return DailySalesPaymentJournal.Restore(Convert.ToDecimal(invoice["billTotal"], CultureInfo.InvariantCulture), entries, accounts,
-				Convert.ToString(invoice["pushType"], CultureInfo.InvariantCulture), SelectedDailySalesAccountId(invoice["deffAccountID"]),
-				Convert.ToString(invoice["note"], CultureInfo.InvariantCulture), Convert.ToString(invoice["id"], CultureInfo.InvariantCulture));
+			return DailySalesPaymentJournal.RestoreWithDetails(Convert.ToDecimal(invoice["billTotal"], CultureInfo.InvariantCulture), entries, accounts,
+				Convert.ToString(invoice["pushType"], CultureInfo.InvariantCulture), Convert.ToString(invoice["note"], CultureInfo.InvariantCulture),
+				Convert.ToString(invoice["id"], CultureInfo.InvariantCulture), paymentDetails);
 		}
 
 		private void ApplyDailySalesPaymentPlan(DailySalesPaymentPlan plan, IEnumerable<DailySalesPaymentAccount> accounts)
@@ -1773,12 +1756,21 @@ WHEN COL_LENGTH(N'dbo.tblDailySalesPaymentDetails',N'SuggestedPrefix') IS NULL T
 			return dailySalesPaymentSql;
 		}
 
-		private string PostDailySalesInvoice(string sql, long entryId, string ceilingPlan)
+		private bool SaveDailySalesEdit(DailySalesInvoiceEdit edit, string sql, string ceilingPlan)
+		{
+			string result = PostDailySalesInvoice(sql, edit.EntryId, ceilingPlan, edit);
+			if (result == "ok") msg.infMsg();
+			else msg.errorMsg(result);
+			return result == "ok";
+		}
+
+		private string PostDailySalesInvoice(string sql, long entryId, string ceilingPlan, DailySalesInvoiceEdit edit = null)
 		{
 			try
 			{
 				return AccountCeilingPosting.Execute(entryId, (connection, transaction) =>
 				{
+					edit?.ValidateForPosting(connection, transaction);
 					DailySalesPaymentJournal.EnsurePaymentSchema(connection, transaction);
 					var generalLines = dailySalesPaymentPlan.Lines.Where(line =>
 						line.Kind == DailySalesPaymentKind.Receipt || line.Kind == DailySalesPaymentKind.Other).ToArray();
@@ -1833,7 +1825,7 @@ WHEN COL_LENGTH(N'dbo.tblDailySalesPaymentDetails',N'SuggestedPrefix') IS NULL T
 			{
 				List<DailySalesPaymentAccount> accounts = DailySalesPaymentAccountCatalog.FromDataTable(dtAllAccounts);
 				long result;
-				int num = ((dailySalesPaymentPlan != null && dailySalesPaymentPlanKey == DailySalesPaymentKey) ? dailySalesPaymentPlan : ((long.TryParse(BillEntryID, out result) && result > 0) ? LoadDailySalesSavedPayments(result, accounts) : null))?.Lines.Select((DailySalesPaymentLine l) => l.AccountId).Distinct().Count() ?? 0;
+				int num = ((dailySalesPaymentPlan != null && dailySalesPaymentPlanKey == DailySalesPaymentKey) ? dailySalesPaymentPlan : ((long.TryParse(BillEntryID, out result) && result > 0) ? LoadDailySalesSavedPayments(result, accounts, out _) : null))?.Lines.Select((DailySalesPaymentLine l) => l.AccountId).Distinct().Count() ?? 0;
 				if (num > 1) return ("توزيع على " + num.ToString(CultureInfo.CurrentCulture) + " حسابات", null);
 				return selected;
 			}

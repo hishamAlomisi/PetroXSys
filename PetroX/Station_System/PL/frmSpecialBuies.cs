@@ -23,6 +23,8 @@ namespace Station_System.PL
 {
 	public class frmSpecialBuies : dataAcess.BaseForm
 	{
+		private System.DateTime? loadedTransactionDate;
+
 		public override bool OpenStatementDocument(dataAcess.Presentation.StatementDocument document)
 		{
 			if (document.Date.HasValue) dtp_show.Value = document.Date.Value;
@@ -566,6 +568,7 @@ LEFT JOIN tblAccounts payment ON payment.id=b.invoicePushAccountID LEFT JOIN tbl
 				txtPerviousPrice.SetAmount(StoredAmount(row.Cells[16].Value), PerviousPrice);
 				txtNote.Text = getCellValue(row.Cells[17]);
 				dtp.Value = BusinessDate.Read(row.Cells[18].Value);
+				loadedTransactionDate = dtp.Value;
 				txtBuyPrice.SetAmount(txtQuantity.Value > 0 ? txtMaterialAmount.Amount / txtQuantity.Value : savedStockPrice);
 				UpdatePaymentControls();
 				UpdateComparison();
@@ -597,6 +600,7 @@ LEFT JOIN tblAccounts payment ON payment.id=b.invoicePushAccountID LEFT JOIN tbl
 
 		private void btnAddPump_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Add")) return;
 			if (!checkValues() || !SaveWithTankDistribution(false)) return;
 			if (Station_System.Properties.Settings.Default.AutoPrint) PrintInvoice();
 			referesh();
@@ -604,11 +608,13 @@ LEFT JOIN tblAccounts payment ON payment.id=b.invoicePushAccountID LEFT JOIN tbl
 
 		private void btnPumpEdit_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Edit")) return;
 			if (checkValues(isEdit: true) && SaveWithTankDistribution(true)) referesh();
 		}
 
 		private bool SaveWithTankDistribution(bool isEdit)
 		{
+			if (!dataAcess.TransactionDate.Confirm(this, dtp.Value, isEdit ? loadedTransactionDate : null)) return false;
 			try
 			{
 				decimal liters = IncomingInvoiceUi.ReadQuantity(txtQuantity.Value.ToString(CultureInfo.CurrentCulture));
@@ -638,6 +644,7 @@ LEFT JOIN tblAccounts payment ON payment.id=b.invoicePushAccountID LEFT JOIN tbl
 
 		private void btnPumpDelete_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Cancel")) return;
 			long entryId;
 			if (!long.TryParse(EntryID, out entryId) || entryId <= 0)
 			{
@@ -738,7 +745,8 @@ LEFT JOIN tblAccounts payment ON payment.id=b.invoicePushAccountID LEFT JOIN tbl
 				{
 					return false;
 				}
-				frmChangePrices obj = new frmChangePrices();
+				if (!dataAcess.BranchPermissions.CheckOpen(nameof(frmChangePrices))) return false;
+				using var obj = new frmChangePrices();
 				obj.FormBorderStyle = FormBorderStyle.FixedSingle;
 				obj.WindowState = FormWindowState.Maximized;
 				obj.ShowDialog();
@@ -844,6 +852,7 @@ LEFT JOIN tblAccounts payment ON payment.id=b.invoicePushAccountID LEFT JOIN tbl
 
 		private void PrintInvoice()
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Print")) return;
 			if (dgvPumps.Rows.Count <= 1)
 			{
 				return;
@@ -1017,6 +1026,7 @@ LEFT JOIN tblAccounts payment ON payment.id=b.invoicePushAccountID LEFT JOIN tbl
 
 		private void buttonX1_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Fees")) return;
 			if (dtAjoorAccounts.Rows.Count <= 0)
 			{
 				msg.warningMsg("يجب تحديد حسابات الاجور قبل تنفيذ هذه العملية");
@@ -1082,6 +1092,7 @@ LEFT JOIN tblAccounts payment ON payment.id=b.invoicePushAccountID LEFT JOIN tbl
 			tableLayoutPanel1.SetColumnSpan(btnViewTankDistribution, 2);
 			btnViewTankDistribution.Click += delegate
 			{
+				if (!dataAcess.BranchPermissions.Check(this, "Distribution")) return;
 				long entry;
 				if (long.TryParse(EntryID, out entry) && entry > 0)
 					IncomingInvoiceUi.ShowSaved(this, entry, IncomingDocumentType);

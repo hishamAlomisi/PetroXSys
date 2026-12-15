@@ -247,21 +247,6 @@ namespace Station_System.PL
             DashboardShiftClock.Update(result.Operations, DateTime.Now);
         }
 
-        private static bool CanRead(int group, DataTable permissions, string menu, string form, params string[] parentMenus)
-        {
-            if (group == 1) return true;
-            if (permissions == null) return false;
-            bool menuAllowed = false;
-            foreach (DataRow row in permissions.Rows)
-            {
-                string formName = Convert.ToString(row["FormName"]), controlName = Convert.ToString(row["ControlName"]);
-                bool allowed = Convert.ToString(row["Allowed"]) == "1";
-                if (formName == "frm_container" && !allowed && parentMenus.Contains(controlName)) return false;
-                if (formName == "frm_container" && controlName == menu) { if (!allowed) return false; menuAllowed = true; }
-                if (formName == form && !allowed) return false;
-            }
-            return menuAllowed;
-        }
         private static decimal Number(object value)
         {
             return value == null || value == DBNull.Value ? 0 : Convert.ToDecimal(value, CultureInfo.InvariantCulture);

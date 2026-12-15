@@ -23,7 +23,6 @@ namespace Station_System.PL
 
 		private double process_id;
 
-		private Cls_Permissions per = new Cls_Permissions();
 
 		private IContainer components;
 
@@ -189,15 +188,8 @@ namespace Station_System.PL
 
 		private void btn_add_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else
-			{
-				add_new();
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Add")) return;
+			add_new();
 		}
 
 		private void txt_price_TextChanged(object sender, EventArgs e)
@@ -315,12 +307,8 @@ namespace Station_System.PL
 
 		private void btn_delete_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else if (MessageBox.Show("سيتم حذف البيانات نهائيا\u064b \n هل انت متأكد؟", "حذف عملية الحذف", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) == DialogResult.Yes && process_id != 0.0)
+			if (!dataAcess.BranchPermissions.Check(this, "Delete")) return;
+			if (MessageBox.Show("سيتم حذف البيانات نهائيا\u064b \n هل انت متأكد؟", "حذف عملية الحذف", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) == DialogResult.Yes && process_id != 0.0)
 			{
 				del();
 				if (result != "-1" && result != "0")
@@ -361,15 +349,8 @@ namespace Station_System.PL
 
 		private void btn_update_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else
-			{
-				edit();
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Edit")) return;
+			edit();
 		}
 
 		private void text_leav(object sender, EventArgs e)
@@ -410,7 +391,6 @@ namespace Station_System.PL
 
 		private void frm_DocumentFound_Load(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 			get_currency_accounts();
 			get_accounts();
 		}
@@ -444,11 +424,6 @@ namespace Station_System.PL
 
 		private void button2_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
 		}
 
 		private void button7_Click(object sender, EventArgs e)

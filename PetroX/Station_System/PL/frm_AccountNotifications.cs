@@ -105,7 +105,7 @@ namespace Station_System.PL
             txtPhone = new TextBox { Name = "txtPhone", AccessibleName = "رقم الهاتف", Dock = DockStyle.Fill, RightToLeft = RightToLeft.No, MaxLength = 40, Margin = new Padding(4, 7, 4, 6) };
             var btnAddPhone = new Button { Name = "btnAddPhone", Text = "+", AccessibleName = "إضافة رقم الهاتف إلى القائمة", Dock = DockStyle.Fill, Margin = new Padding(2, 4, 2, 3), Font = PetroXTypography.Create(18f, FontStyle.Bold), FlatStyle = FlatStyle.Flat, BackColor = Color.White, ForeColor = Color.FromArgb(0, 127, 196), Cursor = Cursors.Hand };
             btnAddPhone.FlatAppearance.BorderColor = Color.FromArgb(124, 185, 224);
-            btnAddPhone.Click += delegate { RunAction(delegate { AddPhoneToDraft(txtPhone.Text); txtPhone.Clear(); dataAcess.Presentation.NativeInputState.Focus(txtPhone); }, null); };
+            btnAddPhone.Click += delegate { if (!dataAcess.BranchPermissions.Check(this, "AddPhone")) return; RunAction(delegate { AddPhoneToDraft(txtPhone.Text); txtPhone.Clear(); dataAcess.Presentation.NativeInputState.Focus(txtPhone); }, null); };
             txtPhone.KeyDown += delegate(object sender, KeyEventArgs e) { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; btnAddPhone.PerformClick(); } };
             phoneEntry.Controls.Add(txtPhone, 0, 0);
             phoneEntry.Controls.Add(btnAddPhone, 1, 0);
@@ -116,7 +116,7 @@ namespace Station_System.PL
             phoneList.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 90));
             lstPhones = new ListBox { Name = "lstPhones", AccessibleName = "أرقام الهواتف قبل الحفظ", Dock = DockStyle.Fill, IntegralHeight = false, RightToLeft = RightToLeft.No, Margin = new Padding(4, 3, 4, 3), BackColor = Color.White };
             var remove = new PetroXButton { Name = "btnRemovePhone", Text = "إزالة", AccessibleName = "إزالة رقم الهاتف المحدد", Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right, Height = 38, Margin = new Padding(2, 4, 2, 4), Font = PetroXTypography.Create(10f, FontStyle.Bold) };
-            remove.Click += delegate { if (lstPhones.SelectedIndex >= 0) lstPhones.Items.RemoveAt(lstPhones.SelectedIndex); };
+            remove.Click += delegate { if (!dataAcess.BranchPermissions.Check(this, "RemovePhone")) return; if (lstPhones.SelectedIndex >= 0) lstPhones.Items.RemoveAt(lstPhones.SelectedIndex); };
             lstPhones.KeyDown += delegate(object sender, KeyEventArgs e) { if (e.KeyCode == Keys.Delete && lstPhones.SelectedIndex >= 0) { lstPhones.Items.RemoveAt(lstPhones.SelectedIndex); e.Handled = true; } };
             phoneList.Controls.Add(lstPhones, 0, 0);
             phoneList.Controls.Add(remove, 1, 0);
@@ -144,8 +144,8 @@ namespace Station_System.PL
             btnRefresh = CreateButton("btnRefresh", "تحديث", false);
             btnClose = CreateButton("btnClose", "إغلاق", false);
             foreach (var button in new[] { btnSave, btnEdit, btnDelete, btnRefresh, btnClose }) actions.Controls.Add(button);
-            btnSave.Click += delegate { RunAction(delegate { SaveDraft(false); ReloadRecords(); ClearDraft(); }, "تم حفظ إعدادات الإشعارات."); };
-            btnEdit.Click += delegate { RunAction(delegate { SaveDraft(true); ReloadRecords(); ClearDraft(); }, "تم تعديل إعدادات الإشعارات."); };
+            btnSave.Click += delegate { if (!dataAcess.BranchPermissions.Check(this, "Add")) return; RunAction(delegate { SaveDraft(false); ReloadRecords(); ClearDraft(); }, "تم حفظ إعدادات الإشعارات."); };
+            btnEdit.Click += delegate { if (!dataAcess.BranchPermissions.Check(this, "Edit")) return; RunAction(delegate { SaveDraft(true); ReloadRecords(); ClearDraft(); }, "تم تعديل إعدادات الإشعارات."); };
             btnDelete.Click += DeleteClicked;
             btnRefresh.Click += delegate { RunAction(delegate { ReloadRecords(); ClearDraft(); }, "تم تحديث السجلات."); };
             btnClose.Click += delegate { Close(); };
@@ -421,6 +421,7 @@ namespace Station_System.PL
 
         private void DeleteClicked(object sender, EventArgs e)
         {
+            if (!dataAcess.BranchPermissions.Check(this, "Delete")) return;
             if (selectedId == 0) { ShowError(new InvalidOperationException("اختر السجل المطلوب حذفه من الجدول أولاً.")); return; }
             if (MessageBox.Show(this, "هل تريد حذف إعدادات الإشعارات المحددة؟", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2, MessageBoxOptions.RtlReading | MessageBoxOptions.RightAlign) != DialogResult.Yes) return;
             RunAction(delegate { AccountNotificationsRepository.Delete(selectedId); ReloadRecords(); ClearDraft(); }, "تم حذف إعدادات الإشعارات.");

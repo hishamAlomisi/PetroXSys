@@ -102,7 +102,6 @@ namespace Station_System.PL
 
 		private DataTable dtg = new DataTable();
 
-		private Cls_Permissions per = new Cls_Permissions();
 
 
 		private string acco_List;
@@ -162,6 +161,7 @@ namespace Station_System.PL
 			InitializeComponent();
 			layoutSettings.checkTableLay(this);
 			InitializeExchangeLoadingUI();
+			dataAcess.Presentation.BranchRecordScreen.SetReportAction(this, () => "Show");
 			dataAcess.Presentation.BranchRecordScreen.ConfigureReport(this, () => _ = RefreshExchangeAsync(), dgv_ExchangeDefferent);
 		}
 
@@ -175,16 +175,12 @@ namespace Station_System.PL
 
 		private void btn_sendDef_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Post")) return;
 			if (!EnsurePostingReady())
 			{
 				return;
 			}
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else if (bl1.checkLoc("insert", BusinessDate.SqlText(send_dtp.Value), ""))
+			if (bl1.checkLoc("insert", BusinessDate.SqlText(send_dtp.Value), ""))
 			{
 				insertDeff();
 			}
@@ -197,6 +193,7 @@ namespace Station_System.PL
 
 		private async void button2_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Show")) return;
 			if (exchangeClosing || base.IsDisposed || base.Disposing)
 			{
 				return;
@@ -209,15 +206,7 @@ namespace Station_System.PL
 				}
 				return;
 			}
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else
-			{
-				await RefreshExchangeAsync();
-			}
+			await RefreshExchangeAsync();
 		}
 
 		private void button6_Click(object sender, EventArgs e)
@@ -272,7 +261,6 @@ namespace Station_System.PL
 
 		private void frm_ExchangeDefrent_Load(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 			dtp_selected.Format = DateTimePickerFormat.Custom;
 			dtp_selected.CustomFormat = "dd/MM/yyyy";
 			send_dtp.Format = DateTimePickerFormat.Custom;
@@ -282,6 +270,7 @@ namespace Station_System.PL
 
 		private async void frm_ExchangeDefrent_Shown(object sender, EventArgs e)
 		{
+			if (normal > 0 && (!dataAcess.BranchPermissions.Check(this, "Show") || !dataAcess.BranchPermissions.Check(this, "Post"))) return;
 			bool loaded = await RefreshExchangeAsync(loadRecords: normal > 0);
 			if (normal > 0 && loaded && EnsurePostingReady() && MessageBox.Show("سيتم ترحيل الفوارق \n هل ترغب بالمتابعة ؟", "ترحيل فوارق صرف العملات", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
 			{
@@ -323,6 +312,7 @@ namespace Station_System.PL
 				MessageBox.Show("لاتوجد اي فوارق لترحيلها", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 				return;
 			}
+			if (!dataAcess.TransactionDate.Confirm(this, send_dtp.Value)) return;
 			if (MessageBox.Show("هل ترغب في ترحيل قيد الفوارق؟", "تحذير", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.No)
 			{
 				try
@@ -370,6 +360,7 @@ namespace Station_System.PL
 				z = 0;
 				if (cx > 0)
 				{
+					if (!dataAcess.BranchPermissions.Check(this, "Show") || !dataAcess.BranchPermissions.Check(this, "Post")) return 0;
 					getValues();
 					if (!EnsurePostingReady())
 					{

@@ -23,7 +23,6 @@ namespace Station_System.PL
 
 		private string proc_id;
 
-		private Cls_Permissions per = new Cls_Permissions();
 
 		private string results;
 
@@ -86,32 +85,6 @@ namespace Station_System.PL
 			InitializeForOpening(() => frms = this);
 		}
 
-		private void insertRols(string gr_id)
-		{
-			new DataTable();
-			if (Requests.getData("select * from tblRols where GroupID=" + gr_id).Rows.Count > 0)
-			{
-				return;
-			}
-			DataTable dataTable = new DataTable();
-			dataTable = Requests.getData("select id from tblpermissions");
-			if (dataTable.Rows.Count > 0)
-			{
-				for (int i = 0; i < dataTable.Rows.Count; i++)
-				{
-					results = Program.dal.ExecuteCommandCustom("insert into tblRols (PermissionID,GroupID,RolStatu) values(" + dataTable.Rows[i][0].ToString() + "," + gr_id + ",1)", dataAcess.ReferenceKind.Permissions);
-				}
-			}
-			if (results.Length <= 4)
-			{
-				MessageBox.Show("تمت العملية بنجاح", "حفظ الصلاحيات", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-			}
-			else
-			{
-				MessageBox.Show("خطأ في القيود المفروضة", "حفظ الصلاحيات", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
-			}
-		}
-
 		public void addGroup()
 		{
 			try
@@ -145,12 +118,6 @@ namespace Station_System.PL
 					MessageBox.Show("خطأ في القيود المفروضة", "اضافة", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 					return;
 				}
-				AccountsDetails = new DataTable();
-				AccountsDetails = Requests.getData("select top 1 id from tbl_PermissionsGroup where groupName='" + txt_Group.Text + "' order by id desc");
-				if (AccountsDetails.Rows.Count > 0)
-				{
-					insertRols(AccountsDetails.Rows[0][0].ToString());
-				}
 				MessageBox.Show("تمت العملية بنجاح", "اضافة", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 				if (frm_typeAdd == 101)
 				{
@@ -167,65 +134,43 @@ namespace Station_System.PL
 
 		private void btn_add_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else
-			{
-				addGroup();
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Add")) return;
+			addGroup();
 		}
 
 		private void btn_delete_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
+			if (!dataAcess.BranchPermissions.Check(this, "Delete")) return;
+			if (MessageBox.Show("سيتم حذف البيانات نهائيا\u064b \n هل انت متأكد؟", "حذف ", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) != DialogResult.Yes || proc_id.Equals(""))
 			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				return;
+			}
+			if (proc_id.Equals("1"))
+			{
+				MessageBox.Show("لايمكن حذف مجموعة خاصة بالنظام ...\n تاكد من المدخلات وحاول مجددا\u064b", " حذف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				return;
+			}
+			if (Requests.getData("select * from tbl_PermissionsGroup_users where groupID=" + proc_id).Rows.Count > 0)
+			{
+				MessageBox.Show("خطأ في القيود المفروضة ...\n لايمكن حذف مجموعة تحتوي على مستخدمين", " حذف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				return;
+			}
+			result = Program.dal.ExecuteCommandCustom(string.Concat(new string[3] { "delete from tbl_PermissionsGroup where id=", proc_id, " and id<>1 ; " }), dataAcess.ReferenceKind.Permissions);
+			if (result.Length <= 2)
+			{
+				MessageBox.Show(" تمت العملية بنجاح", "حذف", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				refresh();
 			}
 			else
 			{
-				if (MessageBox.Show("سيتم حذف البيانات نهائيا\u064b \n هل انت متأكد؟", "حذف ", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) != DialogResult.Yes || proc_id.Equals(""))
-				{
-					return;
-				}
-				if (proc_id.Equals("1"))
-				{
-					MessageBox.Show("لايمكن حذف مجموعة خاصة بالنظام ...\n تاكد من المدخلات وحاول مجددا\u064b", " حذف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					return;
-				}
-				if (Requests.getData("select * from tbl_PermissionsGroup_users where groupID=" + proc_id).Rows.Count > 0)
-				{
-					MessageBox.Show("خطأ في القيود المفروضة ...\n لايمكن حذف مجموعة تحتوي على مستخدمين", " حذف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					return;
-				}
-				result = Program.dal.ExecuteCommandCustom(string.Concat(new string[3] { "delete from tbl_PermissionsGroup where id=", proc_id, " and id<>1 ; " }), dataAcess.ReferenceKind.Permissions);
-				if (result.Length <= 2)
-				{
-					result = Program.dal.ExecuteCommandCustom(string.Concat(new string[3] { "delete from tblRols where GroupID=", proc_id, " " }), dataAcess.ReferenceKind.Permissions);
-					MessageBox.Show(" تمت العملية بنجاح", "حذف", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-					refresh();
-				}
-				else
-				{
-					MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b\n\n" + result, " حذف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				}
+				MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b\n\n" + result, " حذف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 			}
 		}
 
 		private void btn_update_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else
-			{
-				edit();
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Edit")) return;
+			edit();
 		}
 
 		private void button1_Click(object sender, EventArgs e)
@@ -368,7 +313,6 @@ namespace Station_System.PL
 							MessageBox.Show("خطأ في القيود المفروضة", "تعديل", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 							return;
 						}
-						insertRols(proc_id);
 						MessageBox.Show("تمت العملية بنجاح", "تعديل", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 					}
 					else
@@ -401,7 +345,6 @@ namespace Station_System.PL
 
 		private void frm_SimpleTies_Load(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 		}
 
 		private void frm_SimpleTies_Shown(object sender, EventArgs e)

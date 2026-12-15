@@ -182,6 +182,9 @@ namespace dataAcess
                 changed |= await RepairParts(tx, plan.Batches.Single().Sql, token).ConfigureAwait(false);
             }
 
+            if (key == BranchGrantStore.MigrationKey)
+                changed |= await BranchGrantStore.SyncCatalogAsync(tx, token).ConfigureAwait(false);
+
             foreach (var module in plan.Modules)
                 if (latest.TryGetValue(module.Name, out var owner) && ReferenceEquals(owner, module))
                     changed |= await module.Ensure(tx, token).ConfigureAwait(false);
@@ -196,7 +199,7 @@ namespace dataAcess
         private static async Task<bool> ChangedBySeed(DbTransaction tx, string sql, CancellationToken token)
         {
             const string count = "(SELECT COUNT_BIG(*) FROM dbo.tblPermissions)+(SELECT COUNT_BIG(*) FROM dbo.tblRols)";
-            return await Flag(tx, "IF OBJECT_ID(N'dbo.tblPermissions',N'U') IS NULL OR OBJECT_ID(N'dbo.tblRols',N'U') IS NULL SELECT 0; ELSE BEGIN " +
+            return await Flag(tx, "IF OBJECT_ID(N'dbo.tblPermissionCatalog',N'U') IS NOT NULL OR OBJECT_ID(N'dbo.tblPermissions',N'U') IS NULL OR OBJECT_ID(N'dbo.tblRols',N'U') IS NULL SELECT 0; ELSE BEGIN " +
                 "DECLARE @before bigint=" + count + ";\n" + sql + "\nSELECT CASE WHEN @before<>" + count + " THEN 1 ELSE 0 END; END",token).ConfigureAwait(false);
         }
         private static Task<bool> IsMissing(DbTransaction tx, string condition, CancellationToken token) =>

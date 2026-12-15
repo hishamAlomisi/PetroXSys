@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using dataAcess.Presentation;
 
 namespace dataAcess.forms
@@ -34,8 +33,6 @@ namespace dataAcess.forms
             voucherBindings.Action(btnClose, view.Exit);
             voucherBindings.Records(dgv);
         }
-
-        void IHostedFormPermissions.ApplyRestrictedControls(ICollection<string> names) => voucherBindings.ApplyRestrictedControls(names);
     }
 
     public partial class frmSimpleTies
@@ -67,7 +64,5 @@ namespace dataAcess.forms
             voucherBindings.Action(btnClose, view.Exit);
             voucherBindings.Records(dgv);
         }
-
-        void IHostedFormPermissions.ApplyRestrictedControls(ICollection<string> names) => voucherBindings.ApplyRestrictedControls(names);
     }
 }

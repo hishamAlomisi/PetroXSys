@@ -23,7 +23,6 @@ namespace Station_System.PL
 
 		private string gu_id = "";
 
-		private Cls_Permissions per = new Cls_Permissions();
 
 		private IContainer components;
 
@@ -85,12 +84,7 @@ namespace Station_System.PL
 
 		private void button4_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				return;
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "ResetPassword")) return;
 			try
 			{
 				DialogResult dialogResult = MessageBox.Show("سيتم تصفير كلمة المرور لهذا الحساب  \n هل انت متأكد؟", "حذف كلمة المرور", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
@@ -260,33 +254,26 @@ WHERE u.UserID<>0");
 
 		private void btn_delete_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
+			if (!dataAcess.BranchPermissions.Check(this, "Delete")) return;
+			if (MessageBox.Show("سيتم حذف البيانات نهائيا\u064b \n هل انت متأكد؟", "حذف ", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) != DialogResult.Yes || proc_id.Equals(""))
 			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				return;
+			}
+			if (!(clsSettings.userID.ToString() != proc_id))
+			{
+				MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b\n\n" + proc_id, " حذف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				return;
+			}
+			result = Program.dal.ExecuteCommandCustom("delete from tblusers where id=" + proc_id + "; ", dataAcess.ReferenceKind.Permissions);
+			if (result != "" && result.Length <= 2)
+			{
+				result = Program.dal.ExecuteCommandCustom("delete from tbl_PermissionsGroup_users where id=" + gu_id + " and userID=" + proc_id + "; ", dataAcess.ReferenceKind.Permissions);
+				MessageBox.Show("  تمت العملية بنجاح", "حذف", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				refresh();
 			}
 			else
 			{
-				if (MessageBox.Show("سيتم حذف البيانات نهائيا\u064b \n هل انت متأكد؟", "حذف ", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) != DialogResult.Yes || proc_id.Equals(""))
-				{
-					return;
-				}
-				if (!(clsSettings.userID.ToString() != proc_id))
-				{
-					MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b\n\n" + proc_id, " حذف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					return;
-				}
-				result = Program.dal.ExecuteCommandCustom("delete from tblusers where id=" + proc_id + "; ", dataAcess.ReferenceKind.Permissions);
-				if (result != "" && result.Length <= 2)
-				{
-					result = Program.dal.ExecuteCommandCustom("delete from tbl_PermissionsGroup_users where id=" + gu_id + " and userID=" + proc_id + "; ", dataAcess.ReferenceKind.Permissions);
-					MessageBox.Show("  تمت العملية بنجاح", "حذف", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-					refresh();
-				}
-				else
-				{
-					MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b\n\n" + result, " حذف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				}
+				MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b\n\n" + result, " حذف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 			}
 		}
 
@@ -335,15 +322,8 @@ WHERE u.UserID<>0");
 
 		private void btn_update_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else
-			{
-				edit();
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Edit")) return;
+			edit();
 		}
 
 		private void text_leav(object sender, EventArgs e)
@@ -396,7 +376,6 @@ WHERE u.UserID<>0");
 
 		private void frm_SimpleTies_Load(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 		}
 
 		private void txt_amount_KeyPress(object sender, KeyPressEventArgs e)
@@ -417,11 +396,6 @@ WHERE u.UserID<>0");
 
 		private void button2_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
 		}
 
 		private void button7_Click(object sender, EventArgs e)
@@ -476,15 +450,8 @@ WHERE u.UserID<>0");
 
 		private void btn_add_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else
-			{
-				addUser();
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Add")) return;
+			addUser();
 		}
 
 		protected override void Dispose(bool disposing)

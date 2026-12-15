@@ -103,10 +103,8 @@ namespace dataAcess.forms
 
         private SqlCommand Command(SqlConnection connection,SqlTransaction transaction,string sql,long entry=0)
         {
-            var command=BranchDatabase.ReadCommand(@"DECLARE @allUsers bit=CASE WHEN @user=3 OR EXISTS(
-                SELECT 1 FROM dbo.tblPermissions p JOIN dbo.tblRols r ON r.PermissionID=p.ID
-                JOIN dbo.tbl_PermissionsGroup_users g ON g.GroupID=r.GroupID
-                WHERE p.TheValues=N'tS_chkUser' AND g.UserID=@user AND r.RolStatu=1) THEN 1 ELSE 0 END; "+sql,connection,transaction);
+            var command=BranchDatabase.ReadCommand(sql,connection,transaction);
+            command.Parameters.Add("@allUsers",SqlDbType.Bit).Value=BranchPermissions.CanViewOthers;
             command.Parameters.Add("@entry",SqlDbType.BigInt).Value=entry;
             command.Parameters.Add("@type",SqlDbType.NVarChar,50).Value=DocumentType;
             command.Parameters.Add("@user",SqlDbType.BigInt).Value=Convert.ToInt64(clsSettings.userID);

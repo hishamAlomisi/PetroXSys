@@ -12,13 +12,13 @@ using Forms = System.Windows.Forms;
 
 namespace Station_System.PL
 {
-    public sealed class frm_BranchDirectory : BaseForm, IRecordPageHost, IHostedFormPermissionOwner
+    public sealed class frm_BranchDirectory : BaseForm, IRecordPageHost
     {
         private readonly TextBox arabicName, englishName, phone, address, activity;
         private readonly ComboBox account;
         private readonly TextBlock feedback;
         private readonly Button add, edit;
-        private readonly HashSet<string> restricted = new HashSet<string>(StringComparer.Ordinal);
+
         private bool ready;
 
         public RecordPage Page { get; }
@@ -64,7 +64,7 @@ namespace Station_System.PL
 
             RecordTemplates.AddAction(Page, RecordAction.Exit, "خروج").Click += (sender, e) => Close();
             RecordTemplates.AddAction(Page, RecordAction.Refresh, "تحديث").Click += (sender, e) => Reload();
-            RecordTemplates.AddAction(Page, RecordAction.Cancel, "إلغاء").Click += (sender, e) => ClearDraft();
+            RecordTemplates.AddAction(Page, RecordAction.Cancel, "إلغاء").Click += (sender, e) => { if (dataAcess.BranchPermissions.Check(this, "Cancel")) ClearDraft(); };
             edit = RecordTemplates.AddAction(Page, RecordAction.Edit, "تعديل");
             add = RecordTemplates.AddAction(Page, RecordAction.Add, "إضافة");
             edit.Name = "btnEdit";
@@ -209,6 +209,7 @@ namespace Station_System.PL
 
         private void Save(bool editing)
         {
+            if (!dataAcess.BranchPermissions.Check(this, editing ? "Edit" : "Add")) return;
             if (!(editing ? edit : add).IsEnabled) return;
             var row = editing ? SelectedBranch : null;
             var choice = account.SelectedItem as DataRowView;
@@ -234,18 +235,11 @@ namespace Station_System.PL
             feedback.Visibility = message.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         }
 
-        void IHostedFormPermissions.ApplyRestrictedControls(ICollection<string> names)
-        {
-            restricted.Clear();
-            restricted.UnionWith(names);
-            UpdateAvailability();
-        }
-
         private void UpdateAvailability()
         {
             DataRowView selected = SelectedBranch;
-            add.IsEnabled = ready && !restricted.Contains(add.Name);
-            edit.IsEnabled = ready && selected != null && !selected.Row.Field<bool>("IsProtected") && !restricted.Contains(edit.Name);
+            add.IsEnabled = ready;
+            edit.IsEnabled = ready && selected != null && !selected.Row.Field<bool>("IsProtected");
             foreach (Control editor in new Control[] { arabicName, englishName, phone, address, activity, account })
                 editor.IsEnabled = add.IsEnabled || edit.IsEnabled;
         }

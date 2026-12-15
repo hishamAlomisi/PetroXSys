@@ -363,7 +363,7 @@ WHERE s.AccountID=a.ID AND s.BranchID IN(1,@branch) ORDER BY CASE WHEN s.BranchI
             if (messages.Count > 0)
             {
                 command.Parameters.Clear();
-                AccountCeilingPosting.ConfirmExcess(command, User, "تجاوز المستند سقف الحساب المدين.\n\n" + string.Join("\n\n", messages), confirm);
+                AccountCeilingPosting.ConfirmExcess(User, "تجاوز المستند سقف الحساب المدين.\n\n" + string.Join("\n\n", messages), confirm);
             }
         }
 

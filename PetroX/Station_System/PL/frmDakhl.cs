@@ -202,6 +202,7 @@ namespace Station_System.PL
 
 		private void button1_Click_1(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Save")) return;
 			if (txt_width.Text.Trim() == "" || txt_hieght.Text.Trim() == "")
 			{
 				cls_Messages.Error_M("لايمكنك جعل الارتفاع او العرض فارغا\u064b");
@@ -316,6 +317,7 @@ namespace Station_System.PL
 
 		private void button2_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Server")) return;
 			new frm_connectServer().ShowDialog();
 		}
 

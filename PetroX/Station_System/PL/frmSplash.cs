@@ -35,7 +35,7 @@ namespace Station_System.PL
             if (!PetroXBrand.IsDesignMode(this))
 			{
 				dataAcess.Properties.Settings.Default.ourKey = "HGSSALSE";
-				dataAcess.Properties.Settings.Default.databaseType = "backUp";
+				
 
                 dataAcess.Properties.Settings.Default.Save();
 				layoutSettings.checkTableLay(this);

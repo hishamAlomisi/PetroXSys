@@ -446,6 +446,7 @@ namespace Station_System.PL
 
 		private void btn_add_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Members")) return;
 			if (MessageBox.Show("هل تريد حفظ التغييرات ؟", "تنبية!", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
 			{
 				Save();
@@ -735,6 +736,7 @@ namespace Station_System.PL
 
 		private void add_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Members")) return;
 		}
 
 		private void button5_Click_1(object sender, EventArgs e)
@@ -748,6 +750,7 @@ namespace Station_System.PL
 
 		private void button1_Click_1(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Members")) return;
 			try
 			{
 				if (index != 775288883)

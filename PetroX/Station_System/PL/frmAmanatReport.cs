@@ -1,17 +1,13 @@
 using System;
 using System.Threading.Tasks;
 using System.Threading;
-using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
 using System.Drawing;
-using System.Linq;
 using System.Windows.Forms;
 using DevComponents.DotNetBar;
 using DevComponents.DotNetBar.Controls;
-using Microsoft.Reporting.WinForms;
 using Station_System.PL.stationSystem;
-using Station_System.Properties;
 using dataAcess;
 using dataAcess.Reports;
 
@@ -232,7 +228,11 @@ namespace Station_System.PL
 			return text;
 		}
 
-		private void getReport() => _ = RunReportAsync(LoadReportAsync);
+		private void getReport()
+		{
+			if (!dataAcess.BranchPermissions.Check(this, "Refresh")) return;
+			_ = RunReportAsync(LoadReportAsync);
+		}
 
 		private async Task LoadReportAsync(CancellationToken token)
 		{
@@ -270,171 +270,21 @@ namespace Station_System.PL
 
 		private void buttonX1_Click(object sender, EventArgs e)
 		{
-			print(0);
+			if (BranchPermissions.Check(this, "PrintAll")) RecordGridPreview.Show(dgvMaterials, false, cmbSaleRptType.Text, title);
 		}
 
-		private string getCellValue(DataGridViewCell cell)
+		private void buttonX2_Click(object sender, EventArgs e)
 		{
-			if (cell.FormattedValue == null)
-			{
-				return "";
-			}
-			return cell.FormattedValue.ToString();
-		}
-
-		private void print(int type)
-		{
-			if (dgvMaterials.Rows.Count <= 1)
-			{
-				return;
-			}
-			int cellCount = dgvMaterials.GetCellCount(DataGridViewElementStates.Selected);
-			ListBox listBox = new ListBox();
-			int num = 0;
-			int num2;
-			if (cellCount <= 0 || type <= 0)
-			{
-				num2 = dgvMaterials.Rows.Count - 1;
-			}
-			else
-			{
-				for (int num3 = cellCount - 1; num3 >= 0; num3--)
-				{
-					for (int i = 0; i < listBox.Items.Count; i++)
-					{
-						if (listBox.Items[i].Equals(dgvMaterials.SelectedCells[num3].RowIndex.ToString()))
-						{
-							num++;
-						}
-					}
-					if (num <= 0)
-					{
-						listBox.Items.Add(dgvMaterials.SelectedCells[num3].RowIndex.ToString());
-					}
-					else
-					{
-						num = 0;
-					}
-				}
-				num2 = listBox.Items.Count;
-			}
-			List<printModel> list = new List<printModel>();
-			if (dgvMaterials.Columns.Count >= 17)
-			{
-				for (int j = 0; j < num2; j++)
-				{
-					int index = ((cellCount <= 0 || type <= 0) ? j : Convert.ToInt32(listBox.Items[j]));
-					list.Add(new printModel
-					{
-						param0 = getCellValue(dgvMaterials.Rows[index].Cells[0]),
-						param1 = getCellValue(dgvMaterials.Rows[index].Cells[1]),
-						param2 = getCellValue(dgvMaterials.Rows[index].Cells[2]),
-						param3 = getCellValue(dgvMaterials.Rows[index].Cells[3]),
-						param4 = getCellValue(dgvMaterials.Rows[index].Cells[4]),
-						param5 = getCellValue(dgvMaterials.Rows[index].Cells[5]),
-						param6 = getCellValue(dgvMaterials.Rows[index].Cells[6]),
-						param7 = getCellValue(dgvMaterials.Rows[index].Cells[7]),
-						param8 = getCellValue(dgvMaterials.Rows[index].Cells[8]),
-						param9 = getCellValue(dgvMaterials.Rows[index].Cells[9]),
-						param10 = getCellValue(dgvMaterials.Rows[index].Cells[10]),
-						param11 = getCellValue(dgvMaterials.Rows[index].Cells[11])
-					});
-				}
-			}
-			else if (dgvMaterials.Columns.Count == 15)
-			{
-				for (int k = 0; k < num2; k++)
-				{
-					int index2 = ((cellCount <= 0 || type <= 0) ? k : Convert.ToInt32(listBox.Items[k]));
-					list.Add(new printModel
-					{
-						param0 = getCellValue(dgvMaterials.Rows[index2].Cells[0]),
-						param1 = getCellValue(dgvMaterials.Rows[index2].Cells[1]),
-						param2 = getCellValue(dgvMaterials.Rows[index2].Cells[2]),
-						param3 = getCellValue(dgvMaterials.Rows[index2].Cells[3]),
-						param4 = getCellValue(dgvMaterials.Rows[index2].Cells[4]),
-						param5 = getCellValue(dgvMaterials.Rows[index2].Cells[5]),
-						param6 = getCellValue(dgvMaterials.Rows[index2].Cells[6]),
-						param7 = getCellValue(dgvMaterials.Rows[index2].Cells[7]),
-						param8 = getCellValue(dgvMaterials.Rows[index2].Cells[8]),
-						param9 = getCellValue(dgvMaterials.Rows[index2].Cells[9])
-					});
-				}
-			}
-			else if (dgvMaterials.Columns.Count == 5)
-			{
-				for (int l = 0; l < num2; l++)
-				{
-					int index3 = ((cellCount <= 0 || type <= 0) ? l : Convert.ToInt32(listBox.Items[l]));
-					list.Add(new printModel
-					{
-						param2 = getCellValue(dgvMaterials.Rows[index3].Cells[0]),
-						param1 = getCellValue(dgvMaterials.Rows[index3].Cells[1]),
-						param0 = getCellValue(dgvMaterials.Rows[index3].Cells[2]),
-						param3 = getCellValue(dgvMaterials.Rows[index3].Cells[3]),
-						param4 = getCellValue(dgvMaterials.Rows[index3].Cells[4])
-					});
-				}
-			}
-			else if (dgvMaterials.Columns.Count == 3)
-			{
-				for (int m = 0; m < num2; m++)
-				{
-					int index4 = ((cellCount <= 0 || type <= 0) ? m : Convert.ToInt32(listBox.Items[m]));
-					list.Add(new printModel
-					{
-						param2 = getCellValue(dgvMaterials.Rows[index4].Cells[0]),
-						param1 = getCellValue(dgvMaterials.Rows[index4].Cells[1]),
-						param0 = getCellValue(dgvMaterials.Rows[index4].Cells[2])
-					});
-				}
-			}
-			frmShowReport frmShowReport = title.CreatePreview(cmbSaleRptType.Text, new ReportParameter[1]
-			{
-				new ReportParameter("userName", clsSettings.userName)
-			});
-			frmShowReport.reportViewer1.LocalReport.DataSources.Clear();
-			frmShowReport.reportViewer1.LocalReport.DataSources.Add(new ReportDataSource("DataSet1", list));
-			var accountColumn = dgvMaterials.Columns["حساب الامانات"];
-			if (accountColumn != null)
-				DisplayNumbers.SetPrintAccountColumn(frmShowReport.reportViewer1.LocalReport, accountColumn.Index == 0 ? "param2" : "param1");
-			if (dgvMaterials.Columns.Count >= 17)
-			{
-				frmShowReport.reportViewer1.LocalReport.ReportEmbeddedResource = "Station_System.PL.stationSystem.reports.salseDetailsRpt.rdlc";
-			}
-			else if (dgvMaterials.Columns.Count == 15)
-			{
-				frmShowReport.reportViewer1.LocalReport.ReportEmbeddedResource = "Station_System.PL.stationSystem.reports.salseDetailsRpt2.rdlc";
-			}
-			else if (dgvMaterials.Columns.Count == 5)
-			{
-				frmShowReport.reportViewer1.LocalReport.ReportEmbeddedResource = "Station_System.PL.stationSystem.reports.salseDetailsRpt3.rdlc";
-			}
-			else if (dgvMaterials.Columns.Count == 3)
-			{
-				frmShowReport.reportViewer1.LocalReport.ReportEmbeddedResource = "Station_System.PL.stationSystem.reports.salseDetailsRpt4.rdlc";
-			}
-			frmShowReport.reportViewer1.LocalReport.Refresh();
-			frmShowReport.Show();
+			if (BranchPermissions.Check(this, "PrintSelected")) RecordGridPreview.Show(dgvMaterials, true, cmbSaleRptType.Text, title);
 		}
 
 		private void frmAmanatReport_Load(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 		}
 
 		private void cmbSaleRptType_SelectedIndexChanged(object sender, EventArgs e)
 		{
 			cmbPump.Enabled = cmbSaleRptType.SelectedIndex == 3;
-		}
-
-		private void buttonX2_Click(object sender, EventArgs e)
-		{
-			int cellCount = dgvMaterials.GetCellCount(DataGridViewElementStates.Selected);
-			if (dgvMaterials.Rows.Count > 1 && cellCount > 0 && !dgvMaterials.CurrentRow.Index.Equals(dgvMaterials.Rows.Count - 1))
-			{
-				print(1);
-			}
 		}
 
 		protected override void Dispose(bool disposing)
@@ -714,6 +564,7 @@ namespace Station_System.PL
 			this.buttonX1.SymbolColor = System.Drawing.Color.DeepSkyBlue;
 			this.buttonX1.TabIndex = 1038;
 			this.buttonX1.Text = "طباعة الكل";
+			this.buttonX1.Click += new System.EventHandler(buttonX1_Click);
 			this.buttonX2.AccessibleRole = System.Windows.Forms.AccessibleRole.PushButton;
 			this.buttonX2.ColorTable = DevComponents.DotNetBar.eButtonColor.OrangeWithBackground;
 			this.buttonX2.Dock = System.Windows.Forms.DockStyle.Fill;
@@ -728,6 +579,7 @@ namespace Station_System.PL
 			this.buttonX2.SymbolColor = System.Drawing.Color.DeepSkyBlue;
 			this.buttonX2.TabIndex = 1038;
 			this.buttonX2.Text = "طباعة المحدد";
+			this.buttonX2.Click += new System.EventHandler(buttonX2_Click);
 			this.label3.AutoSize = true;
 			this.label3.Dock = System.Windows.Forms.DockStyle.Fill;
 			this.label3.Font = new System.Drawing.Font("Segoe UI", 9f, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, 0);

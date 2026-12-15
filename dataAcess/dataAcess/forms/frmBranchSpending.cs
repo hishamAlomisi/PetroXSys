@@ -16,19 +16,19 @@ using Forms = System.Windows.Forms;
 
 namespace dataAcess.forms
 {
-    public abstract class BranchVoucherForm : BaseForm, IRecordPageHost, IHostedFormPermissionOwner
+    public abstract class BranchVoucherForm : BaseForm, IRecordPageHost
     {
         protected readonly CustomerVoucherView view;
         private readonly BranchVoucherStore store;
         private readonly bool receiving;
         private readonly TextBlock feedback;
-        private readonly HashSet<string> restricted = new HashSet<string>(StringComparer.Ordinal);
+
         private DataTable records = new DataTable();
-        private bool ready, canViewOtherUsers;
+        private bool ready, hasSavedRows;
         protected bool reading;
         public RecordPage Page => view.Page;
         private DataRow Current => (Page.Records.SelectedItem as DataRowView)?.Row;
-        private bool UserOnly => !canViewOtherUsers || view.UserOnly.IsChecked == true;
+        private bool UserOnly => !BranchPermissions.CanViewOthers || view.UserOnly.IsChecked == true;
         private bool ByDate => view.Filter.Mode.SelectedIndex != 1;
 
         protected BranchVoucherForm(bool initializeData, bool receiving)
@@ -56,10 +56,9 @@ namespace dataAcess.forms
             view.Print.Click += (sender, args) => Print();
             view.AccountBranch.SelectionChanged += (sender, args) => LoadAccounts();
             Page.Records.SelectionChanged += (sender, args) => SelectRecord();
-            view.Filter.Mode.SelectionChanged += (sender, args) => RefreshRecords();
-            view.Filter.Date.ValueChanged += (sender, args) => RefreshRecords();
-            view.UserOnly.Checked += (sender, args) => RefreshRecords();
-            view.UserOnly.Unchecked += (sender, args) => RefreshRecords();
+            view.Filter.Mode.SelectionChanged += (sender, args) => DisplayDateChanged();
+            view.Filter.Date.ValueChanged += (sender, args) => DisplayDateChanged();
+            VoucherControlBindings.BindUserFilter(view.UserOnly, RefreshRecords);
             AccountDirectoryUpdates.Watch(this, LoadAccounts);
             ApplyAvailability();
             if (initializeData) Load += (sender, args) => LoadData();
@@ -118,8 +117,7 @@ namespace dataAcess.forms
             try
             {
                 if (clsSettings.BranchID <= 1) throw new InvalidOperationException("ادخل من الفرع التشغيلي الذي سيصدر " + store.Document + ".");
-                canViewOtherUsers = initialClass.CanViewOtherUsers();
-                view.UserOnly.IsChecked = !canViewOtherUsers;
+                view.UserOnly.IsChecked = !BranchPermissions.CanViewOthers;
                 Bind(view.AccountBranch, store.Branches(), "Caption", "ID", false);
                 view.SecondAccount.SetAccounts(new List<DailySalesPaymentAccount>());
                 view.FirstAccount.SetAccounts(Accounts(ReferenceData.Funds(store.FundPermission)));
@@ -157,6 +155,12 @@ namespace dataAcess.forms
             catch (Exception error) { view.SecondAccount.SetAccounts(new List<DailySalesPaymentAccount>()); ShowFeedback(error.Message); }
         }
 
+        private void DisplayDateChanged()
+        {
+            if (hasSavedRows) ApplyAvailability();
+            else RefreshRecords();
+        }
+
         private void RefreshRecords()
         {
             if (!ready || reading) return;
@@ -168,6 +172,7 @@ namespace dataAcess.forms
         internal void BindRecords(DataTable table)
         {
             var previous = records;
+            if (!ReferenceEquals(previous, table)) hasSavedRows = false;
             records = table;
             Page.Records.ItemsSource = records.DefaultView;
             Page.Records.SelectedItem = null;
@@ -209,41 +214,27 @@ namespace dataAcess.forms
         private void ApplyAvailability()
         {
             bool selected = Current != null;
-            view.Add.IsEnabled = ready && !restricted.Contains("btnAdd");
-            view.Edit.IsEnabled = ready && selected && !restricted.Contains("btnEdit");
-            view.Remove.IsEnabled = ready && selected && !restricted.Contains("btnDelete");
-            view.Print.IsEnabled = ready && selected && !restricted.Contains("buttonX1");
-            view.Search.IsEnabled = ready && !restricted.Contains("btnSearch");
-            view.Refresh.IsEnabled = !restricted.Contains("btnRefersh");
-            view.Exit.IsEnabled = !restricted.Contains("btnClose");
-            view.Amount.IsEnabled = !restricted.Contains("txtAmount");
-            view.Currency.IsEnabled = !restricted.Contains("cmbCurrencies");
-            view.FirstAccount.IsEnabled = !restricted.Contains("cmbFund");
-            view.AccountBranch.IsEnabled = !restricted.Contains("cmbAccountBranch");
-            view.SecondAccount.IsEnabled = view.AccountBranch.SelectedValue is long && !restricted.Contains("cmbAccount");
-            view.Notes.IsEnabled = !restricted.Contains("txtNote");
-            view.Handler.IsEnabled = !restricted.Contains("txtMnawlat");
-            view.EntryDate.IsEnabled = !restricted.Contains("dtpDate");
-            view.Filter.Mode.IsEnabled = !restricted.Contains("cmbShowType");
-            view.Filter.Date.IsEnabled = ByDate && !restricted.Contains("dtpShow");
-            view.UserOnly.IsEnabled = canViewOtherUsers && !restricted.Contains("chkUser");
-        }
-
-        void IHostedFormPermissions.ApplyRestrictedControls(ICollection<string> names)
-        {
-            restricted.Clear(); restricted.UnionWith(names); ApplyAvailability();
+            view.Add.IsEnabled = ready;
+            view.Edit.IsEnabled = ready && selected;
+            view.Remove.IsEnabled = ready && selected;
+            view.Print.IsEnabled = ready && selected;
+            view.Search.IsEnabled = ready;
+            view.SecondAccount.IsEnabled = view.AccountBranch.SelectedValue is long;
+            view.Filter.Date.IsEnabled = ByDate;
+            view.UserOnly.IsEnabled = ready;
         }
 
         private void Save(bool editing)
         {
+            if (!BranchPermissions.Check(this, editing ? "Edit" : "Add")) return;
             if (!(editing ? view.Edit : view.Add).IsEnabled) return;
             if (!view.EntryDate.TryCommit() || !view.Amount.TryNumber(out decimal amount) || amount <= 0 ||
                 !(view.Currency.SelectedValue is long currency) || !(view.AccountBranch.SelectedValue is long target) ||
                 view.FirstAccount.SelectedAccount == null || view.SecondAccount.SelectedAccount == null)
             { ShowFeedback("أدخل مبلغاً موجباً واختر العملة والصندوق وفرع الحساب والحساب من النتائج."); return; }
-            if (editing && !msg.questionMsg("هل ترغب في تعديل بيانات السجل المحدد؟")) return;
             DateTime expectedDate = editing ? BusinessDate.Read(Current["التاريخ"]).Date : DateTime.Today;
-            if (view.EntryDate.Value.Date != expectedDate && !msg.questionWarningMsg("تاريخ السند مختلف. هل ترغب بالمتابعة؟")) return;
+            if (!TransactionDate.Confirm(this, view.EntryDate.Value, expectedDate, "تاريخ السند مختلف. هل ترغب بالمتابعة؟")) return;
+            if (editing && !msg.questionMsg("هل ترغب في تعديل بيانات السجل المحدد؟")) return;
             if (!editing && Current != null && !msg.questionWarningMsg("قد يكون هذا السند مضافاً مسبقاً. هل ترغب بالإضافة؟")) return;
             try
             {
@@ -252,6 +243,7 @@ namespace dataAcess.forms
                     Date = view.EntryDate.Value, Notes = view.Notes.Text, Handler = view.Handler.Text });
                 using (var saved = store.LoadSaved(savedID, UserOnly))
                     SavedVoucherRecords.ShowSaved(records, saved, BindRecords, Page.Records);
+                hasSavedRows = true;
                 ShowFeedback("تم حفظ السند والقيد البعيد بنجاح.");
             }
             catch (Exception error) { ShowFeedback(error.Message); }
@@ -259,6 +251,7 @@ namespace dataAcess.forms
 
         private void Delete()
         {
+            if (!BranchPermissions.Check(this, "Delete")) return;
             if (!view.Remove.IsEnabled || !msg.questionMsg("هل ترغب في حذف السند وقيديه وجميع تفاصيلهما؟")) return;
             try
             {
@@ -280,6 +273,7 @@ namespace dataAcess.forms
 
         private void Print()
         {
+            if (!BranchPermissions.Check(this, "Print")) return;
             if (!view.Print.IsEnabled) return;
             try { VoucherNoticePrint.Preview(new[] { VoucherNoticePrint.BranchVoucher(Current, receiving) }).Show(); }
             catch (Exception error) { ShowFeedback(error.Message); }

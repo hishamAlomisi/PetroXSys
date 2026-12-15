@@ -58,7 +58,6 @@ namespace Station_System.PL
 
 		private frm_ExchangeDefrent frm_ExchangeDefrent;
 
-		private Cls_Permissions per = new Cls_Permissions();
 
 		private int click = 1;
 
@@ -176,12 +175,8 @@ namespace Station_System.PL
 
 		private void btn_sendDef_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else if (cmbAccounts.SelectedIndex < 0)
+			if (!dataAcess.BranchPermissions.Check(this, "Lock")) return;
+			if (cmbAccounts.SelectedIndex < 0)
 			{
 				MessageBox.Show("يجب تحديد حساب الأقفال", "خطأ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 			}
@@ -220,17 +215,13 @@ namespace Station_System.PL
 
 		private void button2_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Refresh")) return;
 			select_r();
 		}
 
 		private void button6_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				return;
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "PrintSelected")) return;
 			int cellCount = dgv_ExchangeDefferent.GetCellCount(DataGridViewElementStates.Selected);
 			if (dgv_ExchangeDefferent.Rows.Count > 1 && cellCount > 0 && !dgv_ExchangeDefferent.CurrentRow.Index.Equals(dgv_ExchangeDefferent.Rows.Count - 1))
 			{
@@ -240,15 +231,8 @@ namespace Station_System.PL
 
 		private void button7_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else
-			{
-				printSelected(0);
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "PrintAll")) return;
+			printSelected(0);
 		}
 
 		private void button7_Click_1(object sender, EventArgs e)
@@ -336,6 +320,7 @@ namespace Station_System.PL
 
 		public void Deff(int c)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Difference") || !dataAcess.BranchPermissions.CheckOpen(nameof(frm_ExchangeDefrent))) return;
 			try
 			{
 				ToolStripMenuItem toolStripMenuItem = new ToolStripMenuItem();
@@ -387,7 +372,6 @@ namespace Station_System.PL
 
 		private void frm_ConstLocks_Load(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 			dtp_selected.Format = DateTimePickerFormat.Custom;
 			dtp_selected.CustomFormat = "dd/MM/yyyy";
 			send_dtp.Format = DateTimePickerFormat.Custom;
@@ -794,6 +778,7 @@ namespace Station_System.PL
 			}
 			else if (bl.checkAccountProteced(cmbAccounts) && MessageBox.Show("هل ترغب في إقفال الحسابات إلى حساب " + cmbAccounts.Text, "الاقفالات", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
 			{
+				if (!dataAcess.TransactionDate.Confirm(this, send_dtp.Value)) return;
 				insertlock();
 			}
 		}
@@ -864,11 +849,13 @@ namespace Station_System.PL
 
 		private void button8_Click_1(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Difference")) return;
 			frm_container.get_container.فوارقصرفالعملاتToolStripMenuItem_Click(frm_container.get_container.فوارقصرفالعملاتToolStripMenuItem, e);
 		}
 
 		private void button7_Click_2(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Profit")) return;
 			frm_container.get_container.قيودالاقفالToolStripMenuItem_Click_1(frm_container.get_container.قيودالاقفالToolStripMenuItem, e);
 		}
 

@@ -14,6 +14,8 @@ namespace Station_System.PL
 {
 	public class frm_Document_inventory : dataAcess.BaseForm
 	{
+		private System.DateTime? loadedTransactionDate;
+
 		public override bool OpenStatementDocument(dataAcess.Presentation.StatementDocument document)
 		{
 			if (document.Date.HasValue) dtp2.Value = document.Date.Value;
@@ -28,7 +30,7 @@ namespace Station_System.PL
 
 		private string result;
 
-		private double process_id;
+		private long process_id;
 
 		private string s;
 
@@ -44,13 +46,12 @@ namespace Station_System.PL
 
 		private string cellsNewValues;
 
-		private int rowIndex;
+		private long rowIndex;
 
 		private DataTable dtsd;
 
 		private DataTable dtsd2;
 
-		private Cls_Permissions per = new Cls_Permissions();
 
 		private cls_login bl1 = new cls_login();
 
@@ -156,26 +157,25 @@ namespace Station_System.PL
 
 		private void button4_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else if (process_id > 0.0 && MessageBox.Show("هل ترغب في الغاء ترحيل فارق الجرد؟", "تنبيه", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+			if (!dataAcess.BranchPermissions.Check(this, "PrintSelected")) return;
+			RecordGridPreview.Show(dgv_currency, true, Text);
+		}
+
+		private void btn_unSend_Click(object sender, EventArgs e)
+		{
+			if (!dataAcess.BranchPermissions.Check(this, "Unpost")) return;
+			if (process_id > 0.0 && MessageBox.Show("هل ترغب في الغاء ترحيل فارق الجرد؟", "تنبيه", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
 			{
 				result = Program.dal.ExecuteCommandCustom("update tblEntries set debited=0 where id=" + process_id);
 				MessageBox.Show("تمت العملية بنجاح");
-				refresh();
+				ShowInventory(process_id);
 			}
 		}
 
 		private void button3_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "PrintAll")) return;
+			RecordGridPreview.Show(dgv_currency, false, Text);
 		}
 
 		public void get_currency_accounts()
@@ -263,17 +263,8 @@ namespace Station_System.PL
 						array[6] = txtFoundAmount.Text;
 						array[12] = "0";
 						array[13] = txt_invenAmount.Text;
-						try { result = bl.AddEdite_Fundiventory(array); }
+						try { ShowInventory(bl.AddEdite_Fundiventory(array)); }
 						catch (Exception ex) { MessageBox.Show(ex.Message); return; }
-						if (Convert.ToInt32(result) > 0)
-						{
-							s = cmb_show.SelectedValue.ToString();
-							refresh();
-						}
-						else
-						{
-							MessageBox.Show(result, " جرد الصناديق", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-						}
 					}
 				}
 				else
@@ -289,12 +280,8 @@ namespace Station_System.PL
 
 		private void btn_add_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else if (cmb_to_account.SelectedIndex > -1)
+			if (!dataAcess.BranchPermissions.Check(this, "Add")) return;
+			if (cmb_to_account.SelectedIndex > -1)
 			{
 				if (!bl.checkAccountProteced(cmb_to_account))
 				{
@@ -323,11 +310,7 @@ namespace Station_System.PL
 					{
 						MessageBox.Show(" لايمكن اتمام عملية الاضافة  بسبب قيود اقفال العمليات  ", "اضافة ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 					}
-					else if (!(DateTime.Now.Date != dtp_date.Value.Date))
-					{
-						add_new();
-					}
-					else if (MessageBox.Show("انت على وشك الاضافة بتاريخ مختلف \n هل تريد المتابعة ؟", " جرد الصناديق", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+					else if (dataAcess.TransactionDate.Confirm(this, dtp_date.Value))
 					{
 						add_new();
 					}
@@ -340,44 +323,46 @@ namespace Station_System.PL
 			}
 		}
 
-		public void refresh()
+		public void refresh() => ShowInventory(0);
+
+		private void ShowInventory(long entry)
 		{
 			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true, includeReferenceRecords: true);
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			try
 			{
-				if (cmb_show.SelectedIndex == 1)
-				{
-					dgv_currency.DataSource = Requests.getData(query + AccountVisibility.And("tblAccounts_FundAccountID.id") + AccountVisibility.And("tblAccounts_1.id") + " order by dbo.tblFundsInventory.entryid");
-				}
-				else
-				{
-					dgv_currency.DataSource = Requests.getData(query + AccountVisibility.And("tblAccounts_FundAccountID.id") + AccountVisibility.And("tblAccounts_1.id") + " and " + ReportDateRange.Day(dtp2.Value).Predicate("tblEntries.TheDate") + " order by dbo.tblFundsInventory.entryid");
-				}
-				txt_DeffAmount.Text = "0";
-				txt_number.Text = "";
-				txt_notes.Text = "";
-				txtFoundAmount.Text = "";
-				txt_invenAmount.Text = "";
-				cmb_currency.Text = "";
-				dataAcess.Presentation.NativeInputState.Focus(txt_DeffAmount);
-				s = cmb_show.SelectedValue.ToString();
-				dgv_currency.ClearSelection();
+				string filter = entry > 0 ? " AND tblEntries.ID=" + entry.ToString(CultureInfo.InvariantCulture)
+					: cmb_show.SelectedIndex == 1 ? "" : " AND " + ReportDateRange.Day(dtp2.Value).Predicate("tblEntries.TheDate");
+				var table = Requests.getData(query + AccountVisibility.And("tblAccounts_FundAccountID.id") +
+					AccountVisibility.And("tblAccounts_1.id") + filter + " ORDER BY dbo.tblFundsInventory.entryid");
+				if (table.Columns.Contains("error")) { msg.errorMsg(Convert.ToString(table.Rows[0][0])); return; }
+				x = 0;
+				if (entry > 0)
+					table = dataAcess.Presentation.SavedVoucherRecords.Include(dgv_currency.DataSource as DataTable, table, "الرقم");
+				dgv_currency.DataSource = table;
+				if (entry > 0) dataAcess.Presentation.SavedVoucherRecords.ScrollToSaved(dgv_currency, table);
+				ClearInventorySelection();
 			}
 			catch (Exception ex)
 			{
 				MessageBox.Show(ex.Message);
 			}
-			btn_delete.Enabled = false;
-			btn_update.Enabled = false;
-			dataAcess.Presentation.NativeInputState.Focus(txt_DeffAmount);
-			cmb_currency.Text = "";
 		}
 
-		private void dtp2_ValueChanged(object sender, EventArgs e)
+		private void ClearInventorySelection()
 		{
-			s = "not";
-			refresh();
+			x = 0;
+			dgv_currency.ClearSelection();
+			process_id = 0;
+			loadedTransactionDate = null;
+			btn_delete.Enabled = btn_update.Enabled = tbn_send.Enabled = btn_unSend.Enabled = false;
+			txt_number.Clear();
+			txt_notes.Clear();
+			txt_invenAmount.Clear();
+			txtFoundAmount.Clear();
+			txt_DeffAmount.Text = "0";
+			cmb_currency.Text = "";
+			dataAcess.Presentation.NativeInputState.Focus(txt_DeffAmount);
 		}
 
 		public void get_accounts()
@@ -410,9 +395,9 @@ namespace Station_System.PL
 		{
 			try
 			{
-				if (dgv_currency.CurrentRow.Index < dgv_currency.Rows.Count - 1)
+				if (dgv_currency.CurrentRow?.DataBoundItem is DataRowView)
 				{
-					process_id = Convert.ToDouble(dgv_currency.CurrentRow.Cells[0].Value.ToString());
+					process_id = Convert.ToInt64(dgv_currency.CurrentRow.Cells[0].Value.ToString());
 					txt_number.Text = process_id.ToString();
 					cmb_from_account.Text = dgv_currency.CurrentRow.Cells[2].Value.ToString();
 					cmb_currency.Text = dgv_currency.CurrentRow.Cells[3].Value.ToString();
@@ -420,6 +405,7 @@ namespace Station_System.PL
 					txt_invenAmount.Text = dgv_currency.CurrentRow.Cells[5].Value.ToString();
 					cmb_to_account.Text = dgv_currency.CurrentRow.Cells[7].Value.ToString();
 					dtp_date.Value = events.DetectDateTimeFormat(dgv_currency.CurrentRow.Cells[1].Value, culturez);
+					loadedTransactionDate = dtp_date.Value;
 					txt_notes.Text = dgv_currency.CurrentRow.Cells[9].Value.ToString();
 					if (dgv_currency.CurrentRow.Cells["debited"].Value.ToString().Contains("0"))
 					{
@@ -504,22 +490,15 @@ namespace Station_System.PL
 						array[6] = txtFoundAmount.Text;
 						array[12] = process_id.ToString();
 						array[13] = txt_invenAmount.Text;
-						try { result = bl.AddEdite_Fundiventory(array); }
+						try { bl.AddEdite_Fundiventory(array); }
 						catch (Exception ex) { MessageBox.Show(ex.Message); return; }
 						getColumnsName();
-						rowIndex = Convert.ToInt32(dgv_currency.CurrentRow.Cells[0].Value.ToString());
-						if (Convert.ToInt32(result) > 0)
-						{
-							MessageBox.Show("تمت العملية بنجــــــاح", "تعديل", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-							s = "not";
-							refresh();
-							getNewValue();
-							Program.dal.insertAll_intoHistory(rowIndex.ToString(), "تعديل", "جرد الصندوق", colName, cellsValue, cellsNewValues, BusinessDate.SqlText(dtp_date.Value), clsSettings.userID.ToString(), BusinessDate.SqlTimestamp(DateTime.Now));
-						}
-						else
-						{
-							MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b", "تعديل", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-						}
+						rowIndex = Convert.ToInt64(dgv_currency.CurrentRow.Cells[0].Value.ToString());
+						MessageBox.Show("تمت العملية بنجــــــاح", "تعديل", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+						s = "not";
+						ShowInventory(rowIndex);
+						getNewValue();
+						Program.dal.insertAll_intoHistory(rowIndex.ToString(), "تعديل", "جرد الصندوق", colName, cellsValue, cellsNewValues, BusinessDate.SqlText(dtp_date.Value), clsSettings.userID.ToString(), BusinessDate.SqlTimestamp(DateTime.Now));
 					}
 				}
 				else
@@ -554,9 +533,9 @@ namespace Station_System.PL
 		{
 			try
 			{
-				for (int i = 0; i < dgv_currency.Rows.Count - 1; i++)
+				for (int i = 0; i < dgv_currency.Rows.Count; i++)
 				{
-					if (Convert.ToInt32(dgv_currency.Rows[i].Cells[0].Value.ToString()) == rowIndex)
+					if (!dgv_currency.Rows[i].IsNewRow && Convert.ToInt64(dgv_currency.Rows[i].Cells[0].Value) == rowIndex)
 					{
 						cellsNewValues = dgv_currency.Rows[i].Cells[0].Value.ToString();
 						for (int j = 1; j < dgv_currency.Columns.Count; j++)
@@ -574,42 +553,37 @@ namespace Station_System.PL
 
 		private void btn_delete_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
+			if (!dataAcess.BranchPermissions.Check(this, "Delete")) return;
+			if (!bl.checkAccountProteced(cmb_from_account) || !bl.checkAccountProteced(cmb_to_account))
 			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				return;
+			}
+			dtsd = new DataTable();
+			dtsd2 = new DataTable();
+			dtsd = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + dgv_currency.CurrentRow.Cells[1].Value?.ToString() + "' ORDER BY tblLockProsesses. id DESC");
+			if (dtsd.Rows.Count <= 0)
+			{
+				if (MessageBox.Show("سيتم حذف البيانات نهائيا\u064b \n هل انت متأكد؟", "حذف ", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) == DialogResult.Yes && process_id != 0.0)
+				{
+					getColumnsName();
+					result = Program.dal.ExecuteCommandCustom("delete from tblFundsInventory where entryid=" + process_id + "; delete from tblentries where id=" + process_id);
+					if (result != "-1" && result != "0")
+					{
+						Program.dal.insertAll_intoHistory(dgv_currency.CurrentRow.Cells[0].Value.ToString(), "حذف", "جرد الصندوق", colName, cellsValue, cellsNewValues, BusinessDate.SqlText(dtp_date.Value), clsSettings.userID.ToString(), BusinessDate.SqlTimestamp(DateTime.Now));
+						MessageBox.Show("  تمت العملية بنجاح", "حذف", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+						x = 0;
+						if (dgv_currency.CurrentRow?.DataBoundItem is DataRowView row) row.Row.Table.Rows.Remove(row.Row);
+						ClearInventorySelection();
+					}
+					else
+					{
+						MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b", " حذف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+					}
+				}
 			}
 			else
 			{
-				if (!bl.checkAccountProteced(cmb_from_account) || !bl.checkAccountProteced(cmb_to_account))
-				{
-					return;
-				}
-				dtsd = new DataTable();
-				dtsd2 = new DataTable();
-				dtsd = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + dgv_currency.CurrentRow.Cells[1].Value?.ToString() + "' ORDER BY tblLockProsesses. id DESC");
-				if (dtsd.Rows.Count <= 0)
-				{
-					if (MessageBox.Show("سيتم حذف البيانات نهائيا\u064b \n هل انت متأكد؟", "حذف ", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) == DialogResult.Yes && process_id != 0.0)
-					{
-						getColumnsName();
-						result = Program.dal.ExecuteCommandCustom("delete from tblFundsInventory where entryid=" + process_id + "; delete from tblentries where id=" + process_id);
-						if (result != "-1" && result != "0")
-						{
-							Program.dal.insertAll_intoHistory(dgv_currency.CurrentRow.Cells[0].Value.ToString(), "حذف", "جرد الصندوق", colName, cellsValue, cellsNewValues, BusinessDate.SqlText(dtp_date.Value), clsSettings.userID.ToString(), BusinessDate.SqlTimestamp(DateTime.Now));
-							MessageBox.Show("  تمت العملية بنجاح", "حذف", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-							refresh();
-						}
-						else
-						{
-							MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b", " حذف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-						}
-					}
-				}
-				else
-				{
-					MessageBox.Show(" لايمكن اتمام عملية الحذف بسبب قيود اقفال العمليات  ", "حذف ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				}
+				MessageBox.Show(" لايمكن اتمام عملية الحذف بسبب قيود اقفال العمليات  ", "حذف ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 			}
 		}
 
@@ -681,12 +655,8 @@ namespace Station_System.PL
 
 		private void btn_update_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else if (cmb_to_account.SelectedIndex > -1 && cmb_from_account.SelectedIndex > -1 && cmb_currency.SelectedIndex > -1)
+			if (!dataAcess.BranchPermissions.Check(this, "Edit")) return;
+			if (cmb_to_account.SelectedIndex > -1 && cmb_from_account.SelectedIndex > -1 && cmb_currency.SelectedIndex > -1)
 			{
 				if (bl.checkAccountProteced(cmb_from_account) && bl.checkAccountProteced(cmb_to_account))
 				{
@@ -698,11 +668,7 @@ namespace Station_System.PL
 					{
 						MessageBox.Show(" لايمكن اتمام عملية التعديل بسبب قيود اقفال العمليات  ", "تعديل ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 					}
-					else if (!(DateTime.Now.Date != dtp_date.Value.Date))
-					{
-						edit();
-					}
-					else if (MessageBox.Show("انت على وشك الاضافة بتاريخ مختلف \n هل تريد المتابعة ؟", "تعديل", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+					else if (dataAcess.TransactionDate.Confirm(this, dtp_date.Value, loadedTransactionDate))
 					{
 						edit();
 					}
@@ -748,7 +714,6 @@ namespace Station_System.PL
 
 		private void frm_SimpleTies_Load(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 			dtp_date.Format = DateTimePickerFormat.Custom;
 			dtp_date.CustomFormat = "dd/MM/yyyy";
 			dtp2.Format = DateTimePickerFormat.Custom;
@@ -791,28 +756,19 @@ namespace Station_System.PL
 
 		private void button2_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
 		}
 
 		private void button7_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else if (process_id > 0.0 && MessageBox.Show("هل ترغب في ترحيل فارق الجرد؟", "تنبيه", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+			if (!dataAcess.BranchPermissions.Check(this, "Post")) return;
+			if (process_id > 0.0 && MessageBox.Show("هل ترغب في ترحيل فارق الجرد؟", "تنبيه", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
 			{
 				if (!txt_DeffAmount.Text.Equals("0"))
 				{
 					result = AccountCeilingPosting.RunBatch("update tblEntries set debited=1 where id=" + process_id, Convert.ToInt64(process_id), AccountCeilingPosting.ExistingDocumentDebits);
 					if (result != "ok") { MessageBox.Show(result); return; }
 					MessageBox.Show("تمت العملية بنجاح");
-					refresh();
+					ShowInventory(process_id);
 				}
 				else
 				{
@@ -1050,7 +1006,6 @@ namespace Station_System.PL
 			this.dtp_date.RightToLeft = System.Windows.Forms.RightToLeft.No;
 			this.dtp_date.Size = new System.Drawing.Size(130, 24);
 			this.dtp_date.TabIndex = 9;
-			this.dtp_date.ValueChanged += new System.EventHandler(dtp2_ValueChanged);
 			this.dtp2.Font = new System.Drawing.Font("Tahoma", 8f);
 			this.dtp2.Location = new System.Drawing.Point(471, 83);
 			this.dtp2.Margin = new System.Windows.Forms.Padding(3, 4, 3, 4);
@@ -1059,7 +1014,6 @@ namespace Station_System.PL
 			this.dtp2.RightToLeft = System.Windows.Forms.RightToLeft.No;
 			this.dtp2.Size = new System.Drawing.Size(182, 24);
 			this.dtp2.TabIndex = 99;
-			this.dtp2.ValueChanged += new System.EventHandler(dtp2_ValueChanged);
 			this.txt_notes.Border.Class = "TextBoxBorder";
 			this.txt_notes.Border.CornerType = DevComponents.DotNetBar.eCornerType.Square;
 			this.txt_notes.Location = new System.Drawing.Point(13, 55);
@@ -1291,7 +1245,7 @@ namespace Station_System.PL
 			this.btn_unSend.Text = "الغاء الترحيل";
 			this.btn_unSend.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
 			this.btn_unSend.UseVisualStyleBackColor = true;
-			this.btn_unSend.Click += new System.EventHandler(button4_Click);
+			this.btn_unSend.Click += new System.EventHandler(btn_unSend_Click);
 			this.button4.Font = new System.Drawing.Font("Tahoma", 8f);
 			this.button4.Image = (System.Drawing.Image)resources.GetObject("button4.Image");
 			this.button4.ImageAlign = System.Drawing.ContentAlignment.MiddleRight;

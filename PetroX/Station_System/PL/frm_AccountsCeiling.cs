@@ -148,6 +148,7 @@ namespace Station_System.PL
 					return;
 				}
 				if (MessageBox.Show("سيتم تعديل البيانات السابقة. هل أنت متأكد؟", "تعديل", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+				if (!dataAcess.TransactionDate.Confirm(this, dtp_date.Value)) return;
 				SaveCeiling(selectedRecord.Id);
 				MessageBox.Show("تمت العملية بنجاح", "تعديل", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 				refresh();
@@ -160,11 +161,7 @@ namespace Station_System.PL
 
 		private void btn_delete_Click(object sender, EventArgs e)
 		{
-			if (!CanUse(btn_delete))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", btn_delete.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				return;
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Delete")) return;
 			if (selectedRecord == null || MessageBox.Show("سيتم حذف البيانات نهائياً. هل أنت متأكد؟", "حذف", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) != DialogResult.Yes) return;
 			try
 			{
@@ -210,15 +207,8 @@ namespace Station_System.PL
 
 		private void btn_update_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else
-			{
-				edit();
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Edit")) return;
+			edit();
 		}
 
 		private void text_leav(object sender, EventArgs e)
@@ -259,7 +249,6 @@ namespace Station_System.PL
 
 		private void frm_SimpleTies_Load(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 			dtp_date.Format = DateTimePickerFormat.Custom;
 			dtp_date.CustomFormat = "dd/MM/yyyy";
 		}
@@ -339,6 +328,7 @@ namespace Station_System.PL
 					MessageBox.Show("يجب اختيار الحساب وإدخال مبلغ التسقيف", "إضافة", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 					return;
 				}
+				if (!dataAcess.TransactionDate.Confirm(this, dtp_date.Value)) return;
 				if (SaveCeiling(null) <= 0)
 				{
 					MessageBox.Show("تعذر حفظ سقف الحساب.", "إضافة", MessageBoxButtons.OK, MessageBoxIcon.Hand);
@@ -355,15 +345,8 @@ namespace Station_System.PL
 
 		private void btn_add_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else
-			{
-				add();
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Add")) return;
+			add();
 		}
 
 		private void cmb_Accounts_MouseDoubleClick(object sender, MouseEventArgs e)

@@ -36,7 +36,6 @@ namespace Station_System.PL
 
 		private DataTable dt = new DataTable();
 
-		private Cls_Permissions per = new Cls_Permissions();
 
 		private cls_login bl1 = new cls_login();
 
@@ -245,12 +244,8 @@ namespace Station_System.PL
 
 		private void button4_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else if (process_id != 0.0)
+			if (!dataAcess.BranchPermissions.Check(this, "Print")) return;
+			if (process_id != 0.0)
 			{
 				p = 0;
 				if (dgv_currency.CurrentRow.Cells[12].Value.ToString().Equals(""))
@@ -291,15 +286,8 @@ namespace Station_System.PL
 
 		private void button3_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else
-			{
-				printSelected(0);
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Print")) return;
+			printSelected(0);
 		}
 
 		private void getaccounts()
@@ -340,7 +328,6 @@ namespace Station_System.PL
 
 		private void frm_buy_currencies_Load(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 			x = 0;
 			try
 			{
@@ -475,12 +462,8 @@ namespace Station_System.PL
 
 		private void btn_add_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else if (txt_price.Text != "")
+			if (!dataAcess.BranchPermissions.Check(this, "Add")) return;
+			if (txt_price.Text != "")
 			{
 				if (Convert.ToDouble(txt_price.Text) > MaxPrice || Convert.ToDouble(txt_price.Text) < MinPrice)
 				{
@@ -503,20 +486,7 @@ namespace Station_System.PL
 						MessageBox.Show("خطأ في اختيار عملة", "عملية الشراء ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 						dataAcess.Presentation.NativeInputState.Focus(cmb_currency);
 					}
-					else if (DateTime.Now.Date != dtp_date.Value.Date)
-					{
-						if (MessageBox.Show("انت على وشك الاضافة بتاريخ مختلف \n هل تريد المتابعة ؟", "عملية شراء", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
-						{
-							if (cmb_currency.SelectedValue.ToString() == cmb_currency2.SelectedValue.ToString())
-							{
-								MessageBox.Show("لايمكن ان تتساوى العملة وعملة القيمة", "عملية الشراء ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-							}
-							else if (getDeffAccount())
-							{
-								nBill();
-							}
-						}
-					}
+					else if (!dataAcess.TransactionDate.Confirm(this, dtp_date.Value)) return;
 					else if (cmb_currency.SelectedValue.ToString() == cmb_currency2.SelectedValue.ToString())
 					{
 						MessageBox.Show("لايمكن ان تتساوى العملة وعملة القيمة", "عملية الشراء ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
@@ -828,12 +798,7 @@ namespace Station_System.PL
 
 		private void btn_delete_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				return;
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Delete")) return;
 			try
 			{
 				if (process_id != 0.0)
@@ -957,12 +922,8 @@ namespace Station_System.PL
 
 		private void btn_update_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else if (txt_price.Text != "")
+			if (!dataAcess.BranchPermissions.Check(this, "Edit")) return;
+			if (txt_price.Text != "")
 			{
 				if (Convert.ToDouble(txt_price.Text) > MaxPrice || Convert.ToDouble(txt_price.Text) < MinPrice)
 				{
@@ -998,12 +959,9 @@ namespace Station_System.PL
 					{
 						MessageBox.Show(" لايمكن اتمام عملية التعديل بسبب قيود اقفال العمليات  ", "تعديل عملية شراء", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 					}
+					else if (!dataAcess.TransactionDate.Confirm(this, dtp_date.Value, events.DetectDateTimeFormat(dgv_currency.CurrentRow.Cells[7].Value, culturez))) return;
 					else if (events.DetectDateTimeFormat(dgv_currency.CurrentRow.Cells[7].Value, culturez).Date != dtp_date.Value.Date)
 					{
-						if (MessageBox.Show("انت على وشك الاضافة بتاريخ مختلف \n هل تريد المتابعة ؟", "تعديل", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
-						{
-							return;
-						}
 						if (cmb_currency.SelectedValue.ToString() == cmb_currency2.SelectedValue.ToString())
 						{
 							MessageBox.Show("لايمكن ان تتساوى العملة وعملة القيمة", "عملية الشراء ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
@@ -1347,12 +1305,7 @@ namespace Station_System.PL
 
 		private void button4_Click_1(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				return;
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Print")) return;
 			int cellCount = dgv_currency.GetCellCount(DataGridViewElementStates.Selected);
 			if (dgv_currency.Rows.Count > 1 && cellCount > 0 && !dgv_currency.CurrentRow.Index.Equals(dgv_currency.Rows.Count - 1))
 			{
@@ -1406,15 +1359,7 @@ namespace Station_System.PL
 
 		private void button2_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else
-			{
-				new frm_Searsh(dgv_currency, Ser, Text).ShowDialog();
-			}
+			new frm_Searsh(dgv_currency, Ser, Text).ShowDialog();
 		}
 
 		private void button7_Click(object sender, EventArgs e)
@@ -1545,6 +1490,7 @@ namespace Station_System.PL
 
 		private void buttonUser_Click(object sender, EventArgs e)
 		{
+			if (buttonUser.Checked && !dataAcess.BranchPermissions.Check("frm_Users", "ViewOthers")) return;
 			if (buttonUser.Checked)
 			{
 				buttonUser.Checked = false;

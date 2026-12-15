@@ -19,8 +19,10 @@ using dataAcess.Reports;
 
 namespace Station_System.PL
 {
-	public class frmReturnsMaterials : dataAcess.BaseForm, IRecordPageHost, IHostedFormPermissions
+	public class frmReturnsMaterials : dataAcess.BaseForm, IRecordPageHost
 	{
+		private System.DateTime? loadedTransactionDate;
+
 		public override bool OpenStatementDocument(dataAcess.Presentation.StatementDocument document)
 		{
 			string entry = document.EntryId.ToString(CultureInfo.InvariantCulture);
@@ -121,8 +123,6 @@ namespace Station_System.PL
 		private int appliedMode;
 		private DateTime appliedDate;
 		public RecordPage Page => view?.Page;
-		void IHostedFormPermissions.ApplyRestrictedControls(ICollection<string> names) => view.ApplyRestrictedControls(names);
-
 		public frmReturnsMaterials()
 		{
 			InitializeComponent();
@@ -511,6 +511,7 @@ namespace Station_System.PL
 
 		private bool SaveWithTankDistribution(IReadOnlyList<SalesReturnMaterialQuantity> materials, bool isEdit)
 		{
+			if (!dataAcess.TransactionDate.Confirm(this, view.InvoiceDate.Value, isEdit ? loadedTransactionDate : null)) return false;
 			try
 			{
 				long entryId = isEdit ? long.Parse(BillEntryID, CultureInfo.InvariantCulture) : 0L;
@@ -770,6 +771,7 @@ namespace Station_System.PL
 
 		private void buttonX1_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "New")) return;
 			DataTable data = Requests.getData("select count(*),count(id) from tblStation_DailySalse");
 			if (data.Rows.Count <= 0 || data.Columns.Count <= 1)
 			{
@@ -806,6 +808,7 @@ namespace Station_System.PL
 
 		private void buttonX6_Click_1(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Add")) return;
 			if (savingReturn) return;
 			savingReturn = true;
 			try
@@ -834,6 +837,7 @@ namespace Station_System.PL
 
 		private void buttonX8_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Cancel")) return;
 			if (billRowIndex < 0 || billRowIndex >= dtAllBills.Rows.Count || !msg.questionMsg("هل ترغب في الغاء الفاتورة؟"))
 			{
 				return;
@@ -920,6 +924,7 @@ namespace Station_System.PL
 
 		private void buttonX9_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Edit")) return;
 			if (savingReturn) return;
 			savingReturn = true;
 			try
@@ -1008,6 +1013,7 @@ namespace Station_System.PL
 				view.Account.SelectId(selectedRow.Cells["pushAccountID"].Value);
 				view.Notes.Text = Convert.ToString(selectedRow.Cells["ملاحظات"].Value, CultureInfo.CurrentCulture);
 				view.InvoiceDate.Value = getDateVaule(selectedRow.Cells["التاريخ"].Value);
+				loadedTransactionDate = view.InvoiceDate.Value;
 				view.Save.IsEnabled = false;
 			}
 			finally { bindingReturnInvoice = false; }
@@ -1065,7 +1071,6 @@ namespace Station_System.PL
 
 		private void frmReturnsMaterials_Load_1(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 		}
 
 		private string lastPumpText;
@@ -1172,6 +1177,7 @@ namespace Station_System.PL
 
 		private void printSelected()
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Print")) return;
 			if(!view.InvoiceDate.TryCommit()) return;
 			if (dgvPumps.Rows.Count <= 1)
 			{

@@ -77,13 +77,6 @@ ORDER BY c.AccountID;";
         }
 
         internal const string Cancelled = "أُلغي حفظ المستند لعدم الموافقة على تجاوز سقف الحساب.";
-        private const string PermissionSql = @"SELECT CASE WHEN EXISTS(
-SELECT 1 FROM dbo.tblUsers u WHERE u.ID=@user AND (u.UserName=N'مدير النظام' OR EXISTS(
-SELECT 1 FROM dbo.tbl_PermissionsGroup_users gu LEFT JOIN dbo.tbl_PermissionsGroup g ON g.ID=gu.GroupID
-WHERE gu.UserID=u.ID AND (gu.GroupID=1 OR g.GroupName=N'مدراء النظام' OR EXISTS(
-SELECT 1 FROM dbo.tblRols r JOIN dbo.tblPermissions p ON p.ID=r.PermissionID
-WHERE r.GroupID=gu.GroupID AND r.RolStatu=1 AND p.TheValues='tS_slating'))))) THEN 1 ELSE 0 END;";
-
         // entry = 0 for a new document, its actual tblEntries.ID for edits, null for opaque legacy commands.
         public static T Execute<T>(long? entry, Func<SqlConnection,SqlTransaction,T> write, string proposedDebits = null)
         {
@@ -150,15 +143,13 @@ WHERE r.GroupID=gu.GroupID AND r.RolStatu=1 AND p.TheValues='tS_slating'))))) TH
                 }
             if(messages.Count==0) return;
             string message="تجاوز المستند سقف الحساب المدين.\n\n"+string.Join("\n\n",messages);
-            ConfirmExcess(cmd, user, message, confirm);
+            ConfirmExcess(user, message, confirm);
         }
 
-        internal static void ConfirmExcess(SqlCommand cmd, long user, string message, Func<string,bool> confirm = null)
+        internal static void ConfirmExcess(long user, string message, Func<string,bool> confirm = null)
         {
-            cmd.CommandText=PermissionSql;
-            cmd.Parameters.Add("@user",SqlDbType.BigInt).Value=user;
-            if(Convert.ToInt32(cmd.ExecuteScalar())!=1)
-                throw new InvalidOperationException(message+"\n\nلا تملك صلاحية تجاوز تسقيف الحسابات.");
+            if (clsSettings.userID != user.ToString(CultureInfo.InvariantCulture) || !BranchPermissions.CanExceedCeiling)
+                throw new InvalidOperationException(message+"\n\nلا تملك صلاحية تجاوز سقف الحساب.");
             if(!(confirm ?? Confirm)(message+"\n\nهل توافق على تجاوز السقف وحفظ المستند كاملًا؟"))
                 throw new OperationCanceledException(Cancelled);
         }

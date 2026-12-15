@@ -94,7 +94,6 @@ namespace Station_System.PL
 
 		private int columns;
 
-		private Cls_Permissions per = new Cls_Permissions();
 
 		private string users2 = " ";
 
@@ -234,12 +233,7 @@ namespace Station_System.PL
 
 		private void button6_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				return;
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "PrintAll")) return;
 			dgv_currency.GetCellCount(DataGridViewElementStates.Selected);
 			if (dgv_currency.Rows.Count > 1)
 			{
@@ -249,12 +243,7 @@ namespace Station_System.PL
 
 		private void button7_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				return;
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "PrintSelected")) return;
 			int cellCount = dgv_currency.GetCellCount(DataGridViewElementStates.Selected);
 			if (dgv_currency.Rows.Count > 1 && cellCount > 0 && !dgv_currency.CurrentRow.Index.Equals(dgv_currency.Rows.Count - 1))
 			{
@@ -264,6 +253,7 @@ namespace Station_System.PL
 
 		private void button8_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Refresh")) return;
 			getReport();
 		}
 
@@ -456,7 +446,8 @@ namespace Station_System.PL
 		{
 			if (e.KeyCode == Keys.Return)
 			{
-				getReport();
+				e.SuppressKeyPress = true;
+				button8.PerformClick();
 			}
 		}
 
@@ -599,7 +590,6 @@ namespace Station_System.PL
 
 		private void frm_ProfessorNoteBook_Load(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 		}
 
 		private void frm_ProfessorNoteBook_Shown(object sender, EventArgs e)

@@ -30,8 +30,10 @@ namespace Station_System
 
 		[STAThread]
 		private static void Main()
-		{
-			StartupTiming = dataAcess.Presentation.FormOpeningTiming.Start();
+        {
+            dataAcess.Properties.Settings.Default.databaseType = "backUp";
+            dataAcess.Properties.Settings.Default.Save();
+            StartupTiming = dataAcess.Presentation.FormOpeningTiming.Start();
 			PetroXDpi.InitializeApplication();
 			PetroXSettingsMigration.RestorePreviousSettings();
 			dataAcess.DisplayNumbers.ConfigureLetterhead(() =>

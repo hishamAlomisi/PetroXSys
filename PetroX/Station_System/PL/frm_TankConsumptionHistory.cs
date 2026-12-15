@@ -261,10 +261,12 @@ namespace Station_System.PL
 			};
 			btnEdit.Click += delegate
 			{
+				if (!dataAcess.BranchPermissions.Check(this, "EditHistory")) return;
 				BeginEdit();
 			};
 			btnSave.Click += delegate
 			{
+				if (!dataAcess.BranchPermissions.Check(this, "EditHistory")) return;
 				SaveAsync();
 			};
 			btnCancel.Click += delegate
@@ -276,6 +278,7 @@ namespace Station_System.PL
 			};
 			btnDelete.Click += delegate
 			{
+				if (!dataAcess.BranchPermissions.Check(this, "DeleteHistory")) return;
 				DeleteAsync();
 			};
 			btnClose.CausesValidation = false;
@@ -564,6 +567,7 @@ namespace Station_System.PL
 			long linkId = editingLinkId;
 			decimal previous = numPrevious.Value;
 			decimal current = numCurrent.Value;
+			if (!dataAcess.TransactionDate.Confirm(this, dtpEffectiveAt.Value, BusinessDate.Read(SelectedRow()["EffectiveAt"]))) return;
 			DateTime effective = dtpEffectiveAt.Value;
 			int operationVersion = ++version;
 			SetBusy(value: true);

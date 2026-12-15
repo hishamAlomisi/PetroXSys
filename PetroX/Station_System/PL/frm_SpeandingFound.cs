@@ -67,7 +67,6 @@ namespace Station_System.PL
 
 		private string rowsIndex;
 
-		private Cls_Permissions per = new Cls_Permissions();
 
 		private int click = 1;
 
@@ -274,12 +273,8 @@ namespace Station_System.PL
 
 		private void btn_add_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else if (cmb_monawlat.Text.Length > 2000)
+			if (!dataAcess.BranchPermissions.Check(this, "Add")) return;
+			if (cmb_monawlat.Text.Length > 2000)
 			{
 				MessageBox.Show("لايمكن ان يحتوي حقل المناولة على اكثر من 2000 حرفا\u064b", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 				dataAcess.Presentation.NativeInputState.Focus(cmb_monawlat);
@@ -318,11 +313,7 @@ namespace Station_System.PL
 					{
 						MessageBox.Show(" لايمكن الاضافة بهذا التاريخ بسبب قيود اقفال العمليات  ", "سند صرف ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 					}
-					else if (DateTime.Now.Date == dtp_date.Value.Date)
-					{
-						add_new();
-					}
-					else if (MessageBox.Show("انت على وشك الاضافة بتاريخ مختلف \n هل تريد المتابعة ؟", " صرف عملاء", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+					else if (dataAcess.TransactionDate.Confirm(this, dtp_date.Value))
 					{
 						add_new();
 					}
@@ -332,55 +323,44 @@ namespace Station_System.PL
 
 		private void btn_delete_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
+			if (!dataAcess.BranchPermissions.Check(this, "Delete")) return;
+			if (!bl.checkAccountProteced(cmb_to_account) || !bl.checkAccountProteced(cmb_from_account))
 			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				return;
 			}
-			else
+			dtsd = new DataTable();
+			dtsd = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + dgv_currency.CurrentRow.Cells[7].Value?.ToString() + "' ORDER BY tblLockProsesses. id DESC");
+			if (dtsd.Rows.Count > 0 && dtsd.Columns.Count > 1)
 			{
-				if (!bl.checkAccountProteced(cmb_to_account) || !bl.checkAccountProteced(cmb_from_account))
+				MessageBox.Show(" لايمكن الحذف بسبب قيود اقفال العمليات  ", "سند صرف ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+			}
+			else if (MessageBox.Show("سيتم حذف البيانات نهائيا\u064b \n هل انت متأكد؟", "حذف سند صرف ", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) == DialogResult.Yes && process_id != 0.0)
+			{
+				result = bl.deleted(process_id.ToString(), "speanding");
+				getColumnsName();
+				string docid = dgv_currency.CurrentRow.Cells[0].Value.ToString();
+				string columnsName = colName;
+				string description = cellsValue;
+				string descriptionNew = cellsNewValues;
+				string thedate = BusinessDate.SqlText(dtp_date.Value);
+				string userid = clsSettings.userID.ToString();
+				DateTime now = DateTime.Now;
+				Program.dal.insertAll_intoHistory(docid, "حذف", "سند صرف عملاء", columnsName, description, descriptionNew, thedate, userid, BusinessDate.SqlTimestamp(now));
+				if (!(result != "-1") || !(result != "0"))
 				{
+					MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b", "سند صرف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 					return;
 				}
-				dtsd = new DataTable();
-				dtsd = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + dgv_currency.CurrentRow.Cells[7].Value?.ToString() + "' ORDER BY tblLockProsesses. id DESC");
-				if (dtsd.Rows.Count > 0 && dtsd.Columns.Count > 1)
-				{
-					MessageBox.Show(" لايمكن الحذف بسبب قيود اقفال العمليات  ", "سند صرف ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				}
-				else if (MessageBox.Show("سيتم حذف البيانات نهائيا\u064b \n هل انت متأكد؟", "حذف سند صرف ", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) == DialogResult.Yes && process_id != 0.0)
-				{
-					result = bl.deleted(process_id.ToString(), "speanding");
-					getColumnsName();
-					string docid = dgv_currency.CurrentRow.Cells[0].Value.ToString();
-					string columnsName = colName;
-					string description = cellsValue;
-					string descriptionNew = cellsNewValues;
-					string thedate = BusinessDate.SqlText(dtp_date.Value);
-					string userid = clsSettings.userID.ToString();
-					DateTime now = DateTime.Now;
-					Program.dal.insertAll_intoHistory(docid, "حذف", "سند صرف عملاء", columnsName, description, descriptionNew, thedate, userid, BusinessDate.SqlTimestamp(now));
-					if (!(result != "-1") || !(result != "0"))
-					{
-						MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b", "سند صرف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-						return;
-					}
-					del();
-					MessageBox.Show("  تمت العملية بنجاح", "سند صرف ", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-					clrar();
-				}
+				del();
+				MessageBox.Show("  تمت العملية بنجاح", "سند صرف ", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+				clrar();
 			}
 		}
 
 		private void btn_update_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else if (cmb_monawlat.Text.Length > 2000)
+			if (!dataAcess.BranchPermissions.Check(this, "Edit")) return;
+			if (cmb_monawlat.Text.Length > 2000)
 			{
 				MessageBox.Show("لايمكن ان يحتوي حقل المناولة على اكثر من 2000 حرفا\u064b", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 				dataAcess.Presentation.NativeInputState.Focus(cmb_monawlat);
@@ -421,11 +401,7 @@ namespace Station_System.PL
 					{
 						MessageBox.Show(" لايمكن اتمام عملية التعديل بسبب قيود اقفال العمليات  ", "تعديل سند صرف عملاء", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 					}
-					else if (events.DetectDateTimeFormat(dgv_currency.CurrentRow.Cells[7].Value, culturez).Date == dtp_date.Value.Date)
-					{
-						edit();
-					}
-					else if (MessageBox.Show("انت على وشك الاضافة بتاريخ مختلف \n هل تريد المتابعة ؟", "تعديل", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+					else if (dataAcess.TransactionDate.Confirm(this, dtp_date.Value, events.DetectDateTimeFormat(dgv_currency.CurrentRow.Cells[7].Value, culturez).Date))
 					{
 						edit();
 					}
@@ -448,33 +424,19 @@ namespace Station_System.PL
 
 		private void button2_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				return;
-			}
 			string searsh = "SELECT     dbo.tblSpending.entryid AS الرقم, dbo.tblSpending.ThePay AS الدفع,round( dbo.tblSpending.PayAmount,3) AS [مبلغ الدفع],                        dbo.tblCurrencies.CurrencyName AS [عملة الدفع],Round( dbo.tblSpending.AccountAmount,3) AS [مبلغ الحساب], tblCurrencies_1.CurrencyName AS [عملة الحساب],                        dbo.tblAccounts.AccountName AS [اسم الحساب]," + dataTypes.VoucherDateSql("dbo.tblSpending") + "  AS التاريخ, dbo.tblSpending.Notes AS ملاحظات,                        dbo.tblSpending.Monawalat AS مناولة, tblAccounts_1.AccountName AS الصندوق, dbo.tblSpending.ChequeNumber AS [رقم الشيك],                         dbo.tblSpending.ChequeDate AS [تاريخ الشيك], dbo.tblSpending.ChequeBank AS [اسم البنك], dbo.tblUsers.UserName AS المستخدم,                        dbo.tblSpending.Prints AS الطبعات, dbo.tblSpending.EnterTime AS [وقت الإدخال] FROM         dbo.tblSpending LEFT JOIN dbo.tblEntries AS journal ON journal.ID=dbo.tblSpending.EntryID INNER JOIN                       dbo.tblCurrencies ON dbo.tblSpending.PayCurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblCurrencies tblCurrencies_1 ON dbo.tblSpending.AccountCurrencyID = tblCurrencies_1.ID INNER JOIN                       dbo.tblAccounts ON dbo.tblSpending.FromAccountID = dbo.tblAccounts.ID INNER JOIN                       dbo.tblAccounts tblAccounts_1 ON dbo.tblSpending.ToAccountID = tblAccounts_1.ID INNER JOIN                       dbo.tblUsers ON dbo.tblSpending.UserID = dbo.tblUsers.ID where tblSpending.id<>0 " + AccountVisibility.And("tblSpending.FromAccountID") + AccountVisibility.And("tblSpending.ToAccountID") + " order by tblSpending.id";
 			new frm_Searsh(dgv_currency, searsh, Text).ShowDialog();
 		}
 
 		private void button3_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Print")) return;
 		}
 
 		private void button4_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else if (dtRows.Rows.Count > 0 && dgv_currency.CurrentCell.RowIndex < dgv_currency.Rows.Count - 1)
+			if (!dataAcess.BranchPermissions.Check(this, "Print")) return;
+			if (dtRows.Rows.Count > 0 && dgv_currency.CurrentCell.RowIndex < dgv_currency.Rows.Count - 1)
 			{
 				print_fun(dgv_currency.CurrentCell.RowIndex);
 			}
@@ -491,12 +453,7 @@ namespace Station_System.PL
 
 		private void buttonUser_Click(object sender, EventArgs e)
 		{
-			ButtonX buttonX = (ButtonX)sender;
-			if (buttonX.Tag != null && buttonX.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", buttonX.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				return;
-			}
+			if (buttonUser.Checked && !dataAcess.BranchPermissions.Check("frm_Users", "ViewOthers")) return;
 			currentTime = "";
 			if (!buttonUser.Checked)
 			{
@@ -719,7 +676,6 @@ namespace Station_System.PL
 
 		private void frm_SpeandingFound_Load(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 			dtp_date.Format = DateTimePickerFormat.Custom;
 			dtp_date.CustomFormat = "dd/MM/yyyy";
 			dtp2.Format = DateTimePickerFormat.Custom;
@@ -873,7 +829,7 @@ namespace Station_System.PL
 
 		private void print_fun(int rowIndex)
 		{
-			if ((button4.Tag != null && button4.Tag.ToString().Contains("false")) || rowIndex < 0)
+			if (rowIndex < 0 || !dataAcess.BranchPermissions.Check(this, "Print"))
 			{
 				return;
 			}

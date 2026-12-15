@@ -96,6 +96,33 @@ namespace Station_System.PL
             return result;
         }
 
+        private static readonly string[] SaleFields =
+        {
+            "pumpID", "materialID", "storageID", "workerID", "القراءة السابقة", "القراءة الحالية",
+            "فارق القراءة", "سعر اللتر", "القيمة", "amanat", "lastPrice"
+        };
+
+        internal static bool PumpRowsChanged(DataTable visible, DataTable saved, string invoiceNumber)
+        {
+            // FilterRows copies the displayed lines. Only compare those copies, before HasSale
+            // drops cleared readings. Two sales by one pump have distinct invoice positions.
+            var originals = saved.AsEnumerable().Where(row => row.RowState != DataRowState.Deleted &&
+                Convert.ToString(row["st_EntryID"], CultureInfo.InvariantCulture) == invoiceNumber && ReadId(row["pumpID"]) > 0)
+                .ToDictionary(row => ReadId(row["رقم"]));
+            foreach (DataRow row in visible.Rows)
+            {
+                if (row.RowState == DataRowState.Deleted)
+                {
+                    if (ReadId(row["pumpID", DataRowVersion.Original]) > 0) return true;
+                    continue;
+                }
+                if (ReadId(row["pumpID"]) == 0) continue;
+                if (!originals.TryGetValue(ReadId(row["رقم"]), out var original) ||
+                    SaleFields.Any(field => Number(row[field]) != Number(original[field]))) return true;
+            }
+            return false;
+        }
+
         internal static decimal Number(object value)
         {
             if (value == null || value == DBNull.Value) return 0m;

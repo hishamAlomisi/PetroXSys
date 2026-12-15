@@ -74,7 +74,7 @@ namespace Station_System.PL
             btnSave = new PetroXButton { Name = "btnSave", Text = "حفظ", Primary = true, Width = 150, Height = 43, Enabled = false };
             var refresh = new PetroXButton { Name = "btnRefresh", Text = "تحديث", Width = 150, Height = 43 };
             var close = new PetroXButton { Name = "btnClose", Text = "إغلاق", Width = 150, Height = 43 };
-            btnSave.Click += delegate { RunAction(SaveDraft); };
+            btnSave.Click += delegate { if (!dataAcess.BranchPermissions.Check(this, "Save")) return; RunAction(SaveDraft); };
             refresh.Click += delegate { if (ConfirmDiscard()) RunAction(delegate { LoadUsers(selectedUser); }); };
             close.Click += delegate { Close(); };
             actions.Controls.AddRange(new Control[] { btnSave, refresh, close });
@@ -199,6 +199,7 @@ namespace Station_System.PL
         private void EditItem(object sender, DataGridViewCellEventArgs e)
         {
             if (e.RowIndex < 0 || e.ColumnIndex != 3 || !grid.Enabled) return;
+            if (!dataAcess.BranchPermissions.Check(this, "EditItem") || !dataAcess.BranchPermissions.CheckOpen(nameof(frm_DashboardItems))) return;
             RunAction(delegate
             {
                 EnsureAdministrator();

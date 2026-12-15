@@ -138,7 +138,7 @@ namespace Station_System.PL
             rows.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
             rows.Controls.Add(Caption("خلفية الشاشات"), 0, 0);
             screenColor = ColorButton("screenBackground");
-            screenColor.Click += delegate { PickColor(screenColor); };
+            screenColor.Click += delegate { if (!dataAcess.BranchPermissions.Check(this, "ScreenColor")) return; PickColor(screenColor); };
             rows.Controls.Add(screenColor, 1, 0);
             rows.SetColumnSpan(screenColor, 2);
             var reference = Caption("القيم الافتراضية مأخوذة من البيع اليومي — إدخال سريع");
@@ -147,14 +147,14 @@ namespace Station_System.PL
             rows.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
             rows.Controls.Add(Caption("خلفية جدول البيانات"), 0, 1);
             gridColor = ColorButton("gridBackground");
-            gridColor.Click += delegate { PickColor(gridColor); };
+            gridColor.Click += delegate { if (!dataAcess.BranchPermissions.Check(this, "GridColor")) return; PickColor(gridColor); };
             rows.Controls.Add(gridColor, 1, 1); rows.SetColumnSpan(gridColor, 2);
             var gridHint = Caption("لون المساحة الخالية من السجلات داخل الجدول");
             rows.Controls.Add(gridHint, 3, 1); rows.SetColumnSpan(gridHint, 5);
             rows.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
             rows.Controls.Add(Caption("إطار الحقل"), 0, 2);
             fieldBorderColor = ColorButton("fieldBorder");
-            fieldBorderColor.Click += delegate { PickColor(fieldBorderColor); };
+            fieldBorderColor.Click += delegate { if (!dataAcess.BranchPermissions.Check(this, "FieldColor")) return; PickColor(fieldBorderColor); };
             rows.Controls.Add(fieldBorderColor, 1, 2); rows.SetColumnSpan(fieldBorderColor, 2);
             var borderHint = Caption("الإطار المشترك للتسمية وحقل الإدخال");
             rows.Controls.Add(borderHint, 3, 2); rows.SetColumnSpan(borderHint, 5);
@@ -211,8 +211,8 @@ namespace Station_System.PL
                 editor.Family.SelectedIndexChanged += delegate { Edited(); };
                 editor.Size.ValueChanged += delegate { Edited(); };
                 editor.Weight.SelectedIndexChanged += delegate { Edited(); };
-                editor.Foreground.Click += delegate { PickColor(editor.Foreground); };
-                editor.Background.Click += delegate { PickColor(editor.Background); };
+                editor.Foreground.Click += delegate { if (!dataAcess.BranchPermissions.Check(this, "Foreground")) return; PickColor(editor.Foreground); };
+                editor.Background.Click += delegate { if (!dataAcess.BranchPermissions.Check(this, "Background")) return; PickColor(editor.Background); };
                 rows.Controls.Add(editor.Family, 1, row);
                 rows.Controls.Add(editor.Size, 2, row);
                 rows.Controls.Add(editor.Weight, 3, row);
@@ -230,7 +230,7 @@ namespace Station_System.PL
                     Margin = Padding.Empty, Padding = Padding.Empty, FlatStyle = FlatStyle.Flat,
                     Image = SpacingIcon(), AccessibleName = "الهوامش والمسافة الداخلية لـ" + captions[index] };
                 colorDetails.SetToolTip(editor.Spacing, "ضبط الهوامش الخارجية والمسافة الداخلية: " + captions[index]);
-                editor.Spacing.Click += delegate { EditSpacing(editor); };
+                editor.Spacing.Click += delegate { if (!dataAcess.BranchPermissions.Check(this, "Spacing")) return; EditSpacing(editor); };
                 rows.Controls.Add(editor.Spacing, 7, row);
                 editors.Add(editor);
             }
@@ -308,8 +308,8 @@ namespace Station_System.PL
             var close = ActionButton("إغلاق", "closeDisplay");
             actions.Controls.AddRange(new Control[] { save, reset, close });
             shell.Controls.Add(actions, 0, 3);
-            save.Click += async delegate { await SaveAsync(); };
-            reset.Click += delegate { LoadDraft(DisplayPreferences.CreateDefaults()); dirty = true; status.Text = "تمت استعادة القيم الافتراضية في المعاينة. اضغط حفظ وتطبيق لاعتمادها."; };
+            save.Click += async delegate { if (!dataAcess.BranchPermissions.Check(this, "Save")) return; await SaveAsync(); };
+            reset.Click += delegate { if (!dataAcess.BranchPermissions.Check(this, "Reset")) return; LoadDraft(DisplayPreferences.CreateDefaults()); dirty = true; status.Text = "تمت استعادة القيم الافتراضية في المعاينة. اضغط حفظ وتطبيق لاعتمادها."; };
             close.Click += delegate { Close(); };
             AcceptButton = save; CancelButton = close;
             draftDatabaseKey = DisplaySettingsRepository.DatabaseKey;

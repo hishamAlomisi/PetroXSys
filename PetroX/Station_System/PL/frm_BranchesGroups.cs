@@ -23,7 +23,6 @@ namespace Station_System.PL
 
 		private string proc_id;
 
-		private Cls_Permissions per = new Cls_Permissions();
 
 		private string results;
 
@@ -150,62 +149,41 @@ namespace Station_System.PL
 
 		private void btn_add_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else
-			{
-				addGroup();
-			}
+			if (!dataAcess.BranchPermissions.CheckOpen(GetType().Name)) return;
+			addGroup();
 		}
 
 		private void btn_delete_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
+			if (!dataAcess.BranchPermissions.CheckOpen(GetType().Name)) return;
+			if (MessageBox.Show("سيتم حذف البيانات نهائيا\u064b \n هل انت متأكد؟", "حذف ", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) != DialogResult.Yes || proc_id.Equals(""))
 			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				return;
 			}
-			else
+			if (proc_id.Equals("1"))
 			{
-				if (MessageBox.Show("سيتم حذف البيانات نهائيا\u064b \n هل انت متأكد؟", "حذف ", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) != DialogResult.Yes || proc_id.Equals(""))
-				{
-					return;
-				}
-				if (proc_id.Equals("1"))
-				{
-					MessageBox.Show("لايمكن حذف مجموعة خاصة بالنظام ...\n تاكد من المدخلات وحاول مجددا\u064b", " حذف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					return;
-				}
-				if (Requests.getData("select * from tblusers where usergroupid=" + proc_id).Rows.Count > 0)
-				{
-					MessageBox.Show("خطأ في القيود المفروضة ...\n لايمكن حذف مجموعة تحتوي على مستخدمين", " حذف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					return;
-				}
-				result = Program.dal.ExecuteCommandCustom(string.Concat(new string[3] { "delete from tbluserGroup where id=", proc_id, " and id<>1 ; " }), dataAcess.ReferenceKind.Permissions);
-				if (result.Length > 2)
-				{
-					MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b", " حذف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					return;
-				}
-				MessageBox.Show(" تمت العملية بنجاح", "حذف", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-				refresh();
+				MessageBox.Show("لايمكن حذف مجموعة خاصة بالنظام ...\n تاكد من المدخلات وحاول مجددا\u064b", " حذف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				return;
 			}
+			if (Requests.getData("select * from tblusers where usergroupid=" + proc_id).Rows.Count > 0)
+			{
+				MessageBox.Show("خطأ في القيود المفروضة ...\n لايمكن حذف مجموعة تحتوي على مستخدمين", " حذف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				return;
+			}
+			result = Program.dal.ExecuteCommandCustom(string.Concat(new string[3] { "delete from tbluserGroup where id=", proc_id, " and id<>1 ; " }), dataAcess.ReferenceKind.Permissions);
+			if (result.Length > 2)
+			{
+				MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b", " حذف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				return;
+			}
+			MessageBox.Show(" تمت العملية بنجاح", "حذف", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			refresh();
 		}
 
 		private void btn_update_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else
-			{
-				edit();
-			}
+			if (!dataAcess.BranchPermissions.CheckOpen(GetType().Name)) return;
+			edit();
 		}
 
 		private void button1_Click(object sender, EventArgs e)
@@ -387,7 +365,6 @@ namespace Station_System.PL
 
 		private void frm_SimpleTies_Load(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 		}
 
 		private void frm_SimpleTies_Shown(object sender, EventArgs e)

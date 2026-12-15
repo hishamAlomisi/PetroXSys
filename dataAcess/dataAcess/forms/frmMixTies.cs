@@ -20,10 +20,13 @@ namespace dataAcess.forms
 {
 	public class frmMixTies : BaseForm
 	{
+		private System.DateTime? loadedTransactionDate;
+
 		public override bool OpenStatementDocument(dataAcess.Presentation.StatementDocument document)
 		{
 			if (document.Date.HasValue) dtp_show.Value = document.Date.Value;
 			chkDepit.Checked = true;
+			savedEntries.SetDisplayFilter(dtp_show.Value, dtp_show.Enabled, chkDepit.Checked);
 			getAllBills();
 			int index = dataAcess.Presentation.StatementDocuments.Find(dtAllBills, "id", document.EntryId);
 			if (index < 0) return false;
@@ -56,7 +59,6 @@ namespace dataAcess.forms
 		private double payAmount;
 
 		private DataTable dtAllBills = new DataTable();
-		private bool historyFiltersReady;
 
 		private string BuyEntryID = "0";
 
@@ -65,8 +67,6 @@ namespace dataAcess.forms
 		private int billsCount;
 
 		private int currentBill = -1;
-
-		private int billRowIndex = -1;
 
 		private string currentBillID = "0";
 
@@ -194,7 +194,6 @@ namespace dataAcess.forms
 			initalData();
 			cmbShow.SelectedIndex = 0;
 			buttonX1.Enabled = true;
-			historyFiltersReady = true;
 			clearAll();
 			currentBill = 0;
 			changeCurrency();
@@ -380,42 +379,38 @@ namespace dataAcess.forms
 		{
 			try
 			{
-				if (billID != "")
+				if (long.TryParse(billID, out long entryId))
 				{
-					dgvPumps.DataSource = myData.cloneDataTable(dtBillRows, "parentID=" + billID);
-					billsCount = dtAllBills.Rows.Count;
-					DataRow dataRow = dtAllBills.NewRow();
-					dataRow = (from DataRow row in dtAllBills.Rows
-						where row["id"].ToString() == billID
-						select row).Last();
-					cmbSend.Text = dataRow["isSend"].ToString();
-					currentBill = dtAllBills.Rows.IndexOf(dataRow);
-					lblPage.Text = currentBill + 1 + " \\ " + billsCount;
-					hideColumns();
+					int index = dataAcess.Presentation.StatementDocuments.Find(dtAllBills, "id", entryId);
+					if (index >= 0) billNumber = index + 1;
 				}
-				else if (billNumber - 1 >= 0 && billNumber - 1 < dtAllBills.Rows.Count)
+
+				billsCount = dtAllBills.Rows.Count;
+				if (billsCount > 0 && (billNumber < 1 || billNumber > billsCount)) return;
+
+				pumpIsCleck = false;
+				processID = "0";
+				btnEdit.Enabled = btnDelete.Enabled = false;
+				currentBill = billsCount == 0 ? 0 : billNumber;
+				if (currentBill > 0)
 				{
-					billRowIndex = billNumber - 1;
-					txtBillNumber.Text = dtAllBills.Rows[billRowIndex][0].ToString();
-					dtp.Value = getDateVaule(dtAllBills.Rows[billNumber - 1]["thedate1"]);
-					txtAllNote.Text = dtAllBills.Rows[billRowIndex]["notes"].ToString();
-					cmbSend.Text = dtAllBills.Rows[billRowIndex]["isSend"].ToString();
-					dgvPumps.DataSource = myData.cloneDataTable(dtBillRows, "parentID=" + txtBillNumber.Text);
-					lblPage.Text = billNumber + " \\ " + billsCount;
-					currentBill = billNumber;
-					hideColumns();
+					DataRow header = dtAllBills.Rows[currentBill - 1];
+					txtBillNumber.Text = currentBillID = header["id"].ToString();
+					dtp.Value = getDateVaule(header["thedate1"]);
+					loadedTransactionDate = dtp.Value;
+					txtAllNote.Text = header["notes"].ToString();
+					cmbSend.Text = header["isSend"].ToString();
 				}
 				else
 				{
-					ComboBoxEx comboBoxEx = cmbSend;
-					TextBox textBox = txtAllNote;
-					string text = (txtBillNumber.Text = "");
-					string text3 = (textBox.Text = text);
-					comboBoxEx.Text = text3;
-					dgvPumps.DataSource = myData.cloneDataTable(dtBillRows, "parentID=0");
-					lblPage.Text = 0 + " \\ " + billsCount;
-					hideColumns();
+					currentBillID = "0";
+					txtBillNumber.Clear();
+					txtAllNote.Clear();
+					cmbSend.Text = "";
 				}
+				dgvPumps.DataSource = myData.cloneDataTable(dtBillRows, "parentID=" + currentBillID);
+				lblPage.Text = currentBill + " \\ " + billsCount;
+				hideColumns();
 			}
 			catch (Exception ex)
 			{
@@ -427,11 +422,12 @@ namespace dataAcess.forms
 
 		private void getAllBills()
 		{
-			dtAllBills = Requests.getData("select *,thedate as thedate1,case when Debited=1 then 'مرحل' else 'غير مرحل' end as isSend from tblEntries where docType='قيد مزدوج' " + savedEntries.DateFilter(dtp_show.Value, dtp_show.Enabled) + (chkDepit.Checked ? " and Debited=1" : " and Debited=0"));
+			string filter = savedEntries.JournalFilter(dtp_show.Value, dtp_show.Enabled, chkDepit.Checked);
+			dtAllBills = Requests.getData("select *,thedate as thedate1,case when Debited=1 then N'مرحل' else N'غير مرحل' end as isSend from tblEntries where docType=N'قيد مزدوج' " + filter + " ORDER BY tblEntries.ID");
 			billsCount = dtAllBills.Rows.Count;
 			currentBill = 0;
 			lblPage.Text = currentBill + " \\ " + billsCount;
-			getBillRows();
+			getBillRows(filter);
 			if (billsCount <= 0)
 			{
 				BuyEntryID = "0";
@@ -443,9 +439,9 @@ namespace dataAcess.forms
 			}
 		}
 
-		private void getBillRows()
+		private void getBillRows(string filter)
 		{
-			dtBillRows = dataAcess.Presentation.GridSummaryRows.Extract(Requests.getData("select 0 AS [__PetroXSummary], details.id as [رقم],CONVERT(varchar(64), (CAST(abs(amount)  AS decimal(38,18)))) as [المبلغ],currencyName as [العملة],case when mcAmount<0 then CONVERT(varchar(64), (CAST(abs(mcAmount)  AS decimal(38,18)))) else '' end as [المقابل مدين],case when mcAmount>0 then CONVERT(varchar(64), (CAST( abs(mcAmount)   AS decimal(38,18)))) else '' end as [المقابل دائن],case when mcAmount<0 then 'من حـ/' else 'الى حـ/' end as [القيد],accountName as [الحساب],details.notes as[ملاحظات],parentId,CONVERT(varchar(64), (CAST(mcAmount  AS decimal(38,18)))) as mcAmount from tblEntriesDetails as details,tblEntries ,tblCurrencies,tblAccounts where details.parentID=tblEntries.id and details.accountId=tblAccounts.id and details.currencyId=tblCurrencies.id and doctype='قيد مزدوج' " + savedEntries.DateFilter(dtp_show.Value, dtp_show.Enabled) + (chkDepit.Checked ? " and Debited=1" : " and Debited=0") + "\r\nunion all\r\nselect 1 AS [__PetroXSummary], max(details.id+1) as [رقم], '' as [المبلغ], '' as [العملة],CONVERT(varchar(64), (CAST(sum(case when mcAmount < 0 then abs(mcAmount) else 0 end)  AS decimal(38,18)))) as [المقابل مدين],CONVERT(varchar(64), (CAST(sum(case when mcAmount > 0 then  abs(mcAmount) else 0 end)  AS decimal(38,18)))) as [المقابل دائن],'' as [القيد], 'الاجمالي' as [الحساب], '' as[ملاحظات], parentId,CONVERT(varchar(64), (CAST(sum(mcAmount)  AS decimal(38,18)))) as mcAmount from tblEntriesDetails as details, tblEntries, tblCurrencies, tblAccounts where details.parentID = tblEntries.id and details.accountId = tblAccounts.id and details.currencyId = tblCurrencies.id and doctype = 'قيد مزدوج' " + savedEntries.DateFilter(dtp_show.Value, dtp_show.Enabled) + (chkDepit.Checked ? " and Debited = 1" : " and Debited = 0") + " group by parentId\r\nunion all\r\nselect 1 AS [__PetroXSummary], max(details.id+2) as [رقم], '' as [المبلغ], '' as [العملة],case when sum(mcAmount)<0 then CONVERT(varchar(64), (CAST(abs(sum(mcAmount))  AS decimal(38,18)))) else '' end as [المقابل مدين],case when sum(mcAmount)>0 then CONVERT(varchar(64), (CAST(sum(mcAmount)  AS decimal(38,18)))) else '' end as [المقابل دائن],'' as [القيد], 'الرصيد' as [الحساب], '' as[ملاحظات], parentId,CONVERT(varchar(64), (CAST(sum(mcAmount)  AS decimal(38,18)))) as mcAmount from tblEntriesDetails as details, tblEntries, tblCurrencies, tblAccounts where details.parentID = tblEntries.id and details.accountId = tblAccounts.id and details.currencyId = tblCurrencies.id and doctype = 'قيد مزدوج' " + savedEntries.DateFilter(dtp_show.Value, dtp_show.Enabled) + (chkDepit.Checked ? " and Debited = 1" : " and Debited = 0") + " group by parentId\r\n\r\norder by [رقم]\r\n"));
+			dtBillRows = dataAcess.Presentation.GridSummaryRows.Extract(Requests.getData("select 0 AS [__PetroXSummary], details.id as [رقم],CONVERT(varchar(64), (CAST(abs(amount)  AS decimal(38,18)))) as [المبلغ],currencyName as [العملة],case when mcAmount<0 then CONVERT(varchar(64), (CAST(abs(mcAmount)  AS decimal(38,18)))) else '' end as [المقابل مدين],case when mcAmount>0 then CONVERT(varchar(64), (CAST( abs(mcAmount)   AS decimal(38,18)))) else '' end as [المقابل دائن],case when mcAmount<0 then N'من حـ/' else N'الى حـ/' end as [القيد],accountName as [الحساب],details.notes as[ملاحظات],parentId,CONVERT(varchar(64), (CAST(mcAmount  AS decimal(38,18)))) as mcAmount from tblEntriesDetails as details,tblEntries ,tblCurrencies,tblAccounts where details.parentID=tblEntries.id and details.accountId=tblAccounts.id and details.currencyId=tblCurrencies.id and doctype=N'قيد مزدوج' " + filter + "\r\nunion all\r\nselect 1 AS [__PetroXSummary], max(details.id+1) as [رقم], '' as [المبلغ], '' as [العملة],CONVERT(varchar(64), (CAST(sum(case when mcAmount < 0 then abs(mcAmount) else 0 end)  AS decimal(38,18)))) as [المقابل مدين],CONVERT(varchar(64), (CAST(sum(case when mcAmount > 0 then  abs(mcAmount) else 0 end)  AS decimal(38,18)))) as [المقابل دائن],'' as [القيد], N'الاجمالي' as [الحساب], '' as[ملاحظات], parentId,CONVERT(varchar(64), (CAST(sum(mcAmount)  AS decimal(38,18)))) as mcAmount from tblEntriesDetails as details, tblEntries, tblCurrencies, tblAccounts where details.parentID = tblEntries.id and details.accountId = tblAccounts.id and details.currencyId = tblCurrencies.id and doctype = N'قيد مزدوج' " + filter + " group by parentId\r\nunion all\r\nselect 1 AS [__PetroXSummary], max(details.id+2) as [رقم], '' as [المبلغ], '' as [العملة],case when sum(mcAmount)<0 then CONVERT(varchar(64), (CAST(abs(sum(mcAmount))  AS decimal(38,18)))) else '' end as [المقابل مدين],case when sum(mcAmount)>0 then CONVERT(varchar(64), (CAST(sum(mcAmount)  AS decimal(38,18)))) else '' end as [المقابل دائن],'' as [القيد], N'الرصيد' as [الحساب], '' as[ملاحظات], parentId,CONVERT(varchar(64), (CAST(sum(mcAmount)  AS decimal(38,18)))) as mcAmount from tblEntriesDetails as details, tblEntries, tblCurrencies, tblAccounts where details.parentID = tblEntries.id and details.accountId = tblAccounts.id and details.currencyId = tblCurrencies.id and doctype = N'قيد مزدوج' " + filter + " group by parentId\r\n\r\norder by [رقم]\r\n"));
 		}
 
 		private void hideColumns()
@@ -516,7 +512,9 @@ namespace dataAcess.forms
 
 		private void buttonX1_Click(object sender, EventArgs e)
 		{
-			chkNotDepit.Checked = true;
+			if (!dataAcess.BranchPermissions.Check(this, "New")) return;
+			pumpIsCleck = false;
+			btnEdit.Enabled = btnDelete.Enabled = false;
 			processID = currentBillID = "0";
 			// Allocate the actual entry number together with the first accepted journal line.
 			txtBillNumber.Text = "0";
@@ -544,15 +542,6 @@ namespace dataAcess.forms
 		{
 			changeCurrency();
 			clac();
-		}
-
-		private void cmbShow_SelectedIndexChanged(object sender, EventArgs e)
-		{
-			if (!historyFiltersReady) return;
-			savedEntries.Clear();
-			getAllBills();
-			currentBill = 0;
-			getCurrentBill(currentBill + 1);
 		}
 
 		private void txtBillNumber_TextChanged(object sender, EventArgs e)
@@ -642,6 +631,7 @@ namespace dataAcess.forms
 				return false;
 			}
 			int sign = cmbType.SelectedIndex == 0 ? -1 : 1;
+			if (!dataAcess.TransactionDate.Confirm(this, dtp.Value, txtBillNumber.Text == "0" ? null : loadedTransactionDate)) return false;
 			string signedAmount = dataAcess.Presentation.MoneyText.Sql(sign * enteredAmount);
 			string signedValue = dataAcess.Presentation.MoneyText.Sql(sign * enteredValue);
 			if (!isEdit)
@@ -652,7 +642,7 @@ namespace dataAcess.forms
 					dataTypes.dataBaseDateFormat(dtp.Value) + ",N'" + txtAllNote.Text.Replace("'","''") + "'," + clsSettings.userID +
 					",0,0,''," + dtp.Value.Year + "); SET @newEntry=SCOPE_IDENTITY();" : "";
 				allQuery += " update tblEntries set EntryNumber=" + entryNumber + ",DocNumber=" + entryNumber + ",DocID=" + entryNumber + ",TheDate=" + dataTypes.dataBaseDateFormat(dtp.Value) + ",Notes=N'" + txtAllNote.Text.Replace("'", "''") + "' where id=" + entryNumber + "; ";
-				allQuery = string.Concat(allQuery, " insert into tblEntriesDetails (ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime) values(", entryNumber, ",", signedAmount, ",", cmbCurrencies.SelectedValue, ",", signedValue, ",", txtAccount.SelectedValue, ",'", txtnotes.Text, "',0,", clsSettings.userID, ",'", BusinessDate.SqlTimestamp(DateTime.Now), "'); ");
+				allQuery = string.Concat(allQuery, " insert into tblEntriesDetails (ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime) values(", entryNumber, ",", signedAmount, ",", cmbCurrencies.SelectedValue, ",", signedValue, ",", txtAccount.SelectedValue, ",N'", txtnotes.Text.Replace("'","''"), "',0,", clsSettings.userID, ",'", BusinessDate.SqlTimestamp(DateTime.Now), "'); ");
 				if (isNew) allQuery += " SELECT @newEntry;";
 				currentBillID = txtBillNumber.Text;
 				return true;
@@ -666,7 +656,7 @@ namespace dataAcess.forms
 				msg.errorMsg("يجب تحديد سجل لتعديله");
 				return false;
 			}
-			allQuery = string.Concat("update tblEntriesDetails set Amount=", signedAmount, ",CurrencyID=", cmbCurrencies.SelectedValue, ",MCAmount=", signedValue, ",AccountID=", txtAccount.SelectedValue, ",Notes='", txtnotes.Text, "',UserID=", clsSettings.userID, " where parentID=", txtBillNumber.Text, " and id=", processID, "; ");
+			allQuery = string.Concat("update tblEntriesDetails set Amount=", signedAmount, ",CurrencyID=", cmbCurrencies.SelectedValue, ",MCAmount=", signedValue, ",AccountID=", txtAccount.SelectedValue, ",Notes=N'", txtnotes.Text.Replace("'","''"), "',UserID=", clsSettings.userID, " where parentID=", txtBillNumber.Text, " and id=", processID, "; ");
 			currentBillID = txtBillNumber.Text;
 			return true;
 		}
@@ -684,6 +674,7 @@ namespace dataAcess.forms
 
 		private void btnAdd_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Add")) return;
 			if (!checkInsertRow()) return;
 			try
 			{
@@ -707,8 +698,9 @@ namespace dataAcess.forms
 		{
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
 			processID = "0";
+			int previousPage = currentBill;
 			getAllBills();
-			getCurrentBill(currentBill - 1, (currentBillID != "0") ? currentBillID : "");
+			getCurrentBill(Math.Max(1, Math.Min(previousPage, billsCount)), currentBillID != "0" ? currentBillID : "");
 			TextBox textBox = txtAmount;
 			string text = (txtnotes.Text = "");
 			textBox.Text = text;
@@ -777,6 +769,7 @@ namespace dataAcess.forms
 
 		private void btnSend_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Post")) return;
 			if (dgvPumps.Rows.Count > 1 && cmbSend.Text.Trim() != "مرحل" && txtBillNumber.Text.Trim() != "0" && txtBillNumber.Text.Trim() != "")
 			{
 				DataGridViewRow balanceRow = dgvPumps.Rows.Cast<DataGridViewRow>().FirstOrDefault(row =>
@@ -791,9 +784,9 @@ namespace dataAcess.forms
 				{
 					msg.errorMsg("يجب تسوية رصيد القيد قبل ترحيله");
 				}
-				else if (msg.questionMsg("هل ترغب بترحيل القيد؟"))
+				else if (TransactionDate.Confirm(this, dtp.Value, loadedTransactionDate) && msg.questionMsg("هل ترغب بترحيل القيد؟"))
 				{
-					allQuery = "update tblEntries set TheDate=" + dataTypes.dataBaseDateFormat(dtp.Value) + ",Notes='" + txtAllNote.Text + "',UserID=" + clsSettings.userID + ",Debited=1 where id=" + txtBillNumber.Text + ";";
+					allQuery = "update tblEntries set TheDate=" + dataTypes.dataBaseDateFormat(dtp.Value) + ",Notes=N'" + txtAllNote.Text.Replace("'","''") + "',UserID=" + clsSettings.userID + ",Debited=1 where id=" + txtBillNumber.Text + ";";
 					string text = AccountCeilingPosting.RunBatch(allQuery,Convert.ToInt64(txtBillNumber.Text),
 						AccountCeilingPosting.ExistingDocumentDebits);
 					if (text == "ok")
@@ -817,11 +810,12 @@ namespace dataAcess.forms
 
 		private void btnUnSend_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Unpost")) return;
 			if (txtBillNumber.Text.Trim() != "" && cmbSend.Text.Trim() == "مرحل")
 			{
 				if (msg.questionWarningMsg("هل ترغب بالغاء ترحيل القيد؟"))
 				{
-					allQuery = "update tblEntries set Notes='تم الغاء ترحيل القيد من قبل " + clsSettings.userName + " في " + BusinessDate.DisplayTimestamp(DateTime.Now) + " " + txtAllNote.Text + "',UserID=" + clsSettings.userID + ",Debited=0 where id=" + txtBillNumber.Text + ";";
+					allQuery = "update tblEntries set Notes=N'تم الغاء ترحيل القيد من قبل " + clsSettings.userName.Replace("'","''") + " في " + BusinessDate.DisplayTimestamp(DateTime.Now) + " " + txtAllNote.Text.Replace("'","''") + "',UserID=" + clsSettings.userID + ",Debited=0 where id=" + txtBillNumber.Text + ";";
 					string text = Requests.setDataWithTransaction(allQuery);
 					if (text.ToLower().Contains("ok"))
 					{
@@ -844,6 +838,7 @@ namespace dataAcess.forms
 
 		private void btnRemoveAll_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Cancel")) return;
 			if (txtBillNumber.Text.Trim() == "0")
             {
                 if (msg.questionWarningMsg("هل ترغب بالغاء هذا القيد نهائياً؟"))
@@ -889,6 +884,7 @@ namespace dataAcess.forms
 
 		private void btnEdit_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Edit")) return;
 			if (checkInsertRow(isEdit: true))
 			{
 				string text = AccountCeilingPosting.RunBatch(allQuery,Convert.ToInt64(txtBillNumber.Text),ProposedRow(true));
@@ -905,6 +901,7 @@ namespace dataAcess.forms
 
 		private void btnDelete_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Delete")) return;
 			if (txtBillNumber.Text.Trim() == "" || txtBillNumber.Text.Trim() == "0")
 			{
 				return;
@@ -943,6 +940,7 @@ namespace dataAcess.forms
 
 		private void btnPrint_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Print")) return;
 			dtxx = Requests.getData("SELECT abs(dbo.tblEntriesDetails.Amount) as amount1,                   dbo.tblCurrencies.CurrencyName AS العملة,  dbo.tblAccounts.AccountName AS[اسم الحساب], CAST(0 AS decimal(38,18)) as am2 , '' as c2 , '' as ac2    FROM         dbo.tblEntriesDetails INNER JOIN dbo.tblEntries On dbo.tblEntries.ID = dbo.tblEntriesDetails.ParentID INNER JOIN                       dbo.tblCurrencies ON dbo.tblEntriesDetails.CurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblAccounts ON dbo.tblEntriesDetails.AccountID = dbo.tblAccounts.ID where dbo.tblEntriesDetails.Amount<0 and tblEntriesDetails.parentID=" + txtBillNumber.Text + " order by dbo.tblCurrencies.CurrencyName");
 			DataTable dataTable = new DataTable();
 			dataTable = Requests.getData("SELECT abs(dbo.tblEntriesDetails.Amount) as amount2,                   dbo.tblCurrencies.CurrencyName AS العملة2,  dbo.tblAccounts.AccountName AS[2اسم الحساب]    FROM         dbo.tblEntriesDetails INNER JOIN dbo.tblEntries On dbo.tblEntries.ID = dbo.tblEntriesDetails.ParentID INNER JOIN                       dbo.tblCurrencies ON dbo.tblEntriesDetails.CurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblAccounts ON dbo.tblEntriesDetails.AccountID = dbo.tblAccounts.ID where dbo.tblEntriesDetails.Amount>0 and tblEntriesDetails.parentID=" + txtBillNumber.Text + " order by dbo.tblCurrencies.CurrencyName");

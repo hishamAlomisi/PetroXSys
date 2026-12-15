@@ -1,13 +1,14 @@
-﻿using System;
+﻿using dataAcess.Properties;
+using DevComponents.DotNetBar;
+using PetroX.Database;
+using System;
 using System.ComponentModel;
-using System.Drawing;
 using System.Data.SqlClient;
+using System.Drawing;
 using System.Threading;
 using System.Threading.Tasks;
-using PetroX.Database;
+using System.Windows;
 using System.Windows.Forms;
-using DevComponents.DotNetBar;
-using dataAcess.Properties;
 
 namespace dataAcess.forms
 {
@@ -41,16 +42,20 @@ namespace dataAcess.forms
 		public frmFirstSettings()
 		{
 			InitializeComponent();
-			layoutSettings.checkTableLay(this);
+            dataAcess.Properties.Settings.Default.databaseType = "backUp";
+            dataAcess.Properties.Settings.Default.Save();
+            layoutSettings.checkTableLay(this);
 			if (!registeryClass.checkActivity())
 			{
 				showActive();
 			}
-		}
+            btnNewDB.Enabled = btnConnectDb.Enabled = btnRestoreDb.Enabled = false;
+
+        }
 
 		private void buttonX6_Click(object sender, EventArgs e)
 		{
-			Application.Exit();
+			System.Windows.Forms.Application.Exit();
 		}
 
 		private void showActive()
@@ -61,28 +66,11 @@ namespace dataAcess.forms
 			Close();
 		}
 
-		private static string ConnectionString(string catalog)
-		{
-			var settings = Settings.Default;
-			if (string.IsNullOrWhiteSpace(settings.server) || string.IsNullOrWhiteSpace(catalog)) return null;
-			var builder = new SqlConnectionStringBuilder {
-				DataSource = settings.server.Trim(), InitialCatalog = catalog.Trim(),
-				ApplicationName = "PetroX Database Setup", ConnectTimeout = 8,
-				IntegratedSecurity = !(settings.databaseAuth ?? "").TrimStart().StartsWith("false", StringComparison.OrdinalIgnoreCase)
-			};
-			if (!builder.IntegratedSecurity)
-			{
-				builder.UserID = settings.databaseUser;
-				builder.Password = settings.password;
-			}
-			return builder.ConnectionString;
-		}
-
 		private void ResetVerification()
 		{
 			probeVersion++;
 			verifiedConnection = null;
-			btnUpdateDatabase.Enabled = btnStart.Enabled = false;
+			btnNewDB.Enabled = btnUpdateDatabase.Enabled = btnStart.Enabled = false;
 		}
 
 		private async Task CheckAsync(bool checkServer)
@@ -91,12 +79,12 @@ namespace dataAcess.forms
 			ResetVerification();
 			int version = probeVersion;
 			bool server = false, valid = false;
-			string explanation = "اختر قاعدة بيانات PetroX للمتابعة.";
+			string explanation = "اختر قاعدة بيانات للمتابعة.";
 			string connectionString = null;
 			status.Text = "جارٍ التحقق من الاتصال…";
 			try
 			{
-				connectionString = ConnectionString(Settings.Default.database);
+				connectionString = dataAccessLayer.SetupConnectionString(Settings.Default.database);
 				if (connectionString != null)
 				{
 					using (var connection = new SqlConnection(connectionString))
@@ -115,7 +103,7 @@ namespace dataAcess.forms
 			{
 				try
 				{
-					using (var connection = new SqlConnection(ConnectionString("master")))
+					using (var connection = new SqlConnection(dataAccessLayer.SetupConnectionString("master")))
 					{
 						await connection.OpenAsync();
 						server = true;
@@ -137,7 +125,7 @@ namespace dataAcess.forms
 		{
 			base.OnShown(e);
 			tableLayoutPanel1.FitButtons();
-			await CheckAsync(false);
+			await CheckAsync(true);
 		}
 
 		private async void buttonX1_Click(object sender, EventArgs e)
@@ -152,8 +140,18 @@ namespace dataAcess.forms
 		private async void btnNewDB_Click(object sender, EventArgs e)
 		{
 			ResetVerification();
-			if (Settings.Default.databaseType == "backUp") await dataBase.specialNewDatabase();
-			else dataBase.createNewDataBase();
+			updating = true;
+			tableLayoutPanel1.Enabled = buttonX2.Enabled = false;
+			try
+			{
+				if (Settings.Default.databaseType == "backUp") await dataBase.specialNewDatabase();
+				else dataBase.createNewDataBase();
+			}
+			finally
+			{
+				updating = false;
+				tableLayoutPanel1.Enabled = buttonX2.Enabled = true;
+			}
 			if (!IsDisposed) await CheckAsync(true);
 		}
 
@@ -177,7 +175,7 @@ namespace dataAcess.forms
 			using var operation = dataAcess.Presentation.OperationProgress.Begin(this, "جاري تنفيذ العملية ...");
 			if (updating || verifiedConnection == null) return;
 			string target = verifiedConnection;
-			if (target != ConnectionString(Settings.Default.database)) { await CheckAsync(false); return; }
+			if (target != dataAccessLayer.SetupConnectionString(Settings.Default.database)) { await CheckAsync(false); return; }
 			ResetVerification();
 			updating = true;
 			tableLayoutPanel1.Enabled = buttonX2.Enabled = false;
@@ -215,7 +213,7 @@ namespace dataAcess.forms
 			base.OnFormClosing(e);
 		}
 
-		private void buttonX2_Click(object sender, EventArgs e) { Application.Exit(); }
+		private void buttonX2_Click(object sender, EventArgs e) { System.Windows.Forms.Application.Exit(); }
 
 		protected override void Dispose(bool disposing)
 		{
@@ -325,7 +323,7 @@ namespace dataAcess.forms
 			this.btnUpdateDatabase = new ButtonX { Name = "btnUpdateDatabase", Text = "تحديث قاعدة البيانات", Enabled = false };
 			this.btnUpdateDatabase.Click += UpdateDatabase_Click;
 			this.btnStart = new ButtonX { Name = "btnStartPetroX", Text = "تشغيل البرنامج", Enabled = false };
-			this.btnStart.Click += delegate { Application.Restart(); };
+			this.btnStart.Click += delegate { System.Windows.Forms.Application.Restart(); };
 			var actions = new[] { btnServer, checkConn, btnNewDB, btnConnectDb, btnRestoreDb, btnUpdateDatabase, btnStart, buttonX6 };
 			for (int i = 0; i < actions.Length; i++)
 			{

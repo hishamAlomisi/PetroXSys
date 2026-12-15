@@ -17,8 +17,6 @@ namespace dataAcess.Presentation
     {
         private readonly RecordPage page;
         internal OpeningRecords OpeningRecords { get; }
-        private readonly Dictionary<string, Action<bool>> availability = new Dictionary<string, Action<bool>>(StringComparer.Ordinal);
-        private readonly HashSet<string> restricted = new HashSet<string>(StringComparer.Ordinal);
         private readonly List<Func<bool>> commit = new List<Func<bool>>();
         private readonly List<Action> pullChoices = new List<Action>();
         private bool bindingChoices;
@@ -43,23 +41,11 @@ namespace dataAcess.Presentation
             form.Disposed += (sender, args) => OpeningRecords.Cancel();
         }
 
-        internal void ApplyRestrictedControls(ICollection<string> names)
-        {
-            restricted.Clear();
-            restricted.UnionWith(names);
-            foreach (var binding in availability) binding.Value(!restricted.Contains(binding.Key));
-        }
-
         private void State(Forms.Control source, UIElement target, bool readOnly = false)
         {
-            Action<bool> update = permitted =>
-            {
-                if (target is RecordButton button) button.Permitted = permitted;
-                target.IsEnabled = permitted && (source.Enabled || readOnly);
-            };
-            availability.Add(source.Name, update);
-            source.EnabledChanged += (sender, args) => update(!restricted.Contains(source.Name));
-            update(!restricted.Contains(source.Name));
+            void Update() => target.IsEnabled = source.Enabled || readOnly;
+            source.EnabledChanged += (sender, args) => Update();
+            Update();
         }
 
         private static void Raise(Forms.Control source, string method, EventArgs args) =>
@@ -124,6 +110,20 @@ namespace dataAcess.Presentation
             editor.Value = source.Value;
         }
 
+        internal static void BindUserFilter(CheckBox editor, Action refresh)
+        {
+            // Click includes keyboard activation, without treating resets during loading as user requests.
+            editor.Click += (sender, args) =>
+            {
+                if (editor.IsChecked != true && !BranchPermissions.Check("frm_Users", "ViewOthers"))
+                {
+                    editor.IsChecked = true;
+                    return;
+                }
+                refresh();
+            };
+        }
+
         internal void Check(Forms.CheckBox source, CheckBox editor)
         {
             bool updating = false;
@@ -134,7 +134,12 @@ namespace dataAcess.Presentation
             RoutedEventHandler push = (sender, args) =>
             {
                 updating = true;
-                try { source.Checked = editor.IsChecked == true; }
+                try
+                {
+                    source.Checked = editor.IsChecked == true;
+                    // A native validation handler can reject a change and restore the previous value.
+                    if (source.Checked != editor.IsChecked) editor.IsChecked = source.Checked;
+                }
                 finally { updating = false; }
             };
             editor.Checked += push;
@@ -303,9 +308,19 @@ namespace dataAcess.Presentation
         {
             State(source, button);
             EditorEvents(source,button);
+            var operation = (button as RecordButton)?.Action switch
+            {
+                RecordAction.Add => "Add",
+                RecordAction.Edit => "Edit",
+                RecordAction.Remove => "Delete",
+                RecordAction.Print => "Print",
+                _ => null
+            };
             button.Click += (sender, args) =>
             {
-                if (!button.IsEnabled || validate && commit.Any(flush => !flush()) || source.CausesValidation && !NativeEditorEvents.ValidateFocused(source.FindForm())) return;
+                // Check before WPF validation. The WinForms handlers also protect direct invocations.
+                if (!button.IsEnabled || operation != null && !BranchPermissions.Check(source.FindForm(), operation)) return;
+                if (validate && commit.Any(flush => !flush()) || source.CausesValidation && !NativeEditorEvents.ValidateFocused(source.FindForm())) return;
                 Raise(source, "OnClick", EventArgs.Empty);
             };
         }

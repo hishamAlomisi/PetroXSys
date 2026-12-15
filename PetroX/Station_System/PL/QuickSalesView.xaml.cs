@@ -127,36 +127,5 @@ namespace Station_System.PL
 
 		internal static string ChoiceText(Wpf.ComboBox choice) =>
 			choice.SelectedItem is DataRowView row ? Convert.ToString(row[choice.DisplayMemberPath]) : "";
-
-        internal void ApplyRestrictedControls(ICollection<string> names)
-		{
-			var restricted=new HashSet<string>(names,StringComparer.OrdinalIgnoreCase);
-			((RecordButton)New).Permitted=!restricted.Contains("buttonX1");
-			((RecordButton)Save).Permitted=!restricted.Contains("buttonX6");
-			((RecordButton)Edit).Permitted=!restricted.Contains("buttonX9");
-			((RecordButton)Print).Permitted=!restricted.Contains("buttonX7");
-			((RecordButton)Cancel).Permitted=!restricted.Contains("buttonX8");
-			((RecordButton)Exit).Permitted=!restricted.Contains("buttonX2");
-			((InputField)Number.Parent).IsEnabled=!restricted.Contains("txtBillNumber");
-			((InputField)Total.Parent).IsEnabled=!restricted.Contains("txtAllAmount");
-			((InputField)Paid.Parent).IsEnabled=!restricted.Contains("txtPayAmount");
-			((InputField)Remaining.Parent).IsEnabled=!restricted.Contains("txtPaidAmount");
-			((InputField)Shift.Parent).IsEnabled=!restricted.Contains("cmbTime");
-			((InputField)Currency.Parent).IsEnabled=!restricted.Contains("cmbCurrencies");
-			((InputField)PaymentType.Parent).IsEnabled=!restricted.Contains("txtPushType");
-			((InputField)Account.Parent).IsEnabled=!restricted.Contains("txtAccount");
-			((InputField)DifferenceAccount.Parent).IsEnabled=!restricted.Contains("cmbPaidAccount");
-			((InputField)Worker.Parent).IsEnabled=!restricted.Contains("cmbWorker");
-			((InputField)Material.Parent).IsEnabled=!restricted.Contains("cmbMaterial");
-			((InputField)Notes.Parent).IsEnabled=!restricted.Contains("txtNote");
-			((InputField)InvoiceDate.Parent).IsEnabled=!restricted.Contains("dtp");
-			DistributeReturn.IsEnabled=!restricted.Contains("chk_dep");
-			Filter.DateFrame.IsEnabled=!restricted.Contains("dtp_show");
-			Filter.ModeFrame.IsEnabled=!restricted.Contains("cmbShow");
-			Refresh.IsEnabled=!restricted.Contains("btnRefresh");
-            var pumps = (WindowsFormsHost)Page.CustomLedger;
-            pumps.IsEnabled = pumps.Child.Enabled = !restricted.Contains("dgvPumps");
-            HistoryHost.IsEnabled = HistoryHost.Child.Enabled = !restricted.Contains("dataGridViewX1");
-		}
     }
 }

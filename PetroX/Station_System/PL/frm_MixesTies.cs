@@ -22,7 +22,6 @@ namespace Station_System.PL
 
 		private DataTable dt = new DataTable();
 
-		private Cls_Permissions per = new Cls_Permissions();
 
 		private cls_login bl1 = new cls_login();
 
@@ -194,12 +193,8 @@ namespace Station_System.PL
 
 		private void btn_Add_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else if (cmb_accounts.SelectedIndex <= -1)
+			if (!dataAcess.BranchPermissions.Check(this, "Add")) return;
+			if (cmb_accounts.SelectedIndex <= -1)
 			{
 				MessageBox.Show("اسم الحساب هذا غير صحيح", "قيد مزدوج ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 				dataAcess.Presentation.NativeInputState.Focus(cmb_accounts);
@@ -220,6 +215,7 @@ namespace Station_System.PL
 						}
 						else
 						{
+							if (!dataAcess.TransactionDate.Confirm(this, dtp_date.Value)) return;
 							insert_ties();
 							clear();
 							referesh();
@@ -239,12 +235,7 @@ namespace Station_System.PL
 
 		private void btn_delete_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				return;
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Delete")) return;
 			dtsd = new DataTable();
 			dtsd = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + BusinessDate.SqlText(events.DetectDateTimeFormat(dgv_mixTises.CurrentRow.Cells[9].Value, culturez)) + "' ORDER BY tblLockProsesses. id DESC");
 			if (dtsd.Rows.Count > 0)
@@ -276,12 +267,7 @@ namespace Station_System.PL
 
 		private void btn_MewTies_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				return;
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "New")) return;
 			dtsd = new DataTable();
 			dtsd = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + BusinessDate.SqlText(dtp_date.Value) + "' ORDER BY tblLockProsesses. id DESC");
 			if (dtsd.Rows.Count > 0)
@@ -344,12 +330,7 @@ namespace Station_System.PL
 
 		private void button1_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				return;
-			}
+			if (!dataAcess.BranchPermissions.CheckOpen(GetType().Name)) return;
 			show(0);
 			btn_print.Enabled = false;
 			if (dgv_mixTises.Rows.Count > 1)
@@ -365,12 +346,7 @@ namespace Station_System.PL
 
 		private void button2_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				return;
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Print")) return;
 			dtxx = Requests.getData("SELECT abs(dbo.tblEntriesDetails.Amount) as amount1,                   dbo.tblCurrencies.CurrencyName AS العملة,  dbo.tblAccounts.AccountName AS[اسم الحساب], CAST(0 AS decimal(38,18)) as am2 , '' as c2 , '' as ac2    FROM         dbo.tblEntriesDetails INNER JOIN dbo.tblEntries On dbo.tblEntries.ID = dbo.tblEntriesDetails.ParentID INNER JOIN                       dbo.tblCurrencies ON dbo.tblEntriesDetails.CurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblAccounts ON dbo.tblEntriesDetails.AccountID = dbo.tblAccounts.ID where dbo.tblEntriesDetails.Amount<0 and tblEntriesDetails.parentID=" + txt_number.Text + " order by dbo.tblCurrencies.CurrencyName");
 			DataTable dataTable = new DataTable();
 			dataTable = Requests.getData("SELECT abs(dbo.tblEntriesDetails.Amount) as amount2,                   dbo.tblCurrencies.CurrencyName AS العملة2,  dbo.tblAccounts.AccountName AS[2اسم الحساب]    FROM         dbo.tblEntriesDetails INNER JOIN dbo.tblEntries On dbo.tblEntries.ID = dbo.tblEntriesDetails.ParentID INNER JOIN                       dbo.tblCurrencies ON dbo.tblEntriesDetails.CurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblAccounts ON dbo.tblEntriesDetails.AccountID = dbo.tblAccounts.ID where dbo.tblEntriesDetails.Amount>0 and tblEntriesDetails.parentID=" + txt_number.Text + " order by dbo.tblCurrencies.CurrencyName");
@@ -393,27 +369,18 @@ namespace Station_System.PL
 
 		private void button3_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				return;
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Post")) return;
 			r = MessageBox.Show("هل ترغب في ترحيل القيد؟", "ترحيل", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
 			if (r == DialogResult.Yes)
 			{
+				if (!dataAcess.TransactionDate.Confirm(this, dtp_date.Value)) return;
 				sendTies();
 			}
 		}
 
 		private void button4_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				return;
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Cancel")) return;
 			dtsd = new DataTable();
 			dtsd = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + BusinessDate.SqlText(dtp_date.Value) + "' ORDER BY tblLockProsesses. id DESC");
 			if (dtsd.Rows.Count > 0)
@@ -465,12 +432,7 @@ namespace Station_System.PL
 
 		private void button4_Click_1(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				return;
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Unpost")) return;
 			r = MessageBox.Show("هل ترغب في الغاء ترحيل القيد؟", "الغاء الترحيل", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
 			if (r == DialogResult.Yes)
 			{
@@ -508,12 +470,7 @@ namespace Station_System.PL
 
 		private void button7_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				return;
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Edit")) return;
 			result = Requests.getData("select debited from tblentries,tblentriesDetails where tblentries.id=tblentriesDetails.parentid and tblentriesDetails.id=" + detail_id + " ").Rows[0][0].ToString();
 			if (!result.Contains("0"))
 			{
@@ -536,6 +493,7 @@ namespace Station_System.PL
 			}
 			if (bl.checkAccountProteced(cmb_accounts))
 			{
+				if (!dataAcess.TransactionDate.Confirm(this, dtp_date.Value, events.DetectDateTimeFormat(dgv_mixTises.CurrentRow.Cells[9].Value, culturez))) return;
 				Edit();
 				return;
 			}
@@ -545,12 +503,7 @@ namespace Station_System.PL
 
 		private void button8_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				return;
-			}
+			if (!dataAcess.BranchPermissions.CheckOpen(GetType().Name)) return;
 			show(1);
 			btn_print.Enabled = true;
 			clear();
@@ -708,7 +661,6 @@ namespace Station_System.PL
 
 		private void frm_MixesTies_Load(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 			dtp_date.Format = DateTimePickerFormat.Custom;
 			dtp_date.CustomFormat = "dd/MM/yyyy";
 			dtp2.Format = DateTimePickerFormat.Custom;

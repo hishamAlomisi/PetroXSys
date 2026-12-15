@@ -596,6 +596,7 @@ namespace Station_System.PL
 
 		private void btnPrintAll1_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "DeleteMaterial")) return;
 			if (materialID == "" || materialID == "0")
 			{
 				msg.errorMsg("يجب تحديد سجل بشكل صحيح");
@@ -674,6 +675,7 @@ namespace Station_System.PL
 
 		private void btnMaterialAdd_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "AddMaterial")) return;
 			if (checkMaterialsModel() && Requests.insertDataModel(materila_Model, "materialName"))
 			{
 				ReferenceData.Invalidate(ReferenceKind.Materials);
@@ -683,6 +685,7 @@ namespace Station_System.PL
 
 		private void btnMaterialEdit_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "EditMaterial")) return;
 			if (checkMaterialsModel(isEdit: true) && Requests.editAllDataModel(materila_Model, new string[1] { "id" }, new string[1] { materialID }, "materialName"))
 			{
 				ReferenceData.Invalidate(ReferenceKind.Materials);
@@ -692,6 +695,7 @@ namespace Station_System.PL
 
 		private void btnAddPump_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "AddPump")) return;
 			if (checkPumpsModel() && Requests.insertDataModel(pumps_Model, "pumpName"))
 			{
 				ReferenceData.Invalidate(ReferenceKind.Pumps);
@@ -723,6 +727,7 @@ namespace Station_System.PL
 
 		private void btnPumpEdit_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "EditPump")) return;
 			if (checkPumpsModel(isEdit: true) && Requests.editAllDataModel(pumps_Model, new string[1] { "id" }, new string[1] { pumpID }, "pumpName"))
 			{
 				ReferenceData.Invalidate(ReferenceKind.Pumps);
@@ -732,6 +737,7 @@ namespace Station_System.PL
 
 		private void btnPumpDelete_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "DeletePump")) return;
 			if (pumpID == "" || pumpID == "0")
 			{
 				msg.errorMsg("يجب تحديد سجل بشكل صحيح");
@@ -808,6 +814,7 @@ namespace Station_System.PL
 
 		private void btnWorkerAdd_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "AddWorker")) return;
 			if (checkWorkerModel() && Requests.setDataWithTransaction(workerQuery).ToLower().Contains("ok"))
 			{
 				WorkersChanged();
@@ -818,6 +825,7 @@ namespace Station_System.PL
 
 		private void btnWorkerDelete_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "DeleteWorker")) return;
 			if (workerID == "" || workerID == "0" || accountID == "" || accountID == "0")
 			{
 				msg.errorMsg("يجب تحديد سجل بشكل صحيح");
@@ -832,6 +840,7 @@ namespace Station_System.PL
 
 		private void btnWorkerEdit_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "EditWorker")) return;
 			if (checkWorkerModel(isEdit: true) && Requests.setDataWithTransaction(workerQuery).ToLower().Contains("ok"))
 			{
 				WorkersChanged();
@@ -954,6 +963,7 @@ namespace Station_System.PL
 
 		private void btnAddLink_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "AddLink")) return;
 			if (checkWorkerLinskModel() && Requests.insertDataModel(WorkerLins_Model))
 			{
 				ReferenceData.Invalidate(ReferenceKind.Workers);
@@ -963,6 +973,7 @@ namespace Station_System.PL
 
 		private void btnDeleteLink_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "DeleteLink")) return;
 			if (workerLinkID == "" || workerLinkID == "0")
 			{
 				msg.errorMsg("يجب تحديد سجل بشكل صحيح");
@@ -976,6 +987,7 @@ namespace Station_System.PL
 
 		private void btnEditLink_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "EditLink")) return;
 			if (checkWorkerLinskModel(isEdit: true) && Requests.editAllDataModel(WorkerLins_Model, new string[1] { "id" }, new string[1] { workerLinkID }))
 			{
 				ReferenceData.Invalidate(ReferenceKind.Workers);
@@ -989,7 +1001,6 @@ namespace Station_System.PL
 
 		private void frmPumps_Load_1(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 		}
 
 		protected override void Dispose(bool disposing)

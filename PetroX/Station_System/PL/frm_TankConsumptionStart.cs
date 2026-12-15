@@ -343,10 +343,12 @@ namespace Station_System.PL
 			};
 			btnSave.Click += delegate
 			{
+				if (!dataAcess.BranchPermissions.Check(this, "Add")) return;
 				SaveAsync();
 			};
 			btnSelectAll.Click += delegate
 			{
+				if (!dataAcess.BranchPermissions.Check(this, "SelectAll")) return;
 				ToggleAll();
 			};
 			btnRefresh.Click += delegate
@@ -355,6 +357,7 @@ namespace Station_System.PL
 			};
 			btnHistory.Click += delegate
 			{
+				if (!dataAcess.BranchPermissions.Check(this, "History")) return;
 				using (frm_TankConsumptionHistory frm_TankConsumptionHistory2 = new frm_TankConsumptionHistory(SelectedId()))
 				{
 					frm_TankConsumptionHistory2.ShowDialog(this);
@@ -891,6 +894,7 @@ namespace Station_System.PL
 			}
 			long tankId = loadedTankId;
 			DateTime effectiveAt = dtpEffectiveAt.Value;
+			if (!dataAcess.TransactionDate.Confirm(this, effectiveAt)) return;
 			DataTable snapshot = pumps.Copy();
 			int version = ++operationVersion;
 			SetBusy(value: true);

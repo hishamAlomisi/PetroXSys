@@ -16,6 +16,8 @@ namespace Station_System.PL
 {
 	public class frmFirstAmountMaterials : dataAcess.BaseForm
 	{
+		private System.DateTime? loadedTransactionDate;
+
 		public override bool OpenStatementDocument(dataAcess.Presentation.StatementDocument document)
 		{
 			if (document.Date.HasValue) dtp_show.Value = document.Date.Value;
@@ -187,6 +189,7 @@ namespace Station_System.PL
 				txtAmount.Text = getDgvRowValue(dgvPumps.Rows[rowIndex].Cells[4]);
 				cmbFirstAccountId.Text = getDgvRowValue(dgvPumps.Rows[rowIndex].Cells[6]);
 				dtp.Value = getDateVaule(dgvPumps.Rows[rowIndex].Cells[7]);
+				loadedTransactionDate = dtp.Value;
 				txtNote.Text = getDgvRowValue(dgvPumps.Rows[rowIndex].Cells[8]);
 				ButtonX buttonX = btnPumpDelete;
 				bool enabled = (btnPumpEdit.Enabled = true);
@@ -248,6 +251,7 @@ namespace Station_System.PL
 
 		private void btnPumpDelete_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Delete")) return;
 			if (EntryID == "" || EntryID == "0")
 			{
 				msg.errorMsg("يجب تحديد سجل بشكل صحيح");
@@ -306,6 +310,7 @@ namespace Station_System.PL
 
 		private void btnPumpEdit_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Edit")) return;
 			if (chechValues(isEdit: true))
 			{
 				if (SaveWithTankDistribution(true)) referesh();
@@ -390,6 +395,7 @@ namespace Station_System.PL
 
 		private void btnAddPump_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Add")) return;
 			if (chechValues())
 			{
 				if (SaveWithTankDistribution(false)) referesh();
@@ -452,6 +458,7 @@ namespace Station_System.PL
             Controls.Add(btnTankDistribution);
             btnTankDistribution.Click += delegate
             {
+                if (!dataAcess.BranchPermissions.Check(this, "Distribution")) return;
                 long entryId;
                 if (long.TryParse(EntryID, NumberStyles.Integer, CultureInfo.InvariantCulture, out entryId))
                     IncomingInvoiceUi.ShowSaved(this, entryId, "رصيد افتتاحي مشتقات نفطية");
@@ -466,6 +473,7 @@ namespace Station_System.PL
         }
         private bool SaveWithTankDistribution(bool isEdit)
         {
+            if (!dataAcess.TransactionDate.Confirm(this, dtp.Value, isEdit ? loadedTransactionDate : null)) return false;
             try
             {
                 decimal quantity = IncomingInvoiceUi.ReadQuantity(txtQuantity.Text);

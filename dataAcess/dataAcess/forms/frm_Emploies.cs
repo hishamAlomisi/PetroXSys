@@ -105,6 +105,7 @@ namespace dataAcess.forms
 
 		private void button4_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Post")) return;
 			if (msg.questionMsg("هل ترغب في ترحيل رواتب الموظفين لشهر " + dtp_date.Value.ToString("MM/yyyy", System.Globalization.CultureInfo.InvariantCulture)))
 			{
 				sendSalary();
@@ -133,6 +134,7 @@ namespace dataAcess.forms
 
 		private void button3_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Review")) return;
 			checkSalary();
 			if (checkSal <= 0 && dgv_emploees.Rows.Count > 1)
 			{
@@ -283,6 +285,7 @@ namespace dataAcess.forms
 							}
 							return;
 						}
+						if (!BranchPermissions.Check("frm_accounts", "Add")) return;
 						dialogResult = MessageBox.Show("هذا الموظف لاينتمي الى حساب جاري العمال والموظفين \n هل تريد اضافته الى دليل الحسابات ؟", "تعديل", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
 						if (dialogResult != DialogResult.Yes || count == 0 || fatherid == 0 || fatherNumber == 0)
 						{
@@ -343,6 +346,7 @@ namespace dataAcess.forms
 
 		private void btn_delete_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Delete")) return;
 			if (MessageBox.Show("سيتم حذف البيانات نهائيا\u064b \n هل انت متأكد؟", "حذف ", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) == DialogResult.Yes && !proc_id.Equals(""))
 			{
 				result = Requests.setDataWithTransaction("delete from tblEmployees where id=" + proc_id + " ");
@@ -379,6 +383,7 @@ namespace dataAcess.forms
 
 		private void btn_update_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Edit")) return;
 			edit();
 		}
 
@@ -447,11 +452,7 @@ namespace dataAcess.forms
 			{
 				MessageBox.Show(" لايمكن ترحيل قيد رواتب لهذا التاريخ بسبب قيود اقفال العمليات  ", "ترحيل قيد رواتب", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 			}
-			else if (!(DateTime.Now.Date != dtp_date.Value.Date))
-			{
-				add_new();
-			}
-			else if (MessageBox.Show("انت تريد ترحيل راتب شهر غير الشهر الحالي \n هل تريد المتابعة ؟", "ترحيل قيد رواتب", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+			else if (dataAcess.TransactionDate.Confirm(this, dtp_date.Value, question: "أنت على وشك ترحيل الرواتب بتاريخ مختلف. هل تريد المتابعة؟"))
 			{
 				add_new();
 			}
@@ -488,7 +489,6 @@ namespace dataAcess.forms
 
 		private void frm_SimpleTies_Load(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 		}
 
 		private void txt_amount_KeyPress(object sender, KeyPressEventArgs e)
@@ -578,7 +578,8 @@ namespace dataAcess.forms
 							cmb_Emploees.Text = "";
 						}
 					}
-					else if (MessageBox.Show("هذا الموظف لاينتمي الى حساب جاري العمال والموظفين \n هل تريد اضافته الى دليل الحسابات ؟", "تعديل", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes && count != 0 && fatherid != 0 && fatherNumber != 0 && Requests.setDataWithTransaction("insert into tblaccounts (FatherNumber,AccountName,AccountNumber,AccountType,AccountReference,GroupID,[System],FatherID,EnterTime,UserID) values(" + fatherNumber + ",'" + cmb_Emploees.Text + "','" + fatherNumber + count + "','فرعي','الميزانية العمومية',1,0," + fatherid + ",'" + BusinessDate.SqlTimestamp(DateTime.Now) + "'," + clsSettings.userID + ")") != "-1")
+					else if (BranchPermissions.Check("frm_accounts", "Add") &&
+						MessageBox.Show("هذا الموظف لاينتمي الى حساب جاري العمال والموظفين \n هل تريد اضافته الى دليل الحسابات ؟", "تعديل", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes && count != 0 && fatherid != 0 && fatherNumber != 0 && Requests.setDataWithTransaction("insert into tblaccounts (FatherNumber,AccountName,AccountNumber,AccountType,AccountReference,GroupID,[System],FatherID,EnterTime,UserID) values(" + fatherNumber + ",'" + cmb_Emploees.Text + "','" + fatherNumber + count + "','فرعي','الميزانية العمومية',1,0," + fatherid + ",'" + BusinessDate.SqlTimestamp(DateTime.Now) + "'," + clsSettings.userID + ")") != "-1")
 					{
 						MessageBox.Show("تمت العملية بنجاح ...\n والان يمكنك اضافة الموظف");
 						get_info();
@@ -602,6 +603,7 @@ namespace dataAcess.forms
 
 		private void btn_add_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Add")) return;
 			addEmp();
 		}
 

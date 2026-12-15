@@ -23,7 +23,6 @@ namespace Station_System.PL
 
 		private int x;
 
-		private Cls_Permissions per = new Cls_Permissions();
 
 		private IContainer components;
 
@@ -208,12 +207,8 @@ namespace Station_System.PL
 
 		private void btn_delete_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else if (MessageBox.Show("سيتم حذف البيانات نهائيا\u064b \n هل انت متأكد؟", "حذف ", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) == DialogResult.Yes && !proc_id.Equals(""))
+			if (!dataAcess.BranchPermissions.Check(this, "Delete")) return;
+			if (MessageBox.Show("سيتم حذف البيانات نهائيا\u064b \n هل انت متأكد؟", "حذف ", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) == DialogResult.Yes && !proc_id.Equals(""))
 			{
 				result = Program.dal.ExecuteCommandCustom("delete from tblProtectedAccountsExceptions where id=" + proc_id + " ", dataAcess.ReferenceKind.Permissions);
 				if (result != "-1" && result != "0")
@@ -269,15 +264,8 @@ namespace Station_System.PL
 
 		private void btn_update_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else
-			{
-				edit();
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Edit")) return;
+			edit();
 		}
 
 		private void text_leav(object sender, EventArgs e)
@@ -338,7 +326,6 @@ namespace Station_System.PL
 
 		private void frm_SimpleTies_Load(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 		}
 
 		private void dgv_currency_CellContentClick(object sender, DataGridViewCellEventArgs e)
@@ -410,15 +397,8 @@ namespace Station_System.PL
 
 		private void btn_add_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else
-			{
-				AddException();
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Add")) return;
+			AddException();
 		}
 
 		private void groupBox3_Enter(object sender, EventArgs e)

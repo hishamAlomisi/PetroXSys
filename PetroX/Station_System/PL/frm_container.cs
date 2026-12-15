@@ -501,8 +501,7 @@ namespace Station_System.PL
 		}
 
 		internal static bool CanBalanceTanks => !(BranchDatabase.IsInstalled && clsSettings.IsAdministrationBranch) &&
-			!applayPermissions.IsMenuRestricted(nameof(frm_container), nameof(المحطاتToolStripMenuItem)) &&
-			!applayPermissions.IsMenuRestricted(nameof(frm_container), TankBalanceMenuName);
+			BranchPermissions.CanOpen("TankBalance");
 
 		private async void TankBalanceToolStripMenuItem_Click(object sender, EventArgs e)
 		{
@@ -584,114 +583,6 @@ namespace Station_System.PL
 			}
 		}
 
-		private void getPerFirst()
-		{
-			if (cls_events.dtPerm == null || cls_events.dtPerm.Columns.Count <= 0)
-			{
-				cls_events.dtPerm = new DataTable();
-				cls_events.dtPerm.Columns.Add("ObjectName");
-				cls_events.dtPerm.Columns.Add("TheValues");
-				cls_events.dtPerm.Columns.Add("objectArabic");
-				cls_events.dtPerm.Columns.Add("valueArabic");
-				cls_events.dtPerm.Columns.Add("thecode");
-				cls_events.dtPerm.Columns.Add("images");
-			}
-			getFormsConrtols(this, "الصفحة الرئيسية");
-		}
-
-		private void getFormsConrtols(Control frm, string text)
-		{
-			checks = 0;
-			checkDates = 0;
-			List<object> list = new List<object>();
-			GetAllControl(frm, list);
-			foreach (object item in list)
-			{
-				string text2 = item.GetType().GetProperty("Name", BindingFlags.Instance | BindingFlags.Public).GetValue(item)
-					.ToString();
-				string text3 = item.GetType().GetProperty("Text", BindingFlags.Instance | BindingFlags.Public).GetValue(item)
-					.ToString();
-				text3 = text3.Replace("ـ", "");
-				if (text3.Contains("ضافة") || text3.Contains("جديد") || text3.Contains("حذف") || text3.Trim() == "تعديل")
-				{
-					checks++;
-				}
-				if (item.GetType() == typeof(ToolStripMenuItem) || item.GetType().ToString().Contains("DateTimePicker") || (!text3.Contains("خروج") && !text3.Contains("تحديث") && !text3.Contains("بحث") && !text3.Contains("عرض") && text3.Trim() != ""))
-				{
-					if (item.GetType().ToString().Contains("DateTimePicker"))
-					{
-						checkDates++;
-						continue;
-					}
-					cls_events.dtPerm.Rows.Add(frm.Name, text2, text, text3, item.GetType().ToString(), text3.Contains("طباعة") ? "5" : ((text3.Contains("حذف") || text3.Contains("لغاء")) ? "2" : (text3.Contains("تعديل") ? "3" : ((text3.Contains("ضافة") || text3.Contains("جديد") || text3.Contains("ضافه") || text3.Contains("حفظ")) ? "1" : "6"))));
-				}
-			}
-			if (checkDates <= 0 || checks <= 0)
-			{
-				return;
-			}
-			foreach (object item2 in list)
-			{
-				string text4 = item2.GetType().GetProperty("Name", BindingFlags.Instance | BindingFlags.Public).GetValue(item2)
-					.ToString();
-				if ((item2.GetType() == typeof(DateTimePicker) || item2.GetType().ToString().Contains("DateTimePicker")) && !text4.ToLower().Contains("show"))
-				{
-					cls_events.dtPerm.Rows.Add(frm.Name, text4, text, "استخدام تاريخ مختلف", item2.GetType().ToString(), "4");
-				}
-			}
-		}
-
-		public static void getMenuControls(ToolStripMenuItem c, List<object> list)
-		{
-			foreach (ToolStripMenuItem item in c.DropDownItems.OfType<ToolStripMenuItem>())
-			{
-				list.Add(item);
-				if (item.DropDownItems.Count > 0)
-				{
-					getMenuControls(item, list);
-				}
-			}
-		}
-
-		private static void GetAllControl(Control c, List<object> list)
-		{
-			try
-			{
-				foreach (object control2 in c.Controls)
-				{
-					Control control = (Control)control2;
-					string text = control.GetType().ToString();
-					string[] array = valuess;
-					foreach (string value in array)
-					{
-						if (text.Contains(value))
-						{
-							list.Add(control);
-							break;
-						}
-					}
-					if (control.GetType() == typeof(MenuStrip))
-					{
-						foreach (ToolStripMenuItem item in ((MenuStrip)control).Items.OfType<ToolStripMenuItem>())
-						{
-							list.Add(item);
-							if (item.DropDownItems.Count > 0)
-							{
-								getMenuControls(item, list);
-							}
-						}
-					}
-					else if (control.Controls.Count > 0)
-					{
-						GetAllControl(control, list);
-					}
-				}
-			}
-			catch
-			{
-			}
-		}
-
 		private static void frm_formclosed(object sender, FormClosedEventArgs e)
 		{
 			frms = null;
@@ -723,15 +614,12 @@ namespace Station_System.PL
 			{
 				if (formManager != null) return formManager;
 				formManager = new FormManager(this, customTabControl1);
-				bool? administrator = null;
 				foreach (var route in tabScreens)
 				{
 					if (route.Key.Owner == null) continue;
-					if (route.Value == typeof(frm_BranshesAccounts) && clsSettings.userGroupName?.Contains("مدراء النظام") != true) continue;
 					if (route.Value == typeof(frm_DashboardItems) || route.Value == typeof(frm_DashboardPermissions))
 					{
-						administrator ??= DashboardConfigurationRepository.IsAdministrator();
-						if (!administrator.Value) continue;
+						if (!BranchPermissions.IsAdministrator) continue;
 					}
 					formManager.Register(route.Value, route.Key);
 				}
@@ -809,9 +697,9 @@ namespace Station_System.PL
 				return;
 
 			bool dashboardConfiguration = frmType == typeof(frm_DashboardItems) || frmType == typeof(frm_DashboardPermissions) || frmType == typeof(frm_DashboardAccounts);
-			if (dashboardConfiguration && !DashboardConfigurationRepository.IsAdministrator())
+			if (dashboardConfiguration && !BranchPermissions.IsAdministrator)
 			{
-				msg.errorMsg("هذه الشاشة متاحة لمدير النظام وأعضاء مجموعة مدراء النظام فقط.");
+				msg.errorMsg("ليس لديك صلاحية فتح «" + ((ToolStripMenuItem)sender).Text + "». هذه الشاشة مخصصة لمدراء النظام.");
 				return;
 			}
 			string name = sender is Button button ? button.Text : ((ToolStripMenuItem)sender).Text;
@@ -829,6 +717,7 @@ namespace Station_System.PL
 
 		private void toolStripMenuItem6_Click(object sender, EventArgs e)
 		{
+			if (!BranchPermissions.CheckOpen("ConnectDatabase")) return;
 			new frmConnectDataBase().ShowDialog();
 		}
 
@@ -1062,6 +951,7 @@ namespace Station_System.PL
 
 		private void تغييركلمةالمرورToolStripMenuItem_Click(object sender, EventArgs e)
 		{
+			if (!BranchPermissions.CheckOpen("frm_ChangePassword")) return;
 			new frm_ChangePassword().ShowDialog();
 		}
 
@@ -1083,11 +973,13 @@ namespace Station_System.PL
 
 		private void toolStripMenuItem8_Click(object sender, EventArgs e)
 		{
+			if (!BranchPermissions.CheckOpen("Backup")) return;
 			dataBase.createBackUp();
 		}
 
 		private void toolStripMenuItem9_Click(object sender, EventArgs e)
 		{
+			if (!BranchPermissions.CheckOpen("Restore")) return;
 			dataBase.restorDataBase();
 		}
 
@@ -1097,6 +989,7 @@ namespace Station_System.PL
 
 		private async void toolStripMenuItem5_Click(object sender, EventArgs e)
 		{
+			if (!BranchPermissions.CheckOpen("NewDatabase")) return;
 			await dataBase.specialNewDatabase();
 		}
 
@@ -1119,6 +1012,7 @@ namespace Station_System.PL
 
 		private void serverType_Click(object sender, EventArgs e)
 		{
+			if (!BranchPermissions.CheckOpen("ServerType")) return;
 			checkServer(!Station_System.Properties.Settings.Default.ServerType);
 		}
 
@@ -1129,6 +1023,7 @@ namespace Station_System.PL
 
 		private void toolStripMenuItem7_Click(object sender, EventArgs e)
 		{
+			if (!BranchPermissions.CheckOpen("CurrentDatabase")) return;
 			new frm_dataBaseName().ShowDialog();
 		}
 
@@ -1148,6 +1043,7 @@ namespace Station_System.PL
 
 		private void الاعداداتToolStripMenuItem_Click(object sender, EventArgs e)
 		{
+			if (!BranchPermissions.CheckOpen("frmDakhl")) return;
 			new frmDakhl().ShowDialog();
 		}
 
@@ -1177,6 +1073,7 @@ namespace Station_System.PL
 
 		private void قفلالعملياتToolStripMenuItem_Click(object sender, EventArgs e)
 		{
+			if (!BranchPermissions.CheckOpen("frm_LockProsesses")) return;
 			new frm_LockProsesses().ShowDialog();
 		}
 
@@ -1221,52 +1118,7 @@ namespace Station_System.PL
 
 		private void اعداداتالفروعToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			if (!clsSettings.userGroupName.Contains("مدراء النظام"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للدخول الى هذه  الواجهة", "حسابات مجموعات المستخدمين", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else
-			{
-				openForm(sender, tabScreens[اعداداتالفروعToolStripMenuItem]);
-			}
-		}
-
-		private void dgvBackColor(Form Form)
-		{
-			IEnumerable<Control> enumerable = Form.Controls.Cast<Control>();
-			Type types = typeof(DataGridViewX);
-			IEnumerable<Control> source = from c in enumerable.SelectMany((Control ctrl) => Cls_Permissions.GetAll(ctrl, types)).Concat(enumerable)
-				where c.GetType() == types
-				select c;
-			Type types2 = typeof(TableLayoutPanel);
-			IEnumerable<Control> source2 = from c in enumerable.SelectMany((Control ctrl) => Cls_Permissions.GetAll(ctrl, types2)).Concat(enumerable)
-				where c.GetType() == types2
-				select c;
-			Type types3 = typeof(GroupBox);
-			IEnumerable<Control> source3 = from c in enumerable.SelectMany((Control ctrl) => Cls_Permissions.GetAll(ctrl, types3)).Concat(enumerable)
-				where c.GetType() == types3
-				select c;
-			if (source2.Count() > 0)
-			{
-				for (int num = 0; num < source2.Count(); num++)
-				{
-					((TableLayoutPanel)source2.ElementAt(num)).BackColor = Station_System.Properties.Settings.Default.backColor;
-				}
-			}
-			if (source.Count() > 0)
-			{
-				for (int num2 = 0; num2 < source.Count(); num2++)
-				{
-					((DataGridViewX)source.ElementAt(num2)).BackgroundColor = Station_System.Properties.Settings.Default.backColor;
-				}
-			}
-			if (source3.Count() > 0)
-			{
-				for (int num3 = 0; num3 < source3.Count(); num3++)
-				{
-					((GroupBox)source3.ElementAt(num3)).BackColor = Color.Azure;
-				}
-			}
+			openForm(sender, tabScreens[اعداداتالفروعToolStripMenuItem]);
 		}
 
 		private void الاصنافوالباركودToolStripMenuItem_Click(object sender, EventArgs e)
@@ -1346,30 +1198,17 @@ namespace Station_System.PL
 				{
 					new frmActiveSys(isActive: true).ShowDialog();
 				}
-				try { frmMultiReceipt.PrepareDatabase(); }
-				catch (Exception exception)
-				{
-					multiReceiptToolStripMenuItem.Enabled=false;
-					multiReceiptToolStripMenuItem.ToolTipText="تعذر تهيئة سند القبض المتعدد: "+exception.Message;
-				}
-				applayPermissions.getAllPermissions(Program.Perm_groupID.ToString());
-				applayPermissions.getFormPermission(this);
-				ApplyMultiSpendingPermission();
 				ApplyDashboardPermissions(true);
 				MenuForms.QueuePreload();
 			}
 		}
 
-		private void ApplyMultiSpendingPermission()
-		{
-			bool granted = applayPermissions.IsGranted(nameof(frm_container), multiSpendingToolStripMenuItem.Name);
-			multiSpendingToolStripMenuItem.Available = granted;
-			multiSpendingSeparator.Available = multiReceiptToolStripMenuItem.Available || granted || branchVouchersToolStripMenuItem.Available;
-		}
-
 		private void OpenDashboard()
 		{
+			if (!BranchPermissions.CheckOpen(nameof(frm_dashboard))) return;
 			ApplyDashboardPermissions(true);
+			if (customTabControl1.PermanentTab == null)
+				msg.errorMsg("ليس لديك صلاحية عرض لوحة الإحصائيات ضمن إعدادات الإحصائية.");
 		}
 
 		private void DashboardConfigurationChanged(object sender, EventArgs e)
@@ -1381,8 +1220,7 @@ namespace Station_System.PL
 
 		private void ApplyDashboardPermissions(bool selectDashboard)
 		{
-			bool show = DashboardConfigurationRepository.CanShowDashboard();
-			dashBourdToolStripMenuItem.Available = dashBourdToolStripMenuItem.Enabled = show;
+			bool show = BranchPermissions.CanOpen(nameof(frm_dashboard)) && DashboardConfigurationRepository.CanShowDashboard();
 			if (!show)
 			{
 				customTabControl1.RemovePermanentTab();
@@ -1485,6 +1323,7 @@ namespace Station_System.PL
 
 		private async void تحديثالبياناتToolStripMenuItem_Click(object sender, EventArgs e)
 		{
+			if (!BranchPermissions.CheckOpen("UpdateDatabase")) return;
 			using var operation = dataAcess.Presentation.OperationProgress.Begin(this);
 			if (!تحديثالبياناتToolStripMenuItem.Enabled) return;
 			if (clsSettings.BranchID <= 0)
@@ -1505,8 +1344,7 @@ namespace Station_System.PL
 					dataAcess.classes.initialClass.RefreshAccounts();
 					dataAcess.classes.initialClass.RefreshCurrencies();
 				}
-				applayPermissions.getAllPermissions(Program.Perm_groupID.ToString());
-				ApplyMultiSpendingPermission();
+				BranchPermissions.Start(Program.Perm_groupID);
 				getInit();
 				string message = DatabaseUpdate.ResultMessage(count);
 				if (!branchSchemaWasInstalled && BranchDatabase.IsInstalled)
@@ -1652,7 +1490,7 @@ namespace Station_System.PL
 
 		private void fffToolStripMenuItem_Click(object sender, EventArgs e)
 		{
-			new tss().ShowDialog();
+			openForm(الصلاحياتToolStripMenuItem, typeof(frm_permissions));
 		}
 
 		private void مخططالاحصائياتلحركةالحساباتToolStripMenuItem_Click(object sender, EventArgs e)
@@ -2005,7 +1843,6 @@ namespace Station_System.PL
 			ts2.DropDownItems.Insert(branchVoucherIndex, branchVouchersToolStripMenuItem);
 			ts2.DropDownItems.Insert(branchVoucherIndex + 1, new ToolStripSeparator { Name = "branchVouchersSeparator" });
 			BindTab(branchSpendingToolStripMenuItem, typeof(frmBranchSpending));
-			this.multiSpendingToolStripMenuItem.Available = false;
 			BindTab(multiSpendingToolStripMenuItem, typeof(frmMultiSpending));
 			this.ts2.Font = new System.Drawing.Font("Microsoft Sans Serif", 11f);
 			this.ts2.Image = Station_System.Properties.Resources.new_sellMoney64;
@@ -2239,8 +2076,7 @@ namespace Station_System.PL
 			this.تحديثالبياناتToolStripMenuItem1.Click += new System.EventHandler(تحديثالبياناتToolStripMenuItem1_Click);
 			this.dashBourdToolStripMenuItem.Name = "dashBourdToolStripMenuItem";
 			this.dashBourdToolStripMenuItem.Size = new System.Drawing.Size(190, 22);
-			this.dashBourdToolStripMenuItem.Text = "DashBourd";
-			this.dashBourdToolStripMenuItem.Visible = false;
+			this.dashBourdToolStripMenuItem.Text = "لوحة الإحصائيات";
 			this.dashBourdToolStripMenuItem.Click += new System.EventHandler(dashBourdToolStripMenuItem_Click);
 			this.fffToolStripMenuItem.Name = "fffToolStripMenuItem";
 			this.fffToolStripMenuItem.Size = new System.Drawing.Size(190, 22);
@@ -2289,7 +2125,7 @@ namespace Station_System.PL
 			this.ts_Db.Text = "قاعدة البيانات الحالية";
 			this.ts_Db.Click += new System.EventHandler(toolStripMenuItem7_Click);
 			this.serverType.Checked = true;
-			this.serverType.CheckOnClick = true;
+			this.serverType.CheckOnClick = false;
 			this.serverType.CheckState = System.Windows.Forms.CheckState.Checked;
 			this.serverType.Name = "serverType";
 			this.serverType.Size = new System.Drawing.Size(253, 22);

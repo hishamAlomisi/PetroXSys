@@ -17,7 +17,7 @@ using dataAcess.classes;
 
 namespace dataAcess.forms
 {
-	public partial class frmAccountsReports : BaseForm, IRecordPageHost, IHostedFormPermissionOwner
+	public partial class frmAccountsReports : BaseForm, IRecordPageHost
 	{
 		private string thedatess = "";
 
@@ -546,7 +546,7 @@ UPDATE #EbsFmt5 SET DisplayValue=CASE WHEN Value=0 THEN '' ELSE REVERSE(Grouped)
 			bool hasBalance = RowHasBalance(row);
 			btnEditDoc2.IsEnabled = document != null && hasBalance;
 			string status = hasBalance ? Convert.ToString(row["Conf"]) : "";
-			btnEditDoc2.Content = status == "1" || status == "2" ? "الغاء المطابقة" : "مطابقة";
+			btnEditDoc2.Content = IsMatched(status) ? "الغاء المطابقة" : "مطابقة";
 			if (status == "1" && !ReferenceEquals(lastSelectedRow, row))
 				msg.errorMsg("هناك خطأ في مطابقة المستند تم التعديل في وقت سابق لتاريخ المطابقة");
 			lastSelectedRow = row;
@@ -554,6 +554,7 @@ UPDATE #EbsFmt5 SET DisplayValue=CASE WHEN Value=0 THEN '' ELSE REVERSE(Grouped)
 
 		private void btnEditDoc_Click(object sender, EventArgs e)
 		{
+			if (!BranchPermissions.Check(this, "EditDocument")) return;
 			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
 			if (superTabControl1.SelectedIndex != 1) return;
 			var document = StatementDocuments.FromDataRow(CurrentStatementRow);
@@ -573,6 +574,7 @@ UPDATE #EbsFmt5 SET DisplayValue=CASE WHEN Value=0 THEN '' ELSE REVERSE(Grouped)
 
 		private async void btnRefersh_Click(object sender, EventArgs e)
 		{
+			if (!BranchPermissions.Check(this, "RefreshAll")) return;
 			using var pinned = EntryFieldPins.Preserve(this);
 			if (dtp_1.TryCommit() && (!dtpTo_1.IsEnabled || dtpTo_1.TryCommit()))
 				await RunReportAsync(getAllAccountReport);
@@ -594,7 +596,7 @@ UPDATE #EbsFmt5 SET DisplayValue=CASE WHEN Value=0 THEN '' ELSE REVERSE(Grouped)
 				else
 				{
 					chkShowEradatDetails.IsChecked = showEradatChecked;
-					chkShowEradatDetails.IsEnabled = Allowed(chkShowEradatDetails);
+					chkShowEradatDetails.IsEnabled = true;
 				}
 			}
 		}
@@ -635,7 +637,7 @@ UPDATE #EbsFmt5 SET DisplayValue=CASE WHEN Value=0 THEN '' ELSE REVERSE(Grouped)
 			var end = all ? dtpTo_1 : dtpTo_2;
 			bool range = DateFilterMode.IsRange(choice.SelectedValue, null);
 			(all ? view.AllEnd : view.SingleEnd).Visibility = range ? Visibility.Visible : Visibility.Collapsed;
-			end.IsEnabled = range && Allowed(end);
+			end.IsEnabled = range;
 			editor.PeriodFormat = choice.SelectedIndex == 3 ? DatePeriodFormat.Month :
 				choice.SelectedIndex == 4 ? DatePeriodFormat.Year : DatePeriodFormat.Day;
 		}
@@ -680,6 +682,7 @@ UPDATE #EbsFmt5 SET DisplayValue=CASE WHEN Value=0 THEN '' ELSE REVERSE(Grouped)
 
 		private async Task RefreshSingleStatementAsync()
 		{
+			if (!BranchPermissions.Check(this, "RefreshAccount")) return;
 			using var pinned = EntryFieldPins.Preserve(this);
 			if (lbxAccounts.SelectedIndex < 0 || txtAccountName.Text.Trim() == "")
 			{
@@ -712,10 +715,10 @@ UPDATE #EbsFmt5 SET DisplayValue=CASE WHEN Value=0 THEN '' ELSE REVERSE(Grouped)
 		private void cmbCurrency2_SelectedIndexChanged(object sender, EventArgs e)
 		{
 			bool detailMode = cmbCurrency2.SelectedIndex > 0;
-			chkWithDetials.IsEnabled = detailMode && Allowed(chkWithDetials);
+			chkWithDetials.IsEnabled = detailMode;
 			chkWithDetials.IsChecked = detailMode && !singleBalanceManuallyDisabled;
-			chkInvoiceDetails.IsEnabled = detailMode && Allowed(chkInvoiceDetails);
-			chkWithoutBackAmount.IsEnabled = detailMode && Allowed(chkWithoutBackAmount);
+			chkInvoiceDetails.IsEnabled = detailMode;
+			chkWithoutBackAmount.IsEnabled = detailMode;
 			if (!detailMode) chkWithoutBackAmount.IsChecked = false;
 			if (cmbShowType2.Items.Count > (detailMode ? 1 : 0)) cmbShowType2.SelectedIndex = detailMode ? 1 : 0;
 		}
@@ -752,31 +755,46 @@ UPDATE #EbsFmt5 SET DisplayValue=CASE WHEN Value=0 THEN '' ELSE REVERSE(Grouped)
 
 		private void btnPrintOne1_Click(object sender, EventArgs e)
 		{
+			if (!BranchPermissions.Check(this, "PrintSelected")) return;
 			if (dgv.SelectedCells.Count > 0) print(1);
 		}
 
 		private void btnPrintAll2_Click(object sender, EventArgs e)
 		{
+			if (!BranchPermissions.Check(this, "PrintAccount")) return;
 			print(0);
 		}
 
 		private void btnPrintOne2_Click(object sender, EventArgs e)
 		{
+			if (!BranchPermissions.Check(this, "PrintAccountSelected")) return;
 			if (dgv.SelectedCells.Count > 0) print(1);
 		}
 
 		private void btnPrintAll1_Click(object sender, EventArgs e)
 		{
+			if (!BranchPermissions.Check(this, "PrintAll")) return;
 			print(0);
 		}
+
+		private static bool IsMatched(string status) => status == "1" || status == "2";
 
 		private void btnEditDoc2_Click(object sender, EventArgs e)
 		{
 			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this);
 			DataRow row = CurrentStatementRow;
-			if (!RowHasBalance(row) || StatementDocuments.FromDataRow(row) == null) return;
-			if (Convert.ToString(btnEditDoc2.Content) == "مطابقة")
+			var document = StatementDocuments.FromDataRow(row);
+			if (!RowHasBalance(row) || document == null) return;
+			bool matched = IsMatched(Convert.ToString(row["Conf"]));
+			if (!BranchPermissions.Check(this, matched ? "Unmatch" : "Match")) return;
+			if (!matched)
 			{
+				if (!document.Date.HasValue)
+				{
+					msg.errorMsg("تعذر قراءة تاريخ المستند. حدّث كشف الحساب ثم أعد المحاولة.");
+					return;
+				}
+				if (!TransactionDate.Confirm(this, document.Date.Value, question: "تاريخ المطابقة مختلف عن تاريخ اليوم. هل ترغب بالمتابعة؟")) return;
 				string text = Requests.SetData("insert into tblConforming (EntryID,AccountID,Balance,CurrencyID,State,TheDate,Notes,UserID,EnterTime) values(" + row["EntryID"]?.ToString() + "," + lbxAccounts.SelectedValue?.ToString() + "," + row["الرصيد"].ToString().Trim().Replace(",", "") + ",(select top 1 id from tblCurrencies where currencyName='" + row["Currency"].ToString() + "'),'" + row["حالته"].ToString() + "',(select top 1 thedate from tblentries as e,tblentriesdetails as ed where ed.parentid=e.id and ed.accountid=" + lbxAccounts.SelectedValue?.ToString() + " and ed.parentid=" + row["EntryId"].ToString() + " and e.doctype='" + row["العملية"].ToString() + "'),''," + clsSettings.userID + ",'" + BusinessDate.SqlTimestamp(DateTime.Now) + "')");
 				if (text == "ok")
 				{

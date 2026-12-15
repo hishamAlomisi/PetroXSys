@@ -79,7 +79,15 @@ namespace Station_System.PL
                 {
                     // The attempted transaction is already rolled back. On Yes the next
                     // attempt rechecks the locked balances against these specific excesses.
-                    if (owner.IsDisposed || MessageBox.Show(owner, warning.Message, "تجاوز سعة الخزان",
+                    if (owner.IsDisposed) return default(T);
+                    if (!dataAcess.BranchPermissions.CanExceedTank)
+                    {
+                        MessageBox.Show(owner, "ليس لديك صلاحية تجاوز كميات الخزانات.", "الصلاحيات",
+                            MessageBoxButtons.OK, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button1,
+                            MessageBoxOptions.RtlReading | MessageBoxOptions.RightAlign);
+                        return default(T);
+                    }
+                    if (MessageBox.Show(owner, warning.Message, "تجاوز سعة الخزان",
                         MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2,
                         MessageBoxOptions.RtlReading | MessageBoxOptions.RightAlign) != DialogResult.Yes)
                         return default(T);

@@ -36,7 +36,6 @@ namespace Station_System.PL
 
 		private cls_login bl1 = new cls_login();
 
-		private Cls_Permissions per = new Cls_Permissions();
 
 		private string docs;
 
@@ -106,6 +105,7 @@ namespace Station_System.PL
 		{
 			detailRecords = new OpeningRecords(System.Windows.Threading.Dispatcher.CurrentDispatcher, this);
 			InitializeComponent();
+			dataAcess.Presentation.BranchRecordScreen.SetReportAction(this, () => "Refresh");
 			dataAcess.Presentation.BranchRecordScreen.Configure(this, get_Histories, dgv_history);
 			layoutSettings.checkTableLay(this);
 		}
@@ -175,7 +175,6 @@ namespace Station_System.PL
 
 		private void frm_History_Load(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 			dtp_selected2.Format = DateTimePickerFormat.Custom;
 			dtp_selected2.CustomFormat = "dd/MM/yyyy";
 			dtp_selected.Format = DateTimePickerFormat.Custom;
@@ -228,6 +227,7 @@ namespace Station_System.PL
 
 		private void button2_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Refresh")) return;
 			get_Histories();
 		}
 

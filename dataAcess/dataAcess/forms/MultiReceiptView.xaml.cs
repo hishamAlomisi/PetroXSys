@@ -111,11 +111,11 @@ namespace dataAcess.forms
                 HistoryEndField.Visibility = mode == "between" ? Visibility.Visible : Visibility.Collapsed;
                 HistoryFilter.Date.PeriodFormat = mode == "OneMounth" ? DatePeriodFormat.Month :
                     mode == "Oneyear" ? DatePeriodFormat.Year : DatePeriodFormat.Day;
-                RequestHistoryRefresh(true);
+                RequestHistoryRefresh();
             };
             HistoryFilter.Mode.SelectedIndex = 0;
-            HistoryFilter.Date.ValueChanged += (sender, args) => RequestHistoryRefresh(true);
-            HistoryEndDate.ValueChanged += (sender, args) => RequestHistoryRefresh(true);
+            HistoryFilter.Date.ValueChanged += (sender, args) => RequestHistoryRefresh();
+            HistoryEndDate.ValueChanged += (sender, args) => RequestHistoryRefresh();
             btnHistoryRefresh.Click += (sender, args) => RequestHistoryRefresh(true);
 
             RecordNumberPresentation.Attach(HistoryLedger);

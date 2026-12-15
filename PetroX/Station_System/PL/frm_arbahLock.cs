@@ -304,7 +304,6 @@ namespace Station_System.PL
 
 		private string date_type;
 
-		private Cls_Permissions per = new Cls_Permissions();
 
 		private string masrofat;
 
@@ -453,7 +452,6 @@ namespace Station_System.PL
 
 		private void frm_arbahLock_Load(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 			get_first();
 		}
 
@@ -468,6 +466,7 @@ namespace Station_System.PL
 
 		private async void button2_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Refresh")) return;
 			if (isBusy)
 			{
 				if (profitOperationCancellation != null)
@@ -532,15 +531,8 @@ namespace Station_System.PL
 
 		private void button6_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else
-			{
-				printSelected();
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "PrintAll")) return;
+			printSelected();
 		}
 
 		public void styles(DataGridView dgSite)
@@ -616,11 +608,13 @@ namespace Station_System.PL
 
 		private void button3_Click_2(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Difference")) return;
 			frm_container.get_container.فوارقصرفالعملاتToolStripMenuItem_Click(frm_container.get_container.فوارقصرفالعملاتToolStripMenuItem, e);
 		}
 
 		private void button4_Click_1(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Closing")) return;
 			frm_container.get_container.قيودالإقفالToolStripMenuItem_Click(frm_container.get_container.قيودالإقفالToolStripMenuItem, e);
 		}
 

@@ -13,6 +13,8 @@ namespace Station_System.PL
 {
 	public class frm_AccountsMatching : dataAcess.BaseForm
 	{
+		private System.DateTime? loadedTransactionDate;
+
 		private cls_getAccounts bl = new cls_getAccounts();
 
 		private DataTable dt = new DataTable();
@@ -23,7 +25,6 @@ namespace Station_System.PL
 
 		private string s;
 
-		private Cls_Permissions per = new Cls_Permissions();
 
 		private int click = 1;
 
@@ -162,6 +163,7 @@ namespace Station_System.PL
 					" AND EXISTS (SELECT 1 FROM dbo.tblConforming c WHERE c.id=viewConfiguring.id" + AccountVisibility.And("c.accountid") + ") order by id");
 				BusinessDate.FormatLegacyMonthFirstColumn(records, records.Columns["التاريخ "] ?? records.Columns["التاريخ"]);
 				dgv_currency.DataSource = records;
+				loadedTransactionDate = null;
 				dgv_currency.Columns[0].Visible = false;
 				txt_notes.Text = "";
 				txt_number.Text = "";
@@ -236,7 +238,8 @@ namespace Station_System.PL
 					txt_Amount.Text = dgv_currency.CurrentRow.Cells[2].Value.ToString();
 					cmb_currency.Text = dgv_currency.CurrentRow.Cells[3].Value.ToString();
 					cmb_statue.Text = dgv_currency.CurrentRow.Cells[4].Value.ToString();
-					if (BusinessDate.TryRead(dgv_currency.CurrentRow.Cells[5].Value, out var matched)) dtp_Matching.Value = matched;
+					loadedTransactionDate = BusinessDate.TryRead(dgv_currency.CurrentRow.Cells[5].Value, out var matched) ? matched : (DateTime?)null;
+					if (loadedTransactionDate.HasValue) dtp_Matching.Value = matched;
 					txt_notes.Text = dgv_currency.CurrentRow.Cells[6].Value.ToString();
 					btn_delete.Enabled = true;
 					btn_update.Enabled = true;
@@ -291,12 +294,8 @@ namespace Station_System.PL
 
 		private void btn_delete_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else if (bl.checkAccountProteced(cmb_Accounts) && MessageBox.Show("سيتم حذف البيانات نهائيا\u064b \n هل انت متأكد؟", "حذف ", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) == DialogResult.Yes && txt_number.Text != "")
+			if (!dataAcess.BranchPermissions.Check(this, "Delete")) return;
+			if (bl.checkAccountProteced(cmb_Accounts) && MessageBox.Show("سيتم حذف البيانات نهائيا\u064b \n هل انت متأكد؟", "حذف ", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) == DialogResult.Yes && txt_number.Text != "")
 			{
 				result = Program.dal.ExecuteCommandCustom("delete from tblConforming where id='" + process_id + "'");
 				if (result != "-1" && result != "0")
@@ -366,20 +365,12 @@ namespace Station_System.PL
 
 		private void btn_update_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else if (cmb_Accounts.SelectedIndex > -1 && cmb_currency.SelectedIndex > -1)
+			if (!dataAcess.BranchPermissions.Check(this, "Save")) return;
+			if (cmb_Accounts.SelectedIndex > -1 && cmb_currency.SelectedIndex > -1)
 			{
 				if (bl.checkAccountProteced(cmb_Accounts))
 				{
-					if (!(DateTime.Now.Date != dtp_Matching.Value.Date))
-					{
-						edit();
-					}
-					else if (MessageBox.Show("انت على وشك الاضافة بتاريخ مختلف \n هل تريد المتابعة ؟", "تعديل", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+					if (dataAcess.TransactionDate.Confirm(this, dtp_Matching.Value, loadedTransactionDate))
 					{
 						edit();
 					}
@@ -430,7 +421,6 @@ namespace Station_System.PL
 
 		private void frm_SimpleTies_Load(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 			dtp_Matching.Format = DateTimePickerFormat.Custom;
 			dtp_Matching.CustomFormat = "dd/MM/yyyy";
 			dtp2.Format = DateTimePickerFormat.Custom;
@@ -469,11 +459,6 @@ namespace Station_System.PL
 
 		private void button2_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
 		}
 
 		private void button7_Click(object sender, EventArgs e)

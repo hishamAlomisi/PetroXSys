@@ -152,6 +152,7 @@ namespace Station_System.PL
 
         private void Print(DailySalesPaymentReport report)
         {
+            if (!BranchPermissions.Check(nameof(frmDailySalse3), "PrintPaymentReport")) return;
             try
             {
                 using (var viewer = new ReportViewer { ProcessingMode = ProcessingMode.Local })

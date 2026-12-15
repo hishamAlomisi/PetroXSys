@@ -14,6 +14,8 @@ namespace Station_System.PL
 {
 	public class frmSpendMaterial : dataAcess.BaseForm
 	{
+		private System.DateTime? loadedTransactionDate;
+
 		private DataTable dtMaterials = new DataTable();
 
 		private DataTable dtPumps = new DataTable();
@@ -261,7 +263,7 @@ namespace Station_System.PL
 
 		private void dgvPumpsSelection()
 		{
-			if (dgvPumps.Rows.Count > 1 && dgvPumps.CurrentCell.RowIndex < dgvPumps.Rows.Count - 1 && dgvPumps.CurrentCell.RowIndex >= 0 && dgvPumps.Rows[dgvPumps.CurrentCell.RowIndex].Cells[0].FormattedValue != null)
+			if (dgvPumps.CurrentRow?.DataBoundItem is DataRowView)
 			{
 				int rowIndex = dgvPumps.CurrentCell.RowIndex;
 				processID = getDgvRowValue(dgvPumps.Rows[rowIndex].Cells[0]);
@@ -280,6 +282,7 @@ namespace Station_System.PL
 				txtPhone.Text = getDgvRowValue(dgvPumps.Rows[rowIndex].Cells[10]);
 				txtSpendNumber.Text = getDgvRowValue(dgvPumps.Rows[rowIndex].Cells[11]);
 				dtp.Value = getDateVaule(dgvPumps.Rows[rowIndex].Cells[12]);
+				loadedTransactionDate = dtp.Value;
 				txtNote.Text = getDgvRowValue(dgvPumps.Rows[rowIndex].Cells[13]);
 				ButtonX buttonX = btnPumpDelete;
 				ButtonX buttonX2 = btnPrint;
@@ -293,11 +296,20 @@ namespace Station_System.PL
 			}
 		}
 
-		private void referesh()
+		private void referesh() => ShowLedger(0);
+
+		private void ShowLedger(long storeId)
 		{
 			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true);
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
-			dgvPumps.DataSource = Requests.getData("select inSp.id as [الرقم],ac.accountName as [حساب الامانات],PumpName as [المضخة],workerName as [العامل]\r\n,m.materialName as [المادة],abs(inS.quantity) as [الكمية]\r\n,inSp.targetName as [الجهة],carType as [نوع المركبة],carNumber as [رقم المركبة],driverName as [السائق],\r\ninSp.phone as [تلفون السائق],spendNumber as [رقم امر الصرف],convert(varchar,inS.thedate,103) as [التاريخ],\r\ninSp.notes as [ملاحظات],u.userName as [المستخدم],inS.EnterTime as [وقت الادخال],inSp.storeEntryID,inSp.perviousRead,inSp.lastSellEntryID\r\nfrom tblAmanatSpend as inSp,tblAmanatStore as inS,tblMaterials as m\r\n,tblAccounts as ac,tblUsers as u,tblPumps,tblWorkers\r\nwhere inSp.pumpID=tblPumps.id and inSp.workerID=tblWorkers.id and inSp.storeEntryID=inS.id and inS.materialID=m.id and inS.accountID=ac.id\r\nand inS.userID=u.id " + (dtp_show.Enabled ? (" and " + ReportDateRange.Day(dtp_show.Value).Predicate("inS.thedate")) : ""));
+			string filter = storeId > 0 ? " AND inS.ID=" + storeId.ToString(System.Globalization.CultureInfo.InvariantCulture)
+				: dtp_show.Enabled ? " AND " + ReportDateRange.Day(dtp_show.Value).Predicate("inS.thedate") : "";
+			var records = Requests.getData("select inSp.id as [الرقم],ac.accountName as [حساب الامانات],PumpName as [المضخة],workerName as [العامل]\r\n,m.materialName as [المادة],abs(inS.quantity) as [الكمية]\r\n,inSp.targetName as [الجهة],carType as [نوع المركبة],carNumber as [رقم المركبة],driverName as [السائق],\r\ninSp.phone as [تلفون السائق],spendNumber as [رقم امر الصرف],convert(varchar,inS.thedate,103) as [التاريخ],\r\ninSp.notes as [ملاحظات],u.userName as [المستخدم],inS.EnterTime as [وقت الادخال],inSp.storeEntryID,inSp.perviousRead,inSp.lastSellEntryID\r\nfrom tblAmanatSpend as inSp,tblAmanatStore as inS,tblMaterials as m\r\n,tblAccounts as ac,tblUsers as u,tblPumps,tblWorkers\r\nwhere inSp.pumpID=tblPumps.id and inSp.workerID=tblWorkers.id and inSp.storeEntryID=inS.id and inS.materialID=m.id and inS.accountID=ac.id\r\nand inS.userID=u.id " + filter);
+			if (records.Columns.Contains("error")) { msg.errorMsg(Convert.ToString(records.Rows[0][0])); return; }
+			if (storeId > 0)
+				records = dataAcess.Presentation.SavedVoucherRecords.Include(dgvPumps.DataSource as DataTable, records, "storeEntryID");
+			pumpIsCleck = false;
+			dgvPumps.DataSource = records;
 			if (dgvPumps.Columns.Count > 2)
 			{
 				DataGridViewColumn dataGridViewColumn = dgvPumps.Columns["lastSellEntryID"];
@@ -308,8 +320,10 @@ namespace Station_System.PL
 				dgvPumps.Columns["ملاحظات"].Width = 250;
 				dgvPumps.Columns["وقت الادخال"].Width = 220;
 			}
+			dgvPumps.ClearSelection();
 			customDataSource();
 			pumpsClear();
+			if (storeId > 0) dataAcess.Presentation.SavedVoucherRecords.ScrollToSaved(dgvPumps, records);
 		}
 
 		private void dgvPumps_CellClick(object sender, DataGridViewCellEventArgs e)
@@ -352,13 +366,18 @@ namespace Station_System.PL
 
 		private void btnPumpDelete_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Delete")) return;
 			if (storeEntryID == "" || storeEntryID == "0")
 			{
 				msg.errorMsg("يجب تحديد سجل بشكل صحيح");
 			}
 			else if (checkLast() && Requests.deleteWithParam("tblAmanatStore", new string[1] { "id" }, new string[1] { storeEntryID }))
 			{
-				referesh();
+				pumpIsCleck = false;
+				if (dgvPumps.CurrentRow?.DataBoundItem is DataRowView row) row.Row.Table.Rows.Remove(row.Row);
+				dgvPumps.ClearSelection();
+				customDataSource();
+				pumpsClear();
 			}
 		}
 
@@ -398,19 +417,21 @@ namespace Station_System.PL
 
 		private void btnPumpEdit_Click(object sender, EventArgs e)
 		{
-			if (chechValues(isEdit: true))
+			if (!dataAcess.BranchPermissions.Check(this, "Edit")) return;
+			SaveRecord(true);
+		}
+
+		private void SaveRecord(bool editing)
+		{
+			if (!chechValues(editing)) return;
+			try
 			{
-				string text = Requests.setDataWithTransaction(allQuery.ToString());
-				if (text.Contains("ok"))
-				{
-					msg.infMsg();
-					referesh();
-				}
-				else
-				{
-					msg.errorMsg(text);
-				}
+				if (!dataAcess.TransactionDate.Confirm(this, dtp.Value, editing ? loadedTransactionDate : null)) return;
+				long storeId = AmanatPosting.Save(allQuery.ToString());
+				if (editing) msg.infMsg();
+				ShowLedger(storeId);
 			}
+			catch (Exception ex) { msg.errorMsg(ex.Message); }
 		}
 
 		private bool checkQuantity(bool isEdit = false)
@@ -480,10 +501,10 @@ namespace Station_System.PL
 						return false;
 					}
 					currentRead = (dataTypes.getDouble(perviousRead) + dataTypes.getDouble(txtQuantity.Text)).ToString();
-					allQuery.AppendLine("Declare @storeEntryID as bigint,@DocID as bigint begin ");
+					allQuery.AppendLine("begin ");
 					allQuery.AppendLine(" set @storeEntryID=" + storeEntryID + ";");
 					allQuery.AppendLine(string.Concat(" update tblAmanatStore set accountID=", cmbAccounts.SelectedValue, ",materialID=", cmbMaterial.SelectedValue, ",quantity=-1*convert(float,", dataTypes.getDouble(txtQuantity.Text), "),thedate=", dataTypes.dataBaseDateFormat(dtp.Value), ",userID=", clsSettings.userID, " where id=@storeEntryID;"));
-					allQuery.AppendLine(string.Concat(" update tblAmanatSpend set pumpID=", cmbPump.SelectedValue, ",perviousRead=convert(float,", dataTypes.getDouble(perviousRead), "),currentRead=convert(float,", dataTypes.getDouble(currentRead), "),workerID=", cmbWorker.SelectedValue, ",targetName='", txtTarget.Text.Trim(), "',carType='", txtCartype.Text.Trim(), "',carNumber='", txtCarNumber.Text.Trim(), "',driverName='", txtDriverName.Text.Trim(), "',phone='", txtPhone.Text.Trim(), "',spendNumber='", txtSpendNumber.Text.Trim(), "',notes='", txtNote.Text.Trim(), "',lastSellEntryID=", lastSellEntryID, " where storeEntryID=@storeEntryID;"));
+					allQuery.AppendLine(string.Concat(" update tblAmanatSpend set pumpID=", cmbPump.SelectedValue, ",perviousRead=convert(float,", dataTypes.getDouble(perviousRead), "),currentRead=convert(float,", dataTypes.getDouble(currentRead), "),workerID=", cmbWorker.SelectedValue, ",targetName='", txtTarget.Text.Trim().Replace("'", "''"), "',carType='", txtCartype.Text.Trim().Replace("'", "''"), "',carNumber='", txtCarNumber.Text.Trim().Replace("'", "''"), "',driverName='", txtDriverName.Text.Trim().Replace("'", "''"), "',phone='", txtPhone.Text.Trim().Replace("'", "''"), "',spendNumber='", txtSpendNumber.Text.Trim().Replace("'", "''"), "',notes='", txtNote.Text.Trim().Replace("'", "''"), "',lastSellEntryID=", lastSellEntryID, " where storeEntryID=@storeEntryID;"));
 					allQuery.AppendLine(" end ");
 					return true;
 				}
@@ -494,10 +515,10 @@ namespace Station_System.PL
 					currentRead = (dataTypes.getDouble(perviousRead) + dataTypes.getDouble(txtQuantity.Text)).ToString();
 				}
 				lastSellEntryID = "0";
-				allQuery.AppendLine("Declare @storeEntryID as bigint,@DocID as bigint begin ");
+				allQuery.AppendLine("begin ");
 				allQuery.AppendLine(string.Concat(" insert into tblAmanatStore (materialID,quantity,accountID,thedate,userID,EnterTime) values(", cmbMaterial.SelectedValue, ",-1*convert(float,", dataTypes.getDouble(txtQuantity.Text), "),", cmbAccounts.SelectedValue, ",", dataTypes.dataBaseDateFormat(dtp.Value), ",", clsSettings.userID, ",'", BusinessDate.SqlTimestamp(DateTime.Now), "');"));
-				allQuery.AppendLine(" set @storeEntryID=(select top 1 id from tblAmanatStore order by id desc); ");
-				allQuery.AppendLine(string.Concat(" insert into tblAmanatSpend (storeEntryID,pumpID,perviousRead,currentRead,workerID,targetName,carType,carNumber,driverName,phone,spendNumber,notes,lastSellEntryID) values(@storeEntryID,", cmbPump.SelectedValue, ",convert(float,", dataTypes.getDouble(perviousRead), "),convert(float,", dataTypes.getDouble(currentRead), "),", cmbWorker.SelectedValue, ",'", txtTarget.Text.Trim(), "','", txtCartype.Text.Trim(), "','", txtCarNumber.Text.Trim(), "','", txtDriverName.Text.Trim(), "','", txtPhone.Text.Trim(), "','", txtSpendNumber.Text.Trim(), "','", txtNote.Text.Trim(), "',", lastSellEntryID, ");"));
+				allQuery.AppendLine(" set @storeEntryID=scope_identity(); ");
+				allQuery.AppendLine(string.Concat(" insert into tblAmanatSpend (storeEntryID,pumpID,perviousRead,currentRead,workerID,targetName,carType,carNumber,driverName,phone,spendNumber,notes,lastSellEntryID) values(@storeEntryID,", cmbPump.SelectedValue, ",convert(float,", dataTypes.getDouble(perviousRead), "),convert(float,", dataTypes.getDouble(currentRead), "),", cmbWorker.SelectedValue, ",'", txtTarget.Text.Trim().Replace("'", "''"), "','", txtCartype.Text.Trim().Replace("'", "''"), "','", txtCarNumber.Text.Trim().Replace("'", "''"), "','", txtDriverName.Text.Trim().Replace("'", "''"), "','", txtPhone.Text.Trim().Replace("'", "''"), "','", txtSpendNumber.Text.Trim().Replace("'", "''"), "','", txtNote.Text.Trim().Replace("'", "''"), "',", lastSellEntryID, ");"));
 				allQuery.AppendLine(" end ");
 				return true;
 			}
@@ -510,18 +531,8 @@ namespace Station_System.PL
 
 		private void btnAddPump_Click(object sender, EventArgs e)
 		{
-			if (chechValues())
-			{
-				string text = Requests.setDataWithTransaction(allQuery.ToString());
-				if (text.Contains("ok"))
-				{
-					referesh();
-				}
-				else
-				{
-					msg.errorMsg(text);
-				}
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Add")) return;
+			SaveRecord(false);
 		}
 
 		private void frmSpendMaterial_Shown(object sender, EventArgs e)

@@ -191,6 +191,7 @@ namespace Station_System.PL
 			};
 			btnTransfer.Click += delegate
 			{
+				if (!dataAcess.BranchPermissions.Check(this, "Add")) return;
 				TransferAsync();
 			};
 			btnRefresh.Click += delegate
@@ -254,8 +255,8 @@ namespace Station_System.PL
 				SetBusy(false);
 				UpdateSelectionSummary();
 			};
-			btnEdit.Click += delegate { ChangeSelected(false); };
-			btnDelete.Click += delegate { ChangeSelected(true); };
+			btnEdit.Click += delegate { if (!dataAcess.BranchPermissions.Check(this, "Edit")) return; ChangeSelected(false); };
+			btnDelete.Click += delegate { if (!dataAcess.BranchPermissions.Check(this, "Delete")) return; ChangeSelected(true); };
 			PetroXMenuLayout.Install(this, tableLayoutPanel, records, 920);
 			dataAcess.Presentation.BranchRecordScreen.Configure(this, () => LoadDataAsync(), records);
 		}
@@ -429,6 +430,7 @@ namespace Station_System.PL
 			if (!remove && (source<=0 || target<=0 || source==target || quantity<=0)) {
 				ShowStatus("اختر خزانين مختلفين وكمية موجبة.",true); return;
 			}
+			if (!remove && !dataAcess.TransactionDate.Confirm(this, Convert.ToDateTime(selected["movementDate"]))) return;
 			if (MessageBox.Show(this,remove ? "حذف التفريغ وإعادة الكمية؟" : "حفظ تعديل التفريغ؟",Text,MessageBoxButtons.YesNo) != DialogResult.Yes) return;
 			var record = selected;
 			int version = ++operationVersion;

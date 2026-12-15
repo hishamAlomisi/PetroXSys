@@ -46,7 +46,6 @@ namespace Station_System.PL
 
 		private string colfound;
 
-		private Cls_Permissions per = new Cls_Permissions();
 
 		private IContainer components;
 
@@ -110,6 +109,7 @@ namespace Station_System.PL
 
 		private void button4_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "PrintSelected")) return;
 			printSelected(1);
 		}
 
@@ -175,6 +175,7 @@ namespace Station_System.PL
 
 		private void button3_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "PrintAll")) return;
 			printSelected(0);
 		}
 
@@ -240,6 +241,7 @@ namespace Station_System.PL
 
 		private void button1_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Refresh")) return;
 			try
 			{
 				RefreshSelectedGrouping();
@@ -488,7 +490,6 @@ namespace Station_System.PL
 
 		private void frm_DocumentsFound_Load(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 			get_currency_accounts();
 			get_accounts();
 			dtp_selected2.Format = DateTimePickerFormat.Custom;

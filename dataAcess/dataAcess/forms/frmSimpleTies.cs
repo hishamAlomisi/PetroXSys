@@ -16,7 +16,7 @@ using dataAcess.queries;
 
 namespace dataAcess.forms
 {
-	public partial class frmSimpleTies : BaseForm, dataAcess.Presentation.IRecordPageHost, IHostedFormPermissionOwner
+	public partial class frmSimpleTies : BaseForm, dataAcess.Presentation.IRecordPageHost
 	{
 		public override bool OpenStatementDocument(dataAcess.Presentation.StatementDocument document)
 		{
@@ -223,10 +223,6 @@ namespace dataAcess.forms
 		{
 			if (idEdite)
 			{
-				if (!msg.questionMsg("هل ترغب في تعديل بيانات السجل المحدد؟"))
-				{
-					return false;
-				}
 				if (EntryID == "" || EntryID == "0")
 				{
 					msg.errorMsg("يجب تحديد سجل لتعديله");
@@ -251,7 +247,8 @@ namespace dataAcess.forms
 			}
 			if (idEdite)
 			{
-				if (selectedDate.Date != dtpDate.Value.Date && !msg.questionWarningMsg("انت على وشك الاضافة بتاريخ مختلف هل ترغب بالاضافة على اية حال؟"))
+				if (!TransactionDate.Confirm(this, dtpDate.Value, selectedDate) ||
+					!msg.questionMsg("هل ترغب في تعديل بيانات السجل المحدد؟"))
 				{
 					return false;
 				}
@@ -263,7 +260,7 @@ namespace dataAcess.forms
 				AllQuery += updateQuery.q6_end();
 				return true;
 			}
-			if (DateTime.Now.Date != dtpDate.Value.Date && !msg.questionWarningMsg("انت على وشك الاضافة بتاريخ مختلف هل ترغب بالاضافة على اية حال؟"))
+			if (!TransactionDate.Confirm(this, dtpDate.Value))
 			{
 				return false;
 			}
@@ -296,7 +293,7 @@ namespace dataAcess.forms
 			if (isInsert)
 			{
 				using var saved = Requests.getData(RecordsQuery(entryId));
-				dataAcess.Presentation.SavedVoucherRecords.ShowSaved(dtViews, saved, BindRecords, Page.Records);
+				dataAcess.Presentation.SavedVoucherRecords.ShowSaved(dgv.DataSource as DataTable ?? dtViews, saved, BindRecords, Page.Records);
 				clear();
 				return;
 			}
@@ -304,11 +301,14 @@ namespace dataAcess.forms
 			clear();
 		}
 
-		private string RecordsQuery(long entryId = 0) => "SELECT dbo.tblSimpleTies.id AS الرقم,CONVERT(varchar(64), (CAST(abs(tblSimpleTies.amount) AS decimal(38,18)))) AS [المبلغ], dbo.tblCurrencies.CurrencyName AS [العملة], dbo.tblAccounts.AccountName AS [من حساب],tblAccounts_1.AccountName as [الى حساب],dbo.tblentries.TheDate AS التاريخ, dbo.tblSimpleTies.Notes AS ملاحظات, dbo.tblUsers.UserName AS المستخدم, dbo.tblSimpleTies.Prints AS الطبعات, dbo.tblSimpleTies.EnterTime AS [وقت الإدخال],tblSimpleTies.EntryID,dbo.tblAccounts.AccountNumber AS DebitAccountNumber,tblAccounts_1.AccountNumber AS CreditAccountNumber FROM dbo.tblSimpleTies  INNER JOIN dbo.tblCurrencies ON dbo.tblSimpleTies.CurrencyID = tblCurrencies.ID INNER JOIN dbo.tblAccounts ON dbo.tblSimpleTies.fromAccountID = dbo.tblAccounts.ID INNER JOIN dbo.tblAccounts tblAccounts_1 ON dbo.tblSimpleTies.toAccountID = tblAccounts_1.ID INNER JOIN dbo.tblUsers ON dbo.tblSimpleTies.UserID = dbo.tblUsers.ID, tblentries where tblSimpleTies.EntryID=tblentries.id and tblSimpleTies.id<>0 " + (chkUser.Checked ? ("and tblSimpleTies.UserID=" + clsSettings.userID + " ") : "") + (dtpShow.Enabled && entryId <= 0 ? (" and " + ReportDateRange.Day(dtpShow.Value).Predicate("dbo.tblentries.TheDate") + " ") : "") + (entryId > 0 ? " and tblSimpleTies.EntryID=" + entryId.ToString(System.Globalization.CultureInfo.InvariantCulture) : "") + " order by tblSimpleTies.id desc";
+		private bool UserOnly => !BranchPermissions.CanViewOthers || chkUser.Checked;
+
+		private string RecordsQuery(long entryId = 0) => "SELECT dbo.tblSimpleTies.id AS الرقم,CONVERT(varchar(64), (CAST(abs(tblSimpleTies.amount) AS decimal(38,18)))) AS [المبلغ], dbo.tblCurrencies.CurrencyName AS [العملة], dbo.tblAccounts.AccountName AS [من حساب],tblAccounts_1.AccountName as [الى حساب],dbo.tblentries.TheDate AS التاريخ, dbo.tblSimpleTies.Notes AS ملاحظات, dbo.tblUsers.UserName AS المستخدم, dbo.tblSimpleTies.Prints AS الطبعات, dbo.tblSimpleTies.EnterTime AS [وقت الإدخال],tblSimpleTies.EntryID,dbo.tblAccounts.AccountNumber AS DebitAccountNumber,tblAccounts_1.AccountNumber AS CreditAccountNumber FROM dbo.tblSimpleTies  INNER JOIN dbo.tblCurrencies ON dbo.tblSimpleTies.CurrencyID = tblCurrencies.ID INNER JOIN dbo.tblAccounts ON dbo.tblSimpleTies.fromAccountID = dbo.tblAccounts.ID INNER JOIN dbo.tblAccounts tblAccounts_1 ON dbo.tblSimpleTies.toAccountID = tblAccounts_1.ID INNER JOIN dbo.tblUsers ON dbo.tblSimpleTies.UserID = dbo.tblUsers.ID, tblentries where tblSimpleTies.EntryID=tblentries.id and tblSimpleTies.id<>0 " + (UserOnly ? ("and tblSimpleTies.UserID=" + clsSettings.userID + " ") : "") + (dtpShow.Enabled && entryId <= 0 ? (" and " + ReportDateRange.Day(dtpShow.Value).Predicate("dbo.tblentries.TheDate") + " ") : "") + (entryId > 0 ? " and tblSimpleTies.EntryID=" + entryId.ToString(System.Globalization.CultureInfo.InvariantCulture) : "") + " order by tblSimpleTies.id desc";
 
 		private void BindRecords(DataTable records)
 		{
 			dtViews = records;
+			cellClick = false;
 			using (Presentation.FormOpeningTiming.Measure("Simple ties bind ledger")) dgv.DataSource = dtViews;
 			if (dgv.Columns.Contains("وقت الإدخال"))
 			{
@@ -377,9 +377,10 @@ namespace dataAcess.forms
 
 		private void select()
 		{
-			if (dgv.Rows.Count > 1 && dgv.CurrentCell.RowIndex < dgv.Rows.Count - 1 && dgv.CurrentCell.RowIndex >= 0)
+			if (dgv.CurrentCell != null && dgv.CurrentRow?.DataBoundItem is DataRowView selected && !dgv.CurrentRow.IsNewRow)
 			{
-				rowIndex = dgv.CurrentCell.RowIndex;
+				dtViews = selected.Row.Table;
+				rowIndex = dtViews.Rows.IndexOf(selected.Row);
 				EntryID = getFormatedValues(dgv.Rows[dgv.CurrentCell.RowIndex].Cells["EntryID"]);
 				txtNumber.Text = getFormatedValues(dgv.Rows[dgv.CurrentCell.RowIndex].Cells[0]);
 				txtAmount.Text = getFormatedValues(dgv.Rows[dgv.CurrentCell.RowIndex].Cells[1]);
@@ -420,6 +421,7 @@ namespace dataAcess.forms
 
 		private void btnEdit_Click(object sender, EventArgs e)
 		{
+			if (!BranchPermissions.Check(this, "Edit")) return;
 			if (checkValues(idEdite: true))
 			{
 				string text = AccountCeilingPosting.RunBatch(AllQuery,Convert.ToInt64(EntryID),DebitPlan());
@@ -491,6 +493,7 @@ namespace dataAcess.forms
 
 		private void btnDelete_Click(object sender, EventArgs e)
 		{
+			if (!BranchPermissions.Check(this, "Delete")) return;
 			if (EntryID == "" || EntryID == "0" || rowIndex < 0)
 			{
 				msg.errorMsg("يجب تحديد سجل بشكل صحيح");
@@ -518,11 +521,13 @@ namespace dataAcess.forms
 
 		private void buttonX1_Click(object sender, EventArgs e)
 		{
+			if (!BranchPermissions.Check(this, "Print")) return;
 			if (dgv.CurrentRow?.DataBoundItem is DataRowView record) PrintVoucher(record.Row);
 		}
 
 		public void prints(int rowIndex)
 		{
+			if (!BranchPermissions.Check(this, "Print")) return;
 			if (rowIndex >= 0 && rowIndex < dtViews.Rows.Count) PrintVoucher(dtViews.Rows[rowIndex]);
 		}
 
@@ -542,7 +547,7 @@ namespace dataAcess.forms
 		private void btnSearch_Click(object sender, EventArgs e)
 		{
 			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true);
-			new frmSearch("SELECT dbo.tblSimpleTies.id AS الرقم,tblSimpleTies.amount AS [المبلغ], dbo.tblCurrencies.CurrencyName AS [العملة], dbo.tblAccounts.AccountName AS [من حساب],tblAccounts_1.AccountName as [الى حساب], " + dataTypes.VoucherDateSql("dbo.tblSimpleTies") + " AS التاريخ, dbo.tblSimpleTies.Notes AS ملاحظات, dbo.tblUsers.UserName AS المستخدم, dbo.tblSimpleTies.Prints AS الطبعات, dbo.tblSimpleTies.EnterTime AS [وقت الإدخال],tblSimpleTies.EntryID,dbo.tblAccounts.AccountNumber AS DebitAccountNumber,tblAccounts_1.AccountNumber AS CreditAccountNumber FROM dbo.tblSimpleTies LEFT JOIN dbo.tblEntries AS journal ON journal.ID=dbo.tblSimpleTies.EntryID  INNER JOIN dbo.tblCurrencies ON dbo.tblSimpleTies.CurrencyID = tblCurrencies.ID INNER JOIN dbo.tblAccounts ON dbo.tblSimpleTies.fromAccountID = dbo.tblAccounts.ID INNER JOIN dbo.tblAccounts tblAccounts_1 ON dbo.tblSimpleTies.toAccountID = tblAccounts_1.ID INNER JOIN dbo.tblUsers ON dbo.tblSimpleTies.UserID = dbo.tblUsers.ID order by id desc", ref dgv).ShowDialog();
+			new frmSearch("SELECT dbo.tblSimpleTies.id AS الرقم,tblSimpleTies.amount AS [المبلغ], dbo.tblCurrencies.CurrencyName AS [العملة], dbo.tblAccounts.AccountName AS [من حساب],tblAccounts_1.AccountName as [الى حساب], " + dataTypes.VoucherDateSql("dbo.tblSimpleTies") + " AS التاريخ, dbo.tblSimpleTies.Notes AS ملاحظات, dbo.tblUsers.UserName AS المستخدم, dbo.tblSimpleTies.Prints AS الطبعات, dbo.tblSimpleTies.EnterTime AS [وقت الإدخال],tblSimpleTies.EntryID,dbo.tblAccounts.AccountNumber AS DebitAccountNumber,tblAccounts_1.AccountNumber AS CreditAccountNumber FROM dbo.tblSimpleTies LEFT JOIN dbo.tblEntries AS journal ON journal.ID=dbo.tblSimpleTies.EntryID  INNER JOIN dbo.tblCurrencies ON dbo.tblSimpleTies.CurrencyID = tblCurrencies.ID INNER JOIN dbo.tblAccounts ON dbo.tblSimpleTies.fromAccountID = dbo.tblAccounts.ID INNER JOIN dbo.tblAccounts tblAccounts_1 ON dbo.tblSimpleTies.toAccountID = tblAccounts_1.ID INNER JOIN dbo.tblUsers ON dbo.tblSimpleTies.UserID = dbo.tblUsers.ID" + (UserOnly ? " WHERE dbo.tblSimpleTies.UserID=" + clsSettings.userID : "") + " order by dbo.tblSimpleTies.id desc", ref dgv).ShowDialog();
 		}
 
 		private void frmSimpleTies_Shown(object sender, EventArgs e)
@@ -555,12 +560,12 @@ namespace dataAcess.forms
 			dataClass.ComboboxShowType(ref cmbShowType, ref dtpShow);
 			initial();
 			initialClass.chkUserPerm(chkUser);
-			applayPermissions.getFormPermission(this);
 			clear();
 		}
 
 		private void btnAdd_Click(object sender, EventArgs e)
 		{
+			if (!BranchPermissions.Check(this, "Add")) return;
 			if (checkValues())
 			{
 				try

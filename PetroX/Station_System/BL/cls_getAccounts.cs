@@ -144,7 +144,7 @@ namespace Station_System.BL
 			return "1";
 		}
 
-		public string AddEdite_Fundiventory(string[] parameters)
+		public long AddEdite_Fundiventory(string[] parameters)
 		{
 			SqlParameter[] array = new SqlParameter[parameters.Length];
 			array[0] = new SqlParameter("@user_id", SqlDbType.BigInt);
@@ -166,12 +166,27 @@ namespace Station_System.BL
 			{
 				array[i].Value = parameters[i];
 			}
-			result = AccountCeilingPosting.RunProcedure("sp_AddFundInventory", array, Convert.ToInt64(parameters[12]), LegacyCeilingPlans.Voucher(true));
-			if (!(result.ToLower() == "ok"))
+			long entry = Convert.ToInt64(parameters[12]);
+			if (entry > 0)
 			{
-				return result;
+				AccountCeilingPosting.RunProcedure("sp_AddFundInventory", array, entry, LegacyCeilingPlans.Voucher(true));
+				return entry;
 			}
-			return "1";
+
+			// The installed procedure does not return the entry number. Lock the insertion
+			// range through the existing posting transaction and require one new voucher.
+			const string insert = @"
+DECLARE @before bigint;
+SELECT @before = ISNULL(MAX(ID),0) FROM dbo.tblFundsInventory WITH (UPDLOCK,HOLDLOCK);
+EXEC dbo.sp_AddFundInventory @thedate=@thedate, @notes=@notes, @user_id=@user_id, @entertime=@entertime,
+    @theyear=@theyear, @amount=@amount, @currency_id=@currency_id, @to_acco_id=@to_acco_id,
+    @to_acco_name=@to_acco_name, @from_acco_id=@from_acco_id, @from_acco_name=@from_acco_name,
+    @insert_type=@insert_type, @entry_id=@entry_id, @invent_amount=@invent_Amount, @deff=@deff;
+SET @savedEntry = (SELECT EntryID FROM dbo.tblFundsInventory WHERE ID > @before AND UserID = @user_id);
+IF ISNULL(@savedEntry,0) <= 0 RAISERROR(N'تعذر تحديد رقم سند الجرد الجديد.',16,1);";
+			var saved = new SqlParameter("@savedEntry", SqlDbType.BigInt) { Direction = ParameterDirection.Output };
+			AccountCeilingPosting.ExecuteBatch(insert, 0, LegacyCeilingPlans.Voucher(true), array.Concat(new[] { saved }).ToArray());
+			return Convert.ToInt64(saved.Value);
 		}
 
 		public string AddEdite_MixesT(string[] parameters, string process_type, SqlTransaction transaction = null)

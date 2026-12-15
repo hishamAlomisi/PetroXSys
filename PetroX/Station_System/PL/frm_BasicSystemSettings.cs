@@ -79,7 +79,7 @@ namespace Station_System.PL
             layout.Controls.Add(buttons, 0, 3);
             lblStatus = new Label { Name = "lblStatus", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true, ForeColor = Color.FromArgb(80, 99, 123) };
             layout.Controls.Add(lblStatus, 0, 4);
-            btnSave.Click += async delegate { await SaveAsync(); };
+            btnSave.Click += async delegate { if (!dataAcess.BranchPermissions.Check(this, "Save")) return; await SaveAsync(); };
             btnRefresh.Click += async delegate { await RefreshAsync(); };
             AccountDirectoryUpdates.Watch(this, RefreshAccountChoices);
             close.Click += delegate { Close(); };

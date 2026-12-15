@@ -150,8 +150,8 @@ namespace Station_System.PL
 				Program.groupUser_id = dataTypes.getInt(user["UserGroupID"].ToString());
 				Program.Perm_groupID = user.Table.Columns.Contains("gu_id") ? dataTypes.getInt(user["gu_id"].ToString()) : 0;
 				clsSettings.SetLoginBranch(branch.ID, branch.Name, branch.AccountID);
+				BranchPermissions.Start(Program.Perm_groupID);
 				initialClass.initalData();
-				applayPermissions.getAllPermissions(Program.Perm_groupID.ToString());
 				using Form form = createForm();
 				Hide();
 				form.ShowDialog();
@@ -159,6 +159,7 @@ namespace Station_System.PL
 			}
 			finally
 			{
+				BranchPermissions.Clear();
 				clsSettings.ClearLoginBranch();
 				clsSettings.userID = "0";
 				clsSettings.userName = "";

@@ -20,7 +20,6 @@ namespace Station_System.PL
 
 		private string date_type;
 
-		private Cls_Permissions per = new Cls_Permissions();
 
 		private IContainer components;
 
@@ -94,7 +93,6 @@ namespace Station_System.PL
 
 		private void frm_MonthAmounts_Load(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 			ConfigureYearPicker();
 			get_first();
 			ConfigureYearPicker();
@@ -112,11 +110,13 @@ namespace Station_System.PL
 
 		private void button2_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Refresh")) return;
 			styles();
 		}
 
 		private void button6_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "PrintAll")) return;
 		}
 
 		public void styles() => _ = RunReportAsync(LoadReportAsync);

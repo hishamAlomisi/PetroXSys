@@ -16,6 +16,8 @@ namespace Station_System.PL
 {
 	public class frmChangePrices : dataAcess.BaseForm
 	{
+		private System.DateTime? loadedTransactionDate;
+
 		public override bool OpenStatementDocument(dataAcess.Presentation.StatementDocument document)
 		{
 			if (document.Date.HasValue) dtp_show.Value = document.Date.Value;
@@ -242,6 +244,7 @@ namespace Station_System.PL
 				cmbPaidAccount.Text = getDgvRowValue(dgvPumps.Rows[rowIndex].Cells[11]);
 				cmbCurrencies.Text = getDgvRowValue(dgvPumps.Rows[rowIndex].Cells[12]);
 				dtp.Value = getDateVaule(dgvPumps.Rows[rowIndex].Cells[13]);
+				loadedTransactionDate = dtp.Value;
 				txtNote.Text = getDgvRowValue(dgvPumps.Rows[rowIndex].Cells[14]);
 				ButtonX buttonX = btnPumpDelete;
 				bool enabled = (btnPumpEdit.Enabled = true);
@@ -296,6 +299,7 @@ namespace Station_System.PL
 
 		private void btnPumpDelete_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Delete")) return;
 			if (EntryID == "" || EntryID == "0")
 			{
 				msg.errorMsg("يجب تحديد سجل بشكل صحيح");
@@ -460,8 +464,10 @@ namespace Station_System.PL
 
 		private void btnPumpEdit_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Edit")) return;
 			if (chechValues(isEdit: true))
 			{
+				if (!dataAcess.TransactionDate.Confirm(this, dtp.Value, loadedTransactionDate)) return;
 				string text = AccountCeilingPosting.RunBatch(allQuery,Convert.ToInt64(EntryID),ceilingPlan.ToString());
 				if (text == "ok")
 				{
@@ -581,8 +587,10 @@ namespace Station_System.PL
 
 		private void btnAddPump_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Add")) return;
 			if (chechValues())
 			{
+				if (!dataAcess.TransactionDate.Confirm(this, dtp.Value)) return;
 				string text = AccountCeilingPosting.RunBatch(allQuery,0,ceilingPlan.ToString());
 				if (text == "ok")
 				{

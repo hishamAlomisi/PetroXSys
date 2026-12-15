@@ -88,7 +88,11 @@ OR EXISTS (SELECT 1 FROM sys.columns WHERE object_id=OBJECT_ID(N'dbo.tblStation_
                 // must not change how those six permission fields are written.
                 sql = Regex.Replace(sql, @"(?i)\bINSERT\s+dbo\.tblPermissions\b(?!\s*\()",
                     "INSERT dbo.tblPermissions(ObjectName,TheValues,objectArabic,valueArabic,thecode,images)");
-                permissionSeed = sql.Substring(sql.LastIndexOf(Permissions,StringComparison.Ordinal));
+                // Keep the original script bytes for historical migration receipts. Subsequent
+                // repairs must never bring retired control grants back after the branch upgrade.
+                int start = sql.LastIndexOf(Permissions, StringComparison.Ordinal);
+                permissionSeed = "IF OBJECT_ID(N'dbo.tblPermissionCatalog',N'U') IS NULL\n" + sql.Substring(start);
+                sql = sql.Substring(0, start) + permissionSeed;
             }
             if (key == BranchKey && sql.Contains("DECLARE branch_tables CURSOR"))
             {

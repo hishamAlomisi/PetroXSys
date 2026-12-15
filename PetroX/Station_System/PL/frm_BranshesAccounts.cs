@@ -23,7 +23,6 @@ namespace Station_System.PL
 
 		private string proc_id;
 
-		private Cls_Permissions per = new Cls_Permissions();
 
 		private string accountN;
 
@@ -194,12 +193,8 @@ namespace Station_System.PL
 
 		private void btn_add_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else if (checkDesc())
+			if (!dataAcess.BranchPermissions.Check(this, "Add")) return;
+			if (checkDesc())
 			{
 				addGroup();
 			}
@@ -207,12 +202,8 @@ namespace Station_System.PL
 
 		private void btn_delete_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else if (MessageBox.Show("سيتم حذف البيانات نهائيا\u064b \n هل انت متأكد؟", "حذف ", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) == DialogResult.Yes && !proc_id.Equals(""))
+			if (!dataAcess.BranchPermissions.Check(this, "Delete")) return;
+			if (MessageBox.Show("سيتم حذف البيانات نهائيا\u064b \n هل انت متأكد؟", "حذف ", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) == DialogResult.Yes && !proc_id.Equals(""))
 			{
 				result = Program.dal.ExecuteCommandCustom("delete from tbl_users_accounts where usergroupID=" + cmb_group.SelectedValue);
 				result = Program.dal.ExecuteCommandCustom("delete from tbl_Accounts_permessions where groupId=" + cmb_group.SelectedValue);
@@ -228,11 +219,7 @@ namespace Station_System.PL
 
 		private void btn_update_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Edit")) return;
 			{
 				chk = true;
 				checkRepate();
@@ -515,7 +502,6 @@ namespace Station_System.PL
 
 		private void frm_SimpleTies_Load(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 			create2();
 			getInitial();
 			acconts.Items[0].Click += menu_Clik;

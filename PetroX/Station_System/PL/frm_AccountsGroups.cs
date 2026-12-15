@@ -29,7 +29,6 @@ namespace Station_System.PL
 
 		private DataTable AccountsDetails = new DataTable();
 
-		private Cls_Permissions per = new Cls_Permissions();
 
 		private IContainer components;
 
@@ -138,59 +137,38 @@ namespace Station_System.PL
 
 		private void btn_add_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else
-			{
-				addGroup();
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Add")) return;
+			addGroup();
 		}
 
 		private void btn_delete_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
+			if (!dataAcess.BranchPermissions.Check(this, "Delete")) return;
+			if (MessageBox.Show("سيتم حذف البيانات نهائيا\u064b \n هل انت متأكد؟", "حذف ", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) != DialogResult.Yes || proc_id.Equals(""))
 			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				return;
 			}
-			else
+			AccountsDetails = new DataTable();
+			AccountsDetails = Requests.getData("select * from tbl_users_accounts where accountgroupID=" + proc_id);
+			if (AccountsDetails.Rows.Count > 0)
 			{
-				if (MessageBox.Show("سيتم حذف البيانات نهائيا\u064b \n هل انت متأكد؟", "حذف ", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) != DialogResult.Yes || proc_id.Equals(""))
-				{
-					return;
-				}
-				AccountsDetails = new DataTable();
-				AccountsDetails = Requests.getData("select * from tbl_users_accounts where accountgroupID=" + proc_id);
-				if (AccountsDetails.Rows.Count > 0)
-				{
-					MessageBox.Show("لايمكنك حذف مجموعة مرتبطة بفرع", " حذف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					return;
-				}
-				result = Program.dal.ExecuteCommandCustom("delete from tblAccountsGroups where id=" + proc_id + " and thetype<>'نظام'", dataAcess.ReferenceKind.Permissions);
-				if (result != "1")
-				{
-					MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b", " حذف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-					return;
-				}
-				MessageBox.Show(result + "  تمت العملية بنجاح", "حذف", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
-				refresh();
+				MessageBox.Show("لايمكنك حذف مجموعة مرتبطة بفرع", " حذف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				return;
 			}
+			result = Program.dal.ExecuteCommandCustom("delete from tblAccountsGroups where id=" + proc_id + " and thetype<>'نظام'", dataAcess.ReferenceKind.Permissions);
+			if (result != "1")
+			{
+				MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b", " حذف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+				return;
+			}
+			MessageBox.Show(result + "  تمت العملية بنجاح", "حذف", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
+			refresh();
 		}
 
 		private void btn_update_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else
-			{
-				edit();
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Edit")) return;
+			edit();
 		}
 
 		private void button1_Click(object sender, EventArgs e)
@@ -216,12 +194,8 @@ namespace Station_System.PL
 
 		private void button4_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else if (proc_id == "")
+			if (!dataAcess.BranchPermissions.Check(this, "Members")) return;
+			if (proc_id == "")
 			{
 				MessageBox.Show("خطأ في اختيار الحساب");
 			}
@@ -367,7 +341,6 @@ namespace Station_System.PL
 
 		private void frm_SimpleTies_Load(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 			proc_id = "";
 			x = 0;
 		}

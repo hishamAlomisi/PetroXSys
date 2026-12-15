@@ -24,6 +24,8 @@ namespace dataAcess.Presentation
         {
             internal bool Hosted;
             internal bool IsReport;
+            internal Func<string> ReportAction;
+            internal string RefreshPermission => ReportAction?.Invoke() ?? (IsReport ? "Refresh" : null);
             internal long[] Branches = Array.Empty<long>();
             internal string ReportBranch = "";
             internal Action Refresh;
@@ -65,6 +67,11 @@ namespace dataAcess.Presentation
             WatchWpfGrid(screen, grid, true, branchProperty);
         }
 
+        public static void SetReportAction(Forms.Form screen, Func<string> action)
+        {
+            screens.GetOrCreateValue(screen).ReportAction = action ?? throw new ArgumentNullException(nameof(action));
+        }
+
         public static void ConfigureReport(Forms.Form screen, Action refresh, params Forms.DataGridView[] grids)
         {
             var state = screens.GetOrCreateValue(screen);
@@ -77,7 +84,8 @@ namespace dataAcess.Presentation
             }
             AccountDirectoryUpdates.WatchResults(screen, names =>
             {
-                if (grids.Any(grid => grid.DataSource != null) || (screen as BaseForm)?.IsLoadingReport == true)
+                if (BranchPermissions.Allows(screen.GetType().Name, state.RefreshPermission) &&
+                    (grids.Any(grid => grid.DataSource != null) || (screen as BaseForm)?.IsLoadingReport == true))
                 {
                     (screen as BaseForm)?.CancelReport();
                     refresh();
@@ -94,7 +102,8 @@ namespace dataAcess.Presentation
                 WatchWpfGrid(screen, grid, false, null);
             AccountDirectoryUpdates.WatchResults(screen, names =>
             {
-                if (grids.Any(grid => grid.ItemsSource != null) || (screen as BaseForm)?.IsLoadingReport == true)
+                if (BranchPermissions.Allows(screen.GetType().Name, state.RefreshPermission) &&
+                    (grids.Any(grid => grid.ItemsSource != null) || (screen as BaseForm)?.IsLoadingReport == true))
                 {
                     (screen as BaseForm)?.CancelReport();
                     refresh();
@@ -134,6 +143,8 @@ namespace dataAcess.Presentation
 
         private static void SelectBranches(Forms.Form owner, Screen state)
         {
+            // Do not relabel an existing report unless the operator can run it again.
+            if (state.RefreshPermission is string action && !BranchPermissions.Check(owner, action)) return;
             try
             {
                 using DataTable branches = Requests.getData(

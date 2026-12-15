@@ -18,7 +18,6 @@ namespace Station_System.PL
 	{
 		private DataTable dt = new DataTable();
 
-		private Cls_Permissions per = new Cls_Permissions();
 
 		private string result;
 
@@ -164,20 +163,14 @@ namespace Station_System.PL
 
 		private void button4_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "PrintSelected")) return;
+			RecordGridPreview.Show(dgv_currency, true, AccessibleName == "معلومات شخصية" ? AccessibleName : Text);
 		}
 
 		private void button3_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "PrintAll")) return;
+			RecordGridPreview.Show(dgv_currency, false, AccessibleName == "معلومات شخصية" ? AccessibleName : Text);
 		}
 
 		public void get_Details()
@@ -213,7 +206,6 @@ namespace Station_System.PL
 
 		private void frm_PersonalInfo_Load(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 			dtp_product.Format = DateTimePickerFormat.Custom;
 			dtp_product.CustomFormat = "dd/MM/yyyy";
 			x = 0;
@@ -330,15 +322,8 @@ namespace Station_System.PL
 
 		private void btn_add_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else
-			{
-				insertNew();
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Add")) return;
+			insertNew();
 		}
 
 		private void txt_price_TextChanged(object sender, EventArgs e)
@@ -452,12 +437,8 @@ namespace Station_System.PL
 
 		private void btn_delete_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else if (MessageBox.Show("سيتم حذف البيانات نهائيا\u064b \n هل انت متأكد؟", "حذف ", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) == DialogResult.Yes && process_id != 0.0)
+			if (!dataAcess.BranchPermissions.Check(this, "Delete")) return;
+			if (MessageBox.Show("سيتم حذف البيانات نهائيا\u064b \n هل انت متأكد؟", "حذف ", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) == DialogResult.Yes && process_id != 0.0)
 			{
 				result = Program.dal.ExecuteCommandCustom("delete from tblPersonalInformation where id=" + process_id);
 				getColumnsName();
@@ -494,12 +475,7 @@ namespace Station_System.PL
 
 		private void btn_update_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				return;
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Edit")) return;
 			DialogResult dialogResult = MessageBox.Show("سيتم تعديل البيانات السابقة  \n هل انت متأكد؟", "تعديل", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
 			if (process_id > 0.0)
 			{
@@ -553,11 +529,6 @@ namespace Station_System.PL
 
 		private void button2_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
 		}
 
 		private void panel1_MouseEnter(object sender, EventArgs e)

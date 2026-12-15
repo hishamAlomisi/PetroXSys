@@ -66,9 +66,9 @@ namespace Station_System.PL
             grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Accounts", HeaderText = "عدد الحسابات", FillWeight = 12 });
             grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Description", HeaderText = "الوصف", FillWeight = 26 });
             layout.Controls.Add(grid, 0, 3); status = new Label { Name = "lblStatus", Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleRight, AutoEllipsis = true }; layout.Controls.Add(status, 0, 4);
-            save.Click += async delegate { await SaveAsync(false); }; modify.Click += async delegate { await SaveAsync(true); }; remove.Click += async delegate { await DeleteAsync(); };
-            refresh.Click += async delegate { await RefreshAsync(draft.Id); }; clear.Click += delegate { if (!busy) LoadDraft(new DashboardItemDefinition { SortOrder = items.Count }); };
-            close.Click += delegate { Close(); }; accountsButton.Click += delegate { PickAccounts(); };
+            save.Click += async delegate { if (!dataAcess.BranchPermissions.Check(this, "Add")) return; await SaveAsync(false); }; modify.Click += async delegate { if (!dataAcess.BranchPermissions.Check(this, "Edit")) return; await SaveAsync(true); }; remove.Click += async delegate { if (!dataAcess.BranchPermissions.Check(this, "Delete")) return; await DeleteAsync(); };
+            refresh.Click += async delegate { await RefreshAsync(draft.Id); }; clear.Click += delegate { if (!dataAcess.BranchPermissions.Check(this, "New")) return; if (!busy) LoadDraft(new DashboardItemDefinition { SortOrder = items.Count }); };
+            close.Click += delegate { Close(); }; accountsButton.Click += delegate { if (!dataAcess.BranchPermissions.Check(this, "Pick")) return; PickAccounts(); };
             source.SelectedIndexChanged += delegate { if (!loading) UpdateAccountsButton(); };
             grid.CellClick += delegate(object sender, DataGridViewCellEventArgs e) { if (!busy && e.RowIndex >= 0) { int id = Convert.ToInt32(grid.Rows[e.RowIndex].Cells["ID"].Value); var item = items.FirstOrDefault(x => x.Id == id); if (item != null) LoadDraft(item); } };
             Shown += async delegate { if (!ready) await RefreshAsync(initialItemId); }; CancelButton = close;

@@ -123,13 +123,6 @@ namespace dataAcess.Presentation
     public sealed class RecordButton : Button
     {
         public RecordAction? Action { get; internal set; }
-        private bool permitted=true;
-        public bool Permitted
-        {
-            get => permitted;
-            set { permitted=value; CoerceValue(IsEnabledProperty); }
-        }
-        protected override bool IsEnabledCore => permitted && base.IsEnabledCore;
     }
 
     public static class RecordTemplates

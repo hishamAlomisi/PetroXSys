@@ -37,7 +37,6 @@ namespace Station_System.DAL
 
 		private ContextMenuStrip m = new ContextMenuStrip();
 
-		private static Cls_Permissions per = new Cls_Permissions();
 
 		private DataTable dtResult = new DataTable();
 
@@ -52,16 +51,6 @@ namespace Station_System.DAL
 		private double Amounts;
 
 		private double Amounts2;
-
-		public static void getPermissions_userControl_1(object ob)
-		{
-			per.getRols_users(Program.Perm_groupID, ob);
-		}
-
-		public static void getPermissions_Forms_1(Form ob)
-		{
-			per.getAllRols(Program.Perm_groupID, ob);
-		}
 
 		public static void getSize(Form frm, int theW, int theH, Size theSize)
 		{
@@ -323,6 +312,7 @@ namespace Station_System.DAL
 				if (dgv_currency.Rows[SelectedRowID].Cells[0].FormattedValue.ToString().Trim() != string.Empty)
 				{
 					Amounts = double.Parse(dgv_currency.Rows[SelectedRowID].Cells[0].FormattedValue.ToString());
+					if (!dataAcess.BranchPermissions.CheckOpen("frm_sell_currencies")) return;
 					frm_sell_currencies frm_sell_currencies = new frm_sell_currencies(dgv_currency.Rows[SelectedRowID].Cells["العملة"].FormattedValue.ToString().Trim(), Amounts, dgv_currency.Rows[SelectedRowID].Cells[3].FormattedValue.ToString().Trim());
 					frm_sell_currencies.StartPosition = FormStartPosition.CenterScreen;
 					frm_sell_currencies.WindowState = FormWindowState.Normal;
@@ -332,6 +322,7 @@ namespace Station_System.DAL
 				else if (dgv_currency.Rows[SelectedRowID].Cells[1].FormattedValue.ToString().Trim() != string.Empty)
 				{
 					Amounts2 = double.Parse(dgv_currency.Rows[SelectedRowID].Cells[1].FormattedValue.ToString());
+					if (!dataAcess.BranchPermissions.CheckOpen("frm_buy_currencies")) return;
 					frm_buy_currencies frm_buy_currencies = new frm_buy_currencies(dgv_currency.Rows[SelectedRowID].Cells["العملة"].FormattedValue.ToString().Trim(), Amounts2, dgv_currency.Rows[SelectedRowID].Cells[3].FormattedValue.ToString().Trim());
 					frm_buy_currencies.StartPosition = FormStartPosition.CenterScreen;
 					frm_buy_currencies.WindowState = FormWindowState.Normal;
@@ -379,18 +370,22 @@ namespace Station_System.DAL
 			Form form = new Form();
 			if (dgv_currency1.Rows[SelectedRowID1].Cells["المستند"].FormattedValue.ToString().Trim() == "بيع عملة")
 			{
+				if (!dataAcess.BranchPermissions.CheckOpen("frm_sell_currencies")) return;
 				form = new frm_sell_currencies(dgv_currency1.Rows[SelectedRowID1].Cells["رقمه"].FormattedValue.ToString().Trim());
 			}
 			else if (dgv_currency1.Rows[SelectedRowID1].Cells["المستند"].FormattedValue.ToString().Trim() == "قيد بسيط")
 			{
+				if (!dataAcess.BranchPermissions.CheckOpen("frm_SimpleTies")) return;
 				form = new frm_SimpleTies(dgv_currency1.Rows[SelectedRowID1].Cells["رقمه"].FormattedValue.ToString().Trim());
 			}
 			else if (dgv_currency1.Rows[SelectedRowID1].Cells["المستند"].FormattedValue.ToString().Trim() == "قبض عملاء")
 			{
+				if (!dataAcess.BranchPermissions.CheckOpen("frm_RecivingFound")) return;
 				form = new frm_RecivingFound(dgv_currency1.Rows[SelectedRowID1].Cells["رقمه"].FormattedValue.ToString().Trim());
 			}
 			else if (dgv_currency1.Rows[SelectedRowID1].Cells["المستند"].FormattedValue.ToString().Trim() == "صرف عملاء")
 			{
+				if (!dataAcess.BranchPermissions.CheckOpen("frm_SpeandingFound")) return;
 				form = new frm_SpeandingFound(dgv_currency1.Rows[SelectedRowID1].Cells["رقمه"].FormattedValue.ToString().Trim());
 			}
 			else
@@ -399,6 +394,7 @@ namespace Station_System.DAL
 				{
 					return;
 				}
+				if (!dataAcess.BranchPermissions.CheckOpen("frm_buy_currencies")) return;
 				form = new frm_buy_currencies(dgv_currency1.Rows[SelectedRowID1].Cells["رقمه"].FormattedValue.ToString().Trim());
 			}
 			form.StartPosition = FormStartPosition.CenterScreen;

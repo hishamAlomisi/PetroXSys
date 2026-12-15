@@ -201,10 +201,12 @@ namespace Station_System.PL
 			};
 			btnRefresh.Click += delegate
 			{
+				if (!dataAcess.BranchPermissions.Check(this, "Refresh")) return;
 				LoadChoicesAsync();
 			};
 			btnPrint.Click += delegate
 			{
+				if (!dataAcess.BranchPermissions.Check(this, "Print")) return;
 				PrintReport();
 			};
 			btnClose.Click += delegate
@@ -305,6 +307,7 @@ namespace Station_System.PL
 			UpdateDateMode();
 			SetBusy(value: false);
 			PetroXMenuLayout.Install(this, tableLayoutPanel, gridReport, 940);
+			dataAcess.Presentation.BranchRecordScreen.SetReportAction(this, () => "Show");
 			dataAcess.Presentation.BranchRecordScreen.ConfigureReport(this, LoadReportAsync, gridReport);
 		}
 
@@ -480,7 +483,7 @@ namespace Station_System.PL
 					SetBusy(value: false);
 				}
 			}
-			if (loadedChoices && IsCurrent(version))
+			if (loadedChoices && IsCurrent(version) && BranchPermissions.Allows(nameof(frm_TankQuantityReport), "Show"))
 			{
 				LoadReportAsync();
 			}
@@ -609,7 +612,7 @@ namespace Station_System.PL
 
 		internal void RefreshAfterTankBalance()
 		{
-			if (IsDisposed || Disposing) return;
+			if (IsDisposed || Disposing || !BranchPermissions.Allows(nameof(frm_TankQuantityReport), "Show")) return;
 			balanceRefreshPending = busy;
 			if (!busy) LoadReportAsync();
 		}
@@ -618,10 +621,7 @@ namespace Station_System.PL
 
 		private async Task LoadReportAsyncCore(string completion = "")
 		{
-			if (busy || !ready)
-			{
-				return;
-			}
+			if (busy || !ready || !BranchPermissions.Check(this, "Show")) return;
 			balanceRefreshPending = false;
 			using var operation = OperationProgress.Begin(this);
 			using var branchScope = BranchRecordScreen.Use(this);
@@ -706,7 +706,7 @@ namespace Station_System.PL
 					column.MinimumWidth = 220;
 				}
 			}
-			UpdateCancellationColumn(balanceOperations.Count != 0 && frm_container.CanBalanceTanks);
+			UpdateCancellationColumn(balanceOperations.Count != 0 && !dataAcess.clsSettings.IsAdministrationBranch);
 			previous?.Dispose();
 		}
 
@@ -749,8 +749,9 @@ namespace Station_System.PL
 
 		private async void CancelBalanceAsync(object sender, DataGridViewCellEventArgs e)
 		{
-			if (busy || !reportMatchesFilters || !frm_container.CanBalanceTanks ||
+			if (busy || !reportMatchesFilters || dataAcess.clsSettings.IsAdministrationBranch ||
 				!TryBalanceOperation(e.ColumnIndex, e.RowIndex, out Guid operationId)) return;
+			if (!dataAcess.BranchPermissions.Check(this, "CancelBalance")) return;
 			if (MessageBox.Show(this, "هل تريد إلغاء عملية الموازنة بالكامل وإزالة حركاتها من جميع الخزانات المرتبطة بها؟",
 				CancelBalanceCaption, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2,
 				MessageBoxOptions.RightAlign | MessageBoxOptions.RtlReading) != DialogResult.Yes) return;

@@ -10,6 +10,23 @@ namespace dataAcess
 	{
 		public static SqlConnection con;
 
+		internal static string SetupConnectionString(string catalog)
+		{
+			var settings = Settings.Default;
+			if (string.IsNullOrWhiteSpace(settings.server) || string.IsNullOrWhiteSpace(catalog)) return null;
+			var builder = new SqlConnectionStringBuilder {
+				DataSource = settings.server.Trim(), InitialCatalog = catalog.Trim(),
+				ApplicationName = "PetroX Database Setup", ConnectTimeout = 8,
+				IntegratedSecurity = !(settings.databaseAuth ?? "").TrimStart().StartsWith("false", StringComparison.OrdinalIgnoreCase)
+			};
+			if (!builder.IntegratedSecurity)
+			{
+				builder.UserID = settings.databaseUser;
+				builder.Password = settings.password;
+			}
+			return builder.ConnectionString;
+		}
+
 		public static SqlConnection CreateConnection() => CreateConnection(con);
 
 		internal static SqlConnection CreateConnection(SqlConnection template)

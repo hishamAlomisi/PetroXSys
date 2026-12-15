@@ -217,7 +217,11 @@ namespace Station_System.PL
 			return text;
 		}
 
-		private void getReport() => _ = RunReportAsync(LoadReportAsync);
+		private void getReport()
+		{
+			if (!dataAcess.BranchPermissions.Check(this, "Refresh")) return;
+			_ = RunReportAsync(LoadReportAsync);
+		}
 
 		private async Task LoadReportAsync(CancellationToken token)
 		{
@@ -410,16 +414,17 @@ ORDER BY id";
 
 		private void buttonX1_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "PrintAll")) return;
 			print(0);
 		}
 
 		private void frmStoreReport_Load(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 		}
 
 		private void buttonX2_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "PrintSelected")) return;
 			int cellCount = dgvMaterials.GetCellCount(DataGridViewElementStates.Selected);
 			if (dgvMaterials.Rows.Count > 1 && cellCount > 0 && !dgvMaterials.CurrentRow.Index.Equals(dgvMaterials.Rows.Count - 1))
 			{

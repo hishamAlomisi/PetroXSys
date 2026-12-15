@@ -47,6 +47,9 @@ namespace Station_System.PL
             if (document == null) return false;
             var menu = StatementDocumentMenu(document.Type, out Type formType);
             if (menu == null) return false;
+            // A denied request has already shown its specific message. The caller only
+            // needs to report unhandled documents, including those without a route.
+            if (!BranchPermissions.CheckOpen(formType.Name)) return true;
             for (ToolStripItem item = menu; item != null; item = item.OwnerItem)
                 if (!item.Enabled || !item.Available) return false;
             if (document.EntryId <= 0 || !document.Date.HasValue)

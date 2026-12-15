@@ -16,6 +16,8 @@ namespace Station_System.PL
 {
 	public class frmSettlement : dataAcess.BaseForm
 	{
+		private System.DateTime? loadedTransactionDate;
+
 		public override bool OpenStatementDocument(dataAcess.Presentation.StatementDocument document)
 		{
 			if (document.Date.HasValue) dtp_show.Value = document.Date.Value;
@@ -217,6 +219,7 @@ namespace Station_System.PL
 				txtDeffQuantity.Text = getDgvRowValue(dgvPumps.Rows[rowIndex].Cells["deffQuantity"]);
 				cmbPaidAccount.Text = getDgvRowValue(dgvPumps.Rows[rowIndex].Cells[7]);
 				dtp.Value = getDateVaule(dgvPumps.Rows[rowIndex].Cells[8]);
+				loadedTransactionDate = dtp.Value;
 				txtNote.Text = getDgvRowValue(dgvPumps.Rows[rowIndex].Cells[9]);
 				btnAddPump.Enabled = false;
 				ButtonX buttonX = btnPumpDelete;
@@ -294,6 +297,7 @@ namespace Station_System.PL
 
 		private void btnPumpDelete_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Delete")) return;
 			if (EntryID == "" || EntryID == "0")
 			{
 				msg.errorMsg("يجب تحديد سجل بشكل صحيح");
@@ -360,6 +364,7 @@ namespace Station_System.PL
 
 		private void btnPumpEdit_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Edit")) return;
 			if (chechValues(isEdit: true))
 			{
 				if (SaveWithTankDistribution(true)) referesh();
@@ -469,6 +474,7 @@ namespace Station_System.PL
 
 		private void btnAddPump_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Add")) return;
 			if (chechValues())
 			{
 				if (SaveWithTankDistribution(false)) referesh();
@@ -519,6 +525,7 @@ namespace Station_System.PL
 
         private bool SaveWithTankDistribution(bool isEdit)
         {
+            if (!dataAcess.TransactionDate.Confirm(this, dtp.Value, isEdit ? loadedTransactionDate : null)) return false;
             try
             {
                 decimal quantity = IncomingInvoiceUi.ReadQuantity(txtDeffQuantity.Text, true);

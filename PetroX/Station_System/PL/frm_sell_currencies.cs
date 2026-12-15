@@ -42,7 +42,6 @@ namespace Station_System.PL
 
 		private bool def;
 
-		private Cls_Permissions per = new Cls_Permissions();
 
 		private string result;
 
@@ -241,12 +240,8 @@ namespace Station_System.PL
 
 		private void button4_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else if (process_id != 0.0)
+			if (!dataAcess.BranchPermissions.Check(this, "Print")) return;
+			if (process_id != 0.0)
 			{
 				p = 0;
 				if (dgv_currency.CurrentRow.Cells[12].Value.ToString().Equals(""))
@@ -352,15 +347,8 @@ namespace Station_System.PL
 
 		private void button3_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else
-			{
-				printSelected(0);
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Print")) return;
+			printSelected(0);
 		}
 
 		private void getaccounts()
@@ -418,7 +406,6 @@ namespace Station_System.PL
 
 		private void frm_buy_currencies_Load(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 			dtF = bl.get_all_buy_sell("null", "sp_getallsellcurrencies");
 			dtp_date.Format = DateTimePickerFormat.Custom;
 			dtp_date.CustomFormat = "dd/MM/yyyy";
@@ -530,12 +517,8 @@ namespace Station_System.PL
 
 		private void btn_add_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else if (txt_price.Text != "")
+			if (!dataAcess.BranchPermissions.Check(this, "Add")) return;
+			if (txt_price.Text != "")
 			{
 				if (Convert.ToDouble(txt_price.Text) > MaxPrice || Convert.ToDouble(txt_price.Text) < MinPrice)
 				{
@@ -558,20 +541,7 @@ namespace Station_System.PL
 						MessageBox.Show("خطأ في اختيار عملة", "عملية البيع ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 						dataAcess.Presentation.NativeInputState.Focus(cmb_currency);
 					}
-					else if (DateTime.Now.Date != dtp_date.Value.Date)
-					{
-						if (MessageBox.Show("انت على وشك الاضافة بتاريخ مختلف \n هل تريد المتابعة ؟", "عملية بيع", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
-						{
-							if (cmb_currency.SelectedValue.ToString() == cmb_currency2.SelectedValue.ToString())
-							{
-								MessageBox.Show("لايمكن ان تتساوى عملة المبلغ وعملة القيمة", "عملية البيع ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-							}
-							else if (getDeffAccount())
-							{
-								nBill();
-							}
-						}
-					}
+					else if (!dataAcess.TransactionDate.Confirm(this, dtp_date.Value)) return;
 					else if (cmb_currency.SelectedValue.ToString() == cmb_currency2.SelectedValue.ToString())
 					{
 						MessageBox.Show("لايمكن ان تتساوى عملة المبلغ وعملة القيمة", "عملية البيع ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
@@ -959,12 +929,8 @@ namespace Station_System.PL
 
 		private void btn_delete_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else if (process_id != 0.0)
+			if (!dataAcess.BranchPermissions.Check(this, "Delete")) return;
+			if (process_id != 0.0)
 			{
 				if (!bl.checkAccountProteced(cmb_accounts))
 				{
@@ -1077,12 +1043,8 @@ namespace Station_System.PL
 
 		private void btn_update_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else if (txt_price.Text != "")
+			if (!dataAcess.BranchPermissions.Check(this, "Edit")) return;
+			if (txt_price.Text != "")
 			{
 				if (Convert.ToDouble(txt_price.Text) > MaxPrice || Convert.ToDouble(txt_price.Text) < MinPrice)
 				{
@@ -1118,20 +1080,7 @@ namespace Station_System.PL
 					{
 						MessageBox.Show(" لايمكن اتمام عملية التعديل بسبب قيود اقفال العمليات  ", "تعديل عملية بيع", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 					}
-					else if (events.DetectDateTimeFormat(dgv_currency.CurrentRow.Cells[7].Value, culturez).Date != dtp_date.Value.Date)
-					{
-						if (MessageBox.Show("انت على وشك الاضافة بتاريخ مختلف \n هل تريد المتابعة ؟", "تعديل", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
-						{
-							if (cmb_currency.SelectedValue.ToString() == cmb_currency2.SelectedValue.ToString())
-							{
-								MessageBox.Show("لايمكن ان تتساوى عملة المبلغ وعملة القيمة", "عملية البيع ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-							}
-							else if (getDeffAccount())
-							{
-								edit();
-							}
-						}
-					}
+					else if (!dataAcess.TransactionDate.Confirm(this, dtp_date.Value, events.DetectDateTimeFormat(dgv_currency.CurrentRow.Cells[7].Value, culturez))) return;
 					else if (cmb_currency.SelectedValue.ToString() == cmb_currency2.SelectedValue.ToString())
 					{
 						MessageBox.Show("لايمكن ان تتساوى عملة المبلغ وعملة القيمة", "عملية البيع ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
@@ -1273,15 +1222,8 @@ namespace Station_System.PL
 
 		private void button4_Click_1(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else
-			{
-				printSelected(1);
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Print")) return;
+			printSelected(1);
 		}
 
 		public void get_select()
@@ -1430,6 +1372,7 @@ namespace Station_System.PL
 
 		private void buttonUser_Click(object sender, EventArgs e)
 		{
+			if (buttonUser.Checked && !dataAcess.BranchPermissions.Check("frm_Users", "ViewOthers")) return;
 			if (buttonUser.Checked)
 			{
 				buttonUser.Checked = false;
@@ -1447,12 +1390,6 @@ namespace Station_System.PL
 
 		private void button2_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				return;
-			}
 			Ser = "SELECT     dbo.tblSellcurrencies.ID, dbo.tblSellcurrencies.TheNumber AS الرقم,Round(dbo.tblSellcurrencies.SourceAmount,3) AS المبلغ,                 \r\n      dbo.tblCurrencies.CurrencyName AS العملة, dbo.tblAccounts.AccountName AS [حساب المبلغ],Round( dbo.tblSellcurrencies.TargetAmount,3) AS القيمة,\r\n tblCurrencies_1.CurrencyName AS [عملة القيمة], " + dataTypes.VoucherDateSql("dbo.tblSellCurrencies") + " AS التاريخ, dbo.tblSellcurrencies.Notes AS ملاحظات,                   \r\n    dbo.tblSellcurrencies.CashCustomerName AS [اسم زبون النقد],round( dbo.tblSellcurrencies.price,3) AS السعر, dbo.tblUsers.UserName AS المستخدم,\r\n dbo.tblSellcurrencies.Prints AS الطبعات, dbo.tblSellcurrencies.EnterTime AS [وقت الإدخال],\r\n dbo.tblSellcurrencies.Purpose AS الغرض, dbo.tblSellcurrencies.Source AS المصدر ,dbo.tblSellcurrencies.entryid AS [رقم السند]  \r\nFROM         dbo.tblSellcurrencies LEFT JOIN dbo.tblEntries AS journal ON journal.ID=dbo.tblSellCurrencies.EntryID INNER JOIN                       dbo.tblAccounts ON dbo.tblSellcurrencies.accountnumber = dbo.tblAccounts.ID INNER JOIN                                 dbo.tblCurrencies ON dbo.tblSellcurrencies.SourceCurrencyID = dbo.tblCurrencies.ID INNER JOIN                       dbo.tblCurrencies tblCurrencies_1 ON dbo.tblSellcurrencies.TargetCurrencyID = tblCurrencies_1.ID INNER JOIN                 \r\n      dbo.tblUsers ON dbo.tblSellcurrencies.UserID = dbo.tblUsers.ID                                                                \r\n\r\n where  dbo.tblSellcurrencies.ID<>0 " + AccountVisibility.DocumentAnd("dbo.tblSellcurrencies.EntryID") + " order by  dbo.tblSellcurrencies.ID";
 			new frm_Searsh(dgv_currency, Ser, Text).ShowDialog();
 		}

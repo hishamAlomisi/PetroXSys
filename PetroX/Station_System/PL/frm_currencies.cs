@@ -18,7 +18,6 @@ namespace Station_System.PL
 
 		private static frm_currencies frms;
 
-		private Cls_Permissions per = new Cls_Permissions();
 
 		private string currency_id;
 
@@ -146,7 +145,6 @@ namespace Station_System.PL
 
 		private void frm_currencies_Load(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 		}
 
 		public void get_info()
@@ -233,12 +231,7 @@ FROM dbo.tblCurrencies AS c LEFT JOIN dbo.tblUsers AS editor ON c.UserID = edito
 
 		private void btn_add_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				return;
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Add")) return;
 			try
 			{
 				if (txt_c_name.Text != "" && txt_c_mac_price.Text != "" && txt_c_min_price.Text != "" && txt_c_max_price.Text != "" && txt_c_sell_price.Text != "" && txt_c_bay_sell.Text != "")
@@ -289,12 +282,7 @@ FROM dbo.tblCurrencies AS c LEFT JOIN dbo.tblUsers AS editor ON c.UserID = edito
 
 		private void btn_delete_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				return;
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Delete")) return;
 			DialogResult dialogResult = MessageBox.Show("سيتم حذف العملة نهائيا\u064b\n هل انت متأكد؟", "حذف", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
 			if (dgv_currency.CurrentRow.Cells[0].Value.ToString() == null)
 			{
@@ -319,12 +307,7 @@ FROM dbo.tblCurrencies AS c LEFT JOIN dbo.tblUsers AS editor ON c.UserID = edito
 
 		private void btn_update_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				return;
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Edit")) return;
 			DialogResult dialogResult = MessageBox.Show("سيتم تعديل بيانات العملة \n هل انت متأكد؟", "تعديل", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
 			if (dgv_currency.CurrentRow.Cells[0].Value.ToString() == null)
 			{

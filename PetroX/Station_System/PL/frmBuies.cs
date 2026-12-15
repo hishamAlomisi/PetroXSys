@@ -24,6 +24,8 @@ namespace Station_System.PL
 {
 	public partial class frmBuies : dataAcess.BaseForm
 	{
+		private System.DateTime? loadedTransactionDate;
+
 		public override bool OpenStatementDocument(dataAcess.Presentation.StatementDocument document)
 		{
 			if (IsCurrentInvoice(document.EntryId))
@@ -676,6 +678,7 @@ SELECT DISTINCT 1 AS nameKind, receiverName AS personName FROM dbo.tblBuiesEntri
 
 		private void btnAddPump_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "AddDetail")) return;
 			if (dataAcess.Presentation.NativeInputState.Focused(cmbMaterial))
 			{
 				materialChanged();
@@ -720,6 +723,7 @@ SELECT DISTINCT 1 AS nameKind, receiverName AS personName FROM dbo.tblBuiesEntri
 
 		private void btnPumpEdit_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "EditDetail")) return;
 			if (addNewRow(isEdit: true))
 			{
 				refdgvRows();
@@ -736,6 +740,7 @@ SELECT DISTINCT 1 AS nameKind, receiverName AS personName FROM dbo.tblBuiesEntri
 
 		private void btnPumpDelete_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "DeleteDetail")) return;
 			if (rowIndex < 0 || rowIndex >= dgvPumps.Rows.Count)
 			{
 				msg.errorMsg("يجب تحديد سجل لحذفه");
@@ -1019,6 +1024,7 @@ SELECT DISTINCT 1 AS nameKind, receiverName AS personName FROM dbo.tblBuiesEntri
 			dtBillRows = details;
 			txtBillNumber.Text = invoice["id"].ToString();
 			dtp.Value = getDateVaule(invoice["thedate"]);
+			loadedTransactionDate = dtp.Value;
 			cmbMored.Text = invoice["moredName"].ToString();
 			cmbCurrencies.Text = invoice["currencyName"].ToString();
 			txtDriver.Text = invoice["driverName"].ToString();
@@ -1171,6 +1177,7 @@ ORDER BY en.id";
 
 		private async void buttonX1_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "New")) return;
 			if (!await EnsureEntryListsAsync() || IsDisposed || !buttonX1.Enabled || InvoiceHistory.Tabs.SelectedIndex != 0) return;
 			if (!CanLeaveInvoice()) return;
 			if (!invoiceHistoryCurrent && !RefreshInvoiceHistory()) return;
@@ -1194,6 +1201,7 @@ ORDER BY en.id";
 
 		private void buttonX6_Click_1(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Add")) return;
 			if (!checkPumpsModel()) return;
 			if (Station_System.Properties.Settings.Default.AutoPrint) printSelected();
 			ResetInvoice(savedChange: true);
@@ -1201,6 +1209,7 @@ ORDER BY en.id";
 
 		private void buttonX8_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Cancel")) return;
 			bool saved = long.TryParse(billEntryID, NumberStyles.Integer, CultureInfo.InvariantCulture, out long entryId) && entryId > 0;
 			if ((!beginInsert && !saved) || !msg.questionMsg("هل ترغب في إلغاء الفاتورة؟")) return;
 			if (saved && !IncomingInvoiceUi.Delete("delete from tblEntries where id=" + billEntryID, entryId, "فاتورة مشتريات")) return;
@@ -1258,6 +1267,7 @@ ORDER BY en.id";
 
 		private void buttonX9_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Edit")) return;
 			if (!clickedForEdit || !reallyEdit)
 			{
 				msg.warningMsg("لم تقم باجراء اي تعديلات لحفظها");
@@ -1375,6 +1385,7 @@ ORDER BY en.id";
 
 		private void printSelected()
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Print")) return;
 			double num = 0.0;
 			double num2 = 0.0;
 			List<printModel> list = new List<printModel>();
@@ -1428,7 +1439,6 @@ ORDER BY en.id";
 
 		private void frmBuies_Load_1(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 		}
 
 		private void calcAmount()
@@ -1471,6 +1481,7 @@ ORDER BY en.id";
             tableLayoutPanel1.SetColumnSpan(btnTankDistribution, 2);
             btnTankDistribution.Click += delegate
             {
+                if (!dataAcess.BranchPermissions.Check(this, "Distribution")) return;
                 long entryId;
                 if (long.TryParse(billEntryID, NumberStyles.Integer, CultureInfo.InvariantCulture, out entryId))
                     IncomingInvoiceUi.ShowSaved(this, entryId, "فاتورة مشتريات");
@@ -1498,6 +1509,7 @@ ORDER BY en.id";
 
 		private bool SaveWithTankDistribution(IReadOnlyList<SalesReturnMaterialQuantity> materials, bool isEdit)
         {
+			if (!dataAcess.TransactionDate.Confirm(this, dtp.Value, isEdit ? loadedTransactionDate : null)) return false;
             try
             {
                 long savedId = IncomingInvoiceUi.SaveBound(this, PurchaseInvoiceSql, materials,

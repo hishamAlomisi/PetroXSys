@@ -69,22 +69,23 @@ namespace dataAcess.classes
 		}
 
 
-        public static bool CanViewOtherUsers()
-        {
-            if(clsSettings.userID=="3") return true;
-            DataTable data = ReferenceData.Read(ReferenceKind.Permissions, "select r.RolStatu from tblPermissions as p,tblRols as r where r.PermissionID=p.ID and p.TheValues='tS_chkUser' and r.GroupID=(select groupID from tbl_PermissionsGroup_users where userID=" + clsSettings.userID + ")");
-            return data.Rows.Count>0 && Convert.ToString(data.Rows[0][0])=="1";
-        }
+        public static bool CanViewOtherUsers() => BranchPermissions.CanViewOthers;
 
         public static bool chkUserPerm(CheckBox ob)
         {
-            try {
-                bool allowed=CanViewOtherUsers();
-                ob.Checked=!allowed;
-                ob.Enabled=allowed;
-                return true;
-            }
-            catch (Exception) { return false; }
+            if (ob == null || ob.IsDisposed) return false;
+            ob.CheckedChanged -= CheckRecordScope;
+            ob.Checked = !CanViewOtherUsers();
+            ob.CheckedChanged += CheckRecordScope;
+            return true;
+        }
+
+        private static void CheckRecordScope(object sender, EventArgs e)
+        {
+            var filter = (CheckBox)sender;
+            if (filter.Checked || CanViewOtherUsers()) return;
+            filter.Checked = true;
+            BranchPermissions.Check("frm_Users", "ViewOthers");
         }
 	}
 }

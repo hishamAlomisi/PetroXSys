@@ -69,18 +69,14 @@ namespace Station_System.PL
 
 		private void btn_add_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				return;
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "Add")) return;
 			try
 			{
 				DataTable dataTable = new DataTable();
 				dataTable = Requests.getData("select id,lockdate from tblLockProsesses where lockdate>='" + BusinessDate.SqlText(dtp_date.Value) + "' ORDER BY tblLockProsesses. id DESC");
 				if (dataTable.Rows.Count <= 0)
 				{
+					if (!dataAcess.TransactionDate.Confirm(this, dtp_date.Value)) return;
 					Program.dal.ExecuteCommandCustom("insert into tblLockProsesses (LockDate,Notes,UserID,EnterTime) values('" + BusinessDate.SqlText(dtp_date.Value) + "','" + txt_notes.Text + "'," + clsSettings.userID + ",'" + BusinessDate.SqlTimestamp(DateTime.Now) + "')");
 					getP();
 					txt_notes.Text = "";
@@ -122,12 +118,8 @@ namespace Station_System.PL
 
 		private void button1_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else if (!proid.Equals("0"))
+			if (!dataAcess.BranchPermissions.Check(this, "Delete")) return;
+			if (!proid.Equals("0"))
 			{
 				Program.dal.ExecuteCommandCustom("Delete from tblLockProsesses where id='" + proid + "'");
 				getP();

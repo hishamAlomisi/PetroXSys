@@ -22,7 +22,6 @@ namespace Station_System.PL
 
 		private string date_type;
 
-		private Cls_Permissions per = new Cls_Permissions();
 
 		private string masrofat;
 
@@ -152,7 +151,6 @@ namespace Station_System.PL
 
 		private void frm_TrialBalance_Load(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 			dtp_selected.Format = DateTimePickerFormat.Custom;
 			dtp_selected.CustomFormat = "dd/MM/yyyy";
 			dtp_selected2.Format = DateTimePickerFormat.Custom;
@@ -287,6 +285,7 @@ namespace Station_System.PL
 
 		private void button2_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Refresh")) return;
 			general();
 			styles();
 		}
@@ -368,15 +367,8 @@ namespace Station_System.PL
 
 		private void button6_Click(object sender, EventArgs e)
 		{
-			Button button = (Button)sender;
-			if (button.Tag != null && button.Tag.ToString().Contains("false"))
-			{
-				MessageBox.Show("ليس لديك الصلاحية للقيام بهذه العملية", button.Text, MessageBoxButtons.OK, MessageBoxIcon.Hand);
-			}
-			else
-			{
-				printSelected(0);
-			}
+			if (!dataAcess.BranchPermissions.Check(this, "PrintAll")) return;
+			printSelected(0);
 		}
 
 		public void styles()

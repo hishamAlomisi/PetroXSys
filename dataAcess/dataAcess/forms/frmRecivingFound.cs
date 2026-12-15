@@ -15,7 +15,7 @@ using W=System.Windows.Controls;
 
 namespace dataAcess.forms
 {
-    public class frmRecivingFound : BaseForm,IHostedFormPermissions,IRecordPageHost
+    public class frmRecivingFound : BaseForm,IRecordPageHost
     {
         public override bool OpenStatementDocument(StatementDocument document)
         {
@@ -42,8 +42,8 @@ namespace dataAcess.forms
         private DailySalesPaymentAccount defaultFund;
         private List<DailySalesPaymentAccount> fundChoices;
         private (DataTable Accounts, DataTable Funds, DataTable Currencies, long Revision) catalogs;
-        private bool ready, canViewOtherUsers;
-        private readonly HashSet<string> restricted=new HashSet<string>(StringComparer.Ordinal);
+        private bool ready, hasSavedRows;
+
         private DataRow CurrentRow => (view.Page.Records.SelectedItem as DataRowView)?.Row;
         public RecordPage Page => view?.Page;
 
@@ -75,6 +75,7 @@ namespace dataAcess.forms
             ready = false;
             var previous = dtViews;
             dtViews = new DataTable();
+            hasSavedRows = false;
             view.Page.Records.ItemsSource = null;
             SelectRecord();
             previous.Dispose();
@@ -100,11 +101,10 @@ namespace dataAcess.forms
             view.Search.Click+=(s,e)=>SearchRecords();
             view.Exit.Click+=(s,e)=>Close();
             view.Page.Records.SelectionChanged+=(s,e)=>SelectRecord();
-            view.Filter.Mode.SelectionChanged+=(s,e)=>FilterChanged();
-            view.Filter.Date.ValueChanged+=(s,e)=>FilterChanged();
-            view.UserOnly.Checked+=(s,e)=>FilterChanged();
-            view.UserOnly.Unchecked+=(s,e)=>FilterChanged();
-            Load+=(s,e)=> { applayPermissions.getFormPermission(this); LoadLookups(); if(ready) SelectRecord(); };
+            view.Filter.Mode.SelectionChanged+=(s,e)=>DisplayDateChanged();
+            view.Filter.Date.ValueChanged+=(s,e)=>DisplayDateChanged();
+            VoucherControlBindings.BindUserFilter(view.UserOnly, FilterChanged);
+            Load+=(s,e)=> {  LoadLookups(); if(ready) SelectRecord(); };
             Shown+=(s,e)=>view.Amount.Focus();
         }
 
@@ -141,8 +141,7 @@ namespace dataAcess.forms
             ready=false;
             try
             {
-                canViewOtherUsers=initialClass.CanViewOtherUsers();
-                view.UserOnly.IsChecked=!canViewOtherUsers || previousUserFilter;
+                view.UserOnly.IsChecked=!BranchPermissions.CanViewOthers || previousUserFilter;
                 var current = ReferenceData.VoucherCatalogs;
                 if (!onlyIfChanged || !catalogs.Equals(current))
                 {
@@ -170,8 +169,14 @@ namespace dataAcess.forms
             box.SelectedIndex=box.Items.Count>0 ? 0 : -1;
         }
 
-        private bool UserOnly => !canViewOtherUsers || view.UserOnly.IsChecked==true;
+        private bool UserOnly => !BranchPermissions.CanViewOthers || view.UserOnly.IsChecked==true;
         private bool ByDate => view.Filter.Mode.SelectedIndex!=1;
+
+        private void DisplayDateChanged()
+        {
+            if (hasSavedRows) ApplyAvailability();
+            else FilterChanged();
+        }
 
         private void FilterChanged()
         {
@@ -192,6 +197,7 @@ namespace dataAcess.forms
         {
             using var timing = FormOpeningTiming.Measure("Receipt bind ledger");
             using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
+            hasSavedRows = false;
             dtViews=table;
             view.BindRecords(table);
         }
@@ -221,38 +227,21 @@ namespace dataAcess.forms
             view.EntryDate.ResetText();
         }
 
-        void IHostedFormPermissions.ApplyRestrictedControls(ICollection<string> names)
-        {
-            restricted.Clear();
-            restricted.UnionWith(names);
-            ApplyAvailability();
-        }
-
         private void ApplyAvailability()
         {
             bool selected=CurrentRow!=null;
-            view.Edit.IsEnabled=selected && !restricted.Contains("btnEdit");
-            view.Remove.IsEnabled=selected && !restricted.Contains("btnDelete");
-            view.Print.IsEnabled=selected && !restricted.Contains("buttonX1");
-            view.Add.IsEnabled=ready && !restricted.Contains("btnAdd");
-            view.Search.IsEnabled=ready && !restricted.Contains("btnSearch");
-            view.Refresh.IsEnabled=!restricted.Contains("btnRefersh");
-            view.Exit.IsEnabled=!restricted.Contains("btnClose");
-            view.Amount.IsEnabled=!restricted.Contains("txtAmount");
-            view.Account.IsEnabled=!restricted.Contains("cmbAccount");
-            view.Fund.IsEnabled=!restricted.Contains("cmbFund");
-            view.Currency.IsEnabled=!restricted.Contains("cmbCurrencies");
-            view.Handler.IsEnabled=!restricted.Contains("txtMnawlat");
-            view.Notes.IsEnabled=!restricted.Contains("txtNote");
-            view.EntryDate.IsEnabled=!restricted.Contains("dtpDate");
-            view.Filter.Mode.IsEnabled=!restricted.Contains("cmbShowType");
-            view.Filter.Date.IsEnabled=ByDate && !restricted.Contains("dtpShow");
-            view.UserOnly.IsEnabled=canViewOtherUsers && !restricted.Contains("chkUser");
-            view.Page.Records.IsEnabled=!restricted.Contains("dgv");
+            view.Edit.IsEnabled=selected;
+            view.Remove.IsEnabled=selected;
+            view.Print.IsEnabled=selected;
+            view.Add.IsEnabled=ready;
+            view.Search.IsEnabled=ready;
+            view.Filter.Date.IsEnabled=ByDate;
+            view.UserOnly.IsEnabled = ready;
         }
 
         private void Save(bool editing)
         {
+            if (!BranchPermissions.Check(this, editing ? "Edit" : "Add")) return;
             var r=CurrentRow;
             if(!ready || (editing && r==null)) return;
             if(!view.EntryDate.TryCommit()){view.Feedback.Text="تحقق من تاريخ السند.";return;}
@@ -260,9 +249,9 @@ namespace dataAcess.forms
             if(!(view.Currency.SelectedItem is DataRowView currency)){view.Feedback.Text="اختر العملة.";view.Currency.Focus();return;}
             if(view.Fund.SelectedAccount==null){view.Feedback.Text="اختر الصندوق.";view.Fund.Editor.Focus();return;}
             if(view.Account.SelectedAccount==null){view.Feedback.Text="اختر حساب القبض من النتائج.";view.Account.Editor.Focus();return;}
-            if(editing && !msg.questionMsg("هل ترغب في تعديل بيانات السجل المحدد؟"))return;
             DateTime expected=editing?BusinessDate.Read(r[7]).Date:DateTime.Today;
-            if(view.EntryDate.Value!=expected && !msg.questionWarningMsg("تاريخ السند مختلف. هل ترغب بالمتابعة؟")) return;
+            if (!TransactionDate.Confirm(this, view.EntryDate.Value, expected, "تاريخ السند مختلف. هل ترغب بالمتابعة؟")) return;
+            if(editing && !msg.questionMsg("هل ترغب في تعديل بيانات السجل المحدد؟"))return;
             if(!editing && r!=null && !msg.questionWarningMsg("قد يكون هذا السند مضافاً مسبقاً. هل ترغب بالإضافة؟")) return;
             try
             {
@@ -273,6 +262,7 @@ namespace dataAcess.forms
                 using (BranchRecordScreen.Use(this, includeBranchColumns: true))
                 using (var saved = ReceiptStore.Load(null, UserOnly, savedEntry))
                     SavedVoucherRecords.ShowSaved(dtViews, saved, ShowRecords, Page.Records);
+                hasSavedRows = true;
                 if(editing) msg.infMsg("تمت العملية بنجاح","تعديل");
             }
             catch(Exception ex){view.Feedback.Text=ex.Message;}
@@ -280,13 +270,14 @@ namespace dataAcess.forms
 
         private void Delete()
         {
+            if (!BranchPermissions.Check(this, "Delete")) return;
             var row=CurrentRow;
             if(row==null || !msg.questionMsg("هل ترغب في حذف السجل المحدد؟"))return;
             try
             {
                 ReceiptStore.Save(Convert.ToInt64(row["EntryID"]),null);
                 dtViews.Rows.Remove(row);
-                ShowRecords(dtViews);
+                SelectRecord();
                 msg.infMsg("تمت العملية بنجاح","حذف");
             }
             catch(Exception ex){view.Feedback.Text=ex.Message;}
@@ -304,6 +295,7 @@ namespace dataAcess.forms
 
 		public void prints(int rowIndex)
 		{
+			if (!BranchPermissions.Check(this, "Print")) return;
 			if (rowIndex >= 0 && rowIndex < dtViews.Rows.Count) PrintVoucher(dtViews.Rows[rowIndex]);
 		}
 

@@ -88,7 +88,6 @@ namespace Station_System.PL
 
 		private string date_type;
 
-		private Cls_Permissions per = new Cls_Permissions();
 
 		private string eradat;
 
@@ -208,7 +207,6 @@ namespace Station_System.PL
 
 		private void frm_MoniesCenterMenu_Load(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 			get_first();
 		}
 
@@ -404,6 +402,7 @@ namespace Station_System.PL
 
 		private async void button2_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Refresh")) return;
 			await LoadReportAsync(null);
 		}
 
@@ -453,6 +452,7 @@ namespace Station_System.PL
 
 		private void button6_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "PrintAll")) return;
 			printSelected();
 		}
 
@@ -617,11 +617,12 @@ namespace Station_System.PL
 			Close();
 		}
 
-		private async void dtp_selected_KeyDown(object sender, KeyEventArgs e)
+		private void dtp_selected_KeyDown(object sender, KeyEventArgs e)
 		{
 			if (e.KeyCode == Keys.Return)
 			{
-				await LoadReportAsync(null);
+				e.SuppressKeyPress = true;
+				button2.PerformClick();
 			}
 		}
 

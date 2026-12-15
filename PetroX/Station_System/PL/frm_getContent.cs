@@ -94,20 +94,7 @@ namespace Station_System.PL
 
 		private void button2_Click(object sender, EventArgs e)
 		{
-			try
-			{
-				if (dgv_users.Rows.Count > 1)
-				{
-					for (int i = 0; i < dgv_users.Rows.Count - 1; i++)
-					{
-						Program.dal.ExecuteCommandCustom(string.Concat("insert into tblpermissions (objectname,thevalues,valuearabic,objectarabic,thecode,images) values('", dgv_users.Rows[i].Cells[0].Value.ToString(), "','", dgv_users.Rows[i].Cells[1].Value.ToString(), "','", dgv_users.Rows[i].Cells[2].Value.ToString(), "','", dgv_users.Rows[i].Cells[3].Value.ToString(), "','", dgv_users.Rows[i].Cells[4].Value.ToString(), "','", dgv_users.Rows[i].Cells[5].Value, "')"));
-					}
-					MessageBox.Show("تمت العملية بنجاح");
-				}
-			}
-			catch
-			{
-			}
+			MessageBox.Show("تُحدّث تعريفات الصلاحيات من شاشة تحديث البيانات.");
 		}
 
 		private void button6_Click(object sender, EventArgs e)

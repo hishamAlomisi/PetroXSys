@@ -20,6 +20,8 @@ namespace Station_System.PL
 {
 	public class frmImportMaterials : dataAcess.BaseForm
 	{
+		private System.DateTime? loadedTransactionDate;
+
 		public override bool OpenStatementDocument(dataAcess.Presentation.StatementDocument document)
 		{
 			string entry = document.EntryId.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -661,6 +663,7 @@ namespace Station_System.PL
 
 		private void btnAddPump_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "AddDetail")) return;
 			if (dataAcess.Presentation.NativeInputState.Focused(cmbMaterial))
 			{
 				materialChanged();
@@ -705,6 +708,7 @@ namespace Station_System.PL
 
 		private void btnPumpEdit_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "EditDetail")) return;
 			if (addNewRow(isEdit: true))
 			{
 				refdgvRows();
@@ -721,6 +725,7 @@ namespace Station_System.PL
 
 		private void btnPumpDelete_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "DeleteDetail")) return;
 			if (rowIndex < 0 || rowIndex >= dgvPumps.Rows.Count)
 			{
 				msg.errorMsg("يجب تحديد سجل لحذفه");
@@ -965,6 +970,7 @@ namespace Station_System.PL
 					billRowIndex = billNumber - 1;
 					txtBillNumber.Text = dtAllBills.Rows[billNumber - 1][0].ToString();
 					dtp.Value = getDateVaule(dtAllBills.Rows[billNumber - 1]["thedate"]);
+					loadedTransactionDate = dtp.Value;
 					cmbMored.Text = dtAllBills.Rows[billNumber - 1]["moredName"].ToString();
 					txtAllAmount.Text = dtAllBills.Rows[billNumber - 1]["billtotal"].ToString();
 					cmbCurrencies.Text = dtAllBills.Rows[billNumber - 1]["currencyName"].ToString();
@@ -1043,6 +1049,7 @@ namespace Station_System.PL
 
 		private void buttonX1_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "New")) return;
 			if (beginInsert && reallyAdd)
 			{
 				clickedForEdit = false;
@@ -1090,6 +1097,7 @@ namespace Station_System.PL
 
 		private void buttonX6_Click_1(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Add")) return;
 			if (checkPumpsModel())
 			{
 				buttonX1.Enabled = true;
@@ -1108,6 +1116,7 @@ namespace Station_System.PL
 
 		private void buttonX8_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Cancel")) return;
 			if (billRowIndex < 0 || billRowIndex >= dtAllBills.Rows.Count || !msg.questionMsg("هل ترغب في الغاء الفاتورة؟"))
 			{
 				return;
@@ -1195,6 +1204,7 @@ namespace Station_System.PL
 
 		private void buttonX9_Click(object sender, EventArgs e)
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Edit")) return;
 			if (!clickedForEdit || !reallyEdit)
 			{
 				msg.warningMsg("لم تقم باجراء اي تعديلات لحفظها");
@@ -1376,6 +1386,7 @@ namespace Station_System.PL
 
 		private void printSelected()
 		{
+			if (!dataAcess.BranchPermissions.Check(this, "Print")) return;
 			double num = 0.0;
 			double num2 = 0.0;
 			List<printModel> list = new List<printModel>();
@@ -1429,7 +1440,6 @@ namespace Station_System.PL
 
 		private void frmImportMaterials_Load_1(object sender, EventArgs e)
 		{
-			applayPermissions.getFormPermission(this);
 		}
 
 		private void calcAmount()
@@ -1473,6 +1483,7 @@ namespace Station_System.PL
             tableLayoutPanel1.SetColumnSpan(btnTankDistribution, 2);
             btnTankDistribution.Click += delegate
             {
+                if (!dataAcess.BranchPermissions.Check(this, "Distribution")) return;
                 long entryId;
                 if (long.TryParse(billEntryID, NumberStyles.Integer, CultureInfo.InvariantCulture, out entryId))
                     IncomingInvoiceUi.ShowSaved(this, entryId, "فاتورة توريد مشتقات");
@@ -1500,6 +1511,7 @@ namespace Station_System.PL
 
 		private bool SaveWithTankDistribution(IReadOnlyList<SalesReturnMaterialQuantity> materials, bool isEdit)
         {
+			if (!dataAcess.TransactionDate.Confirm(this, dtp.Value, isEdit ? loadedTransactionDate : null)) return false;
             try
             {
                 long savedId = IncomingInvoiceUi.Save(this, allQuery, materials,
