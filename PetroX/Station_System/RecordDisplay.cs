@@ -117,7 +117,7 @@ namespace Station_System
                 var editor=(Control)field.Content;
                 if (editor is NumberBox amount && !amount.IsReadOnly && NativeAmountEditors.IsAmount(amount.Name, field.Caption))
                     WpfAmountHint.Attach(amount, editorCurrency);
-                var s=editor is DateSelector ? p.DateTime : editor is ComboBox || editor is AccountEntry ? p.ComboBox : p.TextBox;
+                var s=editor is DateSelector ? p.DateTime : editor is ComboBox || editor is AccountEntry || editor is BranchAccountEntry ? p.ComboBox : p.TextBox;
                 FontFor(field,p.Label);
                 FontFor(editor,s);
                 field.CaptionMargin=MarginOf(p.Label);

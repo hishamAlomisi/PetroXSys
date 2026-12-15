@@ -9,8 +9,25 @@ namespace dataAcess.forms
     {
         internal readonly Button Add, Edit, Remove, Refresh, Print, Search, Exit;
         public RecordPage Page { get; }
+        internal ComboBox AccountBranch { get; private set; }
+        internal ComboBox DebitBranch { get; private set; }
+        internal ComboBox CreditBranch { get; private set; }
 
-        public CustomerVoucherView(bool journal)
+        private static ComboBox Compose(InputField field, AccountEntry account)
+        {
+            field.Content = null;
+            var composite = new BranchAccountEntry(account);
+            field.Content = composite;
+            field.ConfigurePin(() =>
+            {
+                object branch = composite.Branch.SelectedValue;
+                var restore = account.CaptureSelection();
+                return () => { composite.Branch.SelectedValue = branch; restore(); };
+            });
+            return composite.Branch;
+        }
+
+        public CustomerVoucherView(bool journal, bool branchSpending = false, bool branchReceiving = false, bool branchJournal = false)
         {
             using (FormOpeningTiming.Measure("CustomerVoucherView XAML")) InitializeComponent();
             if (journal)
@@ -19,11 +36,34 @@ namespace dataAcess.forms
                 SecondAccountField.Caption = "إلى حساب";
                 HandlerField.Visibility = Visibility.Hidden;
             }
+            if (branchSpending)
+            {
+                SecondAccountField.Caption = "الحساب";
+                SecondAccountField.Content = null;
+                var accountParts = new BranchAccountEntry(SecondAccount);
+                AccountBranch = accountParts.Branch;
+                SecondAccountField.Content = accountParts;
+                SecondAccountField.ConfigurePin(() =>
+                {
+                    object branch = AccountBranch.SelectedValue;
+                    var restoreAccount = SecondAccount.CaptureSelection();
+                    return () => { AccountBranch.SelectedValue = branch; restoreAccount(); };
+                });
+            }
+            if (branchJournal)
+            {
+                DebitBranch = Compose(FirstAccountField, FirstAccount);
+                CreditBranch = Compose(SecondAccountField, SecondAccount);
+                DebitBranch.Name = "cmbDebitBranch";
+                CreditBranch.Name = "cmbCreditBranch";
+                System.Windows.Automation.AutomationProperties.SetName(DebitBranch, "الفرع المدين");
+                System.Windows.Automation.AutomationProperties.SetName(CreditBranch, "الفرع الدائن");
+            }
             var fields = (FrameworkElement)Content;
             Content = null;
             Page = new RecordPage
             {
-                Title = journal ? "القيود البسيطة" : "سند صرف عملاء",
+                Title = branchJournal ? "سند قيد بين الفروع" : branchReceiving ? "سند قبض بين الفروع" : branchSpending ? "سند صرف بين الفروع" : journal ? "القيود البسيطة" : "سند صرف عملاء",
                 Fields = fields,
                 VoucherMoneyRow = MoneyRow
             };

@@ -288,7 +288,7 @@ namespace Station_System.PL
 			{
 				doc = " and doctype='k'";
 			}
-			else if (cmb_Documents.SelectedValue.ToString().Equals("alldocs"))
+			else if (cmb_Documents.SelectedValue.ToString().Equals(dataAcess.EntryDocumentTypes.AllDocuments, StringComparison.OrdinalIgnoreCase))
 			{
 				doc = "";
 			}
@@ -382,7 +382,7 @@ namespace Station_System.PL
 			{
 				if (cmb_Documents.Text != "")
 				{
-					if (cmb_Documents.SelectedValue.ToString().Equals("alldocs"))
+					if (cmb_Documents.SelectedValue.ToString().Equals(dataAcess.EntryDocumentTypes.AllDocuments, StringComparison.OrdinalIgnoreCase))
 					{
 						doc = "";
 					}

@@ -18,6 +18,9 @@ namespace Station_System.PL
                 case "سند قبض متعدد": formType = typeof(frmMultiReceipt); return multiReceiptToolStripMenuItem;
                 case "سند صرف متعدد": formType = typeof(frmMultiSpending); return multiSpendingToolStripMenuItem;
                 case "صرف عملاء": formType = typeof(frmSpending); return سندصرفعملاءToolStripMenuItem;
+                case "سند صرف بين الفروع": formType = typeof(frmBranchSpending); return branchSpendingToolStripMenuItem;
+                case "سند قبض بين الفروع": formType = typeof(frmBranchReceiving); return branchReceivingToolStripMenuItem;
+                case "سند قيد بين الفروع": formType = typeof(frmBranchJournal); return branchJournalToolStripMenuItem;
                 case "قيد بسيط": formType = typeof(frmSimpleTies); return القيودالبسيطةToolStripMenuItem;
                 case "قيد مزدوج": formType = typeof(frmMixTies); return القيودالمزدوجةToolStripMenuItem;
                 case "رصيد افتتاحي": formType = typeof(frmFirstAmounts); return رصيدافتتاحيToolStripMenuItem;

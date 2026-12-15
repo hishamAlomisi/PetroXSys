@@ -245,11 +245,21 @@ namespace Station_System.PL
         private void Save(bool editing)
         {
             if (!(editing ? edit : add).IsEnabled) return;
+            if (snapshot == null) { ShowFeedback("اختر المستخدم أولاً."); return; }
+            bool existing = snapshot.Versions.Count > 0;
+            // Both buttons can save the selection. Enforce the permission for the actual write.
+            if (restricted.Contains(existing ? edit.Name : add.Name))
+            {
+                ShowFeedback(existing ? "ليس لديك صلاحية تعديل ربط المستخدم بالفروع." : "ليس لديك صلاحية إضافة ربط المستخدم بالفروع.");
+                return;
+            }
+            if (!editing && existing && Forms.MessageBox.Show("المستخدم مرتبط بالفروع مسبقاً. هل تريد تعديل ربطه بالاختيارات الحالية؟",
+                Text, Forms.MessageBoxButtons.YesNo, Forms.MessageBoxIcon.Question) != Forms.DialogResult.Yes) return;
             try
             {
                 long? defaultID = defaultBranch.SelectedValue is long id ? id : (long?)null;
                 UserBranchesRepository.Save(snapshot, choices.Where(choice => choice.IsChecked).Select(choice => choice.BranchID).ToArray(), defaultID, notes.Text);
-                if (Reload(snapshot.UserID)) ShowFeedback(editing ? "تم تعديل ربط المستخدم بالفروع." : "تمت إضافة ربط المستخدم بالفروع.");
+                if (Reload(snapshot.UserID)) ShowFeedback(existing ? "تم تعديل ربط المستخدم بالفروع." : "تمت إضافة ربط المستخدم بالفروع.");
                 else ShowFeedback("تم الحفظ وتعذّر تحديث السجلات. " + feedback.Text);
             }
             catch (Exception error) { ShowFeedback(error.Message); }
@@ -258,7 +268,11 @@ namespace Station_System.PL
         private void Delete()
         {
             if (!delete.IsEnabled) return;
-            if (Forms.MessageBox.Show("سيتم حذف كافة روابط الفروع للمستخدم المحدد ومسح فرعه الافتراضي. هل تريد المتابعة؟",
+            if (snapshot == null || snapshot.Versions.Count == 0) { ShowFeedback("اختر مستخدماً له ربط محفوظ أولاً."); return; }
+            string confirmation = clsSettings.IsAdministrationBranch
+                ? "سيتم حذف كافة روابط الفروع للمستخدم المحدد ومسح فرعه الافتراضي. هل تريد المتابعة؟"
+                : "سيتم حذف ربط المستخدم بالفرع الحالي فقط ومسح الفرع الافتراضي إذا كان هو الفرع الحالي. هل تريد المتابعة؟";
+            if (Forms.MessageBox.Show(confirmation,
                 "حذف ربط المستخدم بالفروع", Forms.MessageBoxButtons.YesNo, Forms.MessageBoxIcon.Warning) != Forms.DialogResult.Yes) return;
             try
             {
@@ -285,12 +299,11 @@ namespace Station_System.PL
 
         private void UpdateAvailability()
         {
-            bool existing = snapshot != null && snapshot.Versions.Count > 0;
-            add.IsEnabled = ready && snapshot != null && !existing && !restricted.Contains(add.Name);
-            edit.IsEnabled = ready && existing && !restricted.Contains(edit.Name);
-            delete.IsEnabled = ready && existing && !restricted.Contains(delete.Name);
+            add.IsEnabled = ready && !restricted.Contains(add.Name);
+            edit.IsEnabled = ready && !restricted.Contains(edit.Name);
+            delete.IsEnabled = ready && !restricted.Contains(delete.Name);
             user.IsEnabled = ready;
-            branches.IsEnabled = defaultBranch.IsEnabled = notes.IsEnabled = add.IsEnabled || edit.IsEnabled;
+            branches.IsEnabled = defaultBranch.IsEnabled = notes.IsEnabled = ready;
         }
     }
 }

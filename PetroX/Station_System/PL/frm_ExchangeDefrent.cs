@@ -186,14 +186,7 @@ namespace Station_System.PL
 			}
 			else if (bl1.checkLoc("insert", BusinessDate.SqlText(send_dtp.Value), ""))
 			{
-				if (Station_System.Properties.Settings.Default.CurrencyDeffAccountID == "" || Station_System.Properties.Settings.Default.CurrencyDeffAccountID == string.Empty)
-				{
-					MessageBox.Show("يجب عليك تحديد حساب فارق الترحيل قبل ترحيل الفوارق", "تنبيه", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				}
-				else
-				{
-					insertDeff();
-				}
+				insertDeff();
 			}
 		}
 
@@ -334,13 +327,14 @@ namespace Station_System.PL
 			{
 				try
                 {
+                    string differenceAccountID = ConfiguredAccounts.IdText("CurrencyExchangeDifferenceAccountNumber");
                     string date = BusinessDate.SqlText(send_dtp.Value);
                     string time = BusinessDate.SqlTimestamp(DateTime.Now);
                     string year = send_dtp.Value.Year.ToString(System.Globalization.CultureInfo.InvariantCulture);
                     string[] header = { clsSettings.userID, date, "قيد فوارق صرف العملات", "0", time, year };
                     string rounded = "ROUND(CONVERT(float," + totalTies.ToString(CultureInfo.InvariantCulture) + "),3)";
                     string plan = totalTies == 0 ? "" : AccountCeilingPosting.ProposedLine(
-                        Convert.ToInt64(Station_System.Properties.Settings.Default.CurrencyDeffAccountID).ToString(), rounded, rounded);
+                        differenceAccountID, rounded, rounded);
                     AccountCeilingPosting.Execute(0,(db,tx) =>
                     {
                         bl.AddEdite_MixesTies(header, "insert", "قيد مزدوج", tx);
@@ -356,7 +350,7 @@ namespace Station_System.PL
                             double difference=Convert.ToDouble(cells[8].Value)-Convert.ToDouble(cells[7].Value);
                             Post("0",difference.ToString(),cells["currencyid"].Value.ToString(),cells[9].Value.ToString());
                         }
-                        if (totalTies != 0) Post(totalTies.ToString(),totalTies.ToString(),"1",Station_System.Properties.Settings.Default.CurrencyDeffAccountID);
+                        if (totalTies != 0) Post(totalTies.ToString(),totalTies.ToString(),"1",differenceAccountID);
                         return entry;
                     },plan);
                     getValues();
@@ -811,7 +805,6 @@ namespace Station_System.PL
 				return;
 			}
 			DataTable dataTable = dtg;
-			string currencyDeffAccountID = Station_System.Properties.Settings.Default.CurrencyDeffAccountID;
 			dgv_ExchangeDefferent.SuspendLayout();
 			try
 			{
@@ -862,7 +855,6 @@ namespace Station_System.PL
 				}
 				finally
 				{
-					Station_System.Properties.Settings.Default.CurrencyDeffAccountID = currencyDeffAccountID;
 					MarkExchangeDirty();
 				}
 				throw;

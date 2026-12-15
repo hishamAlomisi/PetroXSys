@@ -48,28 +48,11 @@ namespace dataAcess.forms
 
 		private void BindDocumentTypes(DataTable fundInventoryTypes)
 		{
-			// Use the values written to tblEntries.DocType, including entries opened from report commands.
-
-			var names = new List<string> {
-				"قبض عملاء", "صرف عملاء", "سند قبض متعدد", "سند صرف متعدد", "قيد بسيط", "قيد مزدوج", "رصيد افتتاحي",
-				"شراء العملات", "بيع العملات", "شراء عملة", "بيع عملة",
-				"عمليات البيع اليومية", "فاتورة مرتجع مبيعات", "فاتورة مشتريات مشتقات",
-				"فاتورة مشتريات", "فاتورة توريد مشتقات", "تسوية المخزون",
-				"فارق تغيير اسعار البيع", "رصيد افتتاحي مشتقات نفطية"
-			};
-
-			// Fund stocktakes are posted by the database's installed sp_AddFundInventory.
 			var stocktakeTypes = fundInventoryTypes.Columns.Contains("DocType")
 				? fundInventoryTypes.Rows.Cast<DataRow>().Select(row => Convert.ToString(row["DocType"]))
 					.Where(name => !string.IsNullOrWhiteSpace(name))
 				: Enumerable.Empty<string>();
-			names.AddRange(stocktakeTypes.DefaultIfEmpty("جرد الصندوق"));
-
-			var choices = new DataTable();
-			choices.Columns.Add("theValue");
-			choices.Columns.Add("theText");
-			choices.Rows.Add("", "<كافة المستندات>");
-			foreach (string name in names.Distinct(StringComparer.Ordinal)) choices.Rows.Add(name, name);
+			var choices = EntryDocumentTypes.Choices("theValue", "theText", "", stocktakeTypes);
 			cmbDoc.DisplayMemberPath = "theText";
 			cmbDoc.SelectedValuePath = "theValue";
 			cmbDoc.ItemsSource = choices.DefaultView;

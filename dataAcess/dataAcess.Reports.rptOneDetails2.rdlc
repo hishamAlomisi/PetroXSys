@@ -77,10 +77,10 @@
             <TablixBody>
               <TablixColumns>
                 <TablixColumn>
-                  <Width>6.34542cm</Width>
+                  <Width>6.14899cm</Width>
                 </TablixColumn>
                 <TablixColumn>
-                  <Width>1.52442cm</Width>
+                  <Width>1.72084cm</Width>
                 </TablixColumn>
                 <TablixColumn>
                   <Width>1.1085cm</Width>
@@ -800,7 +800,6 @@
                             <Direction>RTL</Direction>
                           </Style>
                         </Textbox>
-                        <rd:Selected>true</rd:Selected>
                       </CellContents>
                     </TablixCell>
                   </TablixCells>
@@ -835,7 +834,7 @@
             </TablixRowHierarchy>
             <DataSetName>DataSet1</DataSetName>
             <Height>1.34cm</Height>
-            <Width>19.90001cm</Width>
+            <Width>19.9cm</Width>
             <Style>
               <Border>
                 <Style>Solid</Style>

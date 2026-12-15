@@ -257,8 +257,8 @@ namespace Station_System.PL
 				return (null, null, null, null, null, error);
 			}
 			return (myData.cloneDataTable(accounts, "accountNumber like '1238%'"),
-				myData.cloneDataTable(accounts, "accountNumber like '1211%'"),
-				myData.cloneDataTable(accounts, "accountNumber not like '1211%'"), currencies, materials, null);
+				dataAcess.ConfiguredAccounts.Children(accounts, "CashParentAccountNumber"),
+				dataAcess.ConfiguredAccounts.Children(accounts, "CashParentAccountNumber", true), currencies, materials, null);
 		}
 
 		private Task<bool> EnsureEntryListsAsync() => entryListsReady ? Task.FromResult(true) :
@@ -1488,7 +1488,7 @@ ORDER BY en.id";
 		{
 			var plan = new System.Text.StringBuilder();
 			string rate = dtCurrencies.Rows[cmbCurrencies.SelectedIndex]["ExchangePrice"].ToString();
-			plan.Append(AccountCeilingPosting.CurrencyLine("194", txtAllAmount.Text, rate, -1));
+			plan.Append(AccountCeilingPosting.CurrencyLine(dataAcess.ConfiguredAccounts.IdText("InventoryAccountNumber"), txtAllAmount.Text, rate, -1));
 			bool deferred = dataTypes.getDouble(txtAllAmount.Text) != 0 && dataTypes.getDouble(txtPayAmount.Text) == 0;
 			plan.Append(AccountCeilingPosting.CurrencyLine(Convert.ToString(txtAccount.SelectedValue), deferred ? txtAllAmount.Text : txtPayAmount.Text, rate, 1));
 			if (!deferred && txtPaidAmount.Text.Trim() != "" && txtPaidAmount.Text.Trim() != "0")

@@ -110,62 +110,46 @@ namespace Station_System.PL
 
 		private void button4_Click(object sender, EventArgs e)
 		{
-			int cellCount = dgv_info.GetCellCount(DataGridViewElementStates.Selected);
-			if (dgv_info.Rows.Count > 1 && cellCount > 0 && !dgv_info.CurrentRow.Index.Equals(dgv_info.Rows.Count - 1))
+			printSelected(1);
+		}
+
+		internal List<Cls_SendData_ToReports> CreatePrintRows(int type)
+		{
+			var selected = new HashSet<int>();
+			foreach (DataGridViewCell cell in dgv_info.SelectedCells) selected.Add(cell.RowIndex);
+			var rows = new List<Cls_SendData_ToReports>();
+			foreach (DataGridViewRow row in dgv_info.Rows)
 			{
-				printSelected(1);
+				if (row.IsNewRow || (type > 0 && !selected.Contains(row.Index))) continue;
+				rows.Add(new Cls_SendData_ToReports
+				{
+					param1 = PrintCell(row, "وارد"),
+					param2 = PrintCell(row, "منصرف"),
+					param3 = PrintCell(row, "العملة"),
+					param4 = PrintCell(row, "الصندوق"),
+					param5 = PrintCell(row, "المستند"),
+					param6 = PrintCell(row, "رقمه"),
+					param7 = PrintCell(row, "التاريخ", true),
+					param8 = PrintCell(row, "ملاحظات")
+				});
 			}
+			return rows;
+		}
+
+		private static string PrintCell(DataGridViewRow row, string name, bool formatted = false)
+		{
+			if (!row.DataGridView.Columns.Contains(name)) return "";
+			return Convert.ToString(formatted ? row.Cells[name].FormattedValue : row.Cells[name].Value);
 		}
 
 		public void printSelected(int type)
 		{
 			try
 			{
-				int cellCount = dgv_info.GetCellCount(DataGridViewElementStates.Selected);
-				ListBox listBox = new ListBox();
-				int num = 0;
-				int num3;
-				if (cellCount > 0 && type > 0)
+				var list = CreatePrintRows(type);
+				if (list.Count == 0) return;
+				foreach (Cls_SendData_ToReports cls_SendData_ToReports in list)
 				{
-					for (int num2 = cellCount - 1; num2 >= 0; num2--)
-					{
-						for (int i = 0; i < listBox.Items.Count; i++)
-						{
-							if (listBox.Items[i].Equals(dgv_info.SelectedCells[num2].RowIndex.ToString()))
-							{
-								num++;
-							}
-						}
-						if (num > 0)
-						{
-							num = 0;
-						}
-						else
-						{
-							listBox.Items.Add(dgv_info.SelectedCells[num2].RowIndex.ToString());
-						}
-					}
-					num3 = listBox.Items.Count;
-				}
-				else
-				{
-					num3 = dgv_info.Rows.Count - 1;
-				}
-				List<Cls_SendData_ToReports> list = new List<Cls_SendData_ToReports>();
-				list.Clear();
-				new frm_ShowReport();
-				for (int j = 0; j < num3; j++)
-				{
-					int index = ((cellCount <= 0 || type <= 0) ? j : Convert.ToInt32(listBox.Items[j]));
-					Cls_SendData_ToReports cls_SendData_ToReports = new Cls_SendData_ToReports();
-					cls_SendData_ToReports.param1 = dgv_info.Rows[index].Cells["وارد"].Value.ToString();
-					cls_SendData_ToReports.param2 = dgv_info.Rows[index].Cells["منصرف"].Value.ToString();
-					cls_SendData_ToReports.param3 = dgv_info.Rows[index].Cells["العملة"].Value.ToString();
-					cls_SendData_ToReports.param4 = dgv_info.Rows[index].Cells["الصندوق"].Value.ToString();
-					cls_SendData_ToReports.param5 = dgv_info.Rows[index].Cells["المستند"].Value.ToString();
-					cls_SendData_ToReports.param6 = dgv_info.Rows[index].Cells["رقمه"].Value.ToString();
-					cls_SendData_ToReports.param7 = Convert.ToString(dgv_info.Rows[index].Cells["التاريخ"].FormattedValue);
-					cls_SendData_ToReports.param8 = dgv_info.Rows[index].Cells["ملاحظات"].Value.ToString();
 					cls_SendData_ToReports.username = clsSettings.userName;
 					cls_SendData_ToReports.time = BusinessDate.Display(DateTime.Now);
 					cls_SendData_ToReports.type = "نقدية " + cmbFounds.Text + " بـ" + cmbDocuments.Text + " بـ" + cmb_Currency.Text + " " + cmb_showType.Text + " " + BusinessDate.Display(dtp_selected.Value);
@@ -174,8 +158,6 @@ namespace Station_System.PL
 					cls_SendData_ToReports.AddressA = Program.dal.AddressA;
 					cls_SendData_ToReports.AddressE = Program.dal.AddressE;
 					cls_SendData_ToReports.Tell = Program.dal.Tell;
-					Cls_SendData_ToReports item = cls_SendData_ToReports;
-					list.Add(item);
 				}
 				rs.Name = "DataSet2";
 				rs.Value = list;
@@ -306,7 +288,7 @@ namespace Station_System.PL
 			}
 			else
 			{
-				doc = " and doctype like '%" + cmbDocuments.SelectedValue.ToString() + "%'";
+				doc = " and doctype=N'" + cmbDocuments.SelectedValue.ToString().Replace("'", "''") + "'";
 			}
 			string fundId = Convert.ToString(cmbFounds.SelectedValue);
 			if (fundId == "0") found = "";
@@ -573,7 +555,7 @@ namespace Station_System.PL
 		{
 			if (chk_byfound.Checked)
 			{
-				chk_byfound.TextColor = Color.White;
+				chk_byfound.TextColor = Color.Black;
 				colfound = ",accountname as [الصندوق]";
 				byfound = ",accountname";
 			}
@@ -589,7 +571,7 @@ namespace Station_System.PL
 		{
 			if (chk_byCurrency.Checked)
 			{
-				chk_byCurrency.TextColor = Color.White;
+				chk_byCurrency.TextColor = Color.Black;
 			}
 			else if (!chk_byCurrency.Checked)
 			{
@@ -601,7 +583,7 @@ namespace Station_System.PL
 		{
 			if (chk_byDoc.Checked)
 			{
-				chk_byDoc.TextColor = Color.White;
+				chk_byDoc.TextColor = Color.Black;
 				coldoc = ",doctype as [المستند]";
 				bydoc = ",doctype";
 			}
@@ -617,7 +599,7 @@ namespace Station_System.PL
 		{
 			if (chk_byDate.Checked)
 			{
-				chk_byDate.TextColor = Color.White;
+				chk_byDate.TextColor = Color.Black;
 				coldate = ",thedate as [التاريخ]";
 				bydate = ",thedate";
 			}

@@ -7,3 +7,4 @@
 - Keep names, amounts, numbers, dates and drop-down editors at a natural single-line height. Preserve multiline notes/descriptions.
 - Preserve the original data controls, event handlers and business logic when changing layouts. Keep action icons tied to their function.
 - Display verification is under `verification/display-settings` and `verification/menu-layout`; run geometry checks without loading or modifying the user's database.
+- New document screens and tables must include an embedded database migration available through the database update button and register their document types in the shared document choices, even when not explicitly requested.

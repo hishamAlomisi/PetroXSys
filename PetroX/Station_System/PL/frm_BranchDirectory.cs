@@ -63,7 +63,7 @@ namespace Station_System.PL
             fields.Children.Add(feedback);
 
             RecordTemplates.AddAction(Page, RecordAction.Exit, "خروج").Click += (sender, e) => Close();
-            RecordTemplates.AddAction(Page, RecordAction.Refresh, "تحديث").Click += (sender, e) => Reload(SelectedID());
+            RecordTemplates.AddAction(Page, RecordAction.Refresh, "تحديث").Click += (sender, e) => Reload();
             RecordTemplates.AddAction(Page, RecordAction.Cancel, "إلغاء").Click += (sender, e) => ClearDraft();
             edit = RecordTemplates.AddAction(Page, RecordAction.Edit, "تعديل");
             add = RecordTemplates.AddAction(Page, RecordAction.Add, "إضافة");
@@ -80,11 +80,12 @@ namespace Station_System.PL
             AddColumn("Activity", "النشاط", 1.35, 75);
             AddColumn("AccountCaption", "الحساب المحاسبي", 1.8, 125);
             AutomationProperties.SetName(Page.Records, "سجلات الفروع");
+            Page.Records.IsSynchronizedWithCurrentItem = false;
             Page.Records.SelectionChanged += (sender, e) => ReadSelection();
 
             Controls.Add(RecordTemplates.Host(Page, "branchDirectoryScreen"));
             UpdateAvailability();
-            Load += (sender, e) => Reload(null);
+            Load += (sender, e) => Reload();
             AccountDirectoryUpdates.Watch(this, () =>
             {
                 if (ready) RefreshAccountChoices(BranchDirectoryRepository.Load().Accounts);
@@ -130,8 +131,6 @@ namespace Station_System.PL
             });
         }
 
-        private long? SelectedID() => SelectedBranch?.Row.Field<long>("ID");
-
         private void RefreshAccountChoices(DataTable choices)
         {
             var selection = account.SelectedItem as DataRowView;
@@ -160,19 +159,12 @@ namespace Station_System.PL
             finally { caption.ReadOnly = readOnly; }
         }
 
-        private bool Reload(long? selectedID)
+        private bool Reload()
         {
             try
             {
                 var (branches, accounts) = BranchDirectoryRepository.Load();
-                ready = true;
-                account.ItemsSource = accounts.DefaultView;
-                Page.Records.ItemsSource = branches.DefaultView;
-                Page.Records.SelectedItem = selectedID.HasValue
-                    ? branches.DefaultView.Cast<DataRowView>().FirstOrDefault(row => row.Row.Field<long>("ID") == selectedID.Value)
-                    : null;
-                if (SelectedBranch != null) Page.Records.ScrollIntoView(SelectedBranch);
-                ReadSelection();
+                ApplyData(branches, accounts);
                 return true;
             }
             catch (Exception error)
@@ -184,6 +176,22 @@ namespace Station_System.PL
             }
         }
 
+        private void ApplyData(DataTable branches, DataTable accounts)
+        {
+            ready = true;
+            account.ItemsSource = accounts.DefaultView;
+            Page.Records.ItemsSource = branches.DefaultView;
+            ClearDraft();
+        }
+
+        private void ClearDraft()
+        {
+            Page.Records.UnselectAll();
+            Page.Records.CurrentCell = new DataGridCellInfo();
+            ReadSelection();
+            arabicName.Focus();
+        }
+
         private void ReadSelection()
         {
             var row = SelectedBranch;
@@ -193,30 +201,22 @@ namespace Station_System.PL
             address.Text = Convert.ToString(row?["Address"]);
             activity.Text = Convert.ToString(row?["Activity"]);
             long? linkedAccount = row?.Row.Field<long?>("AccountID");
-            account.SelectedIndex = linkedAccount.HasValue || !ready ? -1 : 0;
+            account.SelectedIndex = row != null && !linkedAccount.HasValue ? 0 : -1;
             if (linkedAccount.HasValue) account.SelectedValue = linkedAccount.Value;
             ShowFeedback(row?.Row.Field<bool>("IsProtected") == true ? BranchDirectoryRepository.ProtectedBranchMessage : "");
             UpdateAvailability();
         }
 
-        private void ClearDraft()
-        {
-            if (SelectedBranch != null) Page.Records.SelectedItem = null;
-            else ReadSelection();
-            arabicName.Focus();
-        }
-
         private void Save(bool editing)
         {
             if (!(editing ? edit : add).IsEnabled) return;
-            var row = SelectedBranch;
+            var row = editing ? SelectedBranch : null;
             var choice = account.SelectedItem as DataRowView;
             // An existing link can be absent from the visible choices. Keep it until a choice is made.
             long? accountID = choice == null ? row?.Row.Field<long?>("AccountID") : choice.Row.Field<long?>("AccountID");
-            long savedID;
             try
             {
-                savedID = BranchDirectoryRepository.Save(row, arabicName.Text, englishName.Text, phone.Text, address.Text, activity.Text, accountID);
+                BranchDirectoryRepository.Save(row, arabicName.Text, englishName.Text, phone.Text, address.Text, activity.Text, accountID);
             }
             catch (Exception error)
             {
@@ -224,7 +224,7 @@ namespace Station_System.PL
                 return;
             }
 
-            if (Reload(savedID)) ShowFeedback(editing ? "تم تعديل بيانات الفرع." : "تمت إضافة الفرع.");
+            if (Reload()) ShowFeedback(editing ? "تم تعديل بيانات الفرع." : "تمت إضافة الفرع.");
             else ShowFeedback("حُفظت بيانات الفرع، وتعذّر تحديث السجلات. " + feedback.Text);
         }
 
@@ -244,7 +244,7 @@ namespace Station_System.PL
         private void UpdateAvailability()
         {
             DataRowView selected = SelectedBranch;
-            add.IsEnabled = ready && selected == null && !restricted.Contains(add.Name);
+            add.IsEnabled = ready && !restricted.Contains(add.Name);
             edit.IsEnabled = ready && selected != null && !selected.Row.Field<bool>("IsProtected") && !restricted.Contains(edit.Name);
             foreach (Control editor in new Control[] { arabicName, englishName, phone, address, activity, account })
                 editor.IsEnabled = add.IsEnabled || edit.IsEnabled;

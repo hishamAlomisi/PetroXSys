@@ -118,15 +118,17 @@ namespace dataAcess.forms
             .Select(c => BusinessDate.CellText(row[c], c.ColumnName) ?? Convert.ToString(row[c])));
 
         // Update the voucher, both journal lines and the existing audit record in one transaction.
-        public static void Save(long? entry,ReceiptValues values)
+        public static long Save(long? entry,ReceiptValues values)
         {
             string plan=values==null ? "" : AccountCeilingPosting.Line(values.Fund,-values.Amount,-values.Amount*values.Rate)
                 +AccountCeilingPosting.Line(values.Account,values.Amount,values.Amount*values.Rate);
-            AccountCeilingPosting.Execute(entry??0,(db,tx)=>{
+            return AccountCeilingPosting.Execute(entry??0,(db,tx)=>{
                 using(var cmd=db.CreateCommand())
                 {
                     cmd.Transaction=tx;
-                    cmd.Parameters.Add("@entry",SqlDbType.BigInt).Value=entry.GetValueOrDefault();
+                    var entryParameter=cmd.Parameters.Add("@entry",SqlDbType.BigInt);
+                    entryParameter.Value=entry.GetValueOrDefault();
+                    entryParameter.Direction=ParameterDirection.InputOutput;
                     cmd.Parameters.Add("@user",SqlDbType.BigInt).Value=Convert.ToInt64(clsSettings.userID);
                     cmd.Parameters.AddWithValue("@time",BusinessDate.SqlTimestamp(DateTime.Now));
                     DataRow before=entry.HasValue ? ReadForChange(cmd) : null;
@@ -173,7 +175,7 @@ namespace dataAcess.forms
                         cmd.Parameters.AddWithValue("@historyDate",values?.Date ?? BusinessDate.Read(before["التاريخ"]));
                         cmd.ExecuteNonQuery();
                     }
-                    return true;
+                    return Convert.ToInt64(entryParameter.Value);
                 }
             },plan);
         }

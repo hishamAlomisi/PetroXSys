@@ -96,7 +96,7 @@ namespace Station_System.PL
 			string Insert(string amount, string account) => FormattableString.Invariant(
 				$"insert into tblEntriesDetails (ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime) values(@EntryID,{amount},{currencyId},({amount})*{rate},{account},N'{note}',0,{userId},N'{time}');\r\n");
 
-			return "\r\nif(@buyPrice<>0)\r\nbegin\r\n" + Insert("@buyPrice", "194") + Insert("-@buyPrice", "179")
+			return "\r\nif(@buyPrice<>0)\r\nbegin\r\n" + Insert("@buyPrice", dataAcess.ConfiguredAccounts.IdText("InventoryAccountNumber")) + Insert("-@buyPrice", dataAcess.ConfiguredAccounts.IdText("CostOfSalesAccountNumber"))
 				+ "end\r\n" + Insert("convert(float," + Number(total) + ")", "@saleAccountID");
 		}
 
@@ -200,11 +200,11 @@ namespace Station_System.PL
 			{
 				return DailySalesPaymentKind.Credit;
 			}
-			if (account != null && account.ParentNumber == "1211")
+			if (DailySalesPaymentAccountCatalog.IsAllowed(account, DailySalesPaymentKind.Cash))
 			{
 				return DailySalesPaymentKind.Cash;
 			}
-			if (account != null && (account.ParentNumber == "1212" || account.ParentNumber == "1213"))
+			if (DailySalesPaymentAccountCatalog.IsAllowed(account, DailySalesPaymentKind.Bank))
 			{
 				return DailySalesPaymentKind.Bank;
 			}

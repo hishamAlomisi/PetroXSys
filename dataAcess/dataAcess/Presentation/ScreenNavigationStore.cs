@@ -17,7 +17,7 @@ namespace dataAcess.Presentation
         private static SqlConnection Open()
         {
             var connection = (SqlConnection)((ICloneable)dataAccessLayer.con).Clone();
-            try { connection.Open(); return connection; }
+            try { BranchDatabase.Open(connection); return connection; }
             catch { connection.Dispose(); throw; }
         }
 

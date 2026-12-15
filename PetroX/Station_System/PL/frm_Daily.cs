@@ -221,7 +221,7 @@ namespace Station_System.PL
 			}
 			else
 			{
-				docs = "  doctype like '%" + cmb_Documents.SelectedValue.ToString().Trim() + "%' and ";
+				docs = "  doctype=N'" + cmb_Documents.SelectedValue.ToString().Replace("'", "''") + "' and ";
 			}
 		}
 

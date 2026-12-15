@@ -13,7 +13,7 @@ namespace dataAcess
         {
             internal Selection(IReadOnlyCollection<long> branches, bool columns, bool referenceRecords, bool operationReport)
             {
-                Branches = branches?.Where(id => id > clsSettings.AdministrationBranchID)
+                Branches = branches?.Where(id => id >= clsSettings.AdministrationBranchID)
                     .Distinct().OrderBy(id => id).ToArray() ?? Array.Empty<long>();
                 IncludeBranchColumns = columns;
                 IncludeReferenceRecords = referenceRecords;

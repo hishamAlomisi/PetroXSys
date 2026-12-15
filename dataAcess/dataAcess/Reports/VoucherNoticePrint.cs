@@ -47,6 +47,14 @@ namespace dataAcess.Reports
             };
         }
 
+        internal static VoucherNotice BranchSpending(DataRow row) => BranchVoucher(row, false);
+
+        internal static VoucherNotice BranchVoucher(DataRow row, bool receiving) => Create(receiving ? "سند قبض بين الفروع" : "سند صرف بين الفروع", Field(row, "الرقم"), row["التاريخ"],
+            Field(row, "اسم الحساب"), Field(row, "PrintAccountNumber"), DisplayNumbers.ReadAmount(row["مبلغ الحساب"], CultureInfo.InvariantCulture),
+            Field(row, "عملة الحساب"), (receiving ? "قبض" : "صرف") + " بين الفروع حسب التفاصيل أدناه",
+            Lines("فرع الحساب: " + Field(row, "الفرع"), "الصندوق: " + Field(row, "الصندوق"),
+                Label("مناولة", Field(row, "مناولة")), Field(row, "ملاحظات")), Field(row, "المستخدم"), CashSignatures);
+
         internal static VoucherNotice[] Journal(DataRow row) => Journal(Field(row, "الرقم"), row["التاريخ"],
             DisplayNumbers.ReadAmount(row["المبلغ"], CultureInfo.InvariantCulture), Field(row, "العملة"),
             Field(row, "من حساب"), Field(row, "DebitAccountNumber"), Field(row, "الى حساب"), Field(row, "CreditAccountNumber"),

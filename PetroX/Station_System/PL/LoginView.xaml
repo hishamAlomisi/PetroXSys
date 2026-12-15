@@ -26,6 +26,7 @@
         <Style x:Key="LoginChoiceItem" TargetType="ComboBoxItem">
             <Setter Property="FontSize" Value="20"/><Setter Property="Padding" Value="10,6"/>
             <Setter Property="HorizontalContentAlignment" Value="Right"/><Setter Property="FlowDirection" Value="RightToLeft"/>
+            <EventSetter Event="PreviewMouseLeftButtonDown" Handler="UsernameSuggestion_Click"/>
         </Style>
         <Style x:Key="BranchChoiceItem" TargetType="ComboBoxItem">
             <Setter Property="FontSize" Value="24"/><Setter Property="Padding" Value="12,8"/>
@@ -86,8 +87,7 @@
                         </ToggleButton>
                         <TextBox x:Name="PART_EditableTextBox" Grid.Column="1" Margin="12,4" BorderThickness="0" Background="Transparent"
                                  Foreground="{TemplateBinding Foreground}" FontSize="{TemplateBinding FontSize}" FlowDirection="RightToLeft"
-                                 VerticalContentAlignment="Center" TextAlignment="Left" HorizontalContentAlignment="Stretch" FocusVisualStyle="{x:Null}"
-                                 Text="{Binding Text, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                 VerticalContentAlignment="Center" TextAlignment="Left" HorizontalContentAlignment="Stretch" FocusVisualStyle="{x:Null}"/>
                         <TextBlock x:Name="UsernameHint" Grid.Column="1" Text="اسم المستخدم" FontSize="24" Margin="12,0"
                                    FlowDirection="RightToLeft" VerticalAlignment="Center" IsHitTestVisible="False" Visibility="Collapsed"/>
                     </Grid>

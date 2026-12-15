@@ -36,6 +36,7 @@ namespace Station_System.PL
                 new SqlParameter("@paid", SqlDbType.Float) { Value = dataTypes.getDouble(txtPayAmount.Text) },
                 new SqlParameter("@balance", SqlDbType.Float) { Value = dataTypes.getDouble(txtPaidAmount.Text) },
                 new SqlParameter("@rate", SqlDbType.Float) { Value = Convert.ToDouble(dtCurrencies.Rows[cmbCurrencies.SelectedIndex]["ExchangePrice"]) },
+                new SqlParameter("@inventoryAccount", SqlDbType.BigInt) { Value = dataAcess.ConfiguredAccounts.Id("InventoryAccountNumber") },
                 new SqlParameter("@currency", SqlDbType.BigInt) { Value = Convert.ToInt64(cmbCurrencies.SelectedValue) },
                 new SqlParameter("@account", SqlDbType.BigInt) { Value = Convert.ToInt64(txtAccount.SelectedValue ?? throw new InvalidOperationException("اختر حساب الدفع.")) },
                 new SqlParameter("@supplier", SqlDbType.BigInt) { Value = Convert.ToInt64(cmbMored.SelectedValue) },
@@ -95,7 +96,7 @@ INSERT dbo.tblMaterialsPrices (materialID,lastPrice)
 
 DECLARE @number nvarchar(20)=CONVERT(nvarchar(20),@bill);
 INSERT dbo.tblEntriesDetails (ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime)
-    VALUES (@EntryID,-@total,@currency,-@total*@rate,194,N'مقابل فاتورة شراء رقم '+@number+N' من '+@supplierName+N' '+@note,0,@user,@entered);
+    VALUES (@EntryID,-@total,@currency,-@total*@rate,@inventoryAccount,N'مقابل فاتورة شراء رقم '+@number+N' من '+@supplierName+N' '+@note,0,@user,@entered);
 IF @total<>0 AND @paid=0
     INSERT dbo.tblEntriesDetails (ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime)
         VALUES (@EntryID,@total,@currency,@total*@rate,@account,N'مقابل قيمة فاتورة شراء آجل رقم '+@number+N' '+@note,0,@user,@entered);

@@ -99,7 +99,8 @@ namespace Station_System.PL
             AutoScaleMode = AutoScaleMode.Dpi;
             AutoScaleDimensions = new SizeF(96f, 96f);
             ClientSize = new Size(720, 620);
-            FormBorderStyle = FormBorderStyle.FixedDialog;
+            FormBorderStyle = FormBorderStyle.Sizable;
+            MinimumSize = new Size(600, 480);
             StartPosition = FormStartPosition.CenterParent;
             MaximizeBox = false;
             MinimizeBox = false;
@@ -658,6 +659,7 @@ namespace Station_System.PL
             catch (InvalidOperationException ex) { ShowValidationError(ex.Message); return; }
             Allocations = result.AsReadOnly();
             accepted = true;
+            DialogSizeStore.Save(this);
             DialogResult = DialogResult.OK;
             Close();
         }
@@ -711,6 +713,7 @@ namespace Station_System.PL
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
+            DialogSizeStore.Restore(this);
             Rectangle workingArea = Screen.FromControl(Owner ?? this).WorkingArea;
             Size = new Size(Math.Min(Width, Math.Max(1, workingArea.Width - 24)),
                 Math.Min(Height, Math.Max(1, workingArea.Height - 24)));

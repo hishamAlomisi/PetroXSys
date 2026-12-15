@@ -41,16 +41,7 @@ namespace Station_System.PL
         {
             get
             {
-                return new List<NotificationDocumentChoice>
-                {
-                    new NotificationDocumentChoice { Value="قيد بسيط", Label="سند قيد بسيط" },
-                    new NotificationDocumentChoice { Value="صرف عملاء", Label="سند صرف عملاء" },
-                    new NotificationDocumentChoice { Value="عمليات البيع اليومية", Label="عمليات البيع اليومية" },
-                    new NotificationDocumentChoice { Value="فاتورة مرتجع مبيعات", Label="فاتورة مرتجع مبيعات" },
-                    new NotificationDocumentChoice { Value="فاتورة مشتريات مشتقات", Label="فاتورة شراء مشتقات نفطية" },
-                    new NotificationDocumentChoice { Value="قيد مزدوج", Label="قيد مزدوج" },
-                    new NotificationDocumentChoice { Value="رصيد افتتاحي", Label="رصيد افتتاحي" }
-                };
+                return EntryDocumentTypes.Names.Select(name => new NotificationDocumentChoice { Value=name, Label=name }).ToList();
             }
         }
         public static List<string> DocumentTypeChoices { get { return DocumentChoices.Select(d=>d.Value).ToList(); } }

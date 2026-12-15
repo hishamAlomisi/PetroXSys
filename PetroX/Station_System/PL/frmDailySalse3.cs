@@ -349,9 +349,9 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 		{
 			var plan = new System.Text.StringBuilder(costs.ToString());
 			string rate = PaymentSqlNumber(DailySalesPaymentExchangeRate);
-			plan.Append(AccountCeilingPosting.ProposedLine("194", "@cost", "@cost*" + rate));
-			plan.Append(AccountCeilingPosting.ProposedLine("179", "-@cost", "-(@cost*" + rate + ")"));
-			plan.Append(AccountCeilingPosting.ProposedLine("171", "CONVERT(float," + DailySalesPaymentTotalSql + ")", "CONVERT(float," + DailySalesPaymentTotalSql + ")*" + rate));
+			plan.Append(AccountCeilingPosting.ProposedLine(dataAcess.ConfiguredAccounts.IdText("InventoryAccountNumber"), "@cost", "@cost*" + rate));
+			plan.Append(AccountCeilingPosting.ProposedLine(dataAcess.ConfiguredAccounts.IdText("CostOfSalesAccountNumber"), "-@cost", "-(@cost*" + rate + ")"));
+			plan.Append(AccountCeilingPosting.ProposedLine(dataAcess.ConfiguredAccounts.IdText("SalesAccountNumber"), "CONVERT(float," + DailySalesPaymentTotalSql + ")", "CONVERT(float," + DailySalesPaymentTotalSql + ")*" + rate));
 			foreach (var posting in dailySalesPaymentPlan.GetAccountingPostings())
 			{
 				string value = "CONVERT(float," + posting.Amount.ToString("0.############################", CultureInfo.InvariantCulture) + ")";
@@ -453,7 +453,7 @@ VALUES(@st_EntryID,{pump},{material},CONVERT(float,{Number("القراءة ال�
 				{
 					"declare @EntryID as varchar(20),@st_EntryID as varchar(20),@docID as varchar(20),@saleAccountID as varchar(20),@buyPrice as float \r\nbegin\r\nset @EntryID=",
 					BillEntryID,
-					";\r\nset @st_EntryID=(select id from tblStation_Entries where entryID=@EntryID);\r\nset @docID=@st_EntryID;\r\nset @saleAccountID='171';\r\n\r\nupdate tblEntries set TheDate=",
+					";\r\nset @st_EntryID=(select id from tblStation_Entries where entryID=@EntryID);\r\nset @docID=@st_EntryID;\r\nset @saleAccountID=" + dataAcess.ConfiguredAccounts.IdText("SalesAccountNumber") + ";\r\n\r\nupdate tblEntries set TheDate=",
 					dataTypes.dataBaseDateFormat(view.InvoiceDate.Value),
 					",Notes='",
 					DailySalesPaymentInvoiceNoteSql,
@@ -528,7 +528,7 @@ VALUES(@st_EntryID,{pump},{material},CONVERT(float,{Number("القراءة ال�
 			}
 			allQuery = DailySalesPaymentJournal.ConcatSqlValues(new object[29]
 			{
-				"declare @EntryID as varchar(20),@st_EntryID as varchar(20),@docID as varchar(20),@saleAccountID as varchar(20),@buyPrice as float\r\nbegin\r\nset @saleAccountID='171';\r\ninsert into tblEntries (EntryNumber,DocNumber,DocType,DocID,TheDate,Notes,UserID,Debited,Prints,EnterTime,TheYear) values(0,0,'عمليات البيع اليومية',0,",
+				"declare @EntryID as varchar(20),@st_EntryID as varchar(20),@docID as varchar(20),@saleAccountID as varchar(20),@buyPrice as float\r\nbegin\r\nset @saleAccountID=" + dataAcess.ConfiguredAccounts.IdText("SalesAccountNumber") + ";\r\ninsert into tblEntries (EntryNumber,DocNumber,DocType,DocID,TheDate,Notes,UserID,Debited,Prints,EnterTime,TheYear) values(0,0,'عمليات البيع اليومية',0,",
 				dataTypes.dataBaseDateFormat(view.InvoiceDate.Value),
 				",'",
 				DailySalesPaymentInvoiceNoteSql,

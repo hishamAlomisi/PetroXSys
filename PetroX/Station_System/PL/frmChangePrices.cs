@@ -507,11 +507,8 @@ namespace Station_System.PL
 			{
 				return false;
 			}
-			if (Requests.getData("select * from tblAccounts where accountName='فوارق تغيير اسعار المشتقات'").Rows.Count <= 0)
-			{
-				msg.errorMsg("يجب اضافة حساب فوارق تغيير اسعار المشتقات");
-				return false;
-			}
+			try { priceDifferenceAccountID = ConfiguredAccounts.IdText("FuelPriceDifferenceAccountNumber"); }
+			catch (InvalidOperationException error) { msg.errorMsg(error.Message); return false; }
 			if (!isEdit)
 			{
 				allQuery = insertQuery.q1_declareAll();
@@ -546,6 +543,8 @@ namespace Station_System.PL
 			return true;
 		}
 
+		private string priceDifferenceAccountID;
+
 		private readonly System.Text.StringBuilder ceilingPlan = new System.Text.StringBuilder();
 
 		private void getEntriesAmounts()
@@ -556,7 +555,7 @@ namespace Station_System.PL
 			}
 			if (dataTypes.getDouble(txtDeffAmount.Text) > 0.0)
 			{
-				allQuery += insertQuery.q5_insertMadeenEntriesDetails(Math.Abs(dataTypes.getDouble(txtDeffAmount.Text)).ToString(), cmbCurrencies.SelectedValue.ToString(), dtCurrencies.Rows[cmbCurrencies.SelectedIndex]["exchangePrice"].ToString(), "(select id from tblAccounts where accountName='فوارق تغيير اسعار المشتقات')", "مقابل الفارق في تغيير سعر بيع ال" + cmbMaterial.Text + " الكمية المتوفرة " + txtQuantity.Text + " لتر السعر السابق " + txtCurrentPrice.Text + " والسعر الجديد " + txtNewPrice.Text + " " + txtNote.Text, ceilingPlan);
+				allQuery += insertQuery.q5_insertMadeenEntriesDetails(Math.Abs(dataTypes.getDouble(txtDeffAmount.Text)).ToString(), cmbCurrencies.SelectedValue.ToString(), dtCurrencies.Rows[cmbCurrencies.SelectedIndex]["exchangePrice"].ToString(), priceDifferenceAccountID, "مقابل الفارق في تغيير سعر بيع ال" + cmbMaterial.Text + " الكمية المتوفرة " + txtQuantity.Text + " لتر السعر السابق " + txtCurrentPrice.Text + " والسعر الجديد " + txtNewPrice.Text + " " + txtNote.Text, ceilingPlan);
 				if (dataTypes.getDouble(txtDeptAmount.Text) != 0.0)
 				{
 					allQuery += insertQuery.q5_insertDaeenEntriesDetails(Math.Abs(dataTypes.getDouble(txtDeptAmount.Text)).ToString(), cmbCurrencies.SelectedValue.ToString(), dtCurrencies.Rows[cmbCurrencies.SelectedIndex]["exchangePrice"].ToString(), cmbAccount.SelectedValue.ToString(), "مقابل المبلغ المعتمد من الفارق في تغيير سعر بيع ال" + cmbMaterial.Text + " الكمية المتوفرة " + txtQuantity.Text + " لتر السعر السابق " + txtCurrentPrice.Text + " والسعر الجديد " + txtNewPrice.Text + " " + txtNote.Text, ceilingPlan);
@@ -568,7 +567,7 @@ namespace Station_System.PL
 			}
 			else if (dataTypes.getDouble(txtDeffAmount.Text) < 0.0)
 			{
-				allQuery += insertQuery.q5_insertDaeenEntriesDetails(Math.Abs(dataTypes.getDouble(txtDeffAmount.Text)).ToString(), cmbCurrencies.SelectedValue.ToString(), dtCurrencies.Rows[cmbCurrencies.SelectedIndex]["exchangePrice"].ToString(), "(select id from tblAccounts where accountName='فوارق تغيير اسعار المشتقات')", "مقابل الفارق في تغيير سعر بيع ال" + cmbMaterial.Text + " الكمية المتوفرة " + txtQuantity.Text + " لتر السعر السابق " + txtCurrentPrice.Text + " والسعر الجديد " + txtNewPrice.Text + " " + txtNote.Text, ceilingPlan);
+				allQuery += insertQuery.q5_insertDaeenEntriesDetails(Math.Abs(dataTypes.getDouble(txtDeffAmount.Text)).ToString(), cmbCurrencies.SelectedValue.ToString(), dtCurrencies.Rows[cmbCurrencies.SelectedIndex]["exchangePrice"].ToString(), priceDifferenceAccountID, "مقابل الفارق في تغيير سعر بيع ال" + cmbMaterial.Text + " الكمية المتوفرة " + txtQuantity.Text + " لتر السعر السابق " + txtCurrentPrice.Text + " والسعر الجديد " + txtNewPrice.Text + " " + txtNote.Text, ceilingPlan);
 				if (dataTypes.getDouble(txtDeptAmount.Text) != 0.0)
 				{
 					allQuery += insertQuery.q5_insertMadeenEntriesDetails(Math.Abs(dataTypes.getDouble(txtDeptAmount.Text)).ToString(), cmbCurrencies.SelectedValue.ToString(), dtCurrencies.Rows[cmbCurrencies.SelectedIndex]["exchangePrice"].ToString(), cmbAccount.SelectedValue.ToString(), "مقابل المبلغ المعتمد من الفارق في تغيير سعر بيع ال" + cmbMaterial.Text + " الكمية المتوفرة " + txtQuantity.Text + " لتر السعر السابق " + txtCurrentPrice.Text + " والسعر الجديد " + txtNewPrice.Text + " " + txtNote.Text, ceilingPlan);

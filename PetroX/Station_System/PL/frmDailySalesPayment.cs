@@ -163,7 +163,7 @@ namespace Station_System.PL
 			UpdateTotals();
 		}
 
-		private DataTable CreateRows(DailySalesPaymentKind kind)
+		private DataTable CreateRows(DailySalesPaymentKind kind, IEnumerable<DailySalesPaymentAccount> accounts)
 		{
 			DataTable dataTable = new DataTable(kind.ToString());
 			dataTable.Columns.Add("AccountId", typeof(long));
@@ -174,7 +174,13 @@ namespace Station_System.PL
 			{
 				dataTable.Rows.Add(item.AccountId, item.Amount, item.Note, item.SuggestedPrefix);
 			}
-			dataTable.RowChanged += PaymentRowChanged;
+			if (kind == DailySalesPaymentKind.Cash || kind == DailySalesPaymentKind.Bank)
+            {
+                var existing = new HashSet<long>(dataTable.AsEnumerable().Select(row => row.Field<long>("AccountId")));
+                foreach (var account in accounts.Where(account => !existing.Contains(account.Id)))
+                    dataTable.Rows.Add(account.Id, DBNull.Value, DBNull.Value, DBNull.Value);
+            }
+            dataTable.RowChanged += PaymentRowChanged;
 			dataTable.RowDeleted += PaymentRowChanged;
 			return dataTable;
 		}
@@ -187,7 +193,7 @@ namespace Station_System.PL
 			var choices = CopyAccounts(accounts);
 			((PaymentGrid)grid).AvailableIds = new HashSet<long>(choices.Select(account => account.Id));
 			accountsColumn.DataSource = choices;
-			grid.DataSource = CreateRows((DailySalesPaymentKind)grid.Tag);
+			grid.DataSource = CreateRows((DailySalesPaymentKind)grid.Tag, choices);
 		}
 
 		internal void ShowSavedAccountNames(IEnumerable<DailySalesPaymentAccount> accounts)
@@ -307,7 +313,9 @@ namespace Station_System.PL
 						obj2 = DailySalesPaymentPlan.Round(amount);
 					}
 				}
-				bool flag = obj != DBNull.Value;
+				if ((kind == DailySalesPaymentKind.Cash || kind == DailySalesPaymentKind.Bank) && obj2 == DBNull.Value)
+                    continue;
+                bool flag = obj != DBNull.Value;
 				bool flag2 = obj2 != DBNull.Value;
 				if (!flag && !flag2 && string.IsNullOrWhiteSpace(note))
 				{
@@ -773,6 +781,7 @@ namespace Station_System.PL
 				if (string.IsNullOrEmpty(text))
 				{
 					PaymentPlan = workingPlan.Clone();
+                    DialogSizeStore.Save(this);
 					base.DialogResult = DialogResult.OK;
 					Close();
 				}
@@ -812,6 +821,7 @@ namespace Station_System.PL
 		protected override void OnShown(EventArgs e)
 		{
 			base.OnShown(e);
+            if (DialogSizeStore.Restore(this)) return;
 			// Use the available monitor height for the longest saved tab before scrolling its records.
 			int rowsHeight = paymentGrids.Max(grid => grid.ColumnHeadersHeight +
 				Math.Max(grid.Rows.GetRowsHeight(DataGridViewElementStates.Visible),

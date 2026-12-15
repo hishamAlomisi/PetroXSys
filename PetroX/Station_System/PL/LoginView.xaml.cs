@@ -50,6 +50,8 @@ namespace Station_System.PL
             }
             if (cmb_username.IsDropDownOpen)
             {
+                if (accept && cmb_username.SelectedIndex < 0 && cmb_username.Items.Count == 1)
+                    cmb_username.SelectedIndex = 0;
                 cmb_username.IsDropDownOpen = false;
                 return true;
             }
@@ -64,8 +66,28 @@ namespace Station_System.PL
         private void Login_PreviewKeyDown(object sender, KeyEventArgs args)
         {
             if (Keyboard.Modifiers != ModifierKeys.None) return;
+            if ((args.Key == Key.Down || args.Key == Key.Up) && cmb_username.IsKeyboardFocusWithin && cmb_username.HasItems)
+            {
+                args.Handled = true;
+                cmb_username.IsDropDownOpen = true;
+                int count = cmb_username.Items.Count;
+                int index = cmb_username.SelectedIndex;
+                cmb_username.SelectedIndex = args.Key == Key.Down ? (index + 1) % count : (index <= 0 ? count - 1 : index - 1);
+                (cmb_username.ItemContainerGenerator.ContainerFromIndex(cmb_username.SelectedIndex) as ComboBoxItem)?.BringIntoView();
+                return;
+            }
             if (args.Key == Key.Enter) args.Handled = HandleDialogKey(true);
             else if (args.Key == Key.Escape) args.Handled = HandleDialogKey(false);
+        }
+
+        private void UsernameSuggestion_Click(object sender, MouseButtonEventArgs args)
+        {
+            int index = cmb_username.ItemContainerGenerator.IndexFromContainer((ComboBoxItem)sender);
+            if (index < 0) return;
+            args.Handled = true;
+            cmb_username.SelectedIndex = index;
+            cmb_username.IsDropDownOpen = false;
+            FocusUsername();
         }
 
         private void Password_PasswordChanged(object sender, RoutedEventArgs args)

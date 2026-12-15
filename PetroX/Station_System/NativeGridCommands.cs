@@ -102,6 +102,16 @@ namespace Station_System
             grid.ColumnRemoved += (s,e) => { automatic.Remove(e.Column); Forget(e.Column); };
             grid.DataBindingComplete += (s,e) => Queue();
             grid.CellValueChanged += (s,e) => Queue();
+            grid.FontChanged += (s,e) => Queue();
+            grid.DefaultCellStyleChanged += (s,e) => Queue();
+            grid.ColumnDefaultCellStyleChanged += (s,e) => Queue();
+            grid.CellToolTipTextNeeded += (s,e) => {
+                if(e.RowIndex < 0 || e.ColumnIndex < 0 || !(grid.Columns[e.ColumnIndex].CellTemplate is DataGridViewTextBoxCell))return;
+                var column = grid.Columns[e.ColumnIndex];
+                string display = dataAcess.DisplayNumbers.CellText(grid.Rows[e.RowIndex].Cells[e.ColumnIndex].Value,
+                    column.HeaderText + " " + column.DataPropertyName);
+                if(display != null)e.ToolTipText = display;
+            };
             grid.CellFormatting += (s,e) => {
                 if (e.ColumnIndex >= 0 && automatic.TryGetValue(grid.Columns[e.ColumnIndex], out bool fit) && fit)
                     e.CellStyle.WrapMode = DataGridViewTriState.False;

@@ -65,7 +65,7 @@ SET CONCAT_NULL_YIELDS_NULL ON; SET QUOTED_IDENTIFIER ON; SET NUMERIC_ROUNDABORT
                 command.CommandText += @"IF NOT EXISTS (SELECT 1 FROM dbo.tblAccounts a WITH (HOLDLOCK)
     WHERE a.ID=@account AND " + EligibleAccount + AccountVisibility.And("a.ID") + @")
 BEGIN
-    RAISERROR(N'اختر حساباً فرعياً متاحاً تحت الحساب 1221.', 16, 1);
+    RAISERROR(N'اختر حساباً فرعياً متاحاً تحت الحساب الأب للفروع المحدد في التهيئة الأساسية.', 16, 1);
     RETURN;
 END;
 ";
@@ -118,7 +118,7 @@ SELECT CONVERT(bigint,SCOPE_IDENTITY());";
 
         private static void BindEligibility(SqlCommand command)
         {
-            command.Parameters.Add("@parent", SqlDbType.VarChar, 150).Value = "1221";
+            command.Parameters.Add("@parent", SqlDbType.VarChar, 150).Value = ConfiguredAccounts.Number("BranchParentAccountNumber");
             command.Parameters.Add("@accountType", SqlDbType.NVarChar, 50).Value = "فرعي";
         }
 

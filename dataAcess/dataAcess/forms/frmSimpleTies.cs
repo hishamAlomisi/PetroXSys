@@ -293,9 +293,10 @@ namespace dataAcess.forms
 			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true);
 			voucherBindings.OpeningRecords.Cancel();
 			using var pinnedFields = dataAcess.Presentation.EntryFieldPins.Preserve(this);
-			if (isInsert && dtViews.Columns.Count > 1)
+			if (isInsert)
 			{
-				dtViews.Merge(Requests.getData("SELECT top 1 dbo.tblSimpleTies.id AS الرقم,CONVERT(varchar(64), (CAST(abs(tblSimpleTies.amount) AS decimal(38,18)))) AS [المبلغ], dbo.tblCurrencies.CurrencyName AS [العملة], dbo.tblAccounts.AccountName AS [من حساب],tblAccounts_1.AccountName as [الى حساب], dbo.tblentries.TheDate AS التاريخ, dbo.tblSimpleTies.Notes AS ملاحظات, dbo.tblUsers.UserName AS المستخدم, dbo.tblSimpleTies.Prints AS الطبعات, dbo.tblSimpleTies.EnterTime AS [وقت الإدخال],tblSimpleTies.EntryID,dbo.tblAccounts.AccountNumber AS DebitAccountNumber,tblAccounts_1.AccountNumber AS CreditAccountNumber FROM dbo.tblSimpleTies  INNER JOIN dbo.tblCurrencies ON dbo.tblSimpleTies.CurrencyID = tblCurrencies.ID INNER JOIN dbo.tblAccounts ON dbo.tblSimpleTies.fromAccountID = dbo.tblAccounts.ID INNER JOIN dbo.tblAccounts tblAccounts_1 ON dbo.tblSimpleTies.toAccountID = tblAccounts_1.ID INNER JOIN dbo.tblUsers ON dbo.tblSimpleTies.UserID = dbo.tblUsers.ID, tblentries where tblSimpleTies.entryID=tblentries.id and tblSimpleTies.UserID=" + clsSettings.userID + " order by tblSimpleTies.id desc"));
+				using var saved = Requests.getData(RecordsQuery(entryId));
+				dataAcess.Presentation.SavedVoucherRecords.ShowSaved(dtViews, saved, BindRecords, Page.Records);
 				clear();
 				return;
 			}
@@ -303,7 +304,7 @@ namespace dataAcess.forms
 			clear();
 		}
 
-		private string RecordsQuery(long entryId = 0) => "SELECT dbo.tblSimpleTies.id AS الرقم,CONVERT(varchar(64), (CAST(abs(tblSimpleTies.amount) AS decimal(38,18)))) AS [المبلغ], dbo.tblCurrencies.CurrencyName AS [العملة], dbo.tblAccounts.AccountName AS [من حساب],tblAccounts_1.AccountName as [الى حساب],dbo.tblentries.TheDate AS التاريخ, dbo.tblSimpleTies.Notes AS ملاحظات, dbo.tblUsers.UserName AS المستخدم, dbo.tblSimpleTies.Prints AS الطبعات, dbo.tblSimpleTies.EnterTime AS [وقت الإدخال],tblSimpleTies.EntryID,dbo.tblAccounts.AccountNumber AS DebitAccountNumber,tblAccounts_1.AccountNumber AS CreditAccountNumber FROM dbo.tblSimpleTies  INNER JOIN dbo.tblCurrencies ON dbo.tblSimpleTies.CurrencyID = tblCurrencies.ID INNER JOIN dbo.tblAccounts ON dbo.tblSimpleTies.fromAccountID = dbo.tblAccounts.ID INNER JOIN dbo.tblAccounts tblAccounts_1 ON dbo.tblSimpleTies.toAccountID = tblAccounts_1.ID INNER JOIN dbo.tblUsers ON dbo.tblSimpleTies.UserID = dbo.tblUsers.ID, tblentries where tblSimpleTies.EntryID=tblentries.id and tblSimpleTies.id<>0 " + (chkUser.Checked ? ("and tblSimpleTies.UserID=" + clsSettings.userID + " ") : "") + (dtpShow.Enabled ? (" and " + ReportDateRange.Day(dtpShow.Value).Predicate("dbo.tblentries.TheDate") + " ") : "") + (entryId > 0 ? " and tblSimpleTies.EntryID=" + entryId.ToString(System.Globalization.CultureInfo.InvariantCulture) : "") + " order by tblSimpleTies.id desc";
+		private string RecordsQuery(long entryId = 0) => "SELECT dbo.tblSimpleTies.id AS الرقم,CONVERT(varchar(64), (CAST(abs(tblSimpleTies.amount) AS decimal(38,18)))) AS [المبلغ], dbo.tblCurrencies.CurrencyName AS [العملة], dbo.tblAccounts.AccountName AS [من حساب],tblAccounts_1.AccountName as [الى حساب],dbo.tblentries.TheDate AS التاريخ, dbo.tblSimpleTies.Notes AS ملاحظات, dbo.tblUsers.UserName AS المستخدم, dbo.tblSimpleTies.Prints AS الطبعات, dbo.tblSimpleTies.EnterTime AS [وقت الإدخال],tblSimpleTies.EntryID,dbo.tblAccounts.AccountNumber AS DebitAccountNumber,tblAccounts_1.AccountNumber AS CreditAccountNumber FROM dbo.tblSimpleTies  INNER JOIN dbo.tblCurrencies ON dbo.tblSimpleTies.CurrencyID = tblCurrencies.ID INNER JOIN dbo.tblAccounts ON dbo.tblSimpleTies.fromAccountID = dbo.tblAccounts.ID INNER JOIN dbo.tblAccounts tblAccounts_1 ON dbo.tblSimpleTies.toAccountID = tblAccounts_1.ID INNER JOIN dbo.tblUsers ON dbo.tblSimpleTies.UserID = dbo.tblUsers.ID, tblentries where tblSimpleTies.EntryID=tblentries.id and tblSimpleTies.id<>0 " + (chkUser.Checked ? ("and tblSimpleTies.UserID=" + clsSettings.userID + " ") : "") + (dtpShow.Enabled && entryId <= 0 ? (" and " + ReportDateRange.Day(dtpShow.Value).Predicate("dbo.tblentries.TheDate") + " ") : "") + (entryId > 0 ? " and tblSimpleTies.EntryID=" + entryId.ToString(System.Globalization.CultureInfo.InvariantCulture) : "") + " order by tblSimpleTies.id desc";
 
 		private void BindRecords(DataTable records)
 		{
@@ -562,15 +563,16 @@ namespace dataAcess.forms
 		{
 			if (checkValues())
 			{
-				string text = AccountCeilingPosting.RunBatch(AllQuery,0,DebitPlan());
-				if (text == "ok")
+				try
 				{
-					referesh(isInsert: true);
+					long saved = AccountCeilingPosting.Execute(0, (db, transaction) =>
+					{
+						using var command = BranchDatabase.WriteCommand(AllQuery + "; SELECT CONVERT(bigint,@EntryID);", db, transaction);
+						return Convert.ToInt64(command.ExecuteScalar());
+					}, DebitPlan());
+					referesh(isInsert: true, entryId: saved);
 				}
-				else
-				{
-					msg.errorMsg(text);
-				}
+				catch (Exception error) { msg.errorMsg(error.Message); }
 			}
 		}
 

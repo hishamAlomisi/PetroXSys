@@ -30,7 +30,9 @@ namespace Station_System
         private readonly MenuItem autoSize = new MenuItem { Header = "العرض التلقائي للعمود", IsCheckable = true };
         private readonly Dictionary<DataGridColumn,GridColumnChoice> presentation = new Dictionary<DataGridColumn,GridColumnChoice>();
         private double displayRowHeight;
-        private sealed class ColumnStyles { internal Style Cell,Element,Editing; internal double Minimum,Maximum; internal bool Resizable; }
+        private sealed class ColumnStyles { internal Style Cell,Element,Editing; internal double Minimum,Maximum; internal bool Resizable; internal EventHandler FontChanged; }
+        private static readonly DependencyProperty[] columnFontProperties = { DataGridTextColumn.FontSizeProperty, DataGridTextColumn.FontFamilyProperty,
+            DataGridTextColumn.FontWeightProperty, DataGridTextColumn.FontStyleProperty };
         private readonly Dictionary<DataGridColumn,ColumnStyles> originalStyles=new Dictionary<DataGridColumn,ColumnStyles>();
 
         internal static void Attach(DataGrid grid,Forms.Form form) => tables.GetValue(grid,g=>new WpfGridCommands(g,form)).Queue();
@@ -131,14 +133,14 @@ namespace Station_System
                 if (e.Action == NotifyCollectionChangedAction.Reset && grid.Columns.Count == 0)
                 {
                     ForgetAllColumns();
+                    foreach(var column in originalStyles.Keys.ToArray()) ForgetPresentation(column);
                     originalStyles.Clear();
                     presentation.Clear();
                 }
                 if(e.OldItems!=null) foreach(DataGridColumn c in e.OldItems)
                 {
                     Forget(c);
-                    originalStyles.Remove(c);
-                    presentation.Remove(c);
+                    ForgetPresentation(c);
                 }
                 Queue();
             };
@@ -151,10 +153,21 @@ namespace Station_System
             grid.SizeChanged+=(s,e)=>Queue();
             ((INotifyCollectionChanged)grid.Items).CollectionChanged+=RowsChanged;
             DependencyPropertyDescriptor.FromProperty(ItemsControl.ItemsSourceProperty,typeof(DataGrid)).AddValueChanged(grid,(s,e)=>WatchRows());
+            foreach (var property in new[] { Control.FontSizeProperty, Control.FontFamilyProperty, Control.FontWeightProperty,
+                Control.FontStyleProperty, Control.FontStretchProperty, Control.PaddingProperty, Control.LanguageProperty, Control.FlowDirectionProperty })
+                DependencyPropertyDescriptor.FromProperty(property, typeof(DataGrid)).AddValueChanged(grid,(s,e)=>Queue());
             WatchRows();
         }
         private static int CommandIndex(KeyEventArgs e) => Array.IndexOf(GridCommandNames.KeysForCommand,
             (Forms.Keys)KeyInterop.VirtualKeyFromKey(e.Key) | Forms.Control.ModifierKeys);
+        private void ForgetPresentation(DataGridColumn column)
+        {
+            if(column is DataGridTextColumn text && originalStyles.TryGetValue(column,out var styles) && styles.FontChanged != null)
+                foreach(var property in columnFontProperties)
+                    DependencyPropertyDescriptor.FromProperty(property,typeof(DataGridTextColumn)).RemoveValueChanged(text,styles.FontChanged);
+            originalStyles.Remove(column);
+            presentation.Remove(column);
+        }
         private static T Ancestor<T>(DependencyObject node) where T:DependencyObject
         {
             while(node!=null && !(node is T)) node=node is Visual ? VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node);
@@ -260,6 +273,12 @@ namespace Station_System
                 // CellStyle may be inherited from the grid. Only keep a column's explicit override.
                 originals=new ColumnStyles {Cell=column.ReadLocalValue(DataGridColumn.CellStyleProperty) as Style,Element=originalText?.ElementStyle,Editing=originalText?.EditingElementStyle,Minimum=column.MinWidth,Maximum=column.MaxWidth,Resizable=column.CanUserResize};
                 originalStyles.Add(column,originals);
+                if (text != null)
+                {
+                    originals.FontChanged = (s,e)=>Queue();
+                    foreach (var property in columnFontProperties)
+                        DependencyPropertyDescriptor.FromProperty(property,typeof(DataGridTextColumn)).AddValueChanged(text,originals.FontChanged);
+                }
             }
             presentation[column]=new GridColumnChoice { Alignment=alignment,Wrap=wrap,AutoSize=fit };
             ApplyCellStyle(column, originals.Cell);
@@ -298,7 +317,7 @@ namespace Station_System
             var editing=text?.EditingElementStyle;
             var original=Presentation(column);
             return () => { if(cell==null) column.ClearValue(DataGridColumn.CellStyleProperty); else column.CellStyle=cell;
-                if(text!=null) {text.ElementStyle=element;text.EditingElementStyle=editing;} presentation.Remove(column);originalStyles.Remove(column);
+                if(text!=null) {text.ElementStyle=element;text.EditingElementStyle=editing;} ForgetPresentation(column);
                 ApplyRowHeight();
                 ApplyPresentation(column,new GridColumnChoice {Alignment=original.Alignment,Wrap=original.Wrap,AutoSize=DefaultAutomatic(column)}); };
         }

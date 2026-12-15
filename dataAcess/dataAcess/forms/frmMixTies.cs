@@ -423,9 +423,11 @@ namespace dataAcess.forms
 			}
 		}
 
+		private readonly dataAcess.Presentation.SavedVoucherEntries savedEntries = new dataAcess.Presentation.SavedVoucherEntries();
+
 		private void getAllBills()
 		{
-			dtAllBills = Requests.getData("select *,thedate as thedate1,case when Debited=1 then 'مرحل' else 'غير مرحل' end as isSend from tblEntries where docType='قيد مزدوج' " + (dtp_show.Enabled ? (" and " + ReportDateRange.Day(dtp_show.Value).Predicate("thedate")) : "") + (chkDepit.Checked ? " and Debited=1" : " and Debited=0"));
+			dtAllBills = Requests.getData("select *,thedate as thedate1,case when Debited=1 then 'مرحل' else 'غير مرحل' end as isSend from tblEntries where docType='قيد مزدوج' " + savedEntries.DateFilter(dtp_show.Value, dtp_show.Enabled) + (chkDepit.Checked ? " and Debited=1" : " and Debited=0"));
 			billsCount = dtAllBills.Rows.Count;
 			currentBill = 0;
 			lblPage.Text = currentBill + " \\ " + billsCount;
@@ -443,7 +445,7 @@ namespace dataAcess.forms
 
 		private void getBillRows()
 		{
-			dtBillRows = dataAcess.Presentation.GridSummaryRows.Extract(Requests.getData("select 0 AS [__PetroXSummary], details.id as [رقم],CONVERT(varchar(64), (CAST(abs(amount)  AS decimal(38,18)))) as [المبلغ],currencyName as [العملة],case when mcAmount<0 then CONVERT(varchar(64), (CAST(abs(mcAmount)  AS decimal(38,18)))) else '' end as [المقابل مدين],case when mcAmount>0 then CONVERT(varchar(64), (CAST( abs(mcAmount)   AS decimal(38,18)))) else '' end as [المقابل دائن],case when mcAmount<0 then 'من حـ/' else 'الى حـ/' end as [القيد],accountName as [الحساب],details.notes as[ملاحظات],parentId,CONVERT(varchar(64), (CAST(mcAmount  AS decimal(38,18)))) as mcAmount from tblEntriesDetails as details,tblEntries ,tblCurrencies,tblAccounts where details.parentID=tblEntries.id and details.accountId=tblAccounts.id and details.currencyId=tblCurrencies.id and doctype='قيد مزدوج' " + (dtp_show.Enabled ? (" and " + ReportDateRange.Day(dtp_show.Value).Predicate("thedate")) : "") + (chkDepit.Checked ? " and Debited=1" : " and Debited=0") + "\r\nunion all\r\nselect 1 AS [__PetroXSummary], max(details.id+1) as [رقم], '' as [المبلغ], '' as [العملة],CONVERT(varchar(64), (CAST(sum(case when mcAmount < 0 then abs(mcAmount) else 0 end)  AS decimal(38,18)))) as [المقابل مدين],CONVERT(varchar(64), (CAST(sum(case when mcAmount > 0 then  abs(mcAmount) else 0 end)  AS decimal(38,18)))) as [المقابل دائن],'' as [القيد], 'الاجمالي' as [الحساب], '' as[ملاحظات], parentId,CONVERT(varchar(64), (CAST(sum(mcAmount)  AS decimal(38,18)))) as mcAmount from tblEntriesDetails as details, tblEntries, tblCurrencies, tblAccounts where details.parentID = tblEntries.id and details.accountId = tblAccounts.id and details.currencyId = tblCurrencies.id and doctype = 'قيد مزدوج' " + (dtp_show.Enabled ? (" and " + ReportDateRange.Day(dtp_show.Value).Predicate("thedate")) : "") + (chkDepit.Checked ? " and Debited = 1" : " and Debited = 0") + " group by parentId\r\nunion all\r\nselect 1 AS [__PetroXSummary], max(details.id+2) as [رقم], '' as [المبلغ], '' as [العملة],case when sum(mcAmount)<0 then CONVERT(varchar(64), (CAST(abs(sum(mcAmount))  AS decimal(38,18)))) else '' end as [المقابل مدين],case when sum(mcAmount)>0 then CONVERT(varchar(64), (CAST(sum(mcAmount)  AS decimal(38,18)))) else '' end as [المقابل دائن],'' as [القيد], 'الرصيد' as [الحساب], '' as[ملاحظات], parentId,CONVERT(varchar(64), (CAST(sum(mcAmount)  AS decimal(38,18)))) as mcAmount from tblEntriesDetails as details, tblEntries, tblCurrencies, tblAccounts where details.parentID = tblEntries.id and details.accountId = tblAccounts.id and details.currencyId = tblCurrencies.id and doctype = 'قيد مزدوج' " + (dtp_show.Enabled ? (" and " + ReportDateRange.Day(dtp_show.Value).Predicate("thedate")) : "") + (chkDepit.Checked ? " and Debited = 1" : " and Debited = 0") + " group by parentId\r\n\r\norder by [رقم]\r\n"));
+			dtBillRows = dataAcess.Presentation.GridSummaryRows.Extract(Requests.getData("select 0 AS [__PetroXSummary], details.id as [رقم],CONVERT(varchar(64), (CAST(abs(amount)  AS decimal(38,18)))) as [المبلغ],currencyName as [العملة],case when mcAmount<0 then CONVERT(varchar(64), (CAST(abs(mcAmount)  AS decimal(38,18)))) else '' end as [المقابل مدين],case when mcAmount>0 then CONVERT(varchar(64), (CAST( abs(mcAmount)   AS decimal(38,18)))) else '' end as [المقابل دائن],case when mcAmount<0 then 'من حـ/' else 'الى حـ/' end as [القيد],accountName as [الحساب],details.notes as[ملاحظات],parentId,CONVERT(varchar(64), (CAST(mcAmount  AS decimal(38,18)))) as mcAmount from tblEntriesDetails as details,tblEntries ,tblCurrencies,tblAccounts where details.parentID=tblEntries.id and details.accountId=tblAccounts.id and details.currencyId=tblCurrencies.id and doctype='قيد مزدوج' " + savedEntries.DateFilter(dtp_show.Value, dtp_show.Enabled) + (chkDepit.Checked ? " and Debited=1" : " and Debited=0") + "\r\nunion all\r\nselect 1 AS [__PetroXSummary], max(details.id+1) as [رقم], '' as [المبلغ], '' as [العملة],CONVERT(varchar(64), (CAST(sum(case when mcAmount < 0 then abs(mcAmount) else 0 end)  AS decimal(38,18)))) as [المقابل مدين],CONVERT(varchar(64), (CAST(sum(case when mcAmount > 0 then  abs(mcAmount) else 0 end)  AS decimal(38,18)))) as [المقابل دائن],'' as [القيد], 'الاجمالي' as [الحساب], '' as[ملاحظات], parentId,CONVERT(varchar(64), (CAST(sum(mcAmount)  AS decimal(38,18)))) as mcAmount from tblEntriesDetails as details, tblEntries, tblCurrencies, tblAccounts where details.parentID = tblEntries.id and details.accountId = tblAccounts.id and details.currencyId = tblCurrencies.id and doctype = 'قيد مزدوج' " + savedEntries.DateFilter(dtp_show.Value, dtp_show.Enabled) + (chkDepit.Checked ? " and Debited = 1" : " and Debited = 0") + " group by parentId\r\nunion all\r\nselect 1 AS [__PetroXSummary], max(details.id+2) as [رقم], '' as [المبلغ], '' as [العملة],case when sum(mcAmount)<0 then CONVERT(varchar(64), (CAST(abs(sum(mcAmount))  AS decimal(38,18)))) else '' end as [المقابل مدين],case when sum(mcAmount)>0 then CONVERT(varchar(64), (CAST(sum(mcAmount)  AS decimal(38,18)))) else '' end as [المقابل دائن],'' as [القيد], 'الرصيد' as [الحساب], '' as[ملاحظات], parentId,CONVERT(varchar(64), (CAST(sum(mcAmount)  AS decimal(38,18)))) as mcAmount from tblEntriesDetails as details, tblEntries, tblCurrencies, tblAccounts where details.parentID = tblEntries.id and details.accountId = tblAccounts.id and details.currencyId = tblCurrencies.id and doctype = 'قيد مزدوج' " + savedEntries.DateFilter(dtp_show.Value, dtp_show.Enabled) + (chkDepit.Checked ? " and Debited = 1" : " and Debited = 0") + " group by parentId\r\n\r\norder by [رقم]\r\n"));
 		}
 
 		private void hideColumns()
@@ -547,6 +549,7 @@ namespace dataAcess.forms
 		private void cmbShow_SelectedIndexChanged(object sender, EventArgs e)
 		{
 			if (!historyFiltersReady) return;
+			savedEntries.Clear();
 			getAllBills();
 			currentBill = 0;
 			getCurrentBill(currentBill + 1);
@@ -591,6 +594,7 @@ namespace dataAcess.forms
 
 		private void buttonX13_Click(object sender, EventArgs e)
 		{
+			savedEntries.Clear();
 			getAllBills();
 			getCurrentBill(currentBill + 1);
 		}
@@ -692,6 +696,7 @@ namespace dataAcess.forms
 						return entry;
 					}
 				},ProposedRow(false));
+				savedEntries.Remember(saved);
 				txtBillNumber.Text=currentBillID=saved.ToString();
 				refereshRows();
 			}

@@ -45,7 +45,7 @@ namespace dataAcess.Properties
 
 		[UserScopedSetting]
 		[DebuggerNonUserCode]
-		[DefaultSettingValue("news")]
+		[DefaultSettingValue("backUp")]
 		public string databaseType
 		{
 			get

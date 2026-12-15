@@ -148,6 +148,10 @@ namespace Station_System.PL
             // Branches, staff and access control
             ["branchDirectoryToolStripMenuItem"] = new Icon(Team,BranchMark,Tone.Violet),
             ["userBranchesToolStripMenuItem"] = new Icon(Team,BranchMark,Tone.Violet),
+            ["branchVouchersToolStripMenuItem"] = new Icon(Journal,BranchMark,Tone.Violet),
+            ["branchSpendingToolStripMenuItem"] = new Icon(Journal,Transfer,Tone.Gold),
+            ["branchReceivingToolStripMenuItem"] = new Icon(Journal,Transfer,Tone.Mint),
+            ["branchJournalToolStripMenuItem"] = new Icon(Journal,Transfer,Tone.Violet),
             ["ادارةالفروعToolStripMenuItem"] = new Icon(Team,Gear),
             ["دليلمجموعاتالمستخدمينToolStripMenuItem"] = new Icon(Team,Gear),
             ["دليلالمستخدمينToolStripMenuItem"] = new Icon(Person,Gear),

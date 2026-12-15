@@ -191,6 +191,9 @@ namespace dataAcess
             internal string StandardPredicate(string column) =>
                 column + " IN (1," + BranchDatabase.SqlNumber(BranchID) + ")";
 
+            internal string WritePredicate(string column) =>
+                column + " = " + BranchDatabase.SqlNumber(BranchID);
+
             internal string Result()
             {
                 var builder = new StringBuilder(sql);
@@ -458,11 +461,16 @@ WHERE LTRIM(RTRIM(sx.AccountsGroupName))=N'حسابات مشتركة بين ال
             {
                 Source source = Find(node.Target as NamedTableReference);
                 CheckWrite(source);
+                if (source != null && node.ActionClauses.Select(clause => clause.Action).OfType<UpdateMergeAction>()
+                    .SelectMany(action => action.SetClauses).OfType<AssignmentSetClause>().Any(clause =>
+                        string.Equals(clause.Column?.MultiPartIdentifier?.Identifiers.LastOrDefault()?.Value, "BranchID",
+                            StringComparison.OrdinalIgnoreCase)))
+                    throw new InvalidOperationException("لا يمكن تغيير الفرع التابع له السجل.");
                 if (source != null && !rewrite.Administration)
                 {
                     var table = (NamedTableReference)node.Target;
-                    string qualifier = Quote((table.Alias ?? table.SchemaObject.BaseIdentifier).Value);
-                    string predicate = rewrite.StandardPredicate(qualifier + ".[BranchID]");
+                    string qualifier = Quote((node.TableAlias ?? table.Alias ?? table.SchemaObject.BaseIdentifier).Value);
+                    string predicate = rewrite.WritePredicate(qualifier + ".[BranchID]");
                     foreach (MergeActionClause clause in node.ActionClauses)
                     {
                         if (!(clause.Action is UpdateMergeAction) && !(clause.Action is DeleteMergeAction)) continue;
@@ -475,7 +483,7 @@ WHERE LTRIM(RTRIM(sx.AccountsGroupName))=N'حسابات مشتركة بين ال
                         else
                         {
                             TSqlParserToken then = clause.ScriptTokenStream.Take(clause.Action.FirstTokenIndex)
-                                .Last(token => token.Offset >= clause.StartOffset && token.TokenType == TSqlTokenType.Then);
+                                .Last(token => token.Offset >= node.StartOffset && token.TokenType == TSqlTokenType.Then);
                             rewrite.Edit(then.Offset, 0, "AND " + predicate + " ");
                         }
                     }
@@ -498,7 +506,7 @@ WHERE LTRIM(RTRIM(sx.AccountsGroupName))=N'حسابات مشتركة بين ال
                 CheckWrite(source);
                 if (source == null || rewrite.Administration) return;
                 string qualifier = Quote((table.Alias ?? table.SchemaObject.BaseIdentifier).Value);
-                rewrite.Where(query, where, rewrite.StandardPredicate(qualifier + ".[BranchID]"));
+                rewrite.Where(query, where, rewrite.WritePredicate(qualifier + ".[BranchID]"));
             }
 
             private void CheckWrite(Source source)

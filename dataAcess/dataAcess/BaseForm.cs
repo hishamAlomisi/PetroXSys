@@ -165,6 +165,7 @@ namespace dataAcess
 			base.OnLoad(e);
 			Presentation.AccountDirectoryUpdates.Attach(this);
 			AfterDisplayLoad?.Invoke(this);
+            Presentation.DefaultFormAction.Attach(this);
 		}
 
 		protected override void OnFormClosed(FormClosedEventArgs e)
@@ -224,7 +225,15 @@ namespace dataAcess
 
 		public bool PreFilterMessage(ref Message m)
 		{
-			DateTimePicker picker = activePicker;
+			if (m.Msg == WM_KEYDOWN && (Keys)m.WParam == Keys.Enter && ModifierKeys == Keys.None && ContainsFocus &&
+                Control.FromChildHandle(m.HWnd)?.FindForm() == this)
+            {
+                if (activePicker != null && activePicker.Focused &&
+                    SendMessage(activePicker.Handle, DTM_GETMONTHCAL, IntPtr.Zero, IntPtr.Zero) == IntPtr.Zero)
+                    CommitDateInput(activePicker);
+                if (Presentation.DefaultFormAction.TryInvoke(this, (m.LParam.ToInt64() & (1L << 30)) != 0)) return true;
+            }
+            DateTimePicker picker = activePicker;
 			bool editingDate = picker != null && !picker.IsDisposed && picker.IsHandleCreated && picker.Focused;
 			bool click = m.Msg == WM_LBUTTONDOWN || m.Msg == WM_RBUTTONDOWN;
 			// The popup handles its own input. The segment-commit key can move

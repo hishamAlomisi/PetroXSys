@@ -31,7 +31,7 @@ namespace Station_System.PL
             RightToLeft = RightToLeft.Yes;
             HorizontalScrollbar = true;
             Font = editor.Font;
-            grid.Parent.Controls.Add(this);
+            grid.FindForm().Controls.Add(this);
             editor.TextChanged += Dismiss;
             editor.Leave += Dismiss;
             grid.Scroll += GridScrolled;
@@ -62,20 +62,22 @@ namespace Station_System.PL
             }
             finally { EndUpdate(); }
 
+            if (!IsHandleCreated) CreateHandle();
             var cell = grid.GetCellDisplayRectangle(grid.CurrentCell.ColumnIndex, grid.CurrentCell.RowIndex, true);
-            var area = grid.ClientRectangle;
+            cell = Parent.RectangleToClient(grid.RectangleToScreen(cell));
+            var area = Parent.ClientRectangle;
             int textWidth = choices.Max(choice => TextRenderer.MeasureText(choice.Text, Font, Size.Empty,
                 TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix).Width);
             int width = Math.Min(area.Width, Math.Max(cell.Width, textWidth + SystemInformation.VerticalScrollBarWidth + 8));
             HorizontalExtent = textWidth;
-            int height = Math.Min(7, Items.Count) * ItemHeight + 4;
+            int height = Items.Count * ItemHeight + 4;
             if (textWidth >= width - SystemInformation.VerticalScrollBarWidth) height += SystemInformation.HorizontalScrollBarHeight;
             int below = area.Bottom - cell.Bottom;
             bool above = height > below && cell.Top > below;
             height = Math.Min(height, above ? cell.Top : below);
             if (height < ItemHeight) { Hide(); return; }
             var location = new Point(Math.Min(area.Width - width, Math.Max(0, cell.Right - width)), above ? cell.Top - height : cell.Bottom);
-            Bounds = new Rectangle(Parent.PointToClient(grid.PointToScreen(location)), new Size(width, height));
+            Bounds = new Rectangle(location, new Size(width, height));
             BringToFront();
             Show();
         }
@@ -111,13 +113,25 @@ namespace Station_System.PL
         public bool PreFilterMessage(ref Message message)
         {
             if ((message.Msg != 0x100 && message.Msg != 0x104) || !IsCurrentEditor()) return false;
-            Keys key = (Keys)message.WParam.ToInt32();
-            if (key == Keys.F4 || (key == Keys.Down && Control.ModifierKeys == Keys.Alt))
+            return HandleKey((Keys)message.WParam.ToInt32() | Control.ModifierKeys);
+        }
+
+        internal bool HandleKey(Keys keyData)
+        {
+            if (!IsCurrentEditor()) return false;
+            Keys key = keyData & Keys.KeyCode;
+            Keys modifiers = keyData & Keys.Modifiers;
+            if (key == Keys.Space && modifiers == Keys.Shift)
+            {
+                ShowChoices();
+                return true;
+            }
+            if (key == Keys.F4 || (key == Keys.Down && modifiers == Keys.Alt))
             {
                 if (Visible) Hide(); else ShowChoices();
                 return true;
             }
-            if (!Visible || Control.ModifierKeys != Keys.None) return false;
+            if (!Visible || modifiers != Keys.None) return false;
             switch (key)
             {
                 case Keys.Down: SelectedIndex = Math.Min(Items.Count - 1, SelectedIndex + 1); return true;

@@ -68,7 +68,8 @@ namespace Station_System.PL
 		private string allQuery = "";
 
 		private const string IncomingDocumentType = "فاتورة مشتريات مشتقات";
-		private const string FeeAccountsSql = "select accountName,cast('' as nvarchar(64)) as amount,cast('' as nvarchar(max)) as notes,id as accountID from tblAccounts where fatherNumber=32 and id not in(173,179) and accounttype='فرعي'";
+		private static string FeeAccountsSql => "select accountName,cast('' as nvarchar(64)) as amount,cast('' as nvarchar(max)) as notes,id as accountID from tblAccounts where fatherNumber=" + PurchaseFeesParentSql + " and accounttype='فرعي'";
+        private static string PurchaseFeesParentSql => "(SELECT PurchaseFeesParentAccountNumber FROM dbo.tblBasicSystemSettings WHERE ID=1)";
 		private const string MaterialsSql = "select id,materialName,storageID,(select case when count(price)>0 then sum(quitity) else 0 end from tblStation_EntriesDetails where tblStation_EntriesDetails.materialID=tblMaterials.id ) as quitity,materialPrice as salePrice from tblMaterials";
 		private readonly Func<string, CancellationToken, Task<DataTable>> readOpeningTable;
 		private Task<bool> openingLists;
@@ -311,7 +312,7 @@ namespace Station_System.PL
 		private void getAjoor(string EntryID)
 		{
 			ajoorAmount = "0";
-			dtAjoorAccounts = Requests.getData("select accountName,cast('' as nvarchar(64)) as amount,cast(coalesce(tblAjoor.notes,N'') as nvarchar(max)) as notes,tblAccounts.id as accountID,tblAjoor.amount as storedFee from tblAccounts left join tblAjoor on tblAjoor.accountid=tblaccounts.id and EntryID=" + EntryID + " where fatherNumber=32 and tblaccounts.id not in(173,179) and accounttype='فرعي'");
+			dtAjoorAccounts = Requests.getData("select accountName,cast('' as nvarchar(64)) as amount,cast(coalesce(tblAjoor.notes,N'') as nvarchar(max)) as notes,tblAccounts.id as accountID,tblAjoor.amount as storedFee from tblAccounts left join tblAjoor on tblAjoor.accountid=tblaccounts.id and EntryID=" + EntryID + " where fatherNumber=" + PurchaseFeesParentSql + " and accounttype='فرعي'");
 			if (dtAjoorAccounts.Columns.Contains("storedFee"))
 			{
 				foreach (DataRow row in dtAjoorAccounts.Rows)
@@ -337,7 +338,7 @@ namespace Station_System.PL
 		private static (DataTable Payment, DataTable FeesPayment, DataTable Suppliers, DataTable Currencies) ReadAccountLists(
 			DataTable accounts, DataTable currencies)
 		{
-			var payment = myData.cloneDataTable(accounts, "accountNumber like '1211%' or accountNumber like '1238%'");
+			var payment = dataAcess.AccountListSource.Read(() => myData.cloneDataTable(accounts, "(" + dataAcess.ConfiguredAccounts.ChildrenFilter("CashParentAccountNumber") + ") or accountNumber like '1238%'"));
 			return (payment, myData.cloneDataTable(payment), myData.cloneDataTable(accounts, "accountNumber like '1238%'"), myData.cloneDataTable(currencies));
 		}
 
@@ -812,7 +813,7 @@ LEFT JOIN tblAccounts payment ON payment.id=b.invoicePushAccountID LEFT JOIN tbl
 				proposedDebits += AccountCeilingPosting.Line(long.Parse(account,CultureInfo.InvariantCulture),signed,signed * rate);
 				entries.Append($" insert into tblEntriesDetails (ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime) values(@EntryID,{SqlNumber(signed)},{currency},{SqlNumber(signed * rate)},{account},N'{SqlText(description + txtNote.Text)}',0,{clsSettings.userID},getdate()); ");
 			}
-			Post(-(capitalize ? total : amount), "194", "مقابل شراء " + liters + unitPrice +
+			Post(-(capitalize ? total : amount), dataAcess.ConfiguredAccounts.IdText("InventoryAccountNumber"), "مقابل شراء " + liters + unitPrice +
 				(capitalize && fees != 0 ? "مضاف الاجور والتكاليف الى قيمة البضاعة " + txtAjoor.Text + " " : ""));
 			if (fees != 0)
 				foreach (DataRow row in dtAjoorAccounts.Rows)

@@ -30,7 +30,7 @@ namespace dataAcess.classes
 		private static void LoadAccounts()
 		{
 			dtGeneralAccounts = ReferenceData.RawAccounts();
-			dataClass.dtFunds = myData.cloneDataTable(dtGeneralAccounts, "accounttype='فرعي' and accountnumber like '" + clsSettings.fundsAccounts + "%'");
+			dataClass.dtFunds = dataAcess.ConfiguredAccounts.Children(dtGeneralAccounts, "CashParentAccountNumber");
 			dataClass.dtAllAccounts = myData.cloneDataTable(dtGeneralAccounts, "accounttype='فرعي'");
 		}
 

@@ -195,21 +195,8 @@ namespace Station_System.BL
 				{
 					switch (dataTable.Rows[i]["fathernumber"].ToString())
 					{
-					case "4123":
-						Station_System.Properties.Settings.Default.BuyCurrDeff = dataTable.Rows[i][0].ToString();
-						break;
-					case "4124":
-						Station_System.Properties.Settings.Default.SellCurrDeff = dataTable.Rows[i][0].ToString();
-						break;
 					case "4125":
 						Station_System.Properties.Settings.Default.Ajoor = dataTable.Rows[i][0].ToString();
-						break;
-					case "4126":
-						Station_System.Properties.Settings.Default.CurrencyDeffAccountID = dataTable.Rows[i][0].ToString();
-						break;
-					case "4127":
-						Station_System.Properties.Settings.Default.D_Desc = dataTable.Rows[i][0].ToString();
-						Station_System.Properties.Settings.Default.M_Desc = dataTable.Rows[i][0].ToString();
 						break;
 					}
 				}
@@ -240,30 +227,7 @@ namespace Station_System.BL
 
 		public void getDocuments(ComboBox cmb)
 		{
-			cmb.DataSource = new DataTable
-			{
-				Columns = { "sho_type", "sho_diplay" },
-				Rows = 
-				{
-					new object[2] { "AllDocs", " <<كافة المستندات>>" },
-					new object[2] { "فاتورة مبيعات", "فاتورة مبيعات" },
-					new object[2] { "فاتورة مشتريات", "فاتورة مشتريات" },
-					new object[2] { "فاتورة مردودات المبيعات", "فاتورة مردودات المبيعات" },
-					new object[2] { "فاتورة مردودات المشتريات", "فاتورة مردودات المشتريات" },
-					new object[2] { "رصيد افتتاحي للمخزون", "رصيد افتتاحي للمخزون" },
-					new object[2] { "فاتورة تصريف التالف", "فاتورة تصريف التالف" },
-					new object[2] { "امر صرف مخزني", "امر صرف مخزني" },
-					new object[2] { "امر توريد مخزني", "امر توريد مخزني" },
-					new object[2] { "جرد الصندوق", "جرد الصندوق" },
-					new object[2] { "رصيد افتتاحي", "رصيد افتتاحي" },
-					new object[2] { "قبض عملاء ", "سند قبض عملاء نقدا\u064b" },
-					new object[2] { "صرف عملاء ", "سند صرف عملاء نقدا\u064b" },
-					new object[2] { "شراء عملة", "شراء عملة" },
-					new object[2] { "بيع عملة", "بيع عملة" },
-					new object[2] { "قيد بسيط", "سند قيد بسيط" },
-					new object[2] { "قيد مزدوج", "سند قيد مزدوج" }
-				}
-			};
+			cmb.DataSource = dataAcess.EntryDocumentTypes.Choices("sho_type", "sho_diplay");
 			cmb.DisplayMember = "sho_diplay";
 			cmb.ValueMember = "sho_type";
 		}

@@ -266,12 +266,13 @@ namespace dataAcess.forms
             if(!editing && r!=null && !msg.questionWarningMsg("قد يكون هذا السند مضافاً مسبقاً. هل ترغب بالإضافة؟")) return;
             try
             {
-                ReceiptStore.Save(editing?(long?)Convert.ToInt64(r["EntryID"]):null,new ReceiptValues {
+                long savedEntry = ReceiptStore.Save(editing?(long?)Convert.ToInt64(r["EntryID"]):null,new ReceiptValues {
                     Amount=amount,Rate=Convert.ToDecimal(currency["ExchangePrice"]),Currency=Convert.ToInt64(currency["id"]),
                     Fund=view.Fund.SelectedAccount.Id,FundName=view.Fund.SelectedAccount.Name,Account=view.Account.SelectedAccount.Id,
                     AccountName=view.Account.SelectedAccount.Name,Date=view.EntryDate.Value,Handler=view.Handler.Text,Notes=view.Notes.Text});
-                if(ByDate && view.Filter.Date.Value!=view.EntryDate.Value) view.Filter.Date.Value=view.EntryDate.Value;
-                else FilterChanged();
+                using (BranchRecordScreen.Use(this, includeBranchColumns: true))
+                using (var saved = ReceiptStore.Load(null, UserOnly, savedEntry))
+                    SavedVoucherRecords.ShowSaved(dtViews, saved, ShowRecords, Page.Records);
                 if(editing) msg.infMsg("تمت العملية بنجاح","تعديل");
             }
             catch(Exception ex){view.Feedback.Text=ex.Message;}
@@ -281,7 +282,13 @@ namespace dataAcess.forms
         {
             var row=CurrentRow;
             if(row==null || !msg.questionMsg("هل ترغب في حذف السجل المحدد؟"))return;
-            try { ReceiptStore.Save(Convert.ToInt64(row["EntryID"]),null);FilterChanged();msg.infMsg("تمت العملية بنجاح","حذف"); }
+            try
+            {
+                ReceiptStore.Save(Convert.ToInt64(row["EntryID"]),null);
+                dtViews.Rows.Remove(row);
+                ShowRecords(dtViews);
+                msg.infMsg("تمت العملية بنجاح","حذف");
+            }
             catch(Exception ex){view.Feedback.Text=ex.Message;}
         }
 

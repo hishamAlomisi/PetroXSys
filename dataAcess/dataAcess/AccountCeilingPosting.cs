@@ -150,11 +150,16 @@ WHERE r.GroupID=gu.GroupID AND r.RolStatu=1 AND p.TheValues='tS_slating'))))) TH
                 }
             if(messages.Count==0) return;
             string message="تجاوز المستند سقف الحساب المدين.\n\n"+string.Join("\n\n",messages);
+            ConfirmExcess(cmd, user, message, confirm);
+        }
+
+        internal static void ConfirmExcess(SqlCommand cmd, long user, string message, Func<string,bool> confirm = null)
+        {
             cmd.CommandText=PermissionSql;
             cmd.Parameters.Add("@user",SqlDbType.BigInt).Value=user;
             if(Convert.ToInt32(cmd.ExecuteScalar())!=1)
                 throw new InvalidOperationException(message+"\n\nلا تملك صلاحية تجاوز تسقيف الحسابات.");
-            if(!confirm(message+"\n\nهل توافق على تجاوز السقف وحفظ المستند كاملًا؟"))
+            if(!(confirm ?? Confirm)(message+"\n\nهل توافق على تجاوز السقف وحفظ المستند كاملًا؟"))
                 throw new OperationCanceledException(Cancelled);
         }
 
@@ -224,6 +229,13 @@ WHERE r.GroupID=gu.GroupID AND r.RolStatu=1 AND p.TheValues='tS_slating'))))) TH
             using (var cmd=new SqlCommand(name,transaction.Connection,transaction){CommandType=CommandType.StoredProcedure})
             {
                 cmd.Parameters.AddRange(parameters);
+                string procedure = name.Replace("[", "").Replace("]", "").Replace("dbo.", "");
+                if (procedure.Equals("sp_SimpleTi", StringComparison.OrdinalIgnoreCase) || procedure.Equals("sp_EditSellBuyCurrency", StringComparison.OrdinalIgnoreCase))
+                {
+                    bool buy = Convert.ToString(cmd.Parameters["@insert_type"].Value) == "buy";
+                    cmd.Parameters.Add("@buyDifferenceAccountID", SqlDbType.BigInt).Value = buy ? (object)ConfiguredAccounts.Id("CurrencyPurchaseDifferenceAccountNumber") : DBNull.Value;
+                    cmd.Parameters.Add("@sellDifferenceAccountID", SqlDbType.BigInt).Value = buy ? DBNull.Value : (object)ConfiguredAccounts.Id("CurrencySaleDifferenceAccountNumber");
+                }
                 cmd.ExecuteNonQuery();
                 return "ok";
             }

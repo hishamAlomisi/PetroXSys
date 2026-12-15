@@ -112,6 +112,7 @@ namespace Station_System
                 var row=item as DataRowView;
                 string number=row!=null && row.DataView.Table.Columns.Contains("AccountNumber")?
                     Convert.ToString(row["AccountNumber"]):"";
+                if (item is BasicSystemAccount basic) number=basic.Number;
                 return new DailySalesPaymentAccount {Id=i,Name=combo.GetItemText(item),Number=number};
             }).ToList();
             using(var dialog=new AccountSearchDialog(accounts,combo.SelectedIndex<0?combo.Text:""))

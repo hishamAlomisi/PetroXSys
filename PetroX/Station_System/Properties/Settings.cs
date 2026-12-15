@@ -135,35 +135,9 @@ namespace Station_System.Properties
 			}
 		}
 
-		[UserScopedSetting]
-		[DebuggerNonUserCode]
-		[DefaultSettingValue("12372")]
-		public string storageID
-		{
-			get
-			{
-				return (string)this["storageID"];
-			}
-			set
-			{
-				this["storageID"] = value;
-			}
-		}
+		public string storageID => dataAcess.ConfiguredAccounts.Number("InventoryParentAccountNumber");
 
-		[UserScopedSetting]
-		[DebuggerNonUserCode]
-		[DefaultSettingValue("21")]
-		public string rasMal
-		{
-			get
-			{
-				return (string)this["rasMal"];
-			}
-			set
-			{
-				this["rasMal"] = value;
-			}
-		}
+		public string rasMal => dataAcess.ConfiguredAccounts.IdText("CapitalAccountNumber");
 
 		[UserScopedSetting]
 		[DebuggerNonUserCode]
@@ -195,35 +169,9 @@ namespace Station_System.Properties
 			}
 		}
 
-		[UserScopedSetting]
-		[DebuggerNonUserCode]
-		[DefaultSettingValue("0")]
-		public string BuyCurrDeff
-		{
-			get
-			{
-				return (string)this["BuyCurrDeff"];
-			}
-			set
-			{
-				this["BuyCurrDeff"] = value;
-			}
-		}
+		public string BuyCurrDeff => dataAcess.ConfiguredAccounts.IdText("CurrencyPurchaseDifferenceAccountNumber");
 
-		[UserScopedSetting]
-		[DebuggerNonUserCode]
-		[DefaultSettingValue("0")]
-		public string SellCurrDeff
-		{
-			get
-			{
-				return (string)this["SellCurrDeff"];
-			}
-			set
-			{
-				this["SellCurrDeff"] = value;
-			}
-		}
+		public string SellCurrDeff => dataAcess.ConfiguredAccounts.IdText("CurrencySaleDifferenceAccountNumber");
 
 		[UserScopedSetting]
 		[DebuggerNonUserCode]
@@ -240,50 +188,11 @@ namespace Station_System.Properties
 			}
 		}
 
-		[UserScopedSetting]
-		[DebuggerNonUserCode]
-		[DefaultSettingValue("162")]
-		public string CurrencyDeffAccountID
-		{
-			get
-			{
-				return (string)this["CurrencyDeffAccountID"];
-			}
-			set
-			{
-				this["CurrencyDeffAccountID"] = value;
-			}
-		}
+		public string CurrencyDeffAccountID => dataAcess.ConfiguredAccounts.IdText("CurrencyExchangeDifferenceAccountNumber");
 
-		[UserScopedSetting]
-		[DebuggerNonUserCode]
-		[DefaultSettingValue("103")]
-		public string M_Desc
-		{
-			get
-			{
-				return (string)this["M_Desc"];
-			}
-			set
-			{
-				this["M_Desc"] = value;
-			}
-		}
+		public string M_Desc => dataAcess.ConfiguredAccounts.IdText("AllowedDiscountAccountNumber");
 
-		[UserScopedSetting]
-		[DebuggerNonUserCode]
-		[DefaultSettingValue("102")]
-		public string D_Desc
-		{
-			get
-			{
-				return (string)this["D_Desc"];
-			}
-			set
-			{
-				this["D_Desc"] = value;
-			}
-		}
+		public string D_Desc => dataAcess.ConfiguredAccounts.IdText("EarnedDiscountAccountNumber");
 
 		[UserScopedSetting]
 		[DebuggerNonUserCode]
@@ -390,50 +299,11 @@ namespace Station_System.Properties
 			}
 		}
 
-		[UserScopedSetting]
-		[DebuggerNonUserCode]
-		[DefaultSettingValue("171")]
-		public string SalseAccountID
-		{
-			get
-			{
-				return (string)this["SalseAccountID"];
-			}
-			set
-			{
-				this["SalseAccountID"] = value;
-			}
-		}
+		public string SalseAccountID => dataAcess.ConfiguredAccounts.IdText("SalesAccountNumber");
 
-		[UserScopedSetting]
-		[DebuggerNonUserCode]
-		[DefaultSettingValue("172")]
-		public string theCostSalseAccountID
-		{
-			get
-			{
-				return (string)this["theCostSalseAccountID"];
-			}
-			set
-			{
-				this["theCostSalseAccountID"] = value;
-			}
-		}
+		public string theCostSalseAccountID => dataAcess.ConfiguredAccounts.IdText("CostOfSalesAccountNumber");
 
-		[UserScopedSetting]
-		[DebuggerNonUserCode]
-		[DefaultSettingValue("0")]
-		public string buiesAccountID
-		{
-			get
-			{
-				return (string)this["buiesAccountID"];
-			}
-			set
-			{
-				this["buiesAccountID"] = value;
-			}
-		}
+		public string buiesAccountID => dataAcess.ConfiguredAccounts.IdText("PurchaseAccountNumber");
 
 		[UserScopedSetting]
 		[DebuggerNonUserCode]
@@ -465,20 +335,7 @@ namespace Station_System.Properties
 			}
 		}
 
-		[UserScopedSetting]
-		[DebuggerNonUserCode]
-		[DefaultSettingValue("173")]
-		public string SalseMardodatAccountID
-		{
-			get
-			{
-				return (string)this["SalseMardodatAccountID"];
-			}
-			set
-			{
-				this["SalseMardodatAccountID"] = value;
-			}
-		}
+		public string SalseMardodatAccountID => dataAcess.ConfiguredAccounts.IdText("SalesReturnsAccountNumber");
 
 		[UserScopedSetting]
 		[DebuggerNonUserCode]

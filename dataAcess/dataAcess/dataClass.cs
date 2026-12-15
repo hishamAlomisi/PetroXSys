@@ -51,8 +51,7 @@ namespace dataAcess
 			}
 		}
 
-		private static DataTable FundChoices() => AccountListSource.Read(() =>
-			AccountVisibility.Filter(dtFunds.Copy(), "id", AccountVisibility.Debit, AccountVisibility.Credit));
+		private static DataTable FundChoices() => ReferenceData.Funds(AccountVisibility.Debit, AccountVisibility.Credit);
 
 		private static DataTable AccountChoices(string filter, string[] permissions) => AccountListSource.Read(() =>
 			AccountVisibility.Filter(myData.cloneDataTable(dtAllAccounts, filter), "id", permissions));

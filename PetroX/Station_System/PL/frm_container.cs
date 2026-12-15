@@ -260,6 +260,10 @@ namespace Station_System.PL
 
 		public ToolStripMenuItem multiReceiptToolStripMenuItem;
 		public ToolStripMenuItem multiSpendingToolStripMenuItem;
+		public ToolStripMenuItem branchVouchersToolStripMenuItem;
+		public ToolStripMenuItem branchSpendingToolStripMenuItem;
+		public ToolStripMenuItem branchReceivingToolStripMenuItem;
+        public ToolStripMenuItem branchJournalToolStripMenuItem;
 		private ToolStripSeparator multiSpendingSeparator;
 
 		private ToolStripSeparator toolStripSeparator6;
@@ -781,10 +785,10 @@ namespace Station_System.PL
 				var branchDirectoryMenu = new ToolStripMenuItem { Name = "branchDirectoryToolStripMenuItem", Text = "إدارة الفروع" };
 				BindTab(branchDirectoryMenu, typeof(frm_BranchDirectory));
 				ts5.DropDownItems.Insert(2, branchDirectoryMenu);
-				var userBranchesMenu = new ToolStripMenuItem { Name = "userBranchesToolStripMenuItem", Text = "ربط المستخدمين بالفروع" };
-				BindTab(userBranchesMenu, typeof(frm_UserBranches));
-				ts8.DropDownItems.Insert(3, userBranchesMenu);
 			}
+			var userBranchesMenu = new ToolStripMenuItem { Name = "userBranchesToolStripMenuItem", Text = "ربط المستخدمين بالفروع" };
+			BindTab(userBranchesMenu, typeof(frm_UserBranches));
+			ts8.DropDownItems.Insert(3, userBranchesMenu);
 			accountNotificationsToolStripMenuItem = new ToolStripMenuItem
 			{
 				Name = "accountNotificationsToolStripMenuItem",
@@ -801,7 +805,7 @@ namespace Station_System.PL
 
 		public void openForm(object sender, Type frmType)
 		{
-			if (!clsSettings.IsAdministrationBranch && (frmType == typeof(frm_BranchDirectory) || frmType == typeof(frm_UserBranches)))
+			if (!clsSettings.IsAdministrationBranch && frmType == typeof(frm_BranchDirectory))
 				return;
 
 			bool dashboardConfiguration = frmType == typeof(frm_DashboardItems) || frmType == typeof(frm_DashboardPermissions) || frmType == typeof(frm_DashboardAccounts);
@@ -870,8 +874,6 @@ namespace Station_System.PL
 		private void getInit()
 		{
 			bl.getDeffAccounts(Program.groupUser_id.ToString());
-			Station_System.Properties.Settings.Default.SalseAccountID = "171";
-			Station_System.Properties.Settings.Default.theCostSalseAccountID = "172";
 			Station_System.Properties.Settings.Default.Save();
 		}
 
@@ -1361,7 +1363,8 @@ namespace Station_System.PL
 		private void ApplyMultiSpendingPermission()
 		{
 			bool granted = applayPermissions.IsGranted(nameof(frm_container), multiSpendingToolStripMenuItem.Name);
-			multiSpendingToolStripMenuItem.Available = multiSpendingSeparator.Available = granted;
+			multiSpendingToolStripMenuItem.Available = granted;
+			multiSpendingSeparator.Available = multiReceiptToolStripMenuItem.Available || granted || branchVouchersToolStripMenuItem.Available;
 		}
 
 		private void OpenDashboard()
@@ -1983,12 +1986,25 @@ namespace Station_System.PL
 			this.دليلالعملاتToolStripMenuItem.Size = new System.Drawing.Size(238, 22);
 			this.دليلالعملاتToolStripMenuItem.Text = "دليل العملات";
 			BindTab(دليلالعملاتToolStripMenuItem, typeof(frm_currencies), دليلالعملاتToolStripMenuItem_Click);
-			this.ts2.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { this.سندقبضعملاءToolStripMenuItem, this.سندصرفعملاءToolStripMenuItem, this.toolStripSeparator6, this.multiReceiptToolStripMenuItem, new ToolStripSeparator { Name="multiReceiptSeparator" }, this.multiSpendingToolStripMenuItem, this.multiSpendingSeparator, this.القيودالبسيطةToolStripMenuItem, this.القيودالمزدوجةToolStripMenuItem, this.toolStripSeparator7, this.رصيدافتتاحيToolStripMenuItem, this.تقاريرالسنداتToolStripMenuItem });
+			this.ts2.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[] { this.سندقبضعملاءToolStripMenuItem, this.سندصرفعملاءToolStripMenuItem, this.toolStripSeparator6, this.multiReceiptToolStripMenuItem, this.multiSpendingToolStripMenuItem, this.multiSpendingSeparator, this.القيودالبسيطةToolStripMenuItem, this.القيودالمزدوجةToolStripMenuItem, this.toolStripSeparator7, this.رصيدافتتاحيToolStripMenuItem, this.تقاريرالسنداتToolStripMenuItem });
 			this.multiReceiptToolStripMenuItem.Name = "multiReceiptToolStripMenuItem";
 			this.multiReceiptToolStripMenuItem.Text = "سند قبض متعدد";
 			BindTab(multiReceiptToolStripMenuItem, typeof(frmMultiReceipt));
 			this.multiSpendingToolStripMenuItem.Name = "multiSpendingToolStripMenuItem";
 			this.multiSpendingToolStripMenuItem.Text = "سند صرف متعدد";
+			this.branchVouchersToolStripMenuItem = new ToolStripMenuItem { Name = "branchVouchersToolStripMenuItem", Text = "سندات الفروع" };
+			this.branchSpendingToolStripMenuItem = new ToolStripMenuItem { Name = "branchSpendingToolStripMenuItem", Text = "سند صرف بين الفروع" };
+			this.branchVouchersToolStripMenuItem.DropDownItems.Add(branchSpendingToolStripMenuItem);
+			this.branchReceivingToolStripMenuItem = new ToolStripMenuItem { Name = "branchReceivingToolStripMenuItem", Text = "سند قبض بين الفروع" };
+			this.branchVouchersToolStripMenuItem.DropDownItems.Add(branchReceivingToolStripMenuItem);
+			BindTab(branchReceivingToolStripMenuItem, typeof(frmBranchReceiving));
+            this.branchJournalToolStripMenuItem = new ToolStripMenuItem { Name = "branchJournalToolStripMenuItem", Text = "سند قيد بين الفروع" };
+            this.branchVouchersToolStripMenuItem.DropDownItems.Add(branchJournalToolStripMenuItem);
+            BindTab(branchJournalToolStripMenuItem, typeof(frmBranchJournal));
+			int branchVoucherIndex = ts2.DropDownItems.IndexOf(multiSpendingSeparator) + 1;
+			ts2.DropDownItems.Insert(branchVoucherIndex, branchVouchersToolStripMenuItem);
+			ts2.DropDownItems.Insert(branchVoucherIndex + 1, new ToolStripSeparator { Name = "branchVouchersSeparator" });
+			BindTab(branchSpendingToolStripMenuItem, typeof(frmBranchSpending));
 			this.multiSpendingToolStripMenuItem.Available = false;
 			BindTab(multiSpendingToolStripMenuItem, typeof(frmMultiSpending));
 			this.ts2.Font = new System.Drawing.Font("Microsoft Sans Serif", 11f);
@@ -2670,6 +2686,7 @@ namespace Station_System.PL
 			return new HashSet<string>
 			{
 				"multiReceiptToolStripMenuItem", "multiSpendingToolStripMenuItem", "branchDirectoryToolStripMenuItem", "userBranchesToolStripMenuItem",
+				"branchSpendingToolStripMenuItem", "branchReceivingToolStripMenuItem", "branchJournalToolStripMenuItem",
 				"دليلالحساباتToolStripMenuItem", "toolStripMenuItem15", "toolStripMenuItem16", "toolStripMenuItem17", "toolStripMenuItem5", "مجموعاتالحساباتToolStripMenuItem", "دليلالصناديقToolStripMenuItem", "جردالصناديقToolStripMenuItem", "شراءالعملاتToolStripMenuItem", "بيعالعملاتToolStripMenuItem",
 				"تقاريرالبيعوالشراءToolStripMenuItem", "دليلالعملاتToolStripMenuItem", "سندقبضعملاءToolStripMenuItem", "سندصرفعملاءToolStripMenuItem", "القيودالبسيطةToolStripMenuItem", "القيودالمزدوجةToolStripMenuItem", "رصيدافتتاحيToolStripMenuItem", "كشفحسابToolStripMenuItem", "نقديةالصندوقToolStripMenuItem", "تقريردفترالاستاذالعامToolStripMenuItem",
 				"تقريرالأرصدةالشهريةللحساباتToolStripMenuItem", "toolStripMenuItem2", "تقريرفوارقصرفالعملاتToolStripMenuItem", "ميزانالمراجعةToolStripMenuItem", "قيودالاقفالToolStripMenuItem", "قائمةالمركزالماليToolStripMenuItem", "فوارقصرفالعملاتToolStripMenuItem", "قيودالإقفالToolStripMenuItem", "ادارةالفروعToolStripMenuItem",

@@ -55,8 +55,8 @@ namespace Station_System.PL
             Dictionary<int, decimal> directAmounts = ReadDirectCardAmounts(context, salesAllowed, accountsAllowed);
             if (salesAllowed)
             {
-                SetMetric(result, 0, directAmounts[0], "ناتج استعلام المبيعات • الحساب 431");
-                SetMetric(result, 1, -directAmounts[1], "تكلفة المبيعات • الحساب 328 • عكس إشارة ناتج الاستعلام");
+                SetMetric(result, 0, directAmounts[0], "ناتج استعلام المبيعات • الحساب المحدد في التهيئة");
+                SetMetric(result, 1, -directAmounts[1], "تكلفة المبيعات • الحساب المحدد في التهيئة • عكس إشارة ناتج الاستعلام");
                 SetMetric(result, 3, -rows.Sum(r => Number(r["NegativeSalesReturns"])), "فواتير مرتجع المبيعات • القيود السالبة فقط");
             }
             if (stockAllowed)
@@ -67,10 +67,10 @@ namespace Station_System.PL
                 SetMetric(result, 4, -directAmounts[4], "حسابات 123 باستثناء 1238 و1237 و1233 • عكس إشارة ناتج الاستعلام");
                 SetMetric(result, 5, directAmounts[5], "ناتج استعلام حسابات الموردين 1238");
                 SetMetric(result, 6, directAmounts[6], context.IncludeAllRevenueExpenses
-                    ? "جميع حسابات الإيرادات 4" : "حسابات الإيرادات 4 باستثناء 431 و432");
+                    ? "جميع حسابات الإيرادات 4" : "حسابات الإيرادات 4 باستثناء حساب المبيعات المحدد و432");
                 SetMetric(result, 7, -directAmounts[7],
                     context.IncludeAllRevenueExpenses ? "جميع حسابات المصروفات 3 • عكس إشارة ناتج الاستعلام"
-                    : "حسابات المصروفات 3 باستثناء الحساب 328 • عكس إشارة ناتج الاستعلام");
+                    : "حسابات المصروفات 3 باستثناء حساب تكلفة المبيعات المحدد • عكس إشارة ناتج الاستعلام");
                 string[] ageNames = { "0 - 30 يوم", "31 - 60 يوم", "أكثر من 60 يوم" };
                 result.DebtAges = Enumerable.Range(0, 3).Select(index => new DashboardDebtAge
                     { Name = ageNames[index], Amount = customers.Where(r => Convert.ToInt32(r["AgeBand"]) == index).Sum(r => Number(r["Balance"])) }).ToList();
@@ -86,15 +86,15 @@ namespace Station_System.PL
             var predicates = new Dictionary<int, string>();
             if (salesAllowed)
             {
-                predicates.Add(0, "a.AccountNumber='431'");
-                predicates.Add(1, "a.AccountNumber='328'");
+                predicates.Add(0, "a.AccountNumber=(SELECT SalesAccountNumber FROM dbo.tblBasicSystemSettings WHERE ID=1)");
+                predicates.Add(1, "a.AccountNumber=(SELECT CostOfSalesAccountNumber FROM dbo.tblBasicSystemSettings WHERE ID=1)");
             }
             if (accountsAllowed)
             {
                 predicates.Add(4, "a.AccountNumber LIKE '123%' AND a.AccountNumber NOT LIKE '1238%' AND a.AccountNumber NOT LIKE '1237%' AND a.AccountNumber NOT LIKE '1233%'");
                 predicates.Add(5, "a.AccountNumber LIKE '1238%'");
-                predicates.Add(6, "a.AccountNumber LIKE '4%'" + (context.IncludeAllRevenueExpenses ? "" : " AND a.AccountNumber NOT IN ('431','432')"));
-                predicates.Add(7, "a.AccountNumber LIKE '3%'" + (context.IncludeAllRevenueExpenses ? "" : " AND a.AccountNumber<>'328'"));
+                predicates.Add(6, "a.AccountNumber LIKE '4%'" + (context.IncludeAllRevenueExpenses ? "" : " AND a.AccountNumber<>COALESCE((SELECT SalesAccountNumber FROM dbo.tblBasicSystemSettings WHERE ID=1),'') AND a.AccountNumber<>'432'"));
+                predicates.Add(7, "a.AccountNumber LIKE '3%'" + (context.IncludeAllRevenueExpenses ? "" : " AND a.AccountNumber<>COALESCE((SELECT CostOfSalesAccountNumber FROM dbo.tblBasicSystemSettings WHERE ID=1),'')"));
             }
             var amounts = new Dictionary<int, decimal>();
             if (predicates.Count == 0) return amounts;

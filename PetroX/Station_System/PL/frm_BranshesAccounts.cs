@@ -541,7 +541,7 @@ namespace Station_System.PL
 			cmb_group.DisplayMember = dataTable.Columns[1].ToString();
 			cmb_group.ValueMember = dataTable.Columns[0].ToString();
 			DataTable dataTable2 = new DataTable();
-			dataTable2 = dataAcess.AccountListSource.Query("select tblAccounts.id,fathernumber,accountName from tblAccounts where  accountnumber like '1211%' and accountnumber<>1211 and accountType<>'رئيسي'");
+			dataTable2 = dataAcess.AccountListSource.Read(() => Requests.getData("select tblAccounts.id,fathernumber,accountName from tblAccounts where " + dataAcess.ConfiguredAccounts.ChildrenFilter("CashParentAccountNumber")));
 			cmb_founds.DataSource = dataTable2;
 			cmb_founds.DisplayMember = dataTable2.Columns[2].ToString();
 			cmb_founds.ValueMember = dataTable2.Columns[0].ToString();
@@ -601,7 +601,7 @@ namespace Station_System.PL
 			case "cmb_founds":
 			{
 				DataTable dataTable6 = new DataTable();
-				dataTable6 = dataAcess.AccountListSource.Query("select tblAccounts.id,fathernumber,accountName from tblAccounts where  accountnumber like '1211%' and accountnumber<>1211 and accountType<>'رئيسي'");
+				dataTable6 = dataAcess.AccountListSource.Read(() => Requests.getData("select tblAccounts.id,fathernumber,accountName from tblAccounts where " + dataAcess.ConfiguredAccounts.ChildrenFilter("CashParentAccountNumber")));
 				cmb_founds.DataSource = dataTable6;
 				cmb_founds.DisplayMember = dataTable6.Columns[2].ToString();
 				cmb_founds.ValueMember = dataTable6.Columns[0].ToString();

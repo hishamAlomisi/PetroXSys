@@ -56,8 +56,18 @@ namespace Station_System.PL
 			{
 				throw new ArgumentNullException("accounts");
 			}
+			string cashParent = kind == DailySalesPaymentKind.Cash ? dataAcess.ConfiguredAccounts.Number("CashParentAccountNumber") : string.Empty;
+			string walletParent = kind == DailySalesPaymentKind.Bank ? dataAcess.ConfiguredAccounts.OptionalNumber("WalletParentAccountNumber") : string.Empty;
+			string bankParent = kind == DailySalesPaymentKind.Bank ? dataAcess.ConfiguredAccounts.OptionalNumber("BankParentAccountNumber") : string.Empty;
+			return Filter(accounts, kind, cashParent, walletParent, bankParent);
+		}
+
+		public static List<DailySalesPaymentAccount> Filter(IEnumerable<DailySalesPaymentAccount> accounts, DailySalesPaymentKind kind,
+			string cashParent, string walletParent, string bankParent)
+		{
+			if (accounts == null) throw new ArgumentNullException(nameof(accounts));
 			return (from a in accounts
-				where IsAllowed(a, kind)
+				where IsAllowed(a, kind, cashParent, walletParent, bankParent)
 				group a by a.Id into g
 				select g.First()).OrderBy((DailySalesPaymentAccount a) => a.Number, StringComparer.Ordinal).ThenBy((DailySalesPaymentAccount a) => a.Name, StringComparer.CurrentCulture).ToList();
 		}
@@ -73,13 +83,22 @@ namespace Station_System.PL
 			{
 				return false;
 			}
-			string text = (account.ParentNumber ?? string.Empty).Trim();
+			return IsAllowed(account, kind,
+				kind == DailySalesPaymentKind.Cash ? dataAcess.ConfiguredAccounts.Number("CashParentAccountNumber") : string.Empty,
+				kind == DailySalesPaymentKind.Bank ? dataAcess.ConfiguredAccounts.OptionalNumber("WalletParentAccountNumber") : string.Empty,
+				kind == DailySalesPaymentKind.Bank ? dataAcess.ConfiguredAccounts.OptionalNumber("BankParentAccountNumber") : string.Empty);
+		}
+
+		public static bool IsAllowed(DailySalesPaymentAccount account, DailySalesPaymentKind kind,
+			string cashParent, string walletParent, string bankParent)
+		{
+			if (!IsPostingAccount(account)) return false;
 			switch (kind)
 			{
 			case DailySalesPaymentKind.Cash:
-				return text == "1211";
+				return IsChild(account, cashParent);
 			case DailySalesPaymentKind.Bank:
-				return text == "1212" || text == "1213";
+				return IsChild(account, walletParent) || IsChild(account, bankParent);
 			case DailySalesPaymentKind.Credit:
 			case DailySalesPaymentKind.Receipt:
 			case DailySalesPaymentKind.Other:
@@ -87,6 +106,12 @@ namespace Station_System.PL
 			default:
 				return false;
 			}
+		}
+
+		private static bool IsChild(DailySalesPaymentAccount account, string parent)
+		{
+			parent = (parent ?? string.Empty).Trim();
+			return parent.Length > 0 && account.Number != parent && account.Number.StartsWith(parent, StringComparison.Ordinal);
 		}
 
 		private static string Text(DataRow row, string column)

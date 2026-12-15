@@ -24,6 +24,7 @@ namespace dataAcess.forms
         private readonly ObservableCollection<MultiReceiptLine> lines=new ObservableCollection<MultiReceiptLine>();
         private readonly HashSet<string> restricted=new HashSet<string>(StringComparer.Ordinal);
         private MultiReceiptHeader header;
+        private readonly HashSet<long> savedEntries = new HashSet<long>();
         private bool ready, restoring, creating, headerDirty, canViewOtherUsers;
         private DateTime filterDate=DateTime.Today;
         private int filterMode;
@@ -50,6 +51,7 @@ namespace dataAcess.forms
             AccountDirectoryUpdates.Watch(this, RefreshAccountChoices);
             history=new OpeningRecords(view.Dispatcher, this);
             view.HistoryRefreshRequested+=(sender,args)=>QueueHistoryRefresh();
+            view.HistoryFilterReset+=(sender,args)=>savedEntries.Clear();
             view.HistoryLeft+=(sender,args)=>CancelHistory();
             view.HistoryDocumentRequested+=OpenFromHistory;
             Disposed+=(sender,args)=>CancelHistory();
@@ -88,7 +90,7 @@ namespace dataAcess.forms
             {
                 canViewOtherUsers=initialClass.CanViewOtherUsers();view.UserOnly.IsChecked=!canViewOtherUsers;
                 view.Accounts=Accounts(AccountVisibility.Filter(dataClass.dtAllAccounts,"id",store.AccountPermission),"");
-                var funds=Accounts(AccountVisibility.Filter(dataClass.dtFunds,"id",store.FundPermission),"");
+                var funds=Accounts(ReferenceData.Funds(store.FundPermission),"");
                 view.Fund.SetAccounts(funds);
                 ShowBranch(clsSettings.BranchName);
                 view.Currencies=dataClass.dtCurrencies.Rows.Cast<DataRow>().Select(row=>new ReceiptCurrency {
@@ -107,7 +109,7 @@ namespace dataAcess.forms
             var ids = new HashSet<long>(accounts.Select(account => account.Id));
             foreach (var line in lines)
                 if (line.AccountID > 0 && !ids.Contains(line.AccountID)) line.AccountID = 0;
-            view.Fund.RefreshAccounts(Accounts(AccountVisibility.Filter(dataClass.dtFunds,"id",store.FundPermission),""));
+            view.Fund.RefreshAccounts(Accounts(ReferenceData.Funds(store.FundPermission),""));
             if (view.HistorySelected) QueueHistoryRefresh();
         }
         private void FilterChanged()
@@ -122,6 +124,7 @@ namespace dataAcess.forms
             try
             {
                 var table=store.List(ByDate?(DateTime?)view.Filter.Date.Value:null,UserOnly);
+                savedEntries.Clear();
                 filterDate=view.Filter.Date.Value;filterMode=view.Filter.Mode.SelectedIndex;filterUser=view.UserOnly.IsChecked==true;
                 BindHeaders(table,0);
                 if(table.Rows.Count>0)OpenDocument(Convert.ToInt64(table.Rows[0]["EntryID"]));else Clear();
@@ -137,7 +140,7 @@ namespace dataAcess.forms
         }
         private void ReloadHeaders(long entry)
         {
-            BindHeaders(store.List(ByDate?(DateTime?)view.Filter.Date.Value:null,UserOnly),entry);
+            BindHeaders(store.List(ByDate?(DateTime?)view.Filter.Date.Value:null,UserOnly,include:savedEntries),entry);
         }
         private void Clear()
         {
@@ -255,7 +258,8 @@ namespace dataAcess.forms
             try
             {
                 if(!TryHistoryRange(out DateTime? from,out DateTime? before))return;
-                await history.LoadAsync(token=>store.ListHistoryAsync(from,before,userOnly,token),table=>
+                long[] include=savedEntries.ToArray();
+                await history.LoadAsync(token=>store.ListHistoryAsync(from,before,userOnly,token,include),table=>
                 {
                     if(!IsCurrent()){table.Dispose();return;}
                     view.BindHistory(table);
@@ -351,9 +355,11 @@ namespace dataAcess.forms
                 if(editing){store.Update(header,view.Fund.SelectedAccount.Id,view.EntryDate.Value,view.Notes.Text);entry=header.EntryID;}
                 else entry=store.Create(view.Fund.SelectedAccount.Id,view.EntryDate.Value,view.Notes.Text);
                 headerDirty=false;creating=false;
-                restoring=true;try {if(ByDate)view.Filter.Date.Value=view.EntryDate.Value;}finally {restoring=false;}
-                filterDate=view.Filter.Date.Value;
-                ReloadHeaders(entry);
+                savedEntries.Add(entry);
+                using (var saved = store.List(null, UserOnly, entry))
+                {
+                    BindHeaders(SavedVoucherRecords.Include((view.Number.ItemsSource as DataView)?.Table, saved), entry);
+                }
                 if(editing)
                 {
                     header=store.Load(entry);view.Feedback.Text="تم تعديل بيانات السند.";
@@ -413,7 +419,9 @@ namespace dataAcess.forms
         private void DeleteDocument()
         {
             if(header==null || header.Posted || !Allowed("btnDelete") || !msg.questionMsg("هل تريد حذف السند بكافة صفوفه وطرفي كل صف؟"))return;
-            try {store.Delete(header);Clear();ReloadHeaders(0);view.Feedback.Text="تم حذف السند.";}
+            try {store.Delete(header);
+                savedEntries.Remove(header.EntryID);
+                Clear();ReloadHeaders(0);view.Feedback.Text="تم حذف السند.";}
             catch(Exception exception){Error(exception);}
         }
         private void PrintDocument()

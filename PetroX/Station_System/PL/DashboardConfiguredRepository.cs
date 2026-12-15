@@ -192,14 +192,14 @@ namespace Station_System.PL
                 string predicate;
                 switch (index)
                 {
-                    case 0: predicate = "a.AccountNumber='431'"; break;
-                    case 1: predicate = "a.AccountNumber='328'"; break;
+                    case 0: predicate = "a.AccountNumber=(SELECT SalesAccountNumber FROM dbo.tblBasicSystemSettings WHERE ID=1)"; break;
+                    case 1: predicate = "a.AccountNumber=(SELECT CostOfSalesAccountNumber FROM dbo.tblBasicSystemSettings WHERE ID=1)"; break;
                     case 2: predicate = "a.AccountNumber LIKE '1237%'"; break;
                     case 3: predicate = "v.exchangeAmount<0 AND v.docType=N'فاتورة مرتجع مبيعات'"; break;
                     case 4: predicate = "a.AccountNumber LIKE '123%' AND a.AccountNumber NOT LIKE '1238%' AND a.AccountNumber NOT LIKE '1237%' AND a.AccountNumber NOT LIKE '1233%'"; break;
                     case 5: predicate = "a.AccountNumber LIKE '1238%'"; break;
-                    case 6: predicate = "a.AccountNumber LIKE '4%'" + (context.IncludeAllRevenueExpenses ? "" : " AND a.AccountNumber NOT IN ('431','432')"); break;
-                    default: predicate = "a.AccountNumber LIKE '3%'" + (context.IncludeAllRevenueExpenses ? "" : " AND a.AccountNumber<>'328'"); break;
+                    case 6: predicate = "a.AccountNumber LIKE '4%'" + (context.IncludeAllRevenueExpenses ? "" : " AND a.AccountNumber<>COALESCE((SELECT SalesAccountNumber FROM dbo.tblBasicSystemSettings WHERE ID=1),'') AND a.AccountNumber<>'432'"); break;
+                    default: predicate = "a.AccountNumber LIKE '3%'" + (context.IncludeAllRevenueExpenses ? "" : " AND a.AccountNumber<>COALESCE((SELECT CostOfSalesAccountNumber FROM dbo.tblBasicSystemSettings WHERE ID=1),'')"); break;
                 }
                 using (var table = context.Read("SELECT COALESCE(SUM(CONVERT(decimal(28,8),v.exchangeAmount)),0) AS Amount FROM dbo.vewMain2 v "
                     + "INNER JOIN dbo.tblAccounts a ON a.ID=v.AccountID WHERE " + predicate + (context.PeriodFilter("v.theDate") + AccountVisibility.And("v.AccountID"))))

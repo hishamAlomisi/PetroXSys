@@ -72,7 +72,8 @@ namespace Station_System.PL
 				return "دليل الحسابات غير متاح.";
 			}
 			var catalog = accounts.ToList();
-			return Validate(catalog, catalog, catalog, catalog, catalog);
+			return Validate(DailySalesPaymentAccountCatalog.Filter(catalog, DailySalesPaymentKind.Cash),
+				DailySalesPaymentAccountCatalog.Filter(catalog, DailySalesPaymentKind.Bank), catalog, catalog, catalog);
 		}
 
 		public string Validate(IEnumerable<DailySalesPaymentAccount> cash, IEnumerable<DailySalesPaymentAccount> bank,
@@ -98,9 +99,10 @@ namespace Station_System.PL
 				[DailySalesPaymentKind.Receipt] = Index(receipts),
 				[DailySalesPaymentKind.Other] = Index(other)
 			};
+
 			foreach (DailySalesPaymentLine line in Lines)
 			{
-				if (!allowed[line.Kind].TryGetValue(line.AccountId, out var value) || !DailySalesPaymentAccountCatalog.IsAllowed(value, line.Kind))
+				if (!allowed[line.Kind].TryGetValue(line.AccountId, out var value) || !DailySalesPaymentAccountCatalog.IsPostingAccount(value))
 				{
 					return "اختر حساب\u064bا فرعي\u064bا صالح\u064bا لكل مبلغ من التبويب المناسب.";
 				}

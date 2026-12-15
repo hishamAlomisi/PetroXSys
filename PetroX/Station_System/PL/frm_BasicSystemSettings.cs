@@ -29,6 +29,7 @@ namespace Station_System.PL
             Dock = DockStyle.Fill, Margin = new Padding(5, 4, 5, 4), TextAlign = ContentAlignment.MiddleLeft };
         private bool ready;
         private bool busy;
+        private bool bindingAccounts;
 
         public frm_BasicSystemSettings()
         {
@@ -58,12 +59,16 @@ namespace Station_System.PL
             layout.Controls.Add(new Label { Text = Text, Dock = DockStyle.Fill, Font = PetroXTypography.Create(21f, FontStyle.Bold), TextAlign = ContentAlignment.MiddleLeft }, 0, 0);
 
             var rows = new AccountFieldColumns { Name = "settingsFields", Dock = DockStyle.Top, AutoSize = true };
-            layout.Controls.Add(rows, 0, 1);
+            var fieldsScroll = new Panel { Name = "settingsScroll", Dock = DockStyle.Fill, AutoScroll = true };
+            fieldsScroll.Controls.Add(rows);
+            layout.Controls.Add(fieldsScroll, 0, 1);
             foreach (var field in BasicSystemSettingsRepository.GeneralAccountFields) AddAccountField(rows, field);
             decimalPlaces.TabIndex = rows.Controls.Count;
             rows.Controls.Add(new PetroXNumericField(new Label { Text = decimalPlaces.AccessibleName },new[] { decimalPlaces }) { TabIndex = decimalPlaces.TabIndex });
             foreach (var field in BasicSystemSettingsRepository.DifferenceAccountFields) AddAccountField(rows, field);
+            foreach (var field in BasicSystemSettingsRepository.AdditionalAccountFields) AddAccountField(rows, field);
             tips.SetToolTip(decimalPlaces, "تُحسب العمليات بالقيم الأصلية، وتُقرّب النتائج عند العرض والطباعة.");
+            accountSearchMatchAnywhere.CheckedChanged += delegate { AccountSearchPreferences.MatchAnywhere = accountSearchMatchAnywhere.Checked; };
             accountSearchMatchAnywhere.TabIndex = rows.Controls.Count;
             layout.Controls.Add(accountSearchMatchAnywhere, 0, 2);
             var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight, WrapContents = false, Padding = new Padding(2, 7, 2, 2) };
@@ -81,19 +86,28 @@ namespace Station_System.PL
             Shown += async delegate { await RefreshAsync(); };
             AcceptButton = btnSave;
             CancelButton = close;
-            PetroXMenuLayout.Install(this, layout, null, 1040);
+            Controls.Remove(layout);
+            var page = new Panel { Name = "menuPageLayout", Dock = DockStyle.Fill, Margin = Padding.Empty };
+            layout.Name = "settingsPageContent";
+            page.Controls.Add(layout);
+            Controls.Add(page);
+            Padding = Padding.Empty;
         }
 
         private void AddAccountField(AccountFieldColumns rows, BasicSystemAccountField field)
         {
             int position = rows.Controls.Count;
             var label = new Label { Text = field.Caption, TextAlign = ContentAlignment.MiddleRight };
-            var combo = new ComboBox { Name = "cmb" + field.Column, Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList,
+            var combo = new ComboBox { Name = "cmb" + field.Column, Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDown,
                 DisplayMember = "Display", ValueMember = "Number", IntegralHeight = false, DropDownHeight = 280, Margin = new Padding(5, 2, 5, 2),
                 AccessibleName = field.Caption, TabIndex = position, Enabled = false };
             combo.SelectionChangeCommitted += delegate { ResolveSelection(field); };
+            combo.SelectedValueChanged += delegate { if (!bindingAccounts) ResolveSelection(field); };
             selectors.Add(field.Column, combo);
-            rows.Controls.Add(new PetroXComboField(label, new[] { combo }) { TabIndex = position });
+            var accountField = new PetroXComboField(label, new[] { combo }) { TabIndex = position };
+            accountField.UseVoucherAppearance();
+            RecordAccountSuggestions.Attach(combo, field.Caption);
+            rows.Controls.Add(accountField);
         }
 
         internal sealed class AccountFieldColumns : UserControl
@@ -177,6 +191,7 @@ namespace Station_System.PL
 
         private void BindAccountChoices(List<BasicSystemAccount> accounts, Dictionary<string, string> values)
         {
+            bindingAccounts = true;
             unresolvedSelections.Clear();
             foreach (var field in BasicSystemSettingsRepository.Fields)
             {
@@ -196,6 +211,7 @@ namespace Station_System.PL
                     tips.SetToolTip(combo, field.Caption + ": الحساب المحفوظ " + number + " لم يعد ضمن الحسابات المسموحة. اختر حساباً صحيحاً أو اختر «بدون تحديد» لمسحه صراحةً.");
                 }
             }
+            bindingAccounts = false;
         }
 
         private async Task SaveAsync()
@@ -203,6 +219,8 @@ namespace Station_System.PL
             using var operation = dataAcess.Presentation.OperationProgress.Begin(this, "جاري تنفيذ العملية ...");
             if (busy || !ready) return;
             if (unresolvedSelections.Count > 0) { ShowSelectionStatus(); return; }
+            if (selectors.Any(p => p.Value.SelectedIndex < 0 || p.Value.Text != p.Value.GetItemText(p.Value.SelectedItem)))
+            { MessageBox.Show(this, "اختر حساباً من النتائج أو اختر «بدون تحديد» قبل الحفظ.", Text); return; }
             var values = selectors.ToDictionary(p => p.Key, p => p.Value.SelectedValue == null ? null : p.Value.SelectedValue.ToString());
             int places = (int)decimalPlaces.Value;
             bool matchAnywhere = accountSearchMatchAnywhere.Checked;
@@ -215,6 +233,7 @@ namespace Station_System.PL
                 await Task.Run(() => BasicSystemSettingsRepository.Save(values));
                 dataAcess.DisplayNumbers.Places = places;
                 AccountSearchPreferences.MatchAnywhere = matchAnywhere;
+                dataAcess.classes.initialClass.AccountDirectorySaved(this);
                 foreach (Form open in Application.OpenForms) open.Invalidate(true);
                 if (!IsDisposed) lblStatus.Text = "تم حفظ التهيئة الأساسية للنظام.";
             }

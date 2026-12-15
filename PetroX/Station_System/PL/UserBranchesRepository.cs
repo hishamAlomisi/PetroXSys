@@ -10,6 +10,7 @@ namespace Station_System.PL
     internal sealed class UserBranchSnapshot
     {
         internal long UserID;
+        internal long? BranchID;
         internal long? DefaultBranchID;
         internal Dictionary<long, byte[]> Versions = new Dictionary<long, byte[]>();
 
@@ -18,6 +19,7 @@ namespace Station_System.PL
             return new UserBranchSnapshot
             {
                 UserID = Convert.ToInt64(user["UserID"]),
+                BranchID = user.Field<long?>("BranchID"),
                 DefaultBranchID = user.Field<long?>("DefaultBranchID"),
                 Versions = links.AsEnumerable().Where(row => row.Field<long>("UserID") == Convert.ToInt64(user["UserID"]))
                     .ToDictionary(row => row.Field<long>("ID"), row => (byte[])row["LinkVersion"])
@@ -46,15 +48,23 @@ namespace Station_System.PL
 
         internal static DataSet Load()
         {
-            clsSettings.RequireAdministrationBranch();
+            if (clsSettings.BranchID <= 0) throw new InvalidOperationException("سجّل الدخول إلى أحد الفروع أولاً.");
             using var connection = dataAccessLayer.CreateConnection();
-            connection.Open();
+            BranchDatabase.Open(connection);
             RequireSchema(connection);
-            using var command = new SqlCommand(@"SELECT u.ID AS UserID,u.UserName,u.DefaultBranchID,u.DefaultBranchAccountID,
+            using var command = new SqlCommand(@"SELECT u.ID AS UserID,u.UserName,u.BranchID,u.DefaultBranchID,b.AccountID AS DefaultBranchAccountID,
     " + BranchCaption + @" AS DefaultBranchCaption
-FROM dbo.tblUsers u LEFT JOIN dbo.tblBranches b ON b.ID=u.DefaultBranchID ORDER BY u.UserName,u.ID;
-SELECT b.ID AS BranchID," + BranchCaption + @" AS BranchCaption,b.AccountID FROM dbo.tblBranches b ORDER BY b.ID;
-SELECT ID,UserID,BranchID,Notes,LinkVersion FROM dbo.tblUsersBranches ORDER BY UserID,BranchID;", connection);
+FROM dbo.tblUsers u LEFT JOIN dbo.tblBranches b ON b.ID=u.DefaultBranchID AND (@administration=1 OR b.ID=@branch)
+WHERE @administration=1 OR u.BranchID IN (@administrationBranch,@branch) ORDER BY u.UserName,u.ID;
+SELECT b.ID AS BranchID," + BranchCaption + @" AS BranchCaption,b.AccountID FROM dbo.tblBranches b
+WHERE @administration=1 OR b.ID=@branch ORDER BY b.ID;
+SELECT link.ID,link.UserID,link.BranchID,link.Notes,link.LinkVersion FROM dbo.tblUsersBranches link
+JOIN dbo.tblUsers u ON u.ID=link.UserID
+WHERE @administration=1 OR (u.BranchID IN (@administrationBranch,@branch) AND link.BranchID=@branch)
+ORDER BY link.UserID,link.BranchID;", connection);
+            command.Parameters.Add("@administration", SqlDbType.Bit).Value = clsSettings.IsAdministrationBranch;
+            command.Parameters.Add("@administrationBranch", SqlDbType.BigInt).Value = clsSettings.AdministrationBranchID;
+            command.Parameters.Add("@branch", SqlDbType.BigInt).Value = clsSettings.BranchID;
             using var adapter = new SqlDataAdapter(command);
             var data = new DataSet();
             adapter.Fill(data);
@@ -112,12 +122,13 @@ WHERE u.ID=@user;", connection);
 
         internal static void Save(UserBranchSnapshot original, long[] branches, long? defaultBranchID, string notes)
         {
-            clsSettings.RequireAdministrationBranch();
             if (original == null) throw new InvalidOperationException("اختر المستخدم أولاً.");
             ValidateSelection(branches, defaultBranchID, notes);
             var selected = new HashSet<long>(branches);
+            if (!clsSettings.IsAdministrationBranch && !selected.SetEquals(new[] { clsSettings.BranchID }))
+                throw new InvalidOperationException("يمكنك ربط المستخدم بفرع تسجيل الدخول الحالي فقط.");
             using var connection = dataAccessLayer.CreateConnection();
-            connection.Open();
+            BranchDatabase.Open(connection);
             using var transaction = connection.BeginTransaction(IsolationLevel.Serializable);
             CheckSnapshot(connection, transaction, original);
             using var command = new SqlCommand { Connection = connection, Transaction = transaction };
@@ -130,15 +141,19 @@ WHERE u.ID=@user;", connection);
             }
             command.Parameters.Add("@user", SqlDbType.BigInt).Value = original.UserID;
             command.Parameters.Add("@notes", SqlDbType.NVarChar, NotesLength).Value = string.IsNullOrWhiteSpace(notes) ? (object)DBNull.Value : notes.Trim();
-            command.CommandText = "SELECT BranchID FROM dbo.tblUsersBranches WHERE UserID=@user";
-            var removed = new List<long>();
-            using (var reader = command.ExecuteReader())
-                while (reader.Read()) if (!selected.Contains(reader.GetInt64(0))) removed.Add(reader.GetInt64(0));
-            foreach (long branch in removed)
+            // Only administration sees and replaces the entire set of mappings.
+            if (clsSettings.IsAdministrationBranch)
             {
-                command.CommandText = "DELETE dbo.tblUsersBranches WHERE UserID=@user AND BranchID=@branch";
-                command.Parameters["@branch"].Value = branch;
-                command.ExecuteNonQuery();
+                command.CommandText = "SELECT BranchID FROM dbo.tblUsersBranches WHERE UserID=@user";
+                var removed = new List<long>();
+                using (var reader = command.ExecuteReader())
+                    while (reader.Read()) if (!selected.Contains(reader.GetInt64(0))) removed.Add(reader.GetInt64(0));
+                foreach (long branch in removed)
+                {
+                    command.CommandText = "DELETE dbo.tblUsersBranches WHERE UserID=@user AND BranchID=@branch";
+                    command.Parameters["@branch"].Value = branch;
+                    command.ExecuteNonQuery();
+                }
             }
             foreach (long branch in selected)
             {
@@ -156,27 +171,39 @@ FROM dbo.tblUsers u JOIN dbo.tblBranches b ON b.ID=@branch WHERE u.ID=@user;";
 
         internal static void Delete(UserBranchSnapshot original)
         {
-            clsSettings.RequireAdministrationBranch();
             if (original == null || original.Versions.Count == 0) throw new InvalidOperationException("اختر سجل ربط أولاً.");
             using var connection = dataAccessLayer.CreateConnection();
-            connection.Open();
+            BranchDatabase.Open(connection);
             using var transaction = connection.BeginTransaction(IsolationLevel.Serializable);
             CheckSnapshot(connection, transaction, original);
-            using var command = new SqlCommand(@"UPDATE dbo.tblUsers SET DefaultBranchID=NULL,DefaultBranchAccountID=NULL WHERE ID=@user;
-DELETE dbo.tblUsersBranches WHERE UserID=@user;", connection, transaction);
+            using var command = new SqlCommand(@"UPDATE dbo.tblUsers SET DefaultBranchID=NULL,DefaultBranchAccountID=NULL
+WHERE ID=@user AND (@administration=1 OR DefaultBranchID=@branch);
+DELETE dbo.tblUsersBranches WHERE UserID=@user AND (@administration=1 OR BranchID=@branch);", connection, transaction);
             command.Parameters.Add("@user", SqlDbType.BigInt).Value = original.UserID;
+            command.Parameters.Add("@administration", SqlDbType.Bit).Value = clsSettings.IsAdministrationBranch;
+            command.Parameters.Add("@branch", SqlDbType.BigInt).Value = clsSettings.BranchID;
             command.ExecuteNonQuery();
             transaction.Commit();
         }
 
+        internal static bool CanWriteBranch(long? branchID) => clsSettings.BranchID > 0 &&
+            (clsSettings.IsAdministrationBranch || branchID == clsSettings.BranchID);
+
         private static void CheckSnapshot(SqlConnection connection, SqlTransaction transaction, UserBranchSnapshot original)
         {
-            using var command = new SqlCommand(@"SELECT DefaultBranchID FROM dbo.tblUsers WITH (UPDLOCK,HOLDLOCK) WHERE ID=@user;
-SELECT ID,LinkVersion FROM dbo.tblUsersBranches WITH (UPDLOCK,HOLDLOCK) WHERE UserID=@user ORDER BY ID;", connection, transaction);
+            using var command = new SqlCommand(@"SELECT DefaultBranchID,BranchID FROM dbo.tblUsers WITH (UPDLOCK,HOLDLOCK) WHERE ID=@user;
+SELECT ID,LinkVersion FROM dbo.tblUsersBranches WITH (UPDLOCK,HOLDLOCK)
+WHERE UserID=@user AND (@administration=1 OR BranchID=@branch) ORDER BY ID;", connection, transaction);
             command.Parameters.Add("@user", SqlDbType.BigInt).Value = original.UserID;
+            command.Parameters.Add("@administration", SqlDbType.Bit).Value = clsSettings.IsAdministrationBranch;
+            command.Parameters.Add("@branch", SqlDbType.BigInt).Value = clsSettings.BranchID;
             using var reader = command.ExecuteReader();
             string changed = "تغيّر ربط المستخدم بعد عرضه. اضغط تحديث وأعد المحاولة.";
-            if (!reader.Read() || (reader.IsDBNull(0) ? (long?)null : reader.GetInt64(0)) != original.DefaultBranchID)
+            if (!reader.Read()) throw new InvalidOperationException(changed);
+            long? branchID = reader.IsDBNull(1) ? (long?)null : reader.GetInt64(1);
+            if (!CanWriteBranch(branchID))
+                throw new InvalidOperationException("لا يمكن تعديل أو حذف ربط مستخدم لا يتبع فرع تسجيل الدخول الحالي. ادخل من فرع الإدارة لإدارة ربط مستخدمي الفروع الأخرى.");
+            if (branchID != original.BranchID || (reader.IsDBNull(0) ? (long?)null : reader.GetInt64(0)) != original.DefaultBranchID)
                 throw new InvalidOperationException(changed);
             reader.NextResult();
             int count = 0;

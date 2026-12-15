@@ -61,22 +61,21 @@ namespace Station_System.PL
             string display = null, value = null;
             int count = -1;
             System.Windows.Data.ListCollectionView suggestions = null;
-            Action applyFilter = () =>
+            void ApplyFilter(string typed)
             {
                 if (suggestions == null) return;
-                string typed = loginView.cmb_username.Text ?? "";
+                string number = dataAcess.Presentation.NumberBox.Normalize(typed);
                 suggestions.Filter = item =>
                 {
+                    if (typed.Length == 0) return true;
                     if (item is System.Data.DataRowView row)
                     {
-                        if (typed.Length == 0) return true;
                         return row.Row.Table.Columns.Contains(display) && Convert.ToString(row[display]).IndexOf(typed, StringComparison.CurrentCultureIgnoreCase) >= 0 ||
-                            row.Row.Table.Columns.Contains("id") && Convert.ToString(row["id"]).StartsWith(dataAcess.Presentation.NumberBox.Normalize(typed), StringComparison.Ordinal);
+                            row.Row.Table.Columns.Contains("id") && Convert.ToString(row["id"]).StartsWith(number, StringComparison.Ordinal);
                     }
-                    if (typed.Length == 0) return true;
                     return Convert.ToString(item).IndexOf(typed, StringComparison.CurrentCultureIgnoreCase) >= 0;
                 };
-            };
+            }
             Action pull = () =>
             {
                 if (updatingLoginUser || IsDisposed) return;
@@ -91,18 +90,19 @@ namespace Station_System.PL
                         display = cmb_username.DisplayMember;
                         value = cmb_username.ValueMember;
                         count = cmb_username.Items.Count;
-                        editor.DisplayMemberPath = display;
-                        editor.SelectedValuePath = value;
                         var entries = catalog is IListSource list ? list.GetList() : catalog as IEnumerable ?? cmb_username.Items.Cast<object>().ToArray();
+                        var properties = ListBindingHelper.GetListItemProperties(entries);
+                        editor.DisplayMemberPath = properties.Find(display, true)?.Name ?? display;
+                        editor.SelectedValuePath = properties.Find(value, true)?.Name ?? value;
                         suggestions = new System.Windows.Data.ListCollectionView(entries.Cast<object>().ToList());
                         editor.ItemsSource = suggestions;
                     }
-                    if (editor.Text != cmb_username.Text && suggestions != null)
-                    { editor.IsDropDownOpen = false; }
+                    string name = cmb_username.Text;
+                    if (editor.Text != name) editor.IsDropDownOpen = false;
+                    ApplyFilter(name);
                     editor.SelectedItem = cmb_username.SelectedItem;
-                    editor.Text = cmb_username.Text;
+                    editor.Text = name;
                     editor.IsEnabled = cmb_username.Enabled;
-                    applyFilter();
                 }
                 finally { updatingLoginUser = false; }
             };
@@ -114,37 +114,43 @@ namespace Station_System.PL
             cmb_username.SelectedValueChanged += changed;
             cmb_username.TextChanged += changed;
             cmb_username.EnabledChanged += changed;
-            loginView.cmb_username.DropDownOpened += changed;
             loginView.cmb_username.SelectionChanged += (sender, args) =>
             {
-                if (updatingLoginUser) return;
+                if (updatingLoginUser || loginView.cmb_username.SelectedItem == null) return;
                 updatingLoginUser = true;
                 try { cmb_username.SelectedIndex = cmb_username.Items.IndexOf(loginView.cmb_username.SelectedItem); }
                 finally { updatingLoginUser = false; }
-                pull();
             };
             loginView.cmb_username.AddHandler(WpfControls.Primitives.TextBoxBase.TextChangedEvent,
                 new WpfControls.TextChangedEventHandler((sender, args) =>
                 {
                     if (updatingLoginUser || !(args.OriginalSource is WpfControls.TextBox editor)) return;
+                    var choice = loginView.cmb_username;
+                    // WPF also writes the displayed name when selection changes. Keep the typed
+                    // filter intact so moving through the results does not reduce them to one.
+                    if (choice.SelectedItem != null && editor.Text == cmb_username.GetItemText(choice.SelectedItem)) return;
                     updatingLoginUser = true;
                     try
                     {
                         string typed = editor.Text;
                         int caret = editor.CaretIndex;
+                        choice.SelectedIndex = -1;
+                        cmb_username.SelectedIndex = -1;
                         cmb_username.Text = typed;
-                        if (suggestions != null)
-                        {
-                            applyFilter();
-                            loginView.cmb_username.IsDropDownOpen = editor.IsKeyboardFocusWithin && typed.Length > 0 && !suggestions.IsEmpty;
-                            loginView.cmb_username.Text = typed;
-                            editor.CaretIndex = Math.Min(caret, editor.Text.Length);
-                        }
+                        ApplyFilter(typed);
+                        choice.Text = typed;
+                        choice.IsDropDownOpen = editor.IsKeyboardFocusWithin && typed.Length > 0 && suggestions?.IsEmpty == false;
+                        editor.CaretIndex = Math.Min(caret, editor.Text.Length);
                     }
                     finally { updatingLoginUser = false; }
                 }));
             loginView.cmb_username.GotKeyboardFocus += (sender, args) => RaiseLoginEvent(cmb_username, "OnEnter");
-            loginView.cmb_username.LostKeyboardFocus += (sender, args) => RaiseLoginEvent(cmb_username, "OnLeave");
+            loginView.cmb_username.LostKeyboardFocus += (sender, args) =>
+            {
+                if (loginView.cmb_username.IsKeyboardFocusWithin) return;
+                loginView.cmb_username.IsDropDownOpen = false;
+                RaiseLoginEvent(cmb_username, "OnLeave");
+            };
             IntPtr handle = cmb_username.Handle;
             pull();
         }
@@ -192,6 +198,7 @@ namespace Station_System.PL
             invokingLogin = true;
             try
             {
+                loginView.cmb_username.IsDropDownOpen = false;
                 cmb_username.Text = loginView.cmb_username.Text;
                 txt_password.Text = loginView.txt_password.Password;
                 if (action.CausesValidation && !Validate()) return;

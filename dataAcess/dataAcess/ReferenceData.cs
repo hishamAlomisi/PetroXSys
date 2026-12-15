@@ -119,8 +119,7 @@ namespace dataAcess
 
         public static DataTable Funds(params string[] allowedPermissions)
         {
-            string prefix = clsSettings.fundsAccounts.Replace("'", "''");
-            return Accounts("accounttype='فرعي' and accountnumber like '" + prefix + "%' and accountnumber<>'" + prefix + "'", allowedPermissions);
+            return AccountListSource.Read(() => Accounts(ConfiguredAccounts.ChildrenFilter("CashParentAccountNumber"), allowedPermissions));
         }
 
         internal static DataTable RawAccounts(string filter = "") =>

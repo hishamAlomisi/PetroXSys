@@ -134,7 +134,7 @@ namespace Station_System
                     await Task.Run(() => SaveToPathCore(snapshot, SettingsPath, false));
                     VerifySaveSession(connection, databaseKey);
                     UsePreferences(snapshot);
-                    SharedSettingsError = "حُفظت الإعدادات محلياً فقط؛ تعذر حفظها في قاعدة البيانات. أعد الحفظ بعد استعادة الاتصال.";
+                    SharedSettingsError = SharedSaveError(error);
                     throw new InvalidOperationException(SharedSettingsError, error);
                 }
                 VerifySaveSession(connection, databaseKey);
@@ -144,6 +144,11 @@ namespace Station_System
             }
             finally { sharedOperations.Release(); }
         }
+
+        private static string SharedSaveError(SqlException error) =>
+            error.Errors.Cast<SqlError>().Any(item => item.Number == 50000 && item.State == 73)
+                ? "يجب عليك الدخول من فرع الإدارة لحفظ هذه الإعدادات. حُفظت التغييرات محلياً فقط."
+                : "حُفظت الإعدادات محلياً فقط؛ تعذر حفظها في قاعدة البيانات. أعد الحفظ بعد استعادة الاتصال.";
 
         private static void VerifySaveSession(SqlConnection connection, string databaseKey)
         {
@@ -871,7 +876,7 @@ namespace Station_System
             };
             grid.CellToolTipTextNeeded += delegate(object sender, DataGridViewCellToolTipTextNeededEventArgs e)
             {
-                if (e.RowIndex < 0 || e.ColumnIndex < 0 || !string.IsNullOrEmpty(e.ToolTipText)) return;
+                if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
                 var column = grid.Columns[e.ColumnIndex];
                 string display = dataAcess.DisplayNumbers.CellText(grid.Rows[e.RowIndex].Cells[e.ColumnIndex].Value,
                     column.HeaderText + " " + column.DataPropertyName);

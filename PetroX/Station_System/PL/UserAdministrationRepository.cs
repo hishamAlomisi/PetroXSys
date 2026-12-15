@@ -21,10 +21,12 @@ END;
 
 IF @user=0
 BEGIN
-    INSERT dbo.tblUsers(UserName,UserState,Notes,UserPassword,UserID,EnterTime,BranchID)
-        VALUES(@name,@state,@notes,'0',@changedBy,@entered,@branch);
+    INSERT dbo.tblUsers(UserName,UserState,Notes,UserPassword,UserID,EnterTime,BranchID,DefaultBranchID)
+        VALUES(@name,@state,@notes,'0',@changedBy,@entered,@branch,NULLIF(@branch,@administration));
     SET @user=CONVERT(bigint,SCOPE_IDENTITY());
     INSERT dbo.tbl_PermissionsGroup_users(GroupID,UserID) VALUES(@permissionGroup,@user);
+    IF @branch<>@administration
+        INSERT dbo.tblUsersBranches(UserID,BranchID) VALUES(@user,@branch);
 END
 ELSE
 BEGIN
@@ -47,6 +49,7 @@ END;";
         internal static void Save(long userID, long permissionLinkID, long permissionGroupID,
             string userName, string state, string notes)
         {
+            if (clsSettings.BranchID <= 0) throw new InvalidOperationException("سجّل الدخول إلى أحد الفروع أولاً.");
             using var connection = dataAccessLayer.CreateConnection();
             BranchDatabase.Open(connection);
             using var transaction = connection.BeginTransaction(IsolationLevel.Serializable);

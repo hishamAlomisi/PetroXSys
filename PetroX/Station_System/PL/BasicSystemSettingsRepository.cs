@@ -40,29 +40,43 @@ namespace Station_System.PL
             new BasicSystemAccountField("CashParentAccountNumber", "الحساب الأب لحسابات الصناديق", "121", true, "1211"),
             new BasicSystemAccountField("BankParentAccountNumber", "الحساب الأب لحسابات الصرافين والبنوك", "121", true, "1212"),
             new BasicSystemAccountField("WalletParentAccountNumber", "الحساب الأب لحسابات المحافظ الإلكترونية", "121", true, "1213"),
-            new BasicSystemAccountField("SupplierParentAccountNumber", "الحساب الأب لحسابات الموردين", "23", true, "232"),
-            new BasicSystemAccountField("CustomerParentAccountNumber", "الحساب الأب لحسابات العملاء", "123", true, "1236"),
-            new BasicSystemAccountField("SalesAccountNumber", "حساب المبيعات", "43", false, "431"),
-            new BasicSystemAccountField("CostOfSalesAccountNumber", "حساب تكلفة المبيعات", "32", false, "328"),
-            new BasicSystemAccountField("SalesReturnsAccountNumber", "حساب مردود المبيعات", "32", false, "326"),
-            new BasicSystemAccountField("FuelPriceDifferenceAccountNumber", "حساب فوارق تغيير أسعار المشتقات", "32", false, "329"),
-            new BasicSystemAccountField("SalesDiscountAccountNumber", "حساب الخصوم في سعر البيع", "3", false, null),
-            new BasicSystemAccountField("SalesUnloadingDifferenceAccountNumber", "حساب فوارق تفريغ كميات البيع", "3", false, null),
-            new BasicSystemAccountField("PurchaseUnloadingDifferenceAccountNumber", "حساب فوارق تفريغ كميات الشراء", "3", false, null),
-            new BasicSystemAccountField("EvaporationDifferenceAccountNumber", "حساب فوارق كميات التبخّر", "3", false, null),
-            new BasicSystemAccountField("SalesTransportIncomeAccountNumber", "حساب أجور نقل البيع", "4", false, null),
-            new BasicSystemAccountField("MaterialShortageSurplusIncomeAccountNumber", "حساب إيرادات عجز ووفر المواد", "42", false, "421")
+            new BasicSystemAccountField("SupplierParentAccountNumber", "الحساب الأب لحسابات الموردين", "123", true, "1238"),
+            new BasicSystemAccountField("CustomerParentAccountNumber", "الحساب الأب لحسابات العملاء", "122|123", true, "1227"),
+            new BasicSystemAccountField("SalesAccountNumber", "حساب المبيعات", "3|4", false, "431"),
+            new BasicSystemAccountField("CostOfSalesAccountNumber", "حساب تكلفة المبيعات", "3|4", false, "328"),
+            new BasicSystemAccountField("SalesReturnsAccountNumber", "حساب مردود المبيعات", "3|4", false, "3210"),
+            new BasicSystemAccountField("FuelPriceDifferenceAccountNumber", "حساب فوارق تغيير أسعار المشتقات", "3|4", false, "329"),
+            new BasicSystemAccountField("SalesDiscountAccountNumber", "حساب الخصوم في سعر البيع", "3|4", false, null),
+            new BasicSystemAccountField("SalesUnloadingDifferenceAccountNumber", "حساب فوارق تفريغ كميات البيع", "3|4", false, null),
+            new BasicSystemAccountField("PurchaseUnloadingDifferenceAccountNumber", "حساب فوارق تفريغ كميات الشراء", "3|4", false, null),
+            new BasicSystemAccountField("EvaporationDifferenceAccountNumber", "حساب فوارق كميات التبخّر", "3|4", false, null),
+            new BasicSystemAccountField("SalesTransportIncomeAccountNumber", "حساب أجور نقل البيع", "3|4", false, null),
+            new BasicSystemAccountField("MaterialShortageSurplusIncomeAccountNumber", "حساب إيرادات عجز ووفر المواد", "3|4", false, null)
         });
 
         internal static IReadOnlyList<BasicSystemAccountField> DifferenceAccountFields { get; } = Array.AsReadOnly(new[]
         {
-            new BasicSystemAccountField("CustomerPurchaseDifferenceAccountNumber", "حساب فوارق شراء العملاء", "3", false, null),
-            new BasicSystemAccountField("CustomerSaleDifferenceAccountNumber", "حساب فوارق بيع العملاء", "3", false, null),
-            new BasicSystemAccountField("CurrencyExchangeDifferenceAccountNumber", "حساب فوارق تبديل العملات", "3", false, null),
-            new BasicSystemAccountField("PurchaseDifferenceAccountNumber", "حساب فوارق المشتريات", "3", false, null)
+            new BasicSystemAccountField("CurrencyPurchaseDifferenceAccountNumber", "حساب فوارق شراء العملات", "3|4", false, "412006"),
+            new BasicSystemAccountField("CurrencySaleDifferenceAccountNumber", "حساب فوارق بيع العملات", "3|4", false, "412007"),
+            new BasicSystemAccountField("CurrencyExchangeDifferenceAccountNumber", "حساب فوارق تبديل العملات", "3|4", false, "412013"),
+            new BasicSystemAccountField("PurchaseDifferenceAccountNumber", "حساب فوارق المشتريات", "3|4", false, "323"),
         });
 
-        private static readonly BasicSystemAccountField[] fields = GeneralAccountFields.Concat(DifferenceAccountFields).ToArray();
+        internal static IReadOnlyList<BasicSystemAccountField> AdditionalAccountFields { get; } = Array.AsReadOnly(new[]
+        {
+            new BasicSystemAccountField("InventoryAccountNumber", "حساب مخزون البضاعة", "1237", false, "12375"),
+            new BasicSystemAccountField("SalaryAccountNumber", "حساب مرتبات وأجور", "3", false, "311001"),
+            new BasicSystemAccountField("AllowedDiscountAccountNumber", "خصم مسموح به", "3|4", false, "412011"),
+            new BasicSystemAccountField("EarnedDiscountAccountNumber", "خصم مكتسب", "3|4", false, "412010"),
+            new BasicSystemAccountField("CapitalAccountNumber", "رأس المال", "21", false, "21001"),
+            new BasicSystemAccountField("PurchaseFeesParentAccountNumber", "الحساب الأب لأجور المشتريات", "3", true, "32"),
+            new BasicSystemAccountField("InventoryParentAccountNumber", "الحساب الأب للمنتجات/المخزون", "1237", true, "1237"),
+            new BasicSystemAccountField("WorkerParentAccountNumber", "الحساب الأب للعمال", "123", true, "12331"),
+            new BasicSystemAccountField("BranchParentAccountNumber", "الحساب الأب للفروع", "122", true, "1221"),
+            new BasicSystemAccountField("PurchaseAccountNumber", "حساب المشتريات", "3|4", false, "321"),
+        });
+
+        private static readonly BasicSystemAccountField[] fields = GeneralAccountFields.Concat(DifferenceAccountFields).Concat(AdditionalAccountFields).ToArray();
 
         public static IList<BasicSystemAccountField> Fields { get { return Array.AsReadOnly(fields); } }
         public static readonly string CreateSchemaSql = BuildSchemaSql();
@@ -95,7 +109,7 @@ BEGIN
     );
 END;
 ");
-            foreach (var field in DifferenceAccountFields)
+            foreach (var field in fields)
                 sql.Append("IF COL_LENGTH(N'dbo.tblBasicSystemSettings', N'").Append(field.Column).AppendLine("') IS NULL")
                     .Append("    ALTER TABLE dbo.tblBasicSystemSettings ADD ").Append(field.Column).AppendLine(" nvarchar(150) NULL;");
             sql.Append(@"
@@ -109,8 +123,8 @@ IF COL_LENGTH(N'dbo.tblBasicSystemSettings', N'AccountSearchMatchAnywhere') IS N
 IF NOT EXISTS(SELECT 1 FROM dbo.tblBasicSystemSettings WITH(UPDLOCK,HOLDLOCK) WHERE id=1)
 BEGIN
     INSERT INTO dbo.tblBasicSystemSettings(id,");
-            sql.Append(string.Join(",", GeneralAccountFields.Select(f => f.Column))).Append(")\n    SELECT 1");
-            foreach (var field in GeneralAccountFields)
+            sql.Append(string.Join(",", fields.Select(f => f.Column))).Append(")\n    SELECT 1");
+            foreach (var field in fields)
             {
                 if (field.DefaultNumber == null) sql.Append(",NULL");
                 else sql.Append(",(SELECT TOP(1) LTRIM(RTRIM(CONVERT(nvarchar(150),accountNumber))) FROM dbo.tblAccounts WHERE LTRIM(RTRIM(CONVERT(nvarchar(150),accountNumber)))=N'")
@@ -129,7 +143,15 @@ BEGIN
         {
             using (var transaction = connection.BeginTransaction())
             {
-                try { using (var command = Command(connection, transaction, CreateSchemaSql)) command.ExecuteNonQuery(); transaction.Commit(); }
+                try
+                {
+                    using (var command = Command(connection, transaction, CreateSchemaSql)) command.ExecuteNonQuery();
+                    foreach (string key in new[] { "System/014-configured-accounts.sql", "System/015-configured-account-parents.sql", "System/016-saved-account-defaults.sql" })
+                        foreach (string batch in System.Text.RegularExpressions.Regex.Split(dataAcess.DatabaseUpdate.ReadMigration(key), @"(?im)^\s*GO\s*$"))
+                            if (!string.IsNullOrWhiteSpace(batch))
+                                using (var command = Command(connection, transaction, batch)) command.ExecuteNonQuery();
+                    transaction.Commit();
+                }
                 catch { transaction.Rollback(); throw; }
             }
         }
@@ -222,8 +244,8 @@ SELECT @places, @search;"))
 
         public static bool IsAllowed(BasicSystemAccount account, BasicSystemAccountField field)
         {
-            return account != null && field != null && account.Id > 0 && account.Number.StartsWith(field.Prefix, StringComparison.Ordinal)
-                && (field.IsParent ? account.Type == "رئيسي" && account.Level >= 3 : account.Type == "فرعي");
+            return account != null && field != null && account.Id > 0 && field.Prefix.Split('|').Any(prefix => account.Number.StartsWith(prefix, StringComparison.Ordinal))
+                && (field.IsParent ? account.Type == "رئيسي" : account.Type == "فرعي");
         }
 
         public static List<BasicSystemAccount> Filter(IEnumerable<BasicSystemAccount> accounts, BasicSystemAccountField field)
@@ -268,6 +290,8 @@ SELECT @places, @search;"))
                                 string number;
                                 values.TryGetValue(fields[i].Column, out number);
                                 number = (number ?? "").Trim();
+                                if (number.Length > 0 && accounts.Count(a => a.Number == number) != 1)
+                                    throw new ArgumentException("رقم الحساب مكرر في الدليل: " + fields[i].Caption);
                                 if (number.Length > 0 && !accounts.Any(a => a.Number == number && IsAllowed(a, fields[i])))
                                     throw new ArgumentException("الحساب المحدد غير صالح لحقل: " + fields[i].Caption + ". حدّث الحسابات ثم أعد الاختيار.");
                                 command.Parameters.Add("@p" + i, SqlDbType.NVarChar, 150).Value = number.Length == 0 ? (object)DBNull.Value : number;

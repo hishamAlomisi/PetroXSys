@@ -191,7 +191,7 @@ namespace dataAcess.forms
 				circularProgress1.Visible = true;
 				circularProgress1.Start();
 				using var operation = dataAcess.Presentation.OperationProgress.Begin(this, "جاري الاتصال بقاعدة البيانات ...");
-				await Task.Run(connectDataBase);
+				await connectDataBase();
 			}
 			catch (Exception ex)
 			{
@@ -205,7 +205,7 @@ namespace dataAcess.forms
 		{
 			try
 			{
-				sqlConnections.Open();
+				await sqlConnections.OpenAsync();
 				if (sqlConnections.State == ConnectionState.Open)
 				{
 					cmbDatabase.Invoke((MethodInvoker)delegate

@@ -122,6 +122,7 @@ namespace dataAcess.Presentation
 
     public sealed class RecordButton : Button
     {
+        public RecordAction? Action { get; internal set; }
         private bool permitted=true;
         public bool Permitted
         {
@@ -145,7 +146,7 @@ namespace dataAcess.Presentation
 
         public static Button AddAction(RecordPage page, RecordAction action, string caption, double weight=1)
         {
-            var button=new RecordButton { Content=caption, Style=(Style)page.FindResource(action+"Action"),
+            var button=new RecordButton { Action=action, Content=caption, Style=(Style)page.FindResource(action+"Action"),
                 TabIndex=30-(int)action };
             page.Buttons.ColumnDefinitions.Add(new ColumnDefinition { Width=new GridLength(weight,GridUnitType.Star) });
             Grid.SetColumn(button,page.Buttons.Children.Count);

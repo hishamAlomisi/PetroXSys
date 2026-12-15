@@ -379,13 +379,13 @@ namespace Station_System.PL
 		private void getEntriesAmounts()
 		{
 			allQuery.AppendLine(insertQuery.q5_insertDaeenEntriesDetails(dataTypes.getDouble(txtAmount.Text).ToString(), "1", "1", cmbFirstAccountId.SelectedValue.ToString(), "مقابل رصيد افتتاحي مشتقات نفطية في مادة ال" + cmbMaterial.Text + " الكمية " + txtQuantity.Text + " لتر من سعر شراء " + txtBuyPrice.Text + " اي ان القيمة " + txtAmount.Text + " " + txtNote.Text, ceilingPlan));
-			allQuery.AppendLine(insertQuery.q5_insertMadeenEntriesDetails(dataTypes.getDouble(txtAmount.Text).ToString(), "1", "1", "194", "مقابل رصيد افتتاحي مشتقات نفطية في مادة ال" + cmbMaterial.Text + " الكمية " + txtQuantity.Text + " لتر من سعر شراء " + txtBuyPrice.Text + " اي ان القيمة " + txtAmount.Text + " " + txtNote.Text, ceilingPlan));
+			allQuery.AppendLine(insertQuery.q5_insertMadeenEntriesDetails(dataTypes.getDouble(txtAmount.Text).ToString(), "1", "1", dataAcess.ConfiguredAccounts.IdText("InventoryAccountNumber"), "مقابل رصيد افتتاحي مشتقات نفطية في مادة ال" + cmbMaterial.Text + " الكمية " + txtQuantity.Text + " لتر من سعر شراء " + txtBuyPrice.Text + " اي ان القيمة " + txtAmount.Text + " " + txtNote.Text, ceilingPlan));
 		}
 
 		private void getUpdateEntriesAmounts()
 		{
 			allQuery.AppendLine(updateQuery.q5_updateDaeenEntriesDetails(dataTypes.getDouble(txtAmount.Text).ToString(), "1", "1", cmbFirstAccountId.SelectedValue.ToString(), "مقابل رصيد افتتاحي مشتقات نفطية في مادة ال" + cmbMaterial.Text + " الكمية " + txtQuantity.Text + " لتر من سعر شراء " + txtBuyPrice.Text + " اي ان القيمة " + txtAmount.Text + " " + txtNote.Text, ceilingPlan));
-			allQuery.AppendLine(updateQuery.q5_updateMadeenEntriesDetails(dataTypes.getDouble(txtAmount.Text).ToString(), "1", "1", "194", "مقابل رصيد افتتاحي مشتقات نفطية في مادة ال" + cmbMaterial.Text + " الكمية " + txtQuantity.Text + " لتر من سعر شراء " + txtBuyPrice.Text + " اي ان القيمة " + txtAmount.Text + " " + txtNote.Text, ceilingPlan));
+			allQuery.AppendLine(updateQuery.q5_updateMadeenEntriesDetails(dataTypes.getDouble(txtAmount.Text).ToString(), "1", "1", dataAcess.ConfiguredAccounts.IdText("InventoryAccountNumber"), "مقابل رصيد افتتاحي مشتقات نفطية في مادة ال" + cmbMaterial.Text + " الكمية " + txtQuantity.Text + " لتر من سعر شراء " + txtBuyPrice.Text + " اي ان القيمة " + txtAmount.Text + " " + txtNote.Text, ceilingPlan));
 		}
 
 		private void btnAddPump_Click(object sender, EventArgs e)

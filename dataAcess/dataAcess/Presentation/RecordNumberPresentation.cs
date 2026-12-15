@@ -51,6 +51,23 @@ namespace dataAcess.Presentation
     {
         private sealed class State {internal bool Queued;}
         private static readonly ConditionalWeakTable<DataGrid,State> states=new ConditionalWeakTable<DataGrid,State>();
+        static RecordNumberPresentation() => EventManager.RegisterClassHandler(typeof(TextBlock),
+            ToolTipService.ToolTipOpeningEvent, new ToolTipEventHandler(FormatToolTip), true);
+
+        private static void FormatToolTip(object sender, ToolTipEventArgs args)
+        {
+            var text = (TextBlock)sender;
+            DependencyObject source = text;
+            while (source != null && !(source is DataGridCell))
+                source = source is System.Windows.Media.Visual ? System.Windows.Media.VisualTreeHelper.GetParent(source) : LogicalTreeHelper.GetParent(source);
+            if (!(source is DataGridCell cell) || !(cell.Column is DataGridTextColumn column)) return;
+            while (source != null && !(source is DataGrid))
+                source = source is System.Windows.Media.Visual ? System.Windows.Media.VisualTreeHelper.GetParent(source) : LogicalTreeHelper.GetParent(source);
+            if (!(source is DataGrid grid) || !states.TryGetValue(grid, out _)) return;
+            string display = DisplayNumbers.CellText(text.Text, System.Convert.ToString(column.Header) + " " + (column.Binding as Binding)?.Path?.Path);
+            if (display != null) text.SetCurrentValue(FrameworkElement.ToolTipProperty, display);
+        }
+
         public static void Attach(DataGrid grid)
         {
             if(states.TryGetValue(grid,out _))return;

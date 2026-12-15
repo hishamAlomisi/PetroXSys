@@ -465,22 +465,18 @@ namespace dataAcess.forms
 		{
 			salariesAccountid = clsSettings.salaryAccountID;
 			DataTable dataTable = new DataTable();
-			dataTable = dataAcess.AccountListSource.Query("select e.id as accountid,e.accountname as accountname,f.id as fatherid from tblaccounts e,tblaccounts f where f.accountnumber=e.fathernumber and f.accountname like  '%جاري العمال والموظفين%' ");
+			string workerParentID = ConfiguredAccounts.IdText("WorkerParentAccountNumber");
+			dataTable = dataAcess.AccountListSource.Query("select e.id as accountid,e.accountname as accountname,f.id as fatherid from tblaccounts e,tblaccounts f where f.accountnumber=e.fathernumber and f.id=" + workerParentID);
 			cmb_Emploees.DataSource = dataTable;
 			cmb_Emploees.DisplayMember = "accountname";
 			cmb_Emploees.ValueMember = "accountid";
 			DataTable dataTable2 = new DataTable();
-			dataTable2 = Requests.getData("select count(*)+1 as count,accountnumber,id from tblaccounts  where accountname like  '%جاري العمال والموظفين%' group by accountnumber,id ");
-			result = Requests.getData("select id from tblaccounts  where accountname like  '%مرتبات وأجور%' ").Rows[0][0].ToString();
-			if (result != "")
-			{
-				salariesAccountid = result;
-			}
+			dataTable2 = Requests.getData("select (select count(*)+1 from tblaccounts e where e.fathernumber=f.accountnumber) as count,f.accountnumber,f.id from tblaccounts f where f.id=" + workerParentID);
 			if (dataTable2.Rows.Count > 0)
 			{
 				fatherNumber = Convert.ToInt32(dataTable2.Rows[0][1].ToString());
 				count = Convert.ToInt32(dataTable2.Rows[0][0].ToString());
-				fatherid = Convert.ToInt32(dataTable2.Rows[0][0].ToString());
+				fatherid = Convert.ToInt32(dataTable2.Rows[0][2].ToString());
 			}
 			else
 			{

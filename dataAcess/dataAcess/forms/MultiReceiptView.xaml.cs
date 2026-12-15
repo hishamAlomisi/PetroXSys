@@ -34,7 +34,7 @@ namespace dataAcess.forms
         private string HistoryMode => HistoryFilter.Mode.SelectedItem is KeyValuePair<string, string> item ? item.Key : null;
         private bool readingHistoryFilter;
         public event Action<MultiReceiptLine> SaveRow, RemoveRow;
-        internal event EventHandler HistoryRefreshRequested, HistoryLeft;
+        internal event EventHandler HistoryRefreshRequested, HistoryLeft, HistoryFilterReset;
         internal event Action<long> HistoryDocumentRequested;
 
         public MultiReceiptView() : this("سند قبض متعدد") { }
@@ -111,12 +111,12 @@ namespace dataAcess.forms
                 HistoryEndField.Visibility = mode == "between" ? Visibility.Visible : Visibility.Collapsed;
                 HistoryFilter.Date.PeriodFormat = mode == "OneMounth" ? DatePeriodFormat.Month :
                     mode == "Oneyear" ? DatePeriodFormat.Year : DatePeriodFormat.Day;
-                RequestHistoryRefresh();
+                RequestHistoryRefresh(true);
             };
             HistoryFilter.Mode.SelectedIndex = 0;
-            HistoryFilter.Date.ValueChanged += (sender, args) => RequestHistoryRefresh();
-            HistoryEndDate.ValueChanged += (sender, args) => RequestHistoryRefresh();
-            btnHistoryRefresh.Click += (sender, args) => RequestHistoryRefresh();
+            HistoryFilter.Date.ValueChanged += (sender, args) => RequestHistoryRefresh(true);
+            HistoryEndDate.ValueChanged += (sender, args) => RequestHistoryRefresh(true);
+            btnHistoryRefresh.Click += (sender, args) => RequestHistoryRefresh(true);
 
             RecordNumberPresentation.Attach(HistoryLedger);
             HistoryPaper.Grid = HistoryLedger;
@@ -140,9 +140,11 @@ namespace dataAcess.forms
                 ElementStyle = (Style)FindResource(style), MinWidth = minimum, Width = new DataGridLength(weight, DataGridLengthUnitType.Star)
             });
 
-        private void RequestHistoryRefresh()
+        private void RequestHistoryRefresh(bool resetSaved = false)
         {
-            if (HistorySelected && !readingHistoryFilter) HistoryRefreshRequested?.Invoke(this, EventArgs.Empty);
+            if (readingHistoryFilter) return;
+            if (resetSaved) HistoryFilterReset?.Invoke(this, EventArgs.Empty);
+            if (HistorySelected) HistoryRefreshRequested?.Invoke(this, EventArgs.Empty);
         }
 
         internal bool TryReadHistoryFilter(out string mode, out DateTime from, out DateTime through)

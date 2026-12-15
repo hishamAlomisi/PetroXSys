@@ -200,9 +200,11 @@ namespace dataAcess.Presentation
                         catalog = source.DataSource;
                         display = source.DisplayMember;
                         value = source.ValueMember;
-                        editor.DisplayMemberPath = display;
-                        editor.SelectedValuePath = value;
-                        editor.ItemsSource = ChoiceItems(source);
+                        var items = ChoiceItems(source);
+                        var properties = Forms.ListBindingHelper.GetListItemProperties(items);
+                        editor.DisplayMemberPath = properties.Find(display, true)?.Name ?? display;
+                        editor.SelectedValuePath = properties.Find(value, true)?.Name ?? value;
+                        editor.ItemsSource = items;
                     }
                     editor.SelectedIndex = source.SelectedIndex;
                     if (editor.IsEditable && editor.Text != source.Text) editor.Text = source.Text;

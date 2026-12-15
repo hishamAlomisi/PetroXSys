@@ -137,7 +137,7 @@ namespace dataAcess.Presentation
             try
             {
                 using DataTable branches = Requests.getData(
-                    "SELECT ID, BranchNameArabic FROM dbo.tblBranches WHERE ID <> " + clsSettings.AdministrationBranchID +
+                    "SELECT ID, BranchNameArabic FROM dbo.tblBranches" +
                     " ORDER BY BranchNameArabic, ID");
                 if (!branches.Columns.Contains("ID") || !branches.Columns.Contains("BranchNameArabic"))
                 {

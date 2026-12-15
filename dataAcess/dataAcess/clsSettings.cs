@@ -59,15 +59,15 @@ namespace dataAcess
 
 		public static string per_groupName = "";
 
-		public static string buyCurrencyDefferentAccountID = "90";
+		public static string buyCurrencyDefferentAccountID => ConfiguredAccounts.IdText("CurrencyPurchaseDifferenceAccountNumber");
 
-		public static string sellCurrencyDefferentAccountID = "91";
+		public static string sellCurrencyDefferentAccountID => ConfiguredAccounts.IdText("CurrencySaleDifferenceAccountNumber");
 
-		public static string currencyExchangeAccountID = "107";
+		public static string currencyExchangeAccountID => ConfiguredAccounts.IdText("CurrencyExchangeDifferenceAccountNumber");
 
-		public static string fundsAccounts = "1211";
+		public static string fundsAccounts => ConfiguredAccounts.Number("CashParentAccountNumber");
 
-		public static string salaryAccountID = "51";
+		public static string salaryAccountID => ConfiguredAccounts.IdText("SalaryAccountNumber");
 
 		public static string generalCurrencyID = "1";
 

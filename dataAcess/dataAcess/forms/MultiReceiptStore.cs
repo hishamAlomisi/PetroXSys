@@ -118,26 +118,29 @@ namespace dataAcess.forms
         private string VisibleAccounts() => AccountVisibility.And("h.FundID",AccountVisibility.Report,FundPermission) +
             AccountVisibility.DocumentAnd("e.ID",AccountVisibility.Report,AccountVisibility.Debit,AccountVisibility.Credit);
 
-        private SqlCommand ListCommand(SqlConnection connection,bool userOnly,string dateFilter,long entry=0)
+        private SqlCommand ListCommand(SqlConnection connection,bool userOnly,string dateFilter,long entry=0,IReadOnlyCollection<long> include=null)
         {
+            // Only widen the date range. Re-read saved entries with the same account, user and branch filters.
+            if (include?.Count > 0)
+                dateFilter = "(" + dateFilter + ") OR e.ID IN (" + string.Join(",", include.Select(BranchDatabase.SqlNumber)) + ")";
             var command=Command(connection,null,HeaderQuery()+@" WHERE e.DocType=@type
                 AND (@allUsers=1 OR e.UserID=@user) AND (@mine=0 OR e.UserID=@user)
-                AND (@entry=0 OR e.ID=@entry)"+dateFilter+VisibleAccounts()+" ORDER BY e.DocID DESC,e.ID DESC",entry);
+                AND (@entry=0 OR e.ID=@entry) AND ("+dateFilter+")"+VisibleAccounts()+" ORDER BY e.DocID DESC,e.ID DESC",entry);
             command.Parameters.Add("@mine",SqlDbType.Bit).Value=userOnly;
             return command;
         }
 
-        internal DataTable List(DateTime? date,bool userOnly,long entry=0)
+        internal DataTable List(DateTime? date,bool userOnly,long entry=0,IReadOnlyCollection<long> include=null)
         {
             return Read(connection=>
             {
-                using var command=ListCommand(connection,userOnly," AND (@date IS NULL OR (e.TheDate>=@date AND e.TheDate<DATEADD(day,1,@date)))",entry);
+                using var command=ListCommand(connection,userOnly,"@date IS NULL OR (e.TheDate>=@date AND e.TheDate<DATEADD(day,1,@date))",entry,include);
                 command.Parameters.Add("@date",SqlDbType.DateTime).Value=(object)date??DBNull.Value;
                 var table=new DataTable(); using(var reader=command.ExecuteReader())table.Load(reader); return table;
             });
         }
 
-        internal Task<DataTable> ListHistoryAsync(DateTime? from,DateTime? before,bool userOnly,CancellationToken token)
+        internal Task<DataTable> ListHistoryAsync(DateTime? from,DateTime? before,bool userOnly,CancellationToken token,long[] include)
         {
             return Task.Run(async () =>
             {
@@ -145,7 +148,7 @@ namespace dataAcess.forms
                 {
                     using var connection=dataAccessLayer.CreateConnection();
                     await BranchDatabase.OpenAsync(connection,token).ConfigureAwait(false);
-                    using var command=ListCommand(connection,userOnly," AND (@from IS NULL OR e.TheDate>=@from) AND (@before IS NULL OR e.TheDate<@before)");
+                    using var command=ListCommand(connection,userOnly,"(@from IS NULL OR e.TheDate>=@from) AND (@before IS NULL OR e.TheDate<@before)",include:include);
                     command.Parameters.Add("@from",SqlDbType.DateTime2).Value=(object)from??DBNull.Value;
                     command.Parameters.Add("@before",SqlDbType.DateTime2).Value=(object)before??DBNull.Value;
                     using var cancellation=token.Register(command.Cancel);

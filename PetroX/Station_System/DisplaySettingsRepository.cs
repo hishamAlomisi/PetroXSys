@@ -52,7 +52,7 @@ COMMIT TRANSACTION;";
             if (template == null) throw new InvalidOperationException("لم يُضبط اتصال قاعدة البيانات.");
             // Cloning preserves a SQL password after the shared DAL connection has been opened.
             var connection = (SqlConnection)((ICloneable)template).Clone();
-            try { connection.Open(); return connection; }
+            try { dataAcess.BranchDatabase.Open(connection); return connection; }
             catch { connection.Dispose(); throw; }
         }
 
