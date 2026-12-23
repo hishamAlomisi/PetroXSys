@@ -699,8 +699,6 @@ namespace Station_System.PL
 					}
 					if (Convert.ToInt32(result) > 0)
 					{
-						getNewValue();
-						Program.dal.insertAll_intoHistory(rowsIndex, "تعديل", "شراء عملة", colName, cellsValue, cellsNewValues, BusinessDate.SqlText(DateTime.Now), clsSettings.userID.ToString(), BusinessDate.SqlTimestamp(DateTime.Now));
 						MessageBox.Show("تمت العملية بنجــــــاح", "تعديل عملية شراء", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 						process_id = 0.0;
 						txt_number.Text = "";
@@ -814,9 +812,7 @@ namespace Station_System.PL
 						if (MessageBox.Show("سيتم حذف البيانات نهائيا\u064b \n هل انت متأكد؟", "حذف عملية الشراء", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) == DialogResult.Yes && process_id != 0.0)
 						{
 							result = bl.deleted(process_id.ToString(), "buy");
-							getColumnsName();
-							Program.dal.insertAll_intoHistory(dgv_currency.CurrentRow.Cells[0].Value.ToString(), "حذف", "شراء عملة", colName, cellsValue, cellsNewValues, BusinessDate.SqlText(DateTime.Now), clsSettings.userID.ToString(), BusinessDate.SqlTimestamp(DateTime.Now));
-							if (result != "-1" && result != "0")
+							if (result == "1")
 							{
 								del();
 								MessageBox.Show("تمت العملية بنجاح", " عملية الحذف", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);

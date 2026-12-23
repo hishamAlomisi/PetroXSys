@@ -29,14 +29,6 @@ namespace dataAcess.forms
 			return EntryID == document.EntryId.ToString(System.Globalization.CultureInfo.InvariantCulture);
 		}
 
-		private DataTable dtsd = new DataTable();
-
-		private string rowsIndex = "-1";
-
-		private string cellValues = "";
-
-		private string cellsNewValues = "";
-
 		private bool dragging;
 
 		private int xOffset;
@@ -166,8 +158,6 @@ namespace dataAcess.forms
 			dgv.DataSource = null;
 			dtViews.Dispose();
 			dtViews = new DataTable();
-			dtsd.Dispose();
-			dtsd = new DataTable();
 			clear();
 		}
 
@@ -432,8 +422,6 @@ namespace dataAcess.forms
 				string text = AccountCeilingPosting.RunBatch(AllQuery,Convert.ToInt64(EntryID),DebitPlan());
 				if (text == "ok")
 				{
-					getNewValue();
-					Requests.insertAll_intoHistory(dgv.CurrentRow.Cells[0].Value.ToString(), sender, "سند صرف عملاء", cellsNewValues, dgv, dtpDate.Value, cellValues);
 					msg.infMsg("تمت العملية بنجاح", "تعديل");
 					dtViews.Rows[rowIndex][2] = dataTypes.FormatNumber(dataTypes.getDouble(txtAmount.Text));
 					dtViews.Rows[rowIndex][3] = cmbCurrencies.Text;
@@ -463,9 +451,8 @@ namespace dataAcess.forms
 			}
 			else if (msg.questionMsg("هل ترغب في حذف السجل المحدد؟"))
 			{
-				string text = Requests.setDataWithTransaction("delete from tblSpending where entryID=" + EntryID + ";delete from tblEntries where id=" + EntryID + ";");
-				Requests.insertAll_intoHistory(dgv.CurrentRow.Cells[0].Value.ToString(), sender, "سند صرف عملاء", cellsNewValues, dgv, dtpDate.Value);
-				if (text.Contains("ok"))
+				string text = OperationHistory.RunEntryChange("delete from tblSpending where entryID=" + EntryID + ";delete from tblEntries where id=" + EntryID + ";", Convert.ToInt64(EntryID));
+				if (text == "ok")
 				{
 					dtViews.Rows.RemoveAt(rowIndex);
 					msg.infMsg("تمت العملية بنجاح", "حذف");
@@ -475,50 +462,6 @@ namespace dataAcess.forms
 					msg.errorMsg(text);
 				}
 			}
-		}
-
-		public void getNewValue()
-		{
-			try
-			{
-				cellValues = "";
-				for (int i = 0; i < dgv.Rows.Count - 1; i++)
-				{
-					if (dgv.Rows[i].Cells[0].Value.ToString().Equals(txtNumber.Text))
-					{
-						dtsd = new DataTable();
-						dtsd = gets();
-						rowsIndex = dgv.Rows[i].Cells[0].Value.ToString();
-						cellsNewValues = dgv.Rows[i].Cells[0].Value.ToString();
-						for (int j = 1; j < dgv.Columns.Count; j++)
-						{
-							cellValues = cellValues + "$" + dgv.Rows[i].Cells[j].Value;
-							dgv.Rows[i].Cells[j].Value = dtsd.Rows[0][j];
-							cellsNewValues = cellsNewValues + "$" + dtsd.Rows[0][j];
-						}
-						break;
-					}
-				}
-			}
-			catch (Exception ex)
-			{
-				MessageBox.Show(ex.Message);
-			}
-		}
-
-		public DataTable gets()
-		{
-			try
-			{
-				string query = " SELECT top 1 dbo.tblSpending.id AS الرقم, dbo.tblSpending.ThePay AS الصرف,CONVERT(varchar(64), (CAST(abs(tblSpending.PayAmount) AS decimal(38,18)))) AS [مبلغ الصرف], dbo.tblCurrencies.CurrencyName AS [عملة الصرف],CONVERT(varchar(64), (CAST(abs(tblSpending.AccountAmount) AS decimal(38,18)))) AS [مبلغ الحساب], tblCurrencies_1.CurrencyName AS [عملة الحساب], dbo.tblAccounts.AccountName AS [اسم الحساب],tblEntries.TheDate AS التاريخ, dbo.tblSpending.Notes AS ملاحظات, dbo.tblSpending.Monawalat AS مناولة, tblAccounts_1.AccountName AS الصندوق, dbo.tblUsers.UserName AS المستخدم, dbo.tblSpending.Prints AS الطبعات, dbo.tblSpending.EnterTime AS [وقت الإدخال],tblSpending.EntryID,dbo.tblAccounts.AccountNumber AS PrintAccountNumber FROM dbo.tblSpending INNER JOIN dbo.tblCurrencies ON dbo.tblSpending.PayCurrencyID = dbo.tblCurrencies.ID INNER JOIN dbo.tblCurrencies tblCurrencies_1 ON dbo.tblSpending.AccountCurrencyID = tblCurrencies_1.ID INNER JOIN dbo.tblAccounts ON dbo.tblSpending.FromAccountID = dbo.tblAccounts.ID INNER JOIN dbo.tblAccounts tblAccounts_1 ON dbo.tblSpending.ToAccountID = tblAccounts_1.ID INNER JOIN dbo.tblUsers ON dbo.tblSpending.UserID = dbo.tblUsers.ID, tblentries where tblSpending.EntryID=tblentries.id and tblSpending.entryid=" + EntryID;
-				dtsd = new DataTable();
-				dtsd = Requests.getData(query);
-			}
-			catch (Exception ex)
-			{
-				MessageBox.Show(ex.Message);
-			}
-			return dtsd;
 		}
 
 		private void txtAmount_TextChanged(object sender, EventArgs e)

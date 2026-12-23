@@ -31,6 +31,24 @@ WHERE c.object_id=OBJECT_ID(QUOTENAME(t.schema_name)+'.'+QUOTENAME(t.table_name)
         {
             switch (key)
             {
+                case "Maintenance/013-operation-history.sql":
+                    return "EXISTS (SELECT 1 FROM sys.columns WHERE object_id=OBJECT_ID(N'dbo.tblHistory') AND name IN (N'columnsname',N'Description',N'DescriptionNew') AND (system_type_id<>231 OR max_length<>-1))";
+                case "Maintenance/014-reference-history.sql":
+                    // These triggers are generated for the columns available at installation time.
+                    // Recheck optional tables and restore missing or disabled triggers on update.
+                    int targets = sql.IndexOf("DECLARE @targets TABLE", StringComparison.Ordinal);
+                    int fields = sql.IndexOf("DECLARE @source sysname", targets, StringComparison.Ordinal);
+                    return sql.Substring(targets, fields-targets) + @"
+SELECT CASE WHEN EXISTS (
+    SELECT 1 FROM @targets t JOIN sys.columns c ON c.object_id=OBJECT_ID(N'dbo.'+QUOTENAME(t.SourceName),N'U')
+        AND c.name=N'ID' AND c.system_type_id IN (48,52,56,127,106,108)
+    WHERE EXISTS (SELECT 1 FROM @fields f JOIN sys.columns v ON v.object_id=c.object_id AND v.name=f.FieldName
+        WHERE f.SourceName=t.SourceName AND f.Mode<>'a' AND v.is_computed=0 AND v.system_type_id NOT IN (34,35,99,189))
+    AND NOT EXISTS (SELECT 1 FROM sys.triggers tr WHERE tr.parent_id=c.object_id AND tr.is_disabled=0
+        AND tr.name=N'TR_'+t.SourceName+N'_ReferenceHistory')) THEN 1 ELSE 0 END";
+                case "Maintenance/015-user-and-news-history.sql":
+                    return @"OBJECT_ID(N'dbo.tbl_newsBar',N'U') IS NOT NULL AND NOT EXISTS (
+                        SELECT 1 FROM sys.triggers WHERE object_id=OBJECT_ID(N'dbo.TR_tbl_newsBar_ReferenceHistory') AND is_disabled=0)";
                 case "System/001-basic-settings.sql":
                 case "System/012-basic-settings-installer.sql":
                     return "NOT EXISTS (SELECT 1 FROM dbo.tblBasicSystemSettings WHERE id=1)";

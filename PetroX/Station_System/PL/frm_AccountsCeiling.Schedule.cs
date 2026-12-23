@@ -220,7 +220,7 @@ namespace Station_System.PL
                 edited.ReductionDays = days;
                 edited.StartDate = dtpReductionStart.Value.Date;
             }
-            return AccountCeilingStore.Save(original, edited, dtp_date.Value);
+            return AccountCeilingStore.Save(original, edited);
         }
     }
 }

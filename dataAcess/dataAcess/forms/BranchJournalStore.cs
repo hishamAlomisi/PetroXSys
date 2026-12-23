@@ -205,19 +205,8 @@ WHERE ParentID IN(@local,@remote) GROUP BY ParentID;", connection, transaction);
         private static void Audit(SqlCommand command, DataRow before, DataRow after, string action)
         {
             var row = before ?? after;
-            string Snapshot(DataRow value) => value == null ? "" : string.Join("$", value.ItemArray.Take(12).Select(item => Convert.ToString(item, CultureInfo.InvariantCulture)));
-            command.Parameters.Clear();
-            command.CommandText = Requests.HistorySql;
-            command.Parameters.AddWithValue("@docId", row["الرقم"]);
-            command.Parameters.AddWithValue("@docType", Document);
-            command.Parameters.AddWithValue("@action", action);
-            command.Parameters.AddWithValue("@cols", string.Join("$", row.Table.Columns.Cast<DataColumn>().Take(12).Select(column => column.ColumnName)));
-            command.Parameters.AddWithValue("@old", Snapshot(before));
-            command.Parameters.AddWithValue("@new", Snapshot(after));
-            command.Parameters.AddWithValue("@historyDate", row["التاريخ"]);
-            command.Parameters.AddWithValue("@user", User);
-            command.Parameters.AddWithValue("@time", BusinessDate.SqlTimestamp(DateTime.Now));
-            command.ExecuteNonQuery();
+            OperationHistory.WriteRows(command.Transaction, Convert.ToInt64(row["الرقم"]), action, Document,
+                before, after, 12, User);
         }
     }
 }

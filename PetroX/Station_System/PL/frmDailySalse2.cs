@@ -708,7 +708,7 @@ namespace Station_System.PL
 				}
 				allQuery += BuildAmanatPostingSql(isEdit: true);
 				allQuery += "update tblPumps set currentRead=tblStation_DailySalse.currentRead from tblStation_DailySalse where \r\n tblStation_DailySalse.pumpID = tblPumps.id and tblStation_DailySalse.st_EntryID = (select top 1 st_EntryID from tblStation_DailySalse order by id desc);\r\n                end";
-				string text = AccountCeilingPosting.RunBatch(allQuery, Convert.ToInt64(BillEntryID), BuildCeilingPlan(costs));
+				string text = DailySalesInvoiceEdit.SaveSinglePump(allQuery, Convert.ToInt64(BillEntryID), BuildCeilingPlan(costs));
 				if (text == "ok")
 				{
 					msg.infMsg();
@@ -739,7 +739,7 @@ namespace Station_System.PL
 			}
 			allQuery += BuildAmanatPostingSql(isEdit: false);
 			allQuery += "update tblPumps set currentRead=tblStation_DailySalse.currentRead from tblStation_DailySalse where \r\n tblStation_DailySalse.pumpID = tblPumps.id and tblStation_DailySalse.st_EntryID = (select top 1 st_EntryID from tblStation_DailySalse order by id desc);\r\n                end";
-			string text2 = AccountCeilingPosting.RunBatch(allQuery, 0, BuildCeilingPlan(costs));
+			string text2 = DailySalesInvoiceEdit.SaveSinglePump(allQuery, 0, BuildCeilingPlan(costs));
 			if (text2 == "ok")
 			{
 				msg.infMsg();
@@ -1148,15 +1148,7 @@ namespace Station_System.PL
 			cmbPaidAccount.Text = cmbWorker.Text;
 			RefreshCurrentAmanat();
 			txtCurrentRead.Clear();
-			if (txtPerRead.Text.Trim() == "0" || txtPerRead.Text.Trim() == "")
-			{
-				txtPerRead.Enabled = true;
-				dataAcess.Presentation.NativeInputState.Focus(txtPerRead);
-			}
-			else
-			{
-				dataAcess.Presentation.NativeInputState.Focus(txtCurrentRead);
-			}
+			dataAcess.Presentation.NativeInputState.Focus(txtCurrentRead);
 		}
 
 		private void cmbPump_SelectedIndexChanged(object sender, EventArgs e)
@@ -1353,8 +1345,8 @@ JOIN dbo.tblAccounts AS difference ON sale.deffAccountID=difference.id";
 				{
 					return;
 				}
-				string text = Requests.setDataWithTransaction("if (select count(distinct st_entryID) from tblStation_DailySalse)>1\r\nbegin\r\ndelete from tblEntries where id = " + BillEntryID + ";\r\n                    update tblPumps set currentRead = tblStation_DailySalse.currentRead from tblStation_DailySalse where\r\n                       tblStation_DailySalse.pumpID = tblPumps.id and tblStation_DailySalse.st_EntryID = (select top 1 st_EntryID from tblStation_DailySalse order by id desc);\r\n end else\r\n begin\r\n update tblPumps set currentRead = tblPumps.currentRead - tblStation_DailySalse.deff from tblStation_DailySalse where\r\n     tblStation_DailySalse.pumpID = tblPumps.id and tblStation_DailySalse.st_EntryID = (select top 1 st_EntryID from tblStation_DailySalse order by id desc);\r\n delete from tblEntries where id = " + BillEntryID + ";\r\n                    end\r\n  ");
-				if (!text.ToLower().Contains("ok"))
+				string text = DailySalesInvoiceEdit.DeleteSale(Convert.ToInt64(BillEntryID), singlePump: true);
+				if (text != "ok")
 				{
 					msg.errorMsg(text);
 					return;
@@ -2318,7 +2310,7 @@ JOIN dbo.tblAccounts AS difference ON sale.deffAccountID=difference.id";
 			this.btnPumpRef.Click += new System.EventHandler(btnPumpRef_Click);
 			this.tableLayoutPanel1.SetColumnSpan(this.txtPerRead, 2);
 			this.txtPerRead.Dock = System.Windows.Forms.DockStyle.Top;
-			this.txtPerRead.Enabled = false;
+			this.txtPerRead.ReadOnly = true;
 			this.txtPerRead.Font = new System.Drawing.Font("Segoe UI", 9f, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, 0);
 			this.txtPerRead.Location = new System.Drawing.Point(360, 205);
 			this.txtPerRead.Margin = new System.Windows.Forms.Padding(3, 0, 3, 1);

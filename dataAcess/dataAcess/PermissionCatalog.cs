@@ -36,6 +36,10 @@ namespace dataAcess
         internal static string ScreenKey(string screen)
             => "screen." + (aliases.TryGetValue(screen, out string current) ? current : screen);
 
+        // These operations also require a branch grant for a system administrator.
+        public static bool RequiresExplicitGrant(string key)
+            => key == "screen.frmDailySalse3.EditPrice" || key == "screen.frmDailySalse3.SelectWorker";
+
         internal static string Caption(string screen, string action)
         {
             string key = ScreenKey(screen) + (action == null ? "" : "." + action);

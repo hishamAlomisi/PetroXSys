@@ -50,6 +50,63 @@ WHERE s.entryID=@entry";
             return rows.Rows[0];
         }
 
+        // Acquire the same event lock as quick entry before reading the journal for history.
+        // The screen's earlier check can become stale while a confirmation dialog is open.
+        private static void CheckLatest(SqlTransaction tx, long entry, bool singlePump, bool deleting)
+        {
+            var header = ReadHeader(tx.Connection, tx, entry, forUpdate: true);
+            if (Convert.ToInt32(header["HasLaterSale"]) != 0)
+                throw new InvalidOperationException("توجد حركة بيع لاحقة لنفس المضخة والمادة. حدّث الفواتير وأعد المحاولة.");
+            if (!singlePump) return;
+            using var check = BranchDatabase.ReadCommand("SELECT TOP (1) 1 FROM dbo.tblAmanatSpend WHERE lastSellEntryID" +
+                (deleting ? ">=" : ">") + "@entry", tx.Connection, tx);
+            check.Parameters.Add("@entry", SqlDbType.BigInt).Value = entry;
+            if (check.ExecuteScalar() != null) throw new InvalidOperationException("توجد حركة صرف أمانات مرتبطة أو لاحقة لهذه الفاتورة.");
+        }
+
+        internal static string SaveSinglePump(string sql, long entry, string plan)
+        {
+            try
+            {
+                return AccountCeilingPosting.Execute(entry, (db, tx) =>
+                {
+                    if (entry > 0) CheckLatest(tx, entry, singlePump: true, deleting: false);
+                    var history = OperationHistory.CaptureEntry(tx, entry);
+                    using var command = BranchDatabase.WriteCommand((entry == 0 ? frmDailySalse3.DailySalesEventsLockSql : "") + sql, db, tx);
+                    command.ExecuteNonQuery();
+                    history?.Complete("تعديل");
+                    return "ok";
+                }, plan);
+            }
+            catch (Exception ex) { return ex.Message; }
+        }
+
+        internal static string DeleteSale(long entry, bool singlePump)
+        {
+            try
+            {
+                using var db = dataAccessLayer.CreateConnection();
+                BranchDatabase.Open(db);
+                using var tx = db.BeginTransaction(IsolationLevel.Serializable);
+                CheckLatest(tx, entry, singlePump, deleting: true);
+                var history = OperationHistory.CaptureEntry(tx, entry);
+                // Only restore readings from this invoice. The globally last sale may use other pumps.
+                using var command = BranchDatabase.WriteCommand(@"
+                    UPDATE p SET currentRead=d.perRead
+                    FROM dbo.tblPumps p JOIN dbo.tblStation_DailySalse d ON d.pumpID=p.ID AND d.materialID=p.materialID
+                    JOIN dbo.tblStation_Entries h ON h.ID=d.st_EntryID
+                    WHERE h.entryID=@entry AND NOT EXISTS(SELECT 1 FROM dbo.tblStation_DailySalse earlier
+                        WHERE earlier.st_EntryID=d.st_EntryID AND earlier.pumpID=d.pumpID AND earlier.ID<d.ID);
+                    DELETE FROM dbo.tblEntries WHERE ID=@entry;", db, tx);
+                command.Parameters.Add("@entry", SqlDbType.BigInt).Value = entry;
+                command.ExecuteNonQuery();
+                history.Complete("حذف");
+                tx.Commit();
+                return "ok";
+            }
+            catch (Exception ex) { return ex.Message; }
+        }
+
         internal void ValidateChanges(bool pumpsChanged, DateTime date, long shift, long currency, string notes)
         {
             if (!PaymentsOnly) return;

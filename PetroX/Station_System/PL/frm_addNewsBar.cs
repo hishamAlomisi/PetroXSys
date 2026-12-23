@@ -60,6 +60,7 @@ namespace Station_System.PL
 						array2[4] = "'";
 						s = Program.dal.ExecuteCommandCustom(string.Concat(array2));
 					}
+					if (s != "1") { MessageBox.Show(s); return; }
 					MessageBox.Show("تم");
 					detContent();
 				}

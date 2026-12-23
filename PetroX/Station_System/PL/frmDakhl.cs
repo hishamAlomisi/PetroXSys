@@ -233,43 +233,64 @@ namespace Station_System.PL
 				dataAcess.Presentation.NativeInputState.Focus(ParentButtons_Fontsize);
 				return;
 			}
-			Station_System.Properties.Settings.Default.ParentButtons_Fontsize = (float)Convert.ToDouble(ParentButtons_Fontsize.Text);
-			Station_System.Properties.Settings.Default.ChildButtons_Fontsize = (float)Convert.ToDouble(ChildButtons_Fontsize.Text);
-			Station_System.Properties.Settings.Default.chk_billSize = chk_billSize.Checked;
-			Station_System.Properties.Settings.Default.smallBillHeight = txt_hieght.Text;
-			Station_System.Properties.Settings.Default.smallBillWidth = txt_width.Text;
-			Station_System.Properties.Settings.Default.bondsRptSmall = chk_bondsRpt.Checked;
-			Station_System.Properties.Settings.Default.showDoc = chkShowDoc.Checked;
-			Station_System.Properties.Settings.Default.updateSalse_price = update_price.Checked;
-			Station_System.Properties.Settings.Default.AutoPrint = AutoPrint.Checked;
-			Station_System.Properties.Settings.Default.ReciverEmal = txt_email.Text;
-			if (smallBill.Checked)
+			try
 			{
-				Station_System.Properties.Settings.Default.Billreports = "Small_Bills";
+				OperationHistory.SavePreferences(Station_System.Properties.Settings.Default, "الإعدادات المحلية", () =>
+				{
+					Station_System.Properties.Settings.Default.ParentButtons_Fontsize = (float)Convert.ToDouble(ParentButtons_Fontsize.Text);
+					Station_System.Properties.Settings.Default.ChildButtons_Fontsize = (float)Convert.ToDouble(ChildButtons_Fontsize.Text);
+					Station_System.Properties.Settings.Default.chk_billSize = chk_billSize.Checked;
+					Station_System.Properties.Settings.Default.smallBillHeight = txt_hieght.Text;
+					Station_System.Properties.Settings.Default.smallBillWidth = txt_width.Text;
+					Station_System.Properties.Settings.Default.bondsRptSmall = chk_bondsRpt.Checked;
+					Station_System.Properties.Settings.Default.showDoc = chkShowDoc.Checked;
+					Station_System.Properties.Settings.Default.updateSalse_price = update_price.Checked;
+					Station_System.Properties.Settings.Default.AutoPrint = AutoPrint.Checked;
+					Station_System.Properties.Settings.Default.ReciverEmal = txt_email.Text;
+					if (smallBill.Checked)
+					{
+						Station_System.Properties.Settings.Default.Billreports = "Small_Bills";
+					}
+					else
+					{
+						Station_System.Properties.Settings.Default.Billreports = "FullBills";
+					}
+					Station_System.Properties.Settings.Default.DefaultPrinter = comboBox1.Text;
+					Station_System.Properties.Settings.Default.Rpt_hide = chk_hid.Checked;
+					if (cmb_colors.SelectedIndex > 0)
+					{
+						Station_System.Properties.Settings.Default.backColor = (Color)new ColorConverter().ConvertFromString(cmb_colors.Text);
+					}
+					else
+					{
+						Station_System.Properties.Settings.Default.backColor = Color.Azure;
+					}
+					if (!chk_outclish.Checked)
+					{
+						Station_System.Properties.Settings.Default.RptName = "Report";
+					}
+					else if (chk_outclish.Checked)
+					{
+						Station_System.Properties.Settings.Default.RptName = "Report_withoutClish";
+					}
+				},
+				("ParentButtons_Fontsize", "خط الأزرار الرئيسية", false),
+				("ChildButtons_Fontsize", "خط الأزرار الفرعية", false),
+				("chk_billSize", "حجم الفاتورة", false),
+				("smallBillHeight", "ارتفاع الفاتورة", false),
+				("smallBillWidth", "عرض الفاتورة", false),
+				("bondsRptSmall", "السندات المصغرة", false),
+				("showDoc", "عرض المستند", false),
+				("updateSalse_price", "تحديث سعر البيع", false),
+				("AutoPrint", "الطباعة التلقائية", false),
+				("ReciverEmal", "بريد المستلم", true),
+				("Billreports", "تقرير الفاتورة", false),
+				("DefaultPrinter", "الطابعة الافتراضية", false),
+				("Rpt_hide", "إخفاء التقرير", false),
+				("backColor", "لون الخلفية", false),
+				("RptName", "نموذج الطباعة", false));
 			}
-			else
-			{
-				Station_System.Properties.Settings.Default.Billreports = "FullBills";
-			}
-			Station_System.Properties.Settings.Default.DefaultPrinter = comboBox1.Text;
-			Station_System.Properties.Settings.Default.Rpt_hide = chk_hid.Checked;
-			if (cmb_colors.SelectedIndex > 0)
-			{
-				Station_System.Properties.Settings.Default.backColor = (Color)new ColorConverter().ConvertFromString(cmb_colors.Text);
-			}
-			else
-			{
-				Station_System.Properties.Settings.Default.backColor = Color.Azure;
-			}
-			if (!chk_outclish.Checked)
-			{
-				Station_System.Properties.Settings.Default.RptName = "Report";
-			}
-			else if (chk_outclish.Checked)
-			{
-				Station_System.Properties.Settings.Default.RptName = "Report_withoutClish";
-			}
-			Station_System.Properties.Settings.Default.Save();
+			catch (Exception ex) { MessageBox.Show(ex.Message); return; }
 			myPrinters.SetDefaultPrinter(comboBox1.Text);
 			msg.infMsg();
 			defaultPrinterName = Station_System.Properties.Settings.Default.DefaultPrinter;

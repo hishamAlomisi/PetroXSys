@@ -4,6 +4,7 @@ using System.Data;
 using System.Data.SqlClient;
 using System.Globalization;
 using System.Linq;
+using static dataAcess.BranchAccountAccess;
 
 namespace dataAcess.forms
 {
@@ -31,14 +32,6 @@ namespace dataAcess.forms
         private BranchVoucherStore(bool receiving) { this.receiving = receiving; }
         internal const string RemoteDocument = "قيد بعيد";
         private string Conflict => "تغيّر " + Document + " منذ عرضه. حدّث السجلات ثم أعد المحاولة.";
-        private const string Membership = "CHARINDEX(','+CONVERT(varchar(25),a.ID)+',',','+REPLACE(COALESCE(CONVERT(varchar(max),g.AccountsList),''),' ','')+',')>0";
-        private const string Accessible = @"(a.BranchID IN (1,@target) OR EXISTS(SELECT 1 FROM dbo.tblAccountsGroups g
-WHERE LTRIM(RTRIM(g.AccountsGroupName))=N'حسابات مشتركة بين الفروع' AND " + Membership + "))";
-        private const string Allowed = @"NOT EXISTS(SELECT 1 FROM dbo.tblAccountsGroups g WHERE g.BranchID IN(1,@target) AND " + Membership + @"
-AND (g.ID=5 OR (NOT(g.ID=6 AND LTRIM(RTRIM(g.AccountsGroupName)) IN(N'حسابات مشتركة بين الفروع',N'مجموعة حسابات المركز الرئيسي'))
-AND NOT EXISTS(SELECT 1 FROM dbo.tblProtectedAccountsExceptions x WHERE x.AccountsGroupID=g.ID AND x.AuthUserID=@user AND x.BranchID IN(1,@target)
-AND x.PerName IN(@permission,N'AllProcess')))))";
-
         internal static long User => Convert.ToInt64(clsSettings.userID, CultureInfo.InvariantCulture);
 
         internal static SqlConnection Open()
@@ -79,13 +72,6 @@ FROM dbo.tblAccounts a WHERE LTRIM(RTRIM(a.AccountType))=N'فرعي' AND " + Acc
             using var reader = command.ExecuteReader();
             table.Load(reader);
             return table;
-        }
-
-        private static void BindAccess(SqlCommand command, long branch, string permission)
-        {
-            command.Parameters.Add("@target", SqlDbType.BigInt).Value = branch;
-            command.Parameters.Add("@user", SqlDbType.BigInt).Value = User;
-            command.Parameters.Add("@permission", SqlDbType.NVarChar, 50).Value = permission;
         }
 
         internal string SearchQuery(bool userOnly) => "SELECT * FROM " + View + " WHERE 1=1" +
@@ -370,19 +356,8 @@ WHERE s.AccountID=a.ID AND s.BranchID IN(1,@branch) ORDER BY CASE WHEN s.BranchI
         private void Audit(SqlCommand command, DataRow before, DataRow after, string action)
         {
             var row = before ?? after;
-            string Snapshot(DataRow value) => value == null ? "" : string.Join("$", value.ItemArray.Take(15).Select(item => Convert.ToString(item, CultureInfo.InvariantCulture)));
-            command.Parameters.Clear();
-            command.CommandText = Requests.HistorySql;
-            command.Parameters.AddWithValue("@docId", row["الرقم"]);
-            command.Parameters.AddWithValue("@docType", Document);
-            command.Parameters.AddWithValue("@action", action);
-            command.Parameters.AddWithValue("@cols", string.Join("$", row.Table.Columns.Cast<DataColumn>().Take(15).Select(column => column.ColumnName)));
-            command.Parameters.AddWithValue("@old", Snapshot(before));
-            command.Parameters.AddWithValue("@new", Snapshot(after));
-            command.Parameters.AddWithValue("@historyDate", row["التاريخ"]);
-            command.Parameters.AddWithValue("@user", User);
-            command.Parameters.AddWithValue("@time", BusinessDate.SqlTimestamp(DateTime.Now));
-            command.ExecuteNonQuery();
+            OperationHistory.WriteRows(command.Transaction, Convert.ToInt64(row["الرقم"]), action, Document,
+                before, after, 15, User);
         }
     }
     internal static class BranchSpendingStore

@@ -166,7 +166,7 @@ WHERE a.entryID=@entry ORDER BY a.tankID;"))
 
         internal static long Save(string invoiceSql, IReadOnlyList<SalesReturnMaterialQuantity> materials,
             IReadOnlyList<SalesReturnTankAllocation> allocations, DateTime invoiceDate, long userId,
-            string notes, long existingEntryId, string proposedDebits, TankCapacityCheck approval)
+            string notes, long existingEntryId, string proposedDebits, TankCapacityCheck approval, Action<SqlCommand> bindInvoice = null)
         {
             if (string.IsNullOrWhiteSpace(invoiceSql)) throw new ArgumentException("لم تجهز بيانات فاتورة المرتجع.");
             if (existingEntryId < 0 || userId <= 0) throw new ArgumentException("بيانات الفاتورة أو المستخدم غير صحيحة.");
@@ -179,6 +179,7 @@ WHERE a.entryID=@entry ORDER BY a.tankID;"))
                     LockPosting(connection, transaction);
                     EnsureSchema(connection, transaction);
                     if (existingEntryId > 0) CheckEntry(connection, transaction, existingEntryId);
+                    var history = dataAcess.OperationHistory.CaptureEntry(transaction, existingEntryId);
                     Dictionary<long, long> previous = ReadPrevious(connection, transaction, existingEntryId);
                     TankAllocationBalances.Validate(connection, transaction, previous, plan, invoiceDate.Date, approval);
                     RemovePrevious(connection, transaction, existingEntryId, previous);
@@ -186,6 +187,7 @@ WHERE a.entryID=@entry ORDER BY a.tankID;"))
                     using (SqlCommand command = Command(connection, transaction,
                         "SET XACT_ABORT ON; SET NOCOUNT ON;\n" + invoiceSql + "\n;SELECT CONVERT(bigint,@EntryID);"))
                     {
+                        bindInvoice?.Invoke(command);
                         object value = command.ExecuteScalar();
                         if (value == null || value == DBNull.Value) throw new InvalidOperationException("لم يتم إرجاع رقم فاتورة المرتجع.");
                         entryId = Convert.ToInt64(value, CultureInfo.InvariantCulture);
@@ -197,6 +199,7 @@ WHERE a.entryID=@entry ORDER BY a.tankID;"))
                     Guid operationId = Guid.NewGuid();
                     foreach (SalesReturnTankAllocation allocation in plan)
                         InsertMovement(connection, transaction, entryId, allocation, invoiceDate.Date, userId, notes, operationId);
+                    history?.Complete("تعديل");
                     return entryId;
                 },proposedDebits);
         }
@@ -213,10 +216,12 @@ WHERE a.entryID=@entry ORDER BY a.tankID;"))
                     LockPosting(connection, transaction);
                     EnsureSchema(connection, transaction);
                     CheckEntry(connection, transaction, entryId);
+                    var history = dataAcess.OperationHistory.CaptureEntry(transaction, entryId);
                     Dictionary<long, long> previous = ReadPrevious(connection, transaction, entryId);
                     TankAllocationBalances.Validate(connection, transaction, previous, Array.Empty<SalesReturnTankAllocation>(), DateTime.MinValue);
                     RemovePrevious(connection, transaction, entryId, previous);
                     using (SqlCommand command = Command(connection, transaction, invoiceDeleteSql)) command.ExecuteNonQuery();
+                    history.Complete("حذف");
                     transaction.Commit();
                 }
                 catch { Rollback(transaction); throw; }

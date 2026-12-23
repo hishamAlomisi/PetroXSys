@@ -144,9 +144,7 @@ namespace Station_System.DAL
 
 		public string insertAll_intoHistory(string docid, string optype, string doctype, string columnsName, string description, string descriptionNew, string thedate, string userid, string entryTime)
 		{
-			if (!BusinessDate.TryRead(thedate, out DateTime date))
-				return "تاريخ سجل الحركة غير صالح.";
-			return Requests.AddHistory(docid, optype, doctype, columnsName, description, descriptionNew, date, userid, entryTime);
+			return Requests.AddHistory(docid, optype, doctype, columnsName, description, descriptionNew, DateTime.Now, userid, entryTime);
 		}
 
 		[DllImport("wininet.dll")]

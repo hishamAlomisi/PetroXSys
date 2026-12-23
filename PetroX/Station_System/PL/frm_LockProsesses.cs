@@ -121,7 +121,8 @@ namespace Station_System.PL
 			if (!dataAcess.BranchPermissions.Check(this, "Delete")) return;
 			if (!proid.Equals("0"))
 			{
-				Program.dal.ExecuteCommandCustom("Delete from tblLockProsesses where id='" + proid + "'");
+				string deleted = Program.dal.ExecuteCommandCustom("Delete from tblLockProsesses where id='" + proid + "'");
+				if (deleted != "1") { MessageBox.Show(deleted); return; }
 				getP();
 			}
 			else

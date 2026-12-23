@@ -659,17 +659,14 @@ namespace Station_System.PL
 			};
 			BindTab(basicSystemSettingsToolStripMenuItem, typeof(frm_BasicSystemSettings));
 			ts9.DropDownItems.Insert(0, basicSystemSettingsToolStripMenuItem);
-            var displaySettingsMenu = new ToolStripMenuItem
-            {
-                Name = "displaySettingsToolStripMenuItem",
-                Text = "إعدادات العرض"
-            };
-            BindTab(displaySettingsMenu, typeof(frm_DisplaySettings));
-            ts9.DropDownItems.Insert(1, displaySettingsMenu);
-			ts9.DropDownItems.Insert(2, dashboardItemsToolStripMenuItem);
-			ts9.DropDownItems.Insert(3, dashboardPermissionsToolStripMenuItem);
+			ts9.DropDownItems.Insert(1, dashboardItemsToolStripMenuItem);
+			ts9.DropDownItems.Insert(2, dashboardPermissionsToolStripMenuItem);
 			if (clsSettings.IsAdministrationBranch)
 			{
+				var displaySettingsMenu = new ToolStripMenuItem { Name = "displaySettingsToolStripMenuItem", Text = "إعدادات العرض" };
+				BindTab(displaySettingsMenu, typeof(frm_DisplaySettings));
+				ts9.DropDownItems.Insert(1, displaySettingsMenu);
+
 				var branchDirectoryMenu = new ToolStripMenuItem { Name = "branchDirectoryToolStripMenuItem", Text = "إدارة الفروع" };
 				BindTab(branchDirectoryMenu, typeof(frm_BranchDirectory));
 				ts5.DropDownItems.Insert(2, branchDirectoryMenu);
@@ -1000,14 +997,19 @@ namespace Station_System.PL
 
 		public void checkServer(bool tcheck)
 		{
+			var settings = Station_System.Properties.Settings.Default;
+			if (settings.ServerType != tcheck)
+			{
+				try { OperationHistory.SavePreferences(settings, "إعدادات الخادم", () => settings.ServerType = tcheck,
+					("ServerType", "وضع الخادم", false)); }
+				catch (Exception ex) { MessageBox.Show(ex.Message); tcheck = settings.ServerType; }
+			}
 			serverType.Checked = tcheck;
 			tS_Backup.Visible = tcheck;
 			tS_new.Visible = tcheck;
 			tS_restor.Visible = tcheck;
 			tS_Save.Visible = tcheck;
 			lin1.Visible = tcheck;
-			Station_System.Properties.Settings.Default.ServerType = tcheck;
-			Station_System.Properties.Settings.Default.Save();
 		}
 
 		private void serverType_Click(object sender, EventArgs e)

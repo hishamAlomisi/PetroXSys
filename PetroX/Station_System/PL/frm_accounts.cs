@@ -67,16 +67,6 @@ namespace Station_System.PL
 
 		private DataTable dt35;
 
-		private string colName;
-
-		private string cellsValue;
-
-		private string cellsNewValues;
-
-		private string rowsIndex;
-
-		private DataTable dtsd = new DataTable();
-
 		private CultureInfo culturez = new CultureInfo("en-US");
 
 		private string accountCurrentId;
@@ -482,39 +472,12 @@ namespace Station_System.PL
 					{
 						return;
 					}
-					if (!cmb_acco_type.Text.Contains("رئيسي"))
-					{
-						result = "0";
-					}
-					else
-					{
-						result = Requests.getData("select count(accountnumber) from tblaccounts where fathernumber=" + accountNumber).Rows[0][0].ToString();
-					}
-					if (!result.Contains("0"))
-					{
-						MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b", "حذف حساب", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-						return;
-					}
-					if (dgv_accounts.Rows.Count <= 3)
-					{
-						accountCurrentId = "1";
-					}
-					else
-					{
-						accountCurrentId = dgv_accounts.Rows[dgv_accounts.CurrentRow.Index - 1].Cells[0].Value.ToString();
-					}
-					result = bl.deleted(accountNumber, "account", this);
+					int previous = Math.Max(0, (dgv_accounts.CurrentRow?.Index ?? 0) - 1);
+					accountCurrentId = dgv_accounts.Rows.Count <= 3 ? "1" : Convert.ToString(dgv_accounts.Rows[previous].Cells[0].Value);
+					result = Station_System.BL.cls_getAccounts.DeleteDirectoryAccount(Convert.ToInt64(acco_id), accountNumber);
 					if (result == "1")
 					{
-						getColumnsName();
-						string docid = dgv_accounts.CurrentRow.Cells[0].Value.ToString();
-						string columnsName = colName;
-						string description = cellsValue;
-						string descriptionNew = cellsNewValues;
-						string thedate = BusinessDate.SqlText(DateTime.Now);
-						string userid = clsSettings.userID.ToString();
-						DateTime now = DateTime.Now;
-						Program.dal.insertAll_intoHistory(docid, "حذف", "دليل الحسابات", columnsName, description, descriptionNew, thedate, userid, BusinessDate.SqlTimestamp(now));
+						dataAcess.classes.initialClass.AccountDirectorySaved(this);
 						MessageBox.Show("تمت العملية بنجاح", "حذف حساب", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 						get_infotest();
 						clear();
@@ -525,7 +488,7 @@ namespace Station_System.PL
 					}
 					else if (result != "0")
 					{
-						MessageBox.Show("خطأ في القيود المفروضة ...\n  تاكد من المدخلات وحاول مجددا\u064b" + result, "حذف حساب", MessageBoxButtons.OK, MessageBoxIcon.Hand);
+						MessageBox.Show(result, "حذف حساب", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 					}
 					else
 					{
@@ -533,9 +496,7 @@ namespace Station_System.PL
 					}
 				}
 			}
-			catch
-			{
-			}
+			catch (Exception ex) { MessageBox.Show(ex.Message, "حذف حساب"); }
 		}
 
 		private void btn_update_Click(object sender, EventArgs e)
@@ -873,59 +834,6 @@ WHERE a.FatherNumber IS NOT NULL ORDER BY a.FatherNumber");
 			}
 			tree = treeView1.Nodes[0];
 			treeView1.Nodes[0].Expand();
-		}
-
-		public void getColumnsName()
-		{
-			colName = dgv_accounts.Columns[1].HeaderText.ToString();
-			cellsValue = dgv_accounts.CurrentRow.Cells[1].Value.ToString();
-			cellsNewValues = "";
-			for (int i = 2; i < dgv_accounts.Columns.Count; i++)
-			{
-				colName = colName + "$" + dgv_accounts.Columns[i].HeaderText.ToString();
-				cellsValue = cellsValue + "$" + dgv_accounts.CurrentRow.Cells[i].Value;
-			}
-		}
-
-		public void getNewValue()
-		{
-			try
-			{
-				for (int i = 0; i < dgv_accounts.Rows.Count - 1; i++)
-				{
-					if (dgv_accounts.Rows[i].Cells[0].Value.ToString().Equals(acco_id))
-					{
-						dtsd = new DataTable();
-						dtsd = gets();
-						rowsIndex = dgv_accounts.Rows[i].Cells[0].Value.ToString();
-						cellsNewValues = dgv_accounts.Rows[i].Cells[1].Value.ToString();
-						for (int j = 2; j < dgv_accounts.Columns.Count; j++)
-						{
-							dgv_accounts.Rows[i].Cells[j].Value = dtsd.Rows[0][j];
-							cellsNewValues = cellsNewValues + "$" + dtsd.Rows[0][j];
-						}
-					}
-				}
-			}
-			catch (Exception ex)
-			{
-				MessageBox.Show(ex.Message);
-			}
-		}
-
-		public DataTable gets()
-		{
-			try
-			{
-				string query = "SELECT   * from tblaccounts where id=" + acco_id;
-				dtsd = new DataTable();
-				dtsd = Requests.getData(query);
-			}
-			catch (Exception ex)
-			{
-				MessageBox.Show(ex.Message);
-			}
-			return dtsd;
 		}
 
 		public void GetSelect(string searsh)
@@ -1439,21 +1347,11 @@ WHERE a.FatherNumber IS NOT NULL ORDER BY a.FatherNumber");
 				array[6] = clsSettings.userID.ToString();
 				array[7] = acco_id.ToString();
 				result = bl.Edit_account(array, this);
-				getColumnsName();
 				if (result != "1")
 				{
 					MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b", "تعديل حساب", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 					return;
 				}
-				getNewValue();
-				string docid = rowsIndex;
-				string columnsName = colName;
-				string description = cellsValue;
-				string descriptionNew = cellsNewValues;
-				string thedate = BusinessDate.SqlText(DateTime.Now);
-				string userid = clsSettings.userID.ToString();
-				DateTime now = DateTime.Now;
-				Program.dal.insertAll_intoHistory(docid, "تعديل", "دليل الحسابات", columnsName, description, descriptionNew, thedate, userid, BusinessDate.SqlTimestamp(now));
 				MessageBox.Show(" تمت العملية بنجاح", "تعديل حساب", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 				get_infotest();
 				dataAcess.Presentation.NativeInputState.Focus(cmb_g_accounts);

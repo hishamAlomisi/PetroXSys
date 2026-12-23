@@ -14,14 +14,6 @@ namespace dataAcess
 {
 	public class Requests
 	{
-		private static string columnsName;
-
-		private static string description;
-
-		private static string docID;
-
-		private static string btnName = "";
-
 		public static DataTable getData(string query)
 		{
 			return GetDataWithParameters(query);
@@ -481,71 +473,15 @@ namespace dataAcess
 			return result;
 		}
 
-		public static void getColumnsName(object dgv2)
-		{
-			columnsName = "";
-			description = "";
-			if (dgv2 is DataGridViewX dataGridViewX)
-			{
-				columnsName = dataGridViewX.Columns[0].HeaderText.ToString();
-				description = dataGridViewX.CurrentRow.Cells[0].Value.ToString();
-				for (int i = 1; i < dataGridViewX.Columns.Count; i++)
-				{
-					columnsName = columnsName + "$" + dataGridViewX.Columns[i].HeaderText.ToString();
-					description = description + "$" + dataGridViewX.CurrentRow.Cells[i].Value;
-				}
-			}
-			else if (dgv2 is DataGridView dataGridView)
-			{
-				columnsName = dataGridView.Columns[0].HeaderText.ToString();
-				description = dataGridView.CurrentRow.Cells[0].Value.ToString();
-				for (int j = 1; j < dataGridView.Columns.Count; j++)
-				{
-					columnsName = columnsName + "$" + dataGridView.Columns[j].HeaderText.ToString();
-					description = description + "$" + dataGridView.CurrentRow.Cells[j].Value;
-				}
-			}
-		}
-
-		private static string getButtonName(object btn2)
-		{
-			if (btn2 is ButtonX buttonX)
-			{
-				return buttonX.Text;
-			}
-			if (btn2 is Button button)
-			{
-				return button.Text;
-			}
-			return "";
-		}
-
-		public static string insertAll_intoHistory(string docid, object btn, string doctype, string descriptionNew, object dgv, DateTime thedate, string cellValues = "")
-		{
-			getColumnsName(dgv);
-			btnName = getButtonName(btn);
-			return AddHistory(docid, btnName, doctype, columnsName, btnName.Contains("تعديل") ? cellValues : description,
-				btnName.Contains("تعديل") ? descriptionNew : "", thedate, clsSettings.userID, BusinessDate.SqlTimestamp(DateTime.Now));
-		}
-
 		public static string AddHistory(string docId, string opType, string docType, string columnNames,
 			string oldDescription, string newDescription, DateTime date, string userId, string entryTime)
 		{
 			try
 			{
 				using var connection = dataAccessLayer.CreateConnection();
-				using var command = new SqlCommand(HistorySql, connection);
-				command.Parameters.Add("@docId", SqlDbType.BigInt).Value = long.Parse(docId, CultureInfo.InvariantCulture);
-				command.Parameters.Add("@action", SqlDbType.VarChar, 50).Value = opType ?? "";
-				command.Parameters.Add("@docType", SqlDbType.VarChar, 50).Value = docType ?? "";
-				command.Parameters.Add("@cols", SqlDbType.VarChar, 3000).Value = columnNames ?? "";
-				command.Parameters.Add("@old", SqlDbType.VarChar, 3000).Value = oldDescription ?? "";
-				command.Parameters.Add("@new", SqlDbType.VarChar, 3000).Value = newDescription ?? "";
-				command.Parameters.Add("@historyDate", SqlDbType.DateTime).Value = date;
-				command.Parameters.Add("@user", SqlDbType.BigInt).Value = long.Parse(userId, CultureInfo.InvariantCulture);
-				command.Parameters.Add("@time", SqlDbType.VarChar, 30).Value = entryTime ?? "";
 				BranchDatabase.Open(connection);
-				command.ExecuteNonQuery();
+				OperationHistory.Insert(connection, null, long.Parse(docId, CultureInfo.InvariantCulture), opType, docType,
+					columnNames, oldDescription, newDescription, long.Parse(userId, CultureInfo.InvariantCulture));
 				return "ok";
 			}
 			catch (Exception ex) { return ex.Message; }

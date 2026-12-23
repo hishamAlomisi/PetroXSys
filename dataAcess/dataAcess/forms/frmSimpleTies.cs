@@ -29,14 +29,6 @@ namespace dataAcess.forms
 			return EntryID == document.EntryId.ToString(System.Globalization.CultureInfo.InvariantCulture);
 		}
 
-		private DataTable dtsd = new DataTable();
-
-		private string rowsIndex = "-1";
-
-		private string cellValues = "";
-
-		private string cellsNewValues = "";
-
 		private bool dragging;
 
 		private int xOffset;
@@ -161,8 +153,6 @@ namespace dataAcess.forms
 			dgv.DataSource = null;
 			dtViews.Dispose();
 			dtViews = new DataTable();
-			dtsd.Dispose();
-			dtsd = new DataTable();
 			clear();
 		}
 
@@ -436,8 +426,6 @@ namespace dataAcess.forms
 					dtViews.Rows[rowIndex]["CreditAccountNumber"] = ((DataRowView)cmbToAccount.SelectedItem)["accountNumber"];
 					dtViews.Rows[rowIndex][5] = dtpDate.Value.Date;
 					dtViews.Rows[rowIndex][6] = txtNote.Text;
-					getNewValue();
-					Requests.insertAll_intoHistory(dgv.CurrentRow.Cells[0].Value.ToString(), sender, "سند قيد بسيط", cellsNewValues, dgv, dtpDate.Value, cellValues);
 					clear();
 				}
 				else
@@ -445,50 +433,6 @@ namespace dataAcess.forms
 					msg.errorMsg(text);
 				}
 			}
-		}
-
-		public void getNewValue()
-		{
-			try
-			{
-				cellValues = "";
-				for (int i = 0; i < dgv.Rows.Count - 1; i++)
-				{
-					if (dgv.Rows[i].Cells[0].Value.ToString().Equals(txtNumber.Text))
-					{
-						dtsd = new DataTable();
-						dtsd = gets();
-						rowsIndex = dgv.Rows[i].Cells[0].Value.ToString();
-						cellsNewValues = dgv.Rows[i].Cells[0].Value.ToString();
-						for (int j = 1; j < dgv.Columns.Count; j++)
-						{
-							cellValues = cellValues + "$" + dgv.Rows[i].Cells[j].Value;
-							dgv.Rows[i].Cells[j].Value = dtsd.Rows[0][j];
-							cellsNewValues = cellsNewValues + "$" + dtsd.Rows[0][j];
-						}
-						break;
-					}
-				}
-			}
-			catch (Exception ex)
-			{
-				MessageBox.Show(ex.Message);
-			}
-		}
-
-		public DataTable gets()
-		{
-			try
-			{
-				string query = " SELECT top 1 dbo.tblSimpleTies.id AS الرقم,CONVERT(varchar(64), (CAST(abs(tblSimpleTies.amount) AS decimal(38,18)))) AS[المبلغ], dbo.tblCurrencies.CurrencyName AS[العملة], dbo.tblAccounts.AccountName AS[من حساب], tblAccounts_1.AccountName as [الى حساب], dbo.tblentries.TheDate AS التاريخ, dbo.tblSimpleTies.Notes AS ملاحظات, dbo.tblUsers.UserName AS المستخدم, dbo.tblSimpleTies.Prints AS الطبعات, dbo.tblSimpleTies.EnterTime AS[وقت الإدخال], tblSimpleTies.EntryID,dbo.tblAccounts.AccountNumber AS DebitAccountNumber,tblAccounts_1.AccountNumber AS CreditAccountNumber FROM dbo.tblSimpleTies INNER JOIN dbo.tblCurrencies ON dbo.tblSimpleTies.CurrencyID = tblCurrencies.ID INNER JOIN dbo.tblAccounts ON dbo.tblSimpleTies.fromAccountID = dbo.tblAccounts.ID INNER JOIN dbo.tblAccounts tblAccounts_1 ON dbo.tblSimpleTies.toAccountID = tblAccounts_1.ID INNER JOIN dbo.tblUsers ON dbo.tblSimpleTies.UserID = dbo.tblUsers.ID, tblentries where tblSimpleTies.entryID = tblentries.id and dbo.tblSimpleTies.entryid=" + EntryID;
-				dtsd = new DataTable();
-				dtsd = Requests.getData(query);
-			}
-			catch (Exception ex)
-			{
-				MessageBox.Show(ex.Message);
-			}
-			return dtsd;
 		}
 
 		private void btnDelete_Click(object sender, EventArgs e)
@@ -500,9 +444,8 @@ namespace dataAcess.forms
 			}
 			else if (msg.questionMsg("هل ترغب في حذف السجل المحدد؟"))
 			{
-				string text = Requests.setDataWithTransaction("delete from tblSimpleTies where entryID=" + EntryID + ";delete from tblEntries where id=" + EntryID + ";");
-				Requests.insertAll_intoHistory(dgv.CurrentRow.Cells[0].Value.ToString(), sender, "سند قيد بسيط", cellsNewValues, dgv, dtpDate.Value);
-				if (text.Contains("ok"))
+				string text = OperationHistory.RunEntryChange("delete from tblSimpleTies where entryID=" + EntryID + ";delete from tblEntries where id=" + EntryID + ";", Convert.ToInt64(EntryID));
+				if (text == "ok")
 				{
 					dtViews.Rows.RemoveAt(rowIndex);
 					msg.infMsg("تمت العملية بنجاح", "حذف");

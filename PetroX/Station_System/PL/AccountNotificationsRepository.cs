@@ -187,6 +187,18 @@ SELECT d.notificationID,d.documentType FROM dbo.tblAccountNotificationDocuments 
             }
         }
 
+        // The editor replaces both child collections. Keep them with the parent in one history row.
+        private static OperationHistory CaptureHistory(SqlTransaction transaction, long id) =>
+            OperationHistory.Capture(transaction, "إشعارات الحسابات", id, BranchDatabase.ScopeRead(@"
+                SELECT n.id AS [الرقم], a.AccountName AS [الحساب], n.groupName AS [اسم المجموعة],
+                    n.allDocuments AS [كل المستندات], n.smsEnabled AS [رسائل نصية], n.whatsAppEnabled AS [واتساب],
+                    n.sendDocumentImage AS [صورة المستند], n.groupOnly AS [المجموعة فقط], n.sendBalance AS [إرسال الرصيد]
+                FROM dbo.tblAccountNotifications n WITH(UPDLOCK,HOLDLOCK)
+                LEFT JOIN dbo.tblAccounts a ON a.id=n.accountID WHERE n.id=@id;
+                SELECT documentType AS [نوع المستند] FROM dbo.tblAccountNotificationDocuments WHERE notificationID=@id ORDER BY documentType;
+                SELECT CASE WHEN LEN(phoneNumber)>4 THEN '****'+RIGHT(phoneNumber,4) ELSE '****' END AS [الهاتف]
+                FROM dbo.tblAccountNotificationPhones WHERE notificationID=@id ORDER BY phoneNumber;"));
+
         public static long Save(AccountNotificationSettings settings)
         {
             Validate(settings); EnsureSchema();
@@ -217,6 +229,7 @@ SELECT d.notificationID,d.documentType FROM dbo.tblAccountNotificationDocuments 
                         if(sameDocuments) throw new InvalidOperationException("يمكن تكرار الحساب بأرقام هواتف مختلفة فقط إذا اختلفت المستندات المحددة أيضاً.");
                     }
                     long id=settings.Id;
+                    var history=id>0 ? CaptureHistory(transaction,id) : null;
                     if(id>0)
                     {
                         using(SqlCommand clear=BranchDatabase.WriteCommand("DELETE dbo.tblAccountNotificationPhones WHERE notificationID=@id; DELETE dbo.tblAccountNotificationDocuments WHERE notificationID=@id;",connection,transaction))
@@ -243,6 +256,7 @@ sendDocumentImage=@image,groupOnly=@groupOnly,sendBalance=@balance,updatedAt=GET
                             command.Parameters.Add("@id",SqlDbType.BigInt).Value=id; command.Parameters.Add("@document",SqlDbType.NVarChar,50).Value=document; command.ExecuteNonQuery();
                         }
                     }
+                    history?.Complete("تعديل");
                     transaction.Commit(); settings.Id=id; return id;
                 }
                 catch { try { transaction.Rollback(); } catch(InvalidOperationException) { } throw; }
@@ -267,10 +281,14 @@ sendDocumentImage=@image,groupOnly=@groupOnly,sendBalance=@balance,updatedAt=GET
             if(id<=0) throw new InvalidOperationException("اختر السجل المراد حذفه.");
             EnsureSchema();
             using(SqlConnection connection=Open())
-            using(SqlCommand command=BranchDatabase.WriteCommand("DELETE dbo.tblAccountNotifications WHERE id=@id;",connection))
+            using(SqlTransaction transaction=connection.BeginTransaction())
+            using(SqlCommand command=BranchDatabase.WriteCommand("DELETE dbo.tblAccountNotifications WHERE id=@id;",connection,transaction))
             {
+                var history=CaptureHistory(transaction,id);
                 command.Parameters.Add("@id",SqlDbType.BigInt).Value=id;
                 if(command.ExecuteNonQuery()==0) throw new InvalidOperationException("السجل لم يعد موجوداً. حدّث القائمة.");
+                history.Complete("حذف");
+                transaction.Commit();
             }
         }
     }

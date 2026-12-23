@@ -150,14 +150,32 @@ WHERE s.isSelected=1 AND s.UpdatedAt<=@postedAt;";
             if (operationId == Guid.Empty) throw new ArgumentException("لم يتم تحديد عملية الموازنة.");
             return InTankTransaction((connection, transaction) =>
             {
-                using var command = BranchDatabase.WriteCommand(@"
-DELETE FROM dbo.tblStation_TankMovements
-WHERE operationID=@operationId AND movementMethod=@method;
-SELECT @@ROWCOUNT;", connection, transaction);
+                // A balance batch can include many tanks. Use its first movement as the numeric history key.
+                using var command = BranchDatabase.ReadCommand(@"
+SELECT MIN(id) FROM dbo.tblStation_TankMovements WITH (UPDLOCK,HOLDLOCK)
+WHERE operationID=@operationId AND movementMethod=@method;", connection, transaction);
                 command.CommandTimeout = QueryTimeout;
                 command.Parameters.Add("@operationId", SqlDbType.UniqueIdentifier).Value = operationId;
                 command.Parameters.Add("@method", SqlDbType.NVarChar, 100).Value = MovementMethod;
-                return (int)command.ExecuteScalar();
+                object firstId = command.ExecuteScalar();
+                if (firstId == DBNull.Value) return 0;
+                var history = OperationHistory.Capture(transaction, MovementMethod, (long)firstId, @"
+SELECT m.id AS [رقم الحركة], m.movementDate AS [التاريخ], t.tankName AS [الخزان],
+       a.materialName AS [المادة], m.direction * m.quantityLiters AS [فرق الموازنة باللتر]
+FROM dbo.tblStation_TankMovements b
+JOIN dbo.tblStation_TankMovements m WITH (UPDLOCK,HOLDLOCK)
+    ON m.operationID=b.operationID AND m.movementMethod=b.movementMethod
+JOIN dbo.tblStation_Tanks t ON t.id=m.tankID
+JOIN dbo.tblMaterials a ON a.id=m.materialID
+WHERE b.id=@id" + (BranchDatabase.IsInstalled ? " AND b.BranchID=dbo.PetroXCurrentBranchID() AND m.BranchID=b.BranchID" : "") +
+                    " ORDER BY m.id;");
+                command.CommandText = BranchDatabase.ScopeWrite(@"
+DELETE FROM dbo.tblStation_TankMovements
+WHERE operationID=@operationId AND movementMethod=@method;
+SELECT @@ROWCOUNT;");
+                int removed = (int)command.ExecuteScalar();
+                if (removed > 0) history.Complete();
+                return removed;
             });
         }
 

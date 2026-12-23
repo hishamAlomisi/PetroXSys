@@ -40,12 +40,6 @@ namespace Station_System.PL
 
 		private int x;
 
-		private string colName;
-
-		private string cellsValue;
-
-		private string cellsNewValues;
-
 		private long rowIndex;
 
 		private DataTable dtsd;
@@ -166,7 +160,8 @@ namespace Station_System.PL
 			if (!dataAcess.BranchPermissions.Check(this, "Unpost")) return;
 			if (process_id > 0.0 && MessageBox.Show("هل ترغب في الغاء ترحيل فارق الجرد؟", "تنبيه", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
 			{
-				result = Program.dal.ExecuteCommandCustom("update tblEntries set debited=0 where id=" + process_id);
+				result = OperationHistory.RunEntryChange("update tblEntries set debited=0 where id=" + process_id, Convert.ToInt64(process_id), "إلغاء الترحيل");
+				if (result != "ok") { MessageBox.Show(result); return; }
 				MessageBox.Show("تمت العملية بنجاح");
 				ShowInventory(process_id);
 			}
@@ -492,58 +487,15 @@ namespace Station_System.PL
 						array[13] = txt_invenAmount.Text;
 						try { bl.AddEdite_Fundiventory(array); }
 						catch (Exception ex) { MessageBox.Show(ex.Message); return; }
-						getColumnsName();
 						rowIndex = Convert.ToInt64(dgv_currency.CurrentRow.Cells[0].Value.ToString());
 						MessageBox.Show("تمت العملية بنجــــــاح", "تعديل", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 						s = "not";
 						ShowInventory(rowIndex);
-						getNewValue();
-						Program.dal.insertAll_intoHistory(rowIndex.ToString(), "تعديل", "جرد الصندوق", colName, cellsValue, cellsNewValues, BusinessDate.SqlText(dtp_date.Value), clsSettings.userID.ToString(), BusinessDate.SqlTimestamp(DateTime.Now));
 					}
 				}
 				else
 				{
 					MessageBox.Show("يجب   اختيار سجل اولا\u064b", "تعديل ", MessageBoxButtons.OK, MessageBoxIcon.Hand);
-				}
-			}
-			catch
-			{
-			}
-		}
-
-		public void getColumnsName()
-		{
-			try
-			{
-				colName = dgv_currency.Columns[0].HeaderText.ToString();
-				cellsValue = dgv_currency.CurrentRow.Cells[0].Value.ToString();
-				cellsNewValues = "";
-				for (int i = 1; i < dgv_currency.Columns.Count; i++)
-				{
-					colName = colName + "," + dgv_currency.Columns[i].HeaderText.ToString();
-					cellsValue = cellsValue + "," + dgv_currency.CurrentRow.Cells[i].Value;
-				}
-			}
-			catch
-			{
-			}
-		}
-
-		public void getNewValue()
-		{
-			try
-			{
-				for (int i = 0; i < dgv_currency.Rows.Count; i++)
-				{
-					if (!dgv_currency.Rows[i].IsNewRow && Convert.ToInt64(dgv_currency.Rows[i].Cells[0].Value) == rowIndex)
-					{
-						cellsNewValues = dgv_currency.Rows[i].Cells[0].Value.ToString();
-						for (int j = 1; j < dgv_currency.Columns.Count; j++)
-						{
-							cellsNewValues = cellsNewValues + "," + dgv_currency.Rows[i].Cells[j].Value;
-						}
-						break;
-					}
 				}
 			}
 			catch
@@ -565,11 +517,9 @@ namespace Station_System.PL
 			{
 				if (MessageBox.Show("سيتم حذف البيانات نهائيا\u064b \n هل انت متأكد؟", "حذف ", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) == DialogResult.Yes && process_id != 0.0)
 				{
-					getColumnsName();
-					result = Program.dal.ExecuteCommandCustom("delete from tblFundsInventory where entryid=" + process_id + "; delete from tblentries where id=" + process_id);
-					if (result != "-1" && result != "0")
+					result = OperationHistory.RunEntryChange("delete from tblFundsInventory where entryid=" + process_id + "; delete from tblentries where id=" + process_id, Convert.ToInt64(process_id));
+					if (result == "ok")
 					{
-						Program.dal.insertAll_intoHistory(dgv_currency.CurrentRow.Cells[0].Value.ToString(), "حذف", "جرد الصندوق", colName, cellsValue, cellsNewValues, BusinessDate.SqlText(dtp_date.Value), clsSettings.userID.ToString(), BusinessDate.SqlTimestamp(DateTime.Now));
 						MessageBox.Show("  تمت العملية بنجاح", "حذف", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 						x = 0;
 						if (dgv_currency.CurrentRow?.DataBoundItem is DataRowView row) row.Row.Table.Rows.Remove(row.Row);

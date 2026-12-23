@@ -283,16 +283,7 @@ namespace Station_System.PL
 					return;
 				}
 				result = bl.deleted(process_id.ToString(), "simpleTies");
-				getColumnsName();
-				string docid = dgv_currency.CurrentRow.Cells[0].Value.ToString();
-				string columnsName = colName;
-				string description = cellsValue;
-				string descriptionNew = cellsNewValues;
-				string thedate = BusinessDate.SqlText(DateTime.Now);
-				string userid = clsSettings.userID.ToString();
-				DateTime now = DateTime.Now;
-				Program.dal.insertAll_intoHistory(docid, "حذف", "قيد بسيط", columnsName, description, descriptionNew, thedate, userid, BusinessDate.SqlTimestamp(now));
-				if (!(result != "-1") || !(result != "0"))
+				if (result != "1")
 				{
 					MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b", " قيد بسيط", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 					return;
@@ -662,15 +653,6 @@ namespace Station_System.PL
 						MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b", "تعديل عملية بيع", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 						return;
 					}
-					getNewValue();
-					string docid = rowsIndex;
-					string columnsName = colName;
-					string description = cellsValue;
-					string descriptionNew = cellsNewValues;
-					string thedate = BusinessDate.SqlText(DateTime.Now);
-					string userid = clsSettings.userID.ToString();
-					DateTime now = DateTime.Now;
-					Program.dal.insertAll_intoHistory(docid, "تعديل", "قيد بسيط", columnsName, description, descriptionNew, thedate, userid, BusinessDate.SqlTimestamp(now));
 					MessageBox.Show("تمت العملية بنجــــــاح", "تعديل  ", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 					clear();
 				}

@@ -284,7 +284,7 @@ namespace Station_System.PL
 						{
 							update();
 						}
-						if (Convert.ToInt32(result) > 0)
+						if (result == "1")
 						{
 							MessageBox.Show("تمت العملية بنجــــــاح", "تعديل  ", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 							refresh();
@@ -311,7 +311,7 @@ namespace Station_System.PL
 			if (MessageBox.Show("سيتم حذف البيانات نهائيا\u064b \n هل انت متأكد؟", "حذف عملية الحذف", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) == DialogResult.Yes && process_id != 0.0)
 			{
 				del();
-				if (result != "-1" && result != "0")
+				if (result == "1")
 				{
 					MessageBox.Show("  تمت العملية بنجاح", " حذف صندوق ", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 					refresh();

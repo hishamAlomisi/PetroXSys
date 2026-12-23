@@ -167,11 +167,18 @@ ORDER BY c.AccountID;";
             return "INSERT #PetroXDebits VALUES(ISNULL(@entry,0),"+account.ToString(CultureInfo.InvariantCulture)+","+DecimalSql(-mcAmount)+");\n";
         }
 
-        public static string RunBatch(string sql,long? entry,string plan)
+        public static string RunBatch(string sql,long? entry,string plan, long? detail = null)
         {
             try
             {
-                return Execute(entry,(db,tx)=>{using(var cmd=BranchDatabase.WriteCommand(sql,db,tx)) cmd.ExecuteNonQuery();return "ok";},plan);
+                return Execute(entry, (db, tx) =>
+                {
+                    var history = OperationHistory.CaptureEntry(tx, entry.GetValueOrDefault(), detail);
+                    using var cmd = BranchDatabase.WriteCommand(sql, db, tx);
+                    cmd.ExecuteNonQuery();
+                    history?.Complete(plan == ExistingDocumentDebits ? "ترحيل" : detail.HasValue ? "تعديل صف" : "تعديل");
+                    return "ok";
+                }, plan);
             }
             catch(Exception ex){return ex.Message;}
         }
@@ -210,7 +217,24 @@ ORDER BY c.AccountID;";
             using (var db=(SqlConnection)((ICloneable)dataAccessLayer.con).Clone())
             {
                 BranchDatabase.Open(db);
-                return Execute(db,entry,(connection,tx)=>CallProcedure(tx,name,parameters),plan,
+                return Execute(db,entry,(connection,tx) =>
+                {
+                    var history = OperationHistory.CaptureEntry(tx, entry.GetValueOrDefault());
+                    string action = "تعديل";
+                    if (history != null && name.Equals("sp_MixesTies", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var mode = Array.Find(parameters, p => p.ParameterName.Equals("@insert_type", StringComparison.OrdinalIgnoreCase));
+                        switch (Convert.ToString(mode?.Value))
+                        {
+                            case "delete": action = "حذف"; break;
+                            case "send": action = "ترحيل"; break;
+                            case "unsend": action = "إلغاء الترحيل"; break;
+                        }
+                    }
+                    string result = CallProcedure(tx, name, parameters);
+                    history?.Complete(action);
+                    return result;
+                },plan,
                     Convert.ToInt64(clsSettings.userID),Confirm,parameters);
             }
         }

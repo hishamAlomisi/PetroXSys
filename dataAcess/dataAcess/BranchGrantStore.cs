@@ -99,7 +99,7 @@ SELECT p.SubjectKind,g.PermissionKey FROM chosen p LEFT JOIN dbo.tblPermissionGr
 
         // A group can be configured before it has members. Individual choices are limited to
         // exactly the user's login links, including users shared by multiple branches.
-        private const string GroupFilter = @"g.ID<>1 AND g.GroupName<>N'مدراء النظام'
+        private const string GroupFilter = @"(@admin=1 OR (g.ID<>1 AND g.GroupName<>N'مدراء النظام'))
 AND (@branch=1 OR g.BranchID IN (1,@branch) OR EXISTS
     (SELECT 1 FROM dbo.tbl_PermissionsGroup_users m JOIN dbo.tblUsersBranches b ON b.UserID=m.UserID
     WHERE m.GroupID=g.ID AND b.BranchID=@branch))";
@@ -110,15 +110,20 @@ AND (@branch=1 OR g.BranchID IN (1,@branch) OR EXISTS
             using var connection = dataAccessLayer.CreateConnection();
             using var command = new SqlCommand(@"
 IF OBJECT_ID(N'dbo.tblPermissionProfiles',N'U') IS NULL RETURN;
-SELECT g.ID AS GroupID,g.GroupName FROM dbo.tbl_PermissionsGroup g WHERE " + GroupFilter + @" ORDER BY g.GroupName,g.ID;
-SELECT u.ID AS UserID,u.UserName,m.GroupID,b.BranchID FROM dbo.tblUsers u
+SELECT g.ID AS GroupID,g.GroupName,
+    CAST(CASE WHEN g.ID=1 OR g.GroupName=N'مدراء النظام' THEN 1 ELSE 0 END AS bit) AS IsAdmin
+FROM dbo.tbl_PermissionsGroup g WHERE " + GroupFilter + @" ORDER BY IsAdmin,g.GroupName,g.ID;
+SELECT u.ID AS UserID,u.UserName,m.GroupID,b.BranchID,
+    CAST(CASE WHEN u.UserName=N'مدير النظام' OR g.ID=1 OR g.GroupName=N'مدراء النظام' THEN 1 ELSE 0 END AS bit) AS IsAdmin
+FROM dbo.tblUsers u
 JOIN dbo.tbl_PermissionsGroup_users m ON m.UserID=u.ID JOIN dbo.tbl_PermissionsGroup g ON g.ID=m.GroupID
 JOIN dbo.tblUsersBranches b ON b.UserID=u.ID
-WHERE (@branch=1 OR b.BranchID=@branch) AND u.UserName<>N'مدير النظام' AND g.ID<>1 AND g.GroupName<>N'مدراء النظام'
-ORDER BY u.UserName,u.ID,b.BranchID;
+WHERE (@branch=1 OR b.BranchID=@branch) AND (@admin=1 OR (u.UserName<>N'مدير النظام' AND g.ID<>1 AND g.GroupName<>N'مدراء النظام'))
+ORDER BY IsAdmin,u.UserName,u.ID,b.BranchID;
 SELECT b.ID AS BranchID,COALESCE(NULLIF(b.BranchNameArabic,N''),NULLIF(b.BranchNameEnglish,N''),CONVERT(nvarchar(30),b.ID)) AS Caption
     FROM dbo.tblBranches b WHERE @branch=1 OR b.ID=@branch ORDER BY b.ID;", connection);
             command.Parameters.Add("@branch", SqlDbType.BigInt).Value = clsSettings.BranchID;
+            command.Parameters.Add("@admin", SqlDbType.Bit).Value = BranchPermissions.IsAdministrator;
             using var adapter = new SqlDataAdapter(command);
             var data = new DataSet();
             adapter.Fill(data);
@@ -146,6 +151,18 @@ SELECT b.ID AS BranchID,COALESCE(NULLIF(b.BranchNameArabic,N''),NULLIF(b.BranchN
             using var connection = dataAccessLayer.CreateConnection();
             BranchDatabase.Open(connection);
             using var transaction = connection.BeginTransaction(IsolationLevel.Serializable);
+            // Profiles are replaced wholesale. Read grants by their stable subject and branch keys.
+            var history = branches.OrderBy(b => b).Select(branch => OperationHistory.CaptureSettings(transaction,
+                userId > 0 ? "صلاحيات المستخدم" : "صلاحيات المجموعة", userId > 0 ? userId : groupId, @"
+                SELECT @id [الرقم], @target [الفرع], CASE WHEN p.ID IS NULL THEN N'افتراضي' ELSE N'مخصص' END [نوع الصلاحيات]
+                FROM (SELECT 1 AS n) seed LEFT JOIN dbo.tblPermissionProfiles p WITH(UPDLOCK,HOLDLOCK)
+                    ON p.BranchID=@target AND p.SubjectKind=@kind AND p.SubjectID=@id;
+                SELECT g.PermissionKey [رمز الصلاحية],c.Caption [الصلاحية]
+                FROM dbo.tblPermissionProfiles p JOIN dbo.tblPermissionGrants g ON g.ProfileID=p.ID
+                LEFT JOIN dbo.tblPermissionCatalog c ON c.PermissionKey=g.PermissionKey
+                WHERE p.BranchID=@target AND p.SubjectKind=@kind AND p.SubjectID=@id ORDER BY g.PermissionKey;",
+                new SqlParameter("@target", SqlDbType.BigInt) { Value = branch },
+                new SqlParameter("@kind", SqlDbType.Char, 1) { Value = userId > 0 ? "U" : "G" })).ToArray();
             using var command = new SqlCommand(@"
 SET XACT_ABORT ON;
 DECLARE @branches TABLE(ID bigint PRIMARY KEY);
@@ -154,7 +171,7 @@ IF EXISTS(SELECT 1 FROM @branches b WHERE (@branch<>1 AND b.ID<>@branch)
           OR NOT EXISTS (SELECT 1 FROM dbo.tblBranches t WHERE t.ID=b.ID)
           OR (@user>0 AND NOT EXISTS(SELECT 1 FROM dbo.tblUsersBranches l
              JOIN dbo.tblUsers u ON u.ID=l.UserID JOIN dbo.tbl_PermissionsGroup_users m ON m.UserID=u.ID
-             WHERE l.UserID=@user AND u.UserName<>N'مدير النظام' AND l.BranchID=b.ID AND m.GroupID=@group)))
+             WHERE l.UserID=@user AND (@admin=1 OR u.UserName<>N'مدير النظام') AND l.BranchID=b.ID AND m.GroupID=@group)))
     OR NOT EXISTS(SELECT 1 FROM dbo.tbl_PermissionsGroup g WHERE g.ID=@group AND " + GroupFilter + @")
 BEGIN RAISERROR(N'تغيّرت المجموعة أو الفروع المتاحة. اضغط تحديث وأعد الاختيار.',16,1); RETURN; END;
 DECLARE @kind char(1)=CASE WHEN @user>0 THEN 'U' ELSE 'G' END,
@@ -172,8 +189,10 @@ INSERT dbo.tblPermissionGrants(ProfileID,PermissionKey)
             command.Parameters.Add("@group", SqlDbType.BigInt).Value = groupId;
             command.Parameters.Add("@branch", SqlDbType.BigInt).Value = clsSettings.BranchID;
             command.Parameters.Add("@editor", SqlDbType.BigInt).Value = Convert.ToInt64(clsSettings.userID);
+            command.Parameters.Add("@admin", SqlDbType.Bit).Value = BranchPermissions.IsAdministrator;
             command.Parameters.Add("@inherit", SqlDbType.Bit).Value = inherit;
             command.ExecuteNonQuery();
+            foreach (var change in history) change?.Complete("تعديل");
             transaction.Commit();
         }
     }

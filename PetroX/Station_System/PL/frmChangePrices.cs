@@ -304,14 +304,15 @@ namespace Station_System.PL
 			{
 				msg.errorMsg("يجب تحديد سجل بشكل صحيح");
 			}
-			else if (checkLast())
+			else if (checkLast() && msg.questionMsg("ستقوم بحذف بيانات السجل المحدد. هل ترغب بالمتابعة؟", "حذف"))
 			{
-				if (Requests.SetData("update tblMaterials set materialPrice=convert(float," + dataTypes.getDouble(txtCurrentPrice.Text) + ") where id=" + cmbMaterial.SelectedValue) == "ok")
-					ReferenceData.Invalidate(ReferenceKind.Materials);
-				if (Requests.deleteWithParam("tblEntries", new string[1] { "id" }, new string[1] { EntryID }))
-				{
-					referesh();
-				}
+				string result = OperationHistory.RunEntryChange("update tblMaterials set materialPrice=convert(float," +
+					dataTypes.getDouble(txtCurrentPrice.Text) + ") where id=" + cmbMaterial.SelectedValue +
+					";delete from tblEntries where id=" + EntryID, Convert.ToInt64(EntryID));
+				if (result != "ok") { msg.errorMsg(result, "حذف"); return; }
+				ReferenceData.Invalidate(ReferenceKind.Materials);
+				msg.infMsg("تمت العملية بنجاح", "حذف");
+				referesh();
 			}
 		}
 

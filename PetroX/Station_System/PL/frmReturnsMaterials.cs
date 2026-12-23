@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
+using System.Data.SqlClient;
+using System.Text;
 using System.Drawing;
 using System.Globalization;
 using System.Linq;
@@ -47,7 +49,7 @@ namespace Station_System.PL
 			finally { restoringFilter = false; }
 		}
 
-		private DataTable dtAllAccounts = new DataTable();
+		private bool loadedSplitPayment;
 
 		private DataTable dtCurrencies = new DataTable();
 
@@ -57,7 +59,6 @@ namespace Station_System.PL
 
 		private int yOffset;
 
-		private string allQuery = "";
 
 		private string lastPumpID;
 
@@ -127,13 +128,7 @@ namespace Station_System.PL
 		{
 			InitializeComponent();
 			dataAcess.Presentation.BranchRecordScreen.Configure(this, () => ReloadHistory(this, EventArgs.Empty), dataGridViewX1);
-			dataAcess.Presentation.AccountDirectoryUpdates.Watch(this, () =>
-			{
-				dtAllAccounts = ReferenceData.Accounts("accountType='فرعي'");
-				view.DifferenceAccount.RefreshAccounts(DailySalesPaymentAccountCatalog.FromDataTable(dtAllAccounts));
-				var source = view.PaymentType.SelectedIndex == 1 ? dtAllAccounts : dataAcess.ConfiguredAccounts.Children(dtAllAccounts, "CashParentAccountNumber");
-				view.Account.RefreshAccounts(DailySalesPaymentAccountCatalog.FromDataTable(source));
-			});
+			AccountDirectoryUpdates.Watch(this, RefreshPaymentAccounts);
 			dataGridViewX1.AllowUserToAddRows = false;
 			dgvPumps.AllowUserToAddRows = false;
 			InitializeForOpening(InitializeOpeningData);
@@ -170,18 +165,14 @@ namespace Station_System.PL
 
 		private void initalData()
 		{
-			dtAllAccounts = ReferenceData.Accounts("accountType='فرعي'");
-			BindAccounts(view.DifferenceAccount, myData.cloneDataTable(dtAllAccounts));
-			view.DifferenceAccount.Choose(null);
 			dtCurrencies = ReferenceData.Read(ReferenceKind.Currencies, "select * from tblCurrencies");
 			BindChoice(view.Currency, dtCurrencies, "currencyName", "id");
 			DataTable dataTable = new DataTable();
 			dataTable.Columns.Add("thevalue");
 			dataTable.Columns.Add("theText");
-			dataTable.Rows.Add("نقــــــــدا\u064b", "نقــــــــدا\u064b");
-			dataTable.Rows.Add("آجل من حساب", "آجل من حساب");
+			dataTable.Rows.Add(SalesReturnPayment.Cash, SalesReturnPayment.Cash);
+			dataTable.Rows.Add(SalesReturnPayment.Deferred, SalesReturnPayment.Deferred);
 			BindChoice(view.PaymentType, dataTable, "theText", "thevalue");
-			BindAccounts(view.Account, dataAcess.ConfiguredAccounts.Children(dtAllAccounts, "CashParentAccountNumber"));
 			pumpsClear();
 			enableCol(enable: false);
 		}
@@ -256,8 +247,16 @@ namespace Station_System.PL
 			{
 				BillEntryID = "0";
 				lastMaterialID = (lastPumpID = "0");
+				loadedSplitPayment = false;
 				view.Paid.Clear();
+				view.Remaining.Clear();
 				view.Total.Clear();
+				view.DifferenceAccount.Choose(null);
+				if (!view.AccountField.IsPinned)
+				{
+					view.Account.Choose(null);
+					view.PaymentType.SelectedIndex = 0;
+				}
 				view.Number.Clear();
 				view.Notes.Clear();
 				clickedForEdit = (beginInsert = (reallyEdit = (reallyAdd = false)));
@@ -270,191 +269,111 @@ namespace Station_System.PL
 			finally { bindingReturnInvoice = wasBinding; }
 		}
 
-		private readonly System.Text.StringBuilder proposedCosts = new System.Text.StringBuilder();
-
-		private string BuildCeilingPlan()
-		{
-			var plan = new System.Text.StringBuilder(proposedCosts.ToString());
-			string rate = dtCurrencies.Rows[view.Currency.SelectedIndex]["ExchangePrice"].ToString();
-			if (view.DistributeReturn.IsChecked != true)
-				plan.Append(AccountCeilingPosting.ProposedLine(dataAcess.ConfiguredAccounts.IdText("InventoryAccountNumber"), "-@cost", "-(@cost*" + rate + ")"));
-			plan.Append(AccountCeilingPosting.ProposedLine(dataAcess.ConfiguredAccounts.IdText("CostOfSalesAccountNumber"), "@cost", "@cost*" + rate));
-			plan.Append(AccountCeilingPosting.CurrencyLine(salesReturnAccountID, view.Total.Text, rate, -1));
-			bool deferred = view.Total.Text != "" && view.Total.Text != "0" && (view.Paid.Text.Trim() == "" || view.Paid.Text.Trim() == "0");
-			plan.Append(AccountCeilingPosting.CurrencyLine(Convert.ToString(view.Account.SelectedAccount.Id), deferred ? view.Total.Text : view.Paid.Text, rate, 1));
-			if (!deferred && view.Remaining.Text.Trim() != "" && view.Remaining.Text.Trim() != "0")
-				plan.Append(AccountCeilingPosting.CurrencyLine(Convert.ToString(view.DifferenceAccount.SelectedAccount.Id), view.Remaining.Text, rate, 1));
-			return plan.ToString();
-		}
-
-		private string salesReturnAccountID;
-
 		private bool checkPumpsModel(bool isEdit = false)
 		{
-			proposedCosts.Clear();
-			proposedCosts.AppendLine("DECLARE @cost float; SET @cost=0;");
-			string invoiceNotesSql = view.Notes.Text.Replace("'", "''");
+			if (isEdit && (string.IsNullOrEmpty(BillEntryID) || BillEntryID == "0"))
+			{
+				msg.errorMsg("يجب تحديد سجل لتعديله");
+				return false;
+			}
+			if (!HasSelection(view.PaymentType, "نوع الدفع") || !HasSelection(view.Account, "حساب الدفع") ||
+				!HasSelection(view.Currency, "العملة")) return false;
+			if (dgvPumps.Rows.Count <= 1 || !view.Total.TryNumber(out decimal total) || total <= 0)
+			{
+				msg.errorMsg("لا يمكن حفظ فاتورة مرتجع فارغة أو بقيمة غير موجبة.");
+				return false;
+			}
+			if (!TryReadReturnMaterials(out var materials)) return false;
+			if (isEdit && !msg.questionMsg(loadedSplitPayment
+				? "هذه الفاتورة تتضمن دفعة جزئية. سيُرحّل كامل مبلغ المرتجع إلى حساب الدفع المحدد بدلًا من تقسيمه. هل ترغب في المتابعة؟"
+				: "هل ترغب في تعديل بيانات الفاتورة؟")) return false;
+			var payment = new SalesReturnPayment(view.PaymentType.SelectedIndex == 0, view.Account.SelectedAccount.Id, (double)total);
+			return SaveWithTankDistribution(materials, isEdit, payment);
+		}
+
+		private string BuildInvoiceSql(long entryId, SalesReturnPayment payment, out string ceilingPlan)
+		{
+			bool isEdit = entryId > 0;
+			bool distribute = view.DistributeReturn.IsChecked == true;
+			string returns = ConfiguredAccounts.IdText("SalesReturnsAccountNumber");
+			string costOfSales = ConfiguredAccounts.IdText("CostOfSalesAccountNumber");
+			string inventory = distribute ? null : ConfiguredAccounts.IdText("InventoryAccountNumber");
+			string rate = Convert.ToDouble(dtCurrencies.Rows[view.Currency.SelectedIndex]["ExchangePrice"]).ToString("R", CultureInfo.InvariantCulture);
+			var plan = new StringBuilder("DECLARE @cost float; SET @cost=0;\n");
+			var sql = new StringBuilder(@"
+DECLARE @EntryID bigint, @docID varchar(20), @buyPrice float, @returns bigint;
+SET @buyPrice=0;
+SET @returns=" + returns + ";");
 			if (isEdit)
 			{
-				if (BillEntryID == "" || BillEntryID == "0")
-				{
-					msg.errorMsg("يجب تحديد سجل لتعديله");
-					return false;
-				}
-				if (!msg.questionMsg("هل ترغب في تعديل بيانات الفاتورة"))
-				{
-					return false;
-				}
-			}
-			if (dgvPumps.Rows.Count <= 1)
-			{
-				msg.errorMsg("لايمكن حفظ فاتورة فارغة");
-				return false;
-			}
-			if (view.Paid.Text.Trim() == "")
-			{
-				view.Paid.Text = "0";
-			}
-			if (view.Paid.Text.Trim() != "0")
-			{
-				if (!HasSelection(view.PaymentType, "طريقة الدفع"))
-				{
-					return false;
-				}
-				if (!HasSelection(view.Account, "حساب الدفع"))
-				{
-					return false;
-				}
-			}
-			if (!HasSelection(view.Currency, "العملة"))
-			{
-				return false;
-			}
-			if ((view.Paid.Text.Trim() == "0" || view.Paid.Text.Trim() == "") && view.Total.Text.Trim() != "" && view.Total.Text.Trim() != "0" && view.PaymentType.SelectedIndex == 0)
-			{
-				msg.warningMsg("لم يتم قبض اي مبلغ للعملية\nلذا يجب ان تكون العملية آجل");
-				view.PaymentType.Focus();
-				return false;
-			}
-			if (view.Remaining.Text.Trim() != view.Total.Text.Trim() && view.Remaining.Text.Trim() != "" && view.Remaining.Text.Trim() != "0")
-			{
-				if (!msg.questionMsg("يوجد هناك " + ((dataTypes.getDouble(view.Remaining.Text.Trim()) < 0.0) ? ("زيادة " + Math.Abs(dataTypes.getDouble(view.Remaining.Text.Trim())) + " في المبلغ المقبوض") : ("عجز " + Math.Abs(dataTypes.getDouble(view.Remaining.Text.Trim())) + " في المبلغ المقبوض")) + "\nهل ترغب في ترحيله الى حساب " + view.DifferenceAccount.Editor.Text + "?"))
-				{
-					return false;
-				}
-				if (!HasSelection(view.DifferenceAccount, "حساب العجز"))
-				{
-					return false;
-				}
-			}
-			IReadOnlyList<SalesReturnMaterialQuantity> returnMaterials;
-			if (!TryReadReturnMaterials(out returnMaterials))
-			{
-				return false;
-			}
-			try { salesReturnAccountID = ConfiguredAccounts.IdText("SalesReturnsAccountNumber"); }
-			catch (InvalidOperationException error) { msg.errorMsg(error.Message); return false; }
-			if (isEdit)
-			{
-				allQuery = string.Concat("declare @EntryID as varchar(20),@docID as varchar(20),@saleRetrunAccountID as varchar(20),@buyPrice as float\r\nbegin\r\nset @saleRetrunAccountID=" + salesReturnAccountID + ";\r\nset @EntryID=", BillEntryID, ";\r\nset @docID=(select id from tblStation_ReturnEntries where entryID=@EntryID);\r\n\r\nupdate tblEntries set thedate=", dataTypes.dataBaseDateFormat(view.InvoiceDate.Value), ",Notes='", invoiceNotesSql, "',UserID=", clsSettings.userID, ",EnterTime='", BusinessDate.SqlTimestamp(DateTime.Now), "',TheYear=", view.InvoiceDate.Value.Date.Year, " where id=@EntryID;\r\n\r\n\r\nupdate tblStation_ReturnEntries set billTotal=convert(float,", dataTypes.getDouble(view.Total.Text), "),payAmount=convert(float,", dataTypes.getDouble(view.Paid.Text), "),PaidAmount=convert(float,", dataTypes.getDouble(view.Remaining.Text), "),currencyID=", view.Currency.SelectedValue, ",pushType='", ChoiceText(view.PaymentType), "',pushAccountID=", view.Account.SelectedAccount?.Id, ",note='", invoiceNotesSql, "',deffAccountID=", (view.DifferenceAccount.SelectedAccount!=null) ? view.DifferenceAccount.SelectedAccount?.Id : view.Account.SelectedAccount?.Id, " where entryID=@EntryID;\r\n\r\n\r\ndelete from tblStation_EntriesDetails where EntryID=@EntryID;\r\ndelete from tblStation_ReturnDetails where EntryID=@EntryID;\r\ndelete from tblEntriesDetails where ParentID=@EntryID;\r\nset @buyPrice=0;\r\n");
-				for (int i = 0; i < dgvPumps.Rows.Count - 1; i++)
-				{
-					if (dgvPumps.Rows[i].IsNewRow || dataTypes.getDouble(Convert.ToString(dgvPumps.Rows[i].Cells["الكمية"].FormattedValue, CultureInfo.CurrentCulture)) <= 0d)
-					{
-						continue;
-					}
-					if ((view.DistributeReturn.IsChecked==true))
-					{
-
-						allQuery = allQuery + "\r\ninsert into tblStation_EntriesDetails (materialID,storageID,quitity,price,EntryID) values(" + dgvPumps.Rows[i].Cells["materialID"].FormattedValue.ToString() + "," + salesReturnAccountID + ",convert(float," + dataTypes.getDouble(dgvPumps.Rows[i].Cells["الكمية"].FormattedValue.ToString()) + "),convert(float," + dataTypes.getDouble(dgvPumps.Rows[i].Cells["lastPrice"].FormattedValue.ToString()) + "),@EntryID);";
-					}
-					else
-					{
-						allQuery = allQuery + "\r\ninsert into tblStation_EntriesDetails (materialID,storageID,quitity,price,EntryID) values(" + dgvPumps.Rows[i].Cells["materialID"].FormattedValue.ToString() + "," + dgvPumps.Rows[i].Cells["storageID"].FormattedValue.ToString() + ",convert(float," + dataTypes.getDouble(dgvPumps.Rows[i].Cells["الكمية"].FormattedValue.ToString()) + "),convert(float," + dataTypes.getDouble(dgvPumps.Rows[i].Cells["lastPrice"].FormattedValue.ToString()) + "),@EntryID);";
-					}
-					string cost = (dataTypes.getDouble(dgvPumps.Rows[i].Cells["lastPrice"].FormattedValue.ToString()) * dataTypes.getDouble(dgvPumps.Rows[i].Cells["الكمية"].FormattedValue.ToString())).ToString(System.Globalization.CultureInfo.CurrentCulture);
-					proposedCosts.AppendLine("SET @cost=@cost+convert(float," + cost + ");");
-					if (view.DistributeReturn.IsChecked == true)
-					{
-						string debit = "-(CONVERT(float," + dataTypes.getDouble(dgvPumps.Rows[i].Cells["الكمية"].FormattedValue.ToString()) + ")*CONVERT(float," + dataTypes.getDouble(dgvPumps.Rows[i].Cells["lastPrice"].FormattedValue.ToString()) + "))";
-						proposedCosts.Append(AccountCeilingPosting.ProposedLine(salesReturnAccountID, debit, debit + "*" + dtCurrencies.Rows[view.Currency.SelectedIndex]["ExchangePrice"].ToString()));
-					}
-					allQuery = allQuery + "\r\nset @buyPrice=@buyPrice+convert(float," + cost + ");\r\n\r\ninsert into tblStation_ReturnDetails (EntryID,materialID,quantity,salePrice,buyPrice,totalSaleAmount,totalBuyAmount) values(@EntryID," + dgvPumps.Rows[i].Cells["materialID"].FormattedValue.ToString() + ",convert(float," + dataTypes.getDouble(dgvPumps.Rows[i].Cells["الكمية"].FormattedValue.ToString()) + "),convert(float," + dataTypes.getDouble(dgvPumps.Rows[i].Cells["سعر اللتر"].FormattedValue.ToString()) + "),convert(float," + dataTypes.getDouble(dgvPumps.Rows[i].Cells["lastPrice"].FormattedValue.ToString()) + "),convert(float," + dataTypes.getDouble(dgvPumps.Rows[i].Cells["الكمية"].FormattedValue.ToString()) + ")*convert(float," + dataTypes.getDouble(dgvPumps.Rows[i].Cells["سعر اللتر"].FormattedValue.ToString()) + "),convert(float," + dataTypes.getDouble(dgvPumps.Rows[i].Cells["الكمية"].FormattedValue.ToString()) + ")*convert(float," + dataTypes.getDouble(dgvPumps.Rows[i].Cells["lastPrice"].FormattedValue.ToString()) + "));\r\n\r\n";
-					if ((view.DistributeReturn.IsChecked==true))
-					{
-						allQuery = string.Concat(allQuery, string.Concat("\r\ninsert into tblEntriesDetails (ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime) values(@EntryID,-1*(convert(float,", dataTypes.getDouble(dgvPumps.Rows[i].Cells["الكمية"].FormattedValue.ToString()), ")*convert(float,", dataTypes.getDouble(dgvPumps.Rows[i].Cells["lastPrice"].FormattedValue.ToString()), ")),", view.Currency.SelectedValue, ",-1*((convert(float,", dataTypes.getDouble(dgvPumps.Rows[i].Cells["الكمية"].FormattedValue.ToString()), ")*convert(float,", dataTypes.getDouble(dgvPumps.Rows[i].Cells["lastPrice"].FormattedValue.ToString()), "))*", dtCurrencies.Rows[view.Currency.SelectedIndex]["ExchangePrice"].ToString(), "),", salesReturnAccountID, ",'مقابل فاتورة مرتجع رقم '+@docID+' ", dgvPumps.Rows[i].Cells["الكمية"].FormattedValue.ToString(), " لتر  ", SqlReturnMaterialName(dgvPumps.Rows[i])), invoiceNotesSql, "',0,", clsSettings.userID, ",'", BusinessDate.SqlTimestamp(DateTime.Now), "'); \r\n");
-					}
-				}
-				allQuery += "\r\nif(@buyPrice<>0)\r\nbegin\r\n";
-				if (!(view.DistributeReturn.IsChecked==true))
-				{
-					allQuery = string.Concat(allQuery, "\r\ninsert into tblEntriesDetails (ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime) values(@EntryID,-1*@buyPrice,", view.Currency.SelectedValue, ",-1*(@buyPrice*", dtCurrencies.Rows[view.Currency.SelectedIndex]["ExchangePrice"].ToString(), ")," + dataAcess.ConfiguredAccounts.IdText("InventoryAccountNumber") + ",'مقابل فاتورة مرتجع رقم '+@docID+'", invoiceNotesSql, "',0,", clsSettings.userID, ",'", BusinessDate.SqlTimestamp(DateTime.Now), "'); \r\n");
-				}
-				allQuery = string.Concat(allQuery, "\r\ninsert into tblEntriesDetails (ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime) values(@EntryID,@buyPrice,", view.Currency.SelectedValue, ",@buyPrice*", dtCurrencies.Rows[view.Currency.SelectedIndex]["ExchangePrice"].ToString(), "," + dataAcess.ConfiguredAccounts.IdText("CostOfSalesAccountNumber") + ",'مقابل فاتورة مرتجع رقم '+@docID+'", invoiceNotesSql, "',0,", clsSettings.userID, ",'", BusinessDate.SqlTimestamp(DateTime.Now), "');\r\n\r\nend\r\ninsert into tblEntriesDetails (ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime) values(@EntryID,-1*convert(float,", dataTypes.getDouble(view.Total.Text), "),", view.Currency.SelectedValue, ",-1*(convert(float,", dataTypes.getDouble(view.Total.Text), ")*", dtCurrencies.Rows[view.Currency.SelectedIndex]["ExchangePrice"].ToString(), "),@saleRetrunAccountID,'مقابل فاتورة مرتجع بيع رقم '+@docID+'", invoiceNotesSql, "',0,", clsSettings.userID, ",'", BusinessDate.SqlTimestamp(DateTime.Now), "'); \r\n\r\n");
-				if (view.Total.Text != "" && view.Total.Text != "0" && (view.Paid.Text.Trim() == "" || view.Paid.Text.Trim() == "0"))
-				{
-					allQuery = string.Concat(allQuery, "insert into tblEntriesDetails (ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime) values(@EntryID,convert(float,", dataTypes.getDouble(view.Total.Text), "),", view.Currency.SelectedValue, ",convert(float,", dataTypes.getDouble(view.Total.Text), ")*", dtCurrencies.Rows[view.Currency.SelectedIndex]["ExchangePrice"].ToString(), ",", view.Account.SelectedAccount?.Id, ",'مقابل قيمة فاتورة مرتجع بيع رقم '+@docID+' ", invoiceNotesSql, "',0,", clsSettings.userID, ",'", BusinessDate.SqlTimestamp(DateTime.Now), "');");
-				}
-				else
-				{
-					allQuery = string.Concat(allQuery, "insert into tblEntriesDetails (ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime) values(@EntryID,convert(float,", dataTypes.getDouble(view.Paid.Text), "),", view.Currency.SelectedValue, ",convert(float,", dataTypes.getDouble(view.Paid.Text), ")*", dtCurrencies.Rows[view.Currency.SelectedIndex]["ExchangePrice"].ToString(), ",", view.Account.SelectedAccount?.Id, ",'مقابل قيمة فاتورة مرتجع بيع رقم '+@docID+' ", invoiceNotesSql, "',0,", clsSettings.userID, ",'", BusinessDate.SqlTimestamp(DateTime.Now), "');");
-					if (view.Remaining.Text.Trim() != "" && view.Remaining.Text.Trim() != "0")
-					{
-						allQuery = string.Concat(allQuery, "insert into tblEntriesDetails (ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime) values(@EntryID,convert(float,", dataTypes.getDouble(view.Remaining.Text), "),", view.Currency.SelectedValue, ",convert(float,", dataTypes.getDouble(view.Remaining.Text), ")*", dtCurrencies.Rows[view.Currency.SelectedIndex]["ExchangePrice"].ToString(), ",", view.DifferenceAccount.SelectedAccount?.Id, ",'مقابل فارق في القيمة في فاتورة مرتجع بيع رقم '+@docID+' ", invoiceNotesSql, "',0,", clsSettings.userID, ",'", BusinessDate.SqlTimestamp(DateTime.Now), "');");
-					}
-				}
-				allQuery += "end";
-				return SaveWithTankDistribution(returnMaterials, true);
-			}
-			allQuery = string.Concat("declare @EntryID as varchar(20),@docID as varchar(20),@saleRetrunAccountID as varchar(20),@buyPrice as float\r\nbegin\r\nset @saleRetrunAccountID=" + salesReturnAccountID + ";\r\ninsert into tblEntries (EntryNumber,DocNumber,DocType,DocID,TheDate,Notes,UserID,Debited,Prints,EnterTime,TheYear) values(0,0,'فاتورة مرتجع مبيعات',0,", dataTypes.dataBaseDateFormat(view.InvoiceDate.Value), ",'", invoiceNotesSql, "',", clsSettings.userID, ",1,0,'", BusinessDate.SqlTimestamp(DateTime.Now), "',", view.InvoiceDate.Value.Date.Year, ");\r\nset @EntryID=convert(varchar(20),SCOPE_IDENTITY());\r\n\r\ninsert into tblStation_ReturnEntries (entryID,billTotal,payAmount,PaidAmount,currencyID,pushType,pushAccountID,note,deffAccountID) values(@EntryID,convert(float,", dataTypes.getDouble(view.Total.Text), "),convert(float,", dataTypes.getDouble(view.Paid.Text), "),convert(float,", dataTypes.getDouble(view.Remaining.Text), "),", view.Currency.SelectedValue, ",'", ChoiceText(view.PaymentType), "',", view.Account.SelectedAccount?.Id, ",'", invoiceNotesSql, "',", (view.DifferenceAccount.SelectedAccount!=null) ? view.DifferenceAccount.SelectedAccount?.Id : view.Account.SelectedAccount?.Id, ");\r\n\r\nset @docID=convert(varchar(20),SCOPE_IDENTITY());\r\nupdate tblEntries set DocID=@docID,DocNumber=@docID,EntryNumber=@docID where id=@EntryID;\r\nset @buyPrice=0;\r\n");
-			for (int j = 0; j < dgvPumps.Rows.Count - 1; j++)
-			{
-					if (dgvPumps.Rows[j].IsNewRow || dataTypes.getDouble(Convert.ToString(dgvPumps.Rows[j].Cells["الكمية"].FormattedValue, CultureInfo.CurrentCulture)) <= 0d)
-				{
-					continue;
-				}
-				if ((view.DistributeReturn.IsChecked==true))
-				{
-
-					allQuery = allQuery + "\r\ninsert into tblStation_EntriesDetails (materialID,storageID,quitity,price,EntryID) values(" + dgvPumps.Rows[j].Cells["materialID"].FormattedValue.ToString() + "," + salesReturnAccountID + ",convert(float," + dataTypes.getDouble(dgvPumps.Rows[j].Cells["الكمية"].FormattedValue.ToString()) + "),convert(float," + dataTypes.getDouble(dgvPumps.Rows[j].Cells["lastPrice"].FormattedValue.ToString()) + "),@EntryID);";
-				}
-				else
-				{
-					allQuery = allQuery + "\r\ninsert into tblStation_EntriesDetails (materialID,storageID,quitity,price,EntryID) values(" + dgvPumps.Rows[j].Cells["materialID"].FormattedValue.ToString() + "," + dgvPumps.Rows[j].Cells["storageID"].FormattedValue.ToString() + ",convert(float," + dataTypes.getDouble(dgvPumps.Rows[j].Cells["الكمية"].FormattedValue.ToString()) + "),convert(float," + dataTypes.getDouble(dgvPumps.Rows[j].Cells["lastPrice"].FormattedValue.ToString()) + "),@EntryID);";
-				}
-				string cost = (dataTypes.getDouble(dgvPumps.Rows[j].Cells["lastPrice"].FormattedValue.ToString()) * dataTypes.getDouble(dgvPumps.Rows[j].Cells["الكمية"].FormattedValue.ToString())).ToString(System.Globalization.CultureInfo.CurrentCulture);
-				proposedCosts.AppendLine("SET @cost=@cost+convert(float," + cost + ");");
-				if (view.DistributeReturn.IsChecked == true)
-				{
-					string debit = "-(CONVERT(float," + dataTypes.getDouble(dgvPumps.Rows[j].Cells["الكمية"].FormattedValue.ToString()) + ")*CONVERT(float," + dataTypes.getDouble(dgvPumps.Rows[j].Cells["lastPrice"].FormattedValue.ToString()) + "))";
-					proposedCosts.Append(AccountCeilingPosting.ProposedLine(salesReturnAccountID, debit, debit + "*" + dtCurrencies.Rows[view.Currency.SelectedIndex]["ExchangePrice"].ToString()));
-				}
-				allQuery = allQuery + "\r\nset @buyPrice=@buyPrice+convert(float," + cost + ");\r\n\r\ninsert into tblStation_ReturnDetails (EntryID,materialID,quantity,salePrice,buyPrice,totalSaleAmount,totalBuyAmount) values(@EntryID," + dgvPumps.Rows[j].Cells["materialID"].FormattedValue.ToString() + ",convert(float," + dataTypes.getDouble(dgvPumps.Rows[j].Cells["الكمية"].FormattedValue.ToString()) + "),convert(float," + dataTypes.getDouble(dgvPumps.Rows[j].Cells["سعر اللتر"].FormattedValue.ToString()) + "),convert(float," + dataTypes.getDouble(dgvPumps.Rows[j].Cells["lastPrice"].FormattedValue.ToString()) + "),convert(float," + dataTypes.getDouble(dgvPumps.Rows[j].Cells["الكمية"].FormattedValue.ToString()) + ")*convert(float," + dataTypes.getDouble(dgvPumps.Rows[j].Cells["سعر اللتر"].FormattedValue.ToString()) + "),convert(float," + dataTypes.getDouble(dgvPumps.Rows[j].Cells["الكمية"].FormattedValue.ToString()) + ")*convert(float," + dataTypes.getDouble(dgvPumps.Rows[j].Cells["lastPrice"].FormattedValue.ToString()) + "));\r\n\r\n";
-				if ((view.DistributeReturn.IsChecked==true))
-				{
-					allQuery = string.Concat(allQuery, string.Concat("\r\ninsert into tblEntriesDetails (ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime) values(@EntryID,-1*(convert(float,", dataTypes.getDouble(dgvPumps.Rows[j].Cells["الكمية"].FormattedValue.ToString()), ")*convert(float,", dataTypes.getDouble(dgvPumps.Rows[j].Cells["lastPrice"].FormattedValue.ToString()), ")),", view.Currency.SelectedValue, ",-1*((convert(float,", dataTypes.getDouble(dgvPumps.Rows[j].Cells["الكمية"].FormattedValue.ToString()), ")*convert(float,", dataTypes.getDouble(dgvPumps.Rows[j].Cells["lastPrice"].FormattedValue.ToString()), "))*", dtCurrencies.Rows[view.Currency.SelectedIndex]["ExchangePrice"].ToString(), "),", salesReturnAccountID, ",'مقابل فاتورة مرتجع رقم '+@docID+' ", dgvPumps.Rows[j].Cells["الكمية"].FormattedValue.ToString(), " لتر  ", SqlReturnMaterialName(dgvPumps.Rows[j])), invoiceNotesSql, "',0,", clsSettings.userID, ",'", BusinessDate.SqlTimestamp(DateTime.Now), "'); \r\n");
-				}
-			}
-			allQuery += "\r\nif(@buyPrice<>0)\r\nbegin\r\n";
-			if (!(view.DistributeReturn.IsChecked==true))
-			{
-				allQuery = string.Concat(allQuery, "\r\ninsert into tblEntriesDetails (ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime) values(@EntryID,-1*@buyPrice,", view.Currency.SelectedValue, ",-1*(@buyPrice*", dtCurrencies.Rows[view.Currency.SelectedIndex]["ExchangePrice"].ToString(), ")," + dataAcess.ConfiguredAccounts.IdText("InventoryAccountNumber") + ",'مقابل فاتورة مرتجع رقم '+@docID+'", invoiceNotesSql, "',0,", clsSettings.userID, ",'", BusinessDate.SqlTimestamp(DateTime.Now), "'); \r\n");
-			}
-			allQuery = string.Concat(allQuery, "\r\ninsert into tblEntriesDetails (ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime) values(@EntryID,@buyPrice,", view.Currency.SelectedValue, ",@buyPrice*", dtCurrencies.Rows[view.Currency.SelectedIndex]["ExchangePrice"].ToString(), "," + dataAcess.ConfiguredAccounts.IdText("CostOfSalesAccountNumber") + ",'مقابل فاتورة مرتجع رقم '+@docID+'", invoiceNotesSql, "',0,", clsSettings.userID, ",'", BusinessDate.SqlTimestamp(DateTime.Now), "');\r\n\r\nend\r\ninsert into tblEntriesDetails (ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime) values(@EntryID,-1*convert(float,", dataTypes.getDouble(view.Total.Text), "),", view.Currency.SelectedValue, ",-1*(convert(float,", dataTypes.getDouble(view.Total.Text), ")*", dtCurrencies.Rows[view.Currency.SelectedIndex]["ExchangePrice"].ToString(), "),@saleRetrunAccountID,'مقابل فاتورة مرتجع بيع رقم '+@docID+'", invoiceNotesSql, "',0,", clsSettings.userID, ",'", BusinessDate.SqlTimestamp(DateTime.Now), "'); \r\n\r\n");
-			if (view.Total.Text != "" && view.Total.Text != "0" && (view.Paid.Text.Trim() == "" || view.Paid.Text.Trim() == "0"))
-			{
-				allQuery = string.Concat(allQuery, "insert into tblEntriesDetails (ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime) values(@EntryID,convert(float,", dataTypes.getDouble(view.Total.Text), "),", view.Currency.SelectedValue, ",convert(float,", dataTypes.getDouble(view.Total.Text), ")*", dtCurrencies.Rows[view.Currency.SelectedIndex]["ExchangePrice"].ToString(), ",", view.Account.SelectedAccount?.Id, ",'مقابل قيمة فاتورة مرتجع بيع رقم '+@docID+' ", invoiceNotesSql, "',0,", clsSettings.userID, ",'", BusinessDate.SqlTimestamp(DateTime.Now), "');");
+				sql.Append(@"
+SET @EntryID=@existing;
+SELECT @docID=CONVERT(varchar(20),id) FROM dbo.tblStation_ReturnEntries WHERE entryID=@EntryID;
+UPDATE dbo.tblEntries SET TheDate=@date,Notes=@notes,UserID=@user,EnterTime=@time,TheYear=YEAR(@date) WHERE ID=@EntryID;");
+				sql.Append(payment.HeaderSql(true));
+				sql.Append(@"
+DELETE FROM dbo.tblStation_EntriesDetails WHERE EntryID=@EntryID;
+DELETE FROM dbo.tblStation_ReturnDetails WHERE EntryID=@EntryID;
+DELETE FROM dbo.tblEntriesDetails WHERE ParentID=@EntryID;");
 			}
 			else
 			{
-				allQuery = string.Concat(allQuery, "insert into tblEntriesDetails (ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime) values(@EntryID,convert(float,", dataTypes.getDouble(view.Paid.Text), "),", view.Currency.SelectedValue, ",convert(float,", dataTypes.getDouble(view.Paid.Text), ")*", dtCurrencies.Rows[view.Currency.SelectedIndex]["ExchangePrice"].ToString(), ",", view.Account.SelectedAccount?.Id, ",'مقابل قيمة فاتورة مرتجع بيع رقم '+@docID+' ", invoiceNotesSql, "',0,", clsSettings.userID, ",'", BusinessDate.SqlTimestamp(DateTime.Now), "');");
-				if (view.Remaining.Text.Trim() != "" && view.Remaining.Text.Trim() != "0")
+				sql.Append(@"
+INSERT dbo.tblEntries(EntryNumber,DocNumber,DocType,DocID,TheDate,Notes,UserID,Debited,Prints,EnterTime,TheYear)
+VALUES(0,0,N'فاتورة مرتجع مبيعات',0,@date,@notes,@user,1,0,@time,YEAR(@date));
+SET @EntryID=CONVERT(bigint,SCOPE_IDENTITY());");
+				sql.Append(payment.HeaderSql(false));
+				sql.Append("UPDATE dbo.tblEntries SET DocID=@docID,DocNumber=@docID,EntryNumber=@docID WHERE ID=@EntryID;");
+			}
+
+			// Add and edit rebuild the very same material, cost and payment lines.
+			foreach (DataGridViewRow row in dgvPumps.Rows)
+			{
+				if (row.IsNewRow || !long.TryParse(Convert.ToString(row.Cells["materialID"].Value), out long material) || material <= 0) continue;
+				double Number(string field) => dataTypes.getDouble(Convert.ToString(row.Cells[field].FormattedValue, CultureInfo.CurrentCulture));
+				double quantity = Number("الكمية");
+				if (quantity <= 0) continue;
+				string qty = quantity.ToString("R", CultureInfo.InvariantCulture);
+				string price = Number("سعر اللتر").ToString("R", CultureInfo.InvariantCulture);
+				string buy = Number("lastPrice").ToString("R", CultureInfo.InvariantCulture);
+				string storage = distribute ? returns : Convert.ToInt64(row.Cells["storageID"].Value).ToString(CultureInfo.InvariantCulture);
+				string cost = $"(CONVERT(float,{qty})*CONVERT(float,{buy}))";
+				plan.AppendLine($"SET @cost=@cost+{cost};");
+				sql.Append($@"
+INSERT dbo.tblStation_EntriesDetails(materialID,storageID,quitity,price,EntryID)
+VALUES({material},{storage},CONVERT(float,{qty}),CONVERT(float,{buy}),@EntryID);
+SET @buyPrice=@buyPrice+{cost};
+INSERT dbo.tblStation_ReturnDetails(EntryID,materialID,quantity,salePrice,buyPrice,totalSaleAmount,totalBuyAmount)
+VALUES(@EntryID,{material},CONVERT(float,{qty}),CONVERT(float,{price}),CONVERT(float,{buy}),CONVERT(float,{qty})*CONVERT(float,{price}),{cost});");
+				if (distribute)
 				{
-					allQuery = string.Concat(allQuery, "insert into tblEntriesDetails (ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime) values(@EntryID,convert(float,", dataTypes.getDouble(view.Remaining.Text), "),", view.Currency.SelectedValue, ",convert(float,", dataTypes.getDouble(view.Remaining.Text), ")*", dtCurrencies.Rows[view.Currency.SelectedIndex]["ExchangePrice"].ToString(), ",", view.DifferenceAccount.SelectedAccount?.Id, ",'مقابل فارق في القيمة في فاتورة مرتجع بيع رقم '+@docID+' ", invoiceNotesSql, "',0,", clsSettings.userID, ",'", BusinessDate.SqlTimestamp(DateTime.Now), "');");
+					plan.Append(AccountCeilingPosting.ProposedLine(returns, "-" + cost, "-" + cost + "*" + rate));
+					sql.Append($@"
+INSERT dbo.tblEntriesDetails(ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime)
+VALUES(@EntryID,-{cost},@currency,-{cost}*@rate,@returns,N'مقابل فاتورة مرتجع رقم '+@docID+N' {qty} لتر  {SqlReturnMaterialName(row)}'+@notes,0,@user,@time);");
 				}
 			}
-			allQuery += "end";
-			return SaveWithTankDistribution(returnMaterials, false);
+			sql.AppendLine("\nIF @buyPrice<>0 BEGIN");
+			if (!distribute)
+			{
+				plan.Append(AccountCeilingPosting.ProposedLine(inventory, "-@cost", "-@cost*" + rate));
+				sql.Append($@"
+INSERT dbo.tblEntriesDetails(ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime)
+VALUES(@EntryID,-@buyPrice,@currency,-@buyPrice*@rate,{inventory},N'مقابل فاتورة مرتجع رقم '+@docID+@notes,0,@user,@time);");
+			}
+			sql.Append($@"
+INSERT dbo.tblEntriesDetails(ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime)
+VALUES(@EntryID,@buyPrice,@currency,@buyPrice*@rate,{costOfSales},N'مقابل فاتورة مرتجع رقم '+@docID+@notes,0,@user,@time);
+END;
+INSERT dbo.tblEntriesDetails(ParentID,Amount,CurrencyID,MCAmount,AccountID,Notes,CostCenterID,UserID,EnterTime)
+VALUES(@EntryID,-@returnTotal,@currency,-@returnTotal*@rate,@returns,N'مقابل فاتورة مرتجع بيع رقم '+@docID+@notes,0,@user,@time);");
+			sql.Append(payment.CreditSql);
+			plan.Append(AccountCeilingPosting.ProposedLine(costOfSales, "@cost", "@cost*" + rate));
+			string amount = "CONVERT(float," + payment.Total.ToString("R", CultureInfo.InvariantCulture) + ")";
+			plan.Append(AccountCeilingPosting.ProposedLine(returns, "-" + amount, "-" + amount + "*" + rate));
+			plan.Append(AccountCeilingPosting.ProposedLine(payment.AccountId.ToString(CultureInfo.InvariantCulture), amount, amount + "*" + rate));
+			ceilingPlan = plan.ToString();
+			return sql.ToString();
 		}
 
 		private bool TryReadReturnMaterials(out IReadOnlyList<SalesReturnMaterialQuantity> materials)
@@ -509,19 +428,33 @@ namespace Station_System.PL
 			return Convert.ToString(row.Cells["المادة"].FormattedValue, CultureInfo.CurrentCulture).Replace("'", "''");
 		}
 
-		private bool SaveWithTankDistribution(IReadOnlyList<SalesReturnMaterialQuantity> materials, bool isEdit)
+		private bool SaveWithTankDistribution(IReadOnlyList<SalesReturnMaterialQuantity> materials, bool isEdit, SalesReturnPayment payment)
 		{
 			if (!dataAcess.TransactionDate.Confirm(this, view.InvoiceDate.Value, isEdit ? loadedTransactionDate : null)) return false;
 			try
 			{
 				long entryId = isEdit ? long.Parse(BillEntryID, CultureInfo.InvariantCulture) : 0L;
+				string invoiceSql = BuildInvoiceSql(entryId, payment, out string ceilingPlan);
+				long user = long.Parse(clsSettings.userID, CultureInfo.InvariantCulture);
+				void BindInvoice(SqlCommand command)
+				{
+					SalesReturnAccounts.Validate(command.Connection, command.Transaction, entryId, payment.AccountId, payment.IsCash);
+					payment.Bind(command);
+					command.Parameters.Add("@existing", SqlDbType.BigInt).Value = entryId;
+					command.Parameters.Add("@date", SqlDbType.Date).Value = view.InvoiceDate.Value.Date;
+					command.Parameters.Add("@user", SqlDbType.BigInt).Value = user;
+					command.Parameters.Add("@time", SqlDbType.VarChar, 30).Value = BusinessDate.SqlTimestamp(DateTime.Now);
+					command.Parameters.Add("@notes", SqlDbType.NVarChar, -1).Value = view.Notes.Text;
+					command.Parameters.Add("@currency", SqlDbType.BigInt).Value = view.Currency.SelectedValue;
+					command.Parameters.Add("@rate", SqlDbType.Float).Value = dtCurrencies.Rows[view.Currency.SelectedIndex]["ExchangePrice"];
+				}
 				var tanks = SalesReturnTankPosting.GetTanks(entryId);
 				var previous = isEdit ? SalesReturnTankPosting.GetAllocations(entryId) : null;
 				using (var distribution = new frmSalesReturnTankDistribution(materials, tanks, previous))
 				{
 					if (distribution.ShowDialog(this) != DialogResult.OK) return false;
-					long savedEntryId = TankCapacityCheck.Save(this, approval => SalesReturnTankPosting.Save(allQuery, materials, distribution.Allocations,
-						view.InvoiceDate.Value, long.Parse(clsSettings.userID, CultureInfo.InvariantCulture), view.Notes.Text, entryId, BuildCeilingPlan(), approval));
+					long savedEntryId = TankCapacityCheck.Save(this, approval => SalesReturnTankPosting.Save(invoiceSql, materials, distribution.Allocations,
+						view.InvoiceDate.Value, user, view.Notes.Text, entryId, ceilingPlan, approval, BindInvoice));
 					if (savedEntryId == 0) return false;
 					BillEntryID = savedEntryId.ToString(CultureInfo.InvariantCulture);
 				}
@@ -644,26 +577,33 @@ namespace Station_System.PL
 		{
 		}
 
+		private void RefreshPaymentAccounts()
+		{
+			if (view.PaymentType.SelectedIndex < 0)
+			{
+				view.Account.SetAccounts(new List<DailySalesPaymentAccount>());
+				return;
+			}
+			try
+			{
+				long entryId = clickedForEdit ? long.Parse(BillEntryID, CultureInfo.InvariantCulture) : 0;
+				using var accounts = SalesReturnAccounts.Read(entryId, view.PaymentType.SelectedIndex == 0);
+				view.Account.RefreshAccounts(DailySalesPaymentAccountCatalog.FromDataTable(accounts));
+			}
+			catch (Exception error)
+			{
+				view.Account.SetAccounts(new List<DailySalesPaymentAccount>());
+				msg.errorMsg("تعذر تحميل حسابات الدفع.\n" + error.Message);
+			}
+		}
+
 		private void txtPushType_SelectedIndexChanged(object sender, EventArgs e)
 		{
-			if (view.PaymentType.SelectedIndex == 1)
-			{
-				view.AccountField.Caption = "الحساب";
-				BindAccounts(view.Account, myData.cloneDataTable(dtAllAccounts));
-			}
-			else if (view.PaymentType.SelectedIndex == 0)
-			{
-				view.AccountField.Caption = "حساب الصندوق";
-				BindAccounts(view.Account, dataAcess.ConfiguredAccounts.Children(dtAllAccounts, "CashParentAccountNumber"));
-			}
-			if (clickedForEdit && ((System.Windows.UIElement)sender).IsKeyboardFocusWithin)
-			{
-				reallyEdit = true;
-			}
-			if (beginInsert && ((System.Windows.UIElement)sender).IsKeyboardFocusWithin)
-			{
-				reallyAdd = true;
-			}
+			if (bindingReturnInvoice || !ready) return;
+			view.Account.Choose(null);
+			RefreshPaymentAccounts();
+			calcAmount();
+			txtAccount_SelectedIndexChanged(sender, e);
 		}
 
 		private void cmbPump_SelectedIndexChanged(object sender, EventArgs e)
@@ -706,9 +646,27 @@ namespace Station_System.PL
 		private void getAllBills()
 		{
 			using var branchScope = dataAcess.Presentation.BranchRecordScreen.Use(this, includeBranchColumns: true);
-			dtAllBills = Requests.getData("SELECT dbo.tblStation_ReturnEntries.id as [رقم الفاتورة], CONVERT(varchar(64), (CAST(abs(dbo.tblStation_ReturnEntries.billTotal) AS decimal(38,18)))) as [قيمة الفاتورة],  CONVERT(varchar(64), (CAST(abs(dbo.tblStation_ReturnEntries.payAmount) AS decimal(38,18)))) as[المدفوع], CONVERT(varchar(64), (CAST(abs(dbo.tblStation_ReturnEntries.PaidAmount) AS decimal(38,18)))) as[المتبقي], dbo.tblCurrencies.CurrencyName as [العملة], dbo.tblStation_ReturnEntries.pushType as[طريقة الدفع], \r\n                                  dbo.tblAccounts.AccountName as[الحساب], dbo.tblStation_ReturnEntries.note as[ملاحظات], dbo.tblEntries.TheDate as [التاريخ], dbo.tblUsers.UserName as[المستخدم], dbo.tblEntries.EnterTime as[وقت الادخال],dbo.tblEntries.ID as EntryID,differenceAccount.accountName as deffAccount,dbo.tblStation_ReturnEntries.pushAccountID,dbo.tblStation_ReturnEntries.deffAccountID\r\n            FROM         dbo.tblStation_ReturnEntries INNER JOIN\r\n                                  dbo.tblEntries ON dbo.tblStation_ReturnEntries.entryID = dbo.tblEntries.ID INNER JOIN\r\n                                  dbo.tblAccounts ON dbo.tblStation_ReturnEntries.pushAccountID = dbo.tblAccounts.ID INNER JOIN\r\n                                  dbo.tblCurrencies ON dbo.tblStation_ReturnEntries.currencyID = dbo.tblCurrencies.ID INNER JOIN\r\n                                  dbo.tblUsers ON dbo.tblEntries.UserID = dbo.tblUsers.ID INNER JOIN dbo.tblAccounts AS differenceAccount on tblStation_ReturnEntries.deffAccountID=differenceAccount.id " + (view.Filter.Mode.SelectedIndex==0 ? (" where " + ReportDateRange.Day(view.Filter.Date.Value).Predicate("dbo.tblEntries.thedate")) : ""));
+			// Distributed lines use the returns account as storage. Recover this from the original
+			// posting so changing just the payment account does not change inventory treatment.
+			dtAllBills = Requests.getData(@"SELECT r.id AS [رقم الفاتورة],
+    CONVERT(varchar(64),CAST(ABS(r.billTotal) AS decimal(38,18))) AS [قيمة الفاتورة],
+    CONVERT(varchar(64),CAST(ABS(r.payAmount) AS decimal(38,18))) AS [المدفوع],
+    CONVERT(varchar(64),CAST(ABS(r.PaidAmount) AS decimal(38,18))) AS [المتبقي],
+    c.CurrencyName AS [العملة],r.pushType AS [طريقة الدفع],a.AccountName AS [الحساب],r.note AS [ملاحظات],
+    e.TheDate AS [التاريخ],u.UserName AS [المستخدم],e.EnterTime AS [وقت الادخال],e.ID AS EntryID,
+    differenceAccount.AccountName AS deffAccount,r.pushAccountID,r.deffAccountID,
+    CAST(CASE WHEN EXISTS(SELECT 1 FROM dbo.tblStation_EntriesDetails m
+        JOIN dbo.tblEntriesDetails d ON d.ParentID=m.EntryID AND d.AccountID=m.storageID
+        WHERE m.EntryID=r.entryID AND d.Notes LIKE N'مقابل فاتورة مرتجع بيع رقم %') THEN 1 ELSE 0 END AS bit) AS [Distributed]
+FROM dbo.tblStation_ReturnEntries r
+JOIN dbo.tblEntries e ON r.entryID=e.ID
+JOIN dbo.tblAccounts a ON r.pushAccountID=a.ID
+JOIN dbo.tblCurrencies c ON r.currencyID=c.ID
+JOIN dbo.tblUsers u ON e.UserID=u.ID
+LEFT JOIN dbo.tblAccounts differenceAccount ON r.deffAccountID=differenceAccount.ID " +
+				(view.Filter.Mode.SelectedIndex == 0 ? " WHERE " + ReportDateRange.Day(view.Filter.Date.Value).Predicate("e.TheDate") : ""));
 			dataGridViewX1.DataSource = dtAllBills;
-			dataGridViewX1.Columns["deffAccount"].Visible = false;
+			dataGridViewX1.Columns["Distributed"].Visible = dataGridViewX1.Columns["deffAccount"].Visible = false;
 			dataGridViewX1.Columns["pushAccountID"].Visible=dataGridViewX1.Columns["deffAccountID"].Visible=false;
 			dataGridViewX1.Columns["EntryID"].Visible = false;
 			if (dataGridViewX1.Columns.Contains("التاريخ"))
@@ -765,7 +723,7 @@ namespace Station_System.PL
 
 		private void enableCol(bool enable)
 		{
-			foreach(var input in new System.Windows.UIElement[]{view.InvoiceDate,view.Currency,view.Remaining,view.Paid,view.PaymentType,view.Account,view.Notes,view.Save,view.Cancel})
+			foreach(var input in new System.Windows.UIElement[]{view.InvoiceDate,view.Currency,view.Remaining,view.Paid,view.PaymentType,view.Account,view.DistributeReturn,view.Notes,view.Save,view.Cancel})
 				input.IsEnabled=enable;
 		}
 
@@ -786,6 +744,9 @@ namespace Station_System.PL
 			if (dtAllBills.Columns.Count == 0 || dtAllBills.Columns.Contains("error")) getAllBills();
 			if (!dtAllBills.Columns.Contains("التاريخ")) return;
 			clearAll();
+			RefreshPaymentAccounts();
+			if (!view.AccountField.IsPinned && view.PaymentType.SelectedIndex == 0 && clsSettings.DefaultFundID.HasValue)
+				view.Account.SelectId(clsSettings.DefaultFundID.Value);
 			DataRow dataRow = dtAllBills.NewRow();
 			dataRow["التاريخ"] = view.InvoiceDate.Value;
 			dataRow["العملة"] = ChoiceText(view.Currency);
@@ -888,26 +849,10 @@ namespace Station_System.PL
 
 		private void txtAccount_SelectedIndexChanged(object sender, EventArgs e)
 		{
-			if (clickedForEdit && ((System.Windows.UIElement)sender).IsKeyboardFocusWithin)
-			{
-				reallyEdit = true;
-			}
-			if (beginInsert && ((System.Windows.UIElement)sender).IsKeyboardFocusWithin)
-			{
-				reallyAdd = true;
-			}
-		}
-
-		private void cmbPaidAccount_SelectedIndexChanged(object sender, EventArgs e)
-		{
-			if (clickedForEdit && ((System.Windows.UIElement)sender).IsKeyboardFocusWithin)
-			{
-				reallyEdit = true;
-			}
-			if (beginInsert && ((System.Windows.UIElement)sender).IsKeyboardFocusWithin)
-			{
-				reallyAdd = true;
-			}
+			// Account search can commit from a modal window after the editor has lost focus.
+			if (bindingReturnInvoice || !ready) return;
+			if (clickedForEdit) reallyEdit = true;
+			if (beginInsert) reallyAdd = true;
 		}
 
 		private void dtp_ValueChanged(object sender, EventArgs e)
@@ -1004,11 +949,17 @@ namespace Station_System.PL
 				reallyAdd = false;
 				beginInsert = false;
 				hideColumns();
-				view.DifferenceAccount.SelectId(selectedRow.Cells["deffAccountID"].Value);
+				view.DistributeReturn.IsChecked = Convert.ToBoolean(selectedRow.Cells["Distributed"].Value);
+				view.DifferenceAccount.Editor.Text = Convert.ToString(selectedRow.Cells["deffAccount"].Value);
 				enableCol(enable: true);
 				view.Total.SetNumber(Convert.ToDecimal(selectedRow.Cells["قيمة الفاتورة"].Value, CultureInfo.InvariantCulture));
-				view.Paid.SetNumber(Convert.ToDecimal(selectedRow.Cells["المدفوع"].Value, CultureInfo.InvariantCulture));
-				SelectText(view.PaymentType, Convert.ToString(selectedRow.Cells["طريقة الدفع"].Value, CultureInfo.CurrentCulture));
+				decimal paid = Convert.ToDecimal(selectedRow.Cells["المدفوع"].Value, CultureInfo.InvariantCulture);
+				decimal remaining = Convert.ToDecimal(selectedRow.Cells["المتبقي"].Value, CultureInfo.InvariantCulture);
+				loadedSplitPayment = paid != 0 && remaining != 0;
+				view.Paid.SetNumber(paid);
+				view.Remaining.SetNumber(remaining);
+				SelectText(view.PaymentType, SalesReturnPayment.NormalizeType(Convert.ToString(selectedRow.Cells["طريقة الدفع"].Value)));
+				RefreshPaymentAccounts();
 				SelectText(view.Currency, Convert.ToString(selectedRow.Cells["العملة"].Value, CultureInfo.CurrentCulture));
 				view.Account.SelectId(selectedRow.Cells["pushAccountID"].Value);
 				view.Notes.Text = Convert.ToString(selectedRow.Cells["ملاحظات"].Value, CultureInfo.CurrentCulture);
@@ -1200,7 +1151,8 @@ namespace Station_System.PL
 						param10 = clsSettings.userName,
 						param11 = BusinessDate.DisplayTimestamp(DateTime.Now),
 						param12 = view.Notes.Text,
-						param13 = view.DifferenceAccount.Editor.Text,
+						param13 = loadedSplitPayment ? view.DifferenceAccount.Editor.Text :
+							(view.PaymentType.SelectedIndex == 1 ? view.Account.Editor.Text : ""),
 						param14 = view.Account.Editor.Text,
 						param15 = dataTypes.FormatNumber(dataTypes.getDouble(view.Remaining.Text)),
 						param16 = dataTypes.FormatNumber(dataTypes.getDouble(view.Paid.Text)),
@@ -1278,10 +1230,10 @@ namespace Station_System.PL
 
 		private void calcAmount()
 		{
+			if (bindingReturnInvoice) return;
 			view.Total.TryNumber(out decimal total);
-			view.Paid.TryNumber(out decimal paid);
-			view.Remaining.SetNumber(total - paid);
-			view.DifferenceAccount.IsEnabled = total != paid;
+			view.Paid.SetNumber(view.PaymentType.SelectedIndex == 0 ? total : 0);
+			view.Remaining.SetNumber(view.PaymentType.SelectedIndex == 1 ? total : 0);
 		}
 
 		private void txtCurrentRead_TextChanged(object sender, EventArgs e)
@@ -1320,9 +1272,7 @@ namespace Station_System.PL
 			view.PaymentType.SelectionChanged+=txtPushType_SelectedIndexChanged;
 			view.Currency.SelectionChanged+=cmbCurrencies_SelectedIndexChanged;
 			view.Account.SelectionChanged+=txtAccount_SelectedIndexChanged;
-			view.DifferenceAccount.SelectionChanged+=cmbPaidAccount_SelectedIndexChanged;
 			view.Notes.TextChanged+=txtNote_TextChanged;
-			view.Paid.TextChanged+=txtPayAmount_TextChanged;
 			view.Total.TextChanged+=txtPayAmount_TextChanged;
 			view.Filter.Mode.SelectionChanged+=ReloadHistory;
 			view.Filter.Date.ValueChanged+=ReloadHistory;

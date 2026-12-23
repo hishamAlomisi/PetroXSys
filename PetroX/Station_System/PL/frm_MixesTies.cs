@@ -254,8 +254,8 @@ namespace Station_System.PL
 					MessageBox.Show("لايمكن تعديل او حذف قيد مرحل", "حذف قيد", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 					return;
 				}
-				result = Program.dal.ExecuteCommandCustom("delete from tblentriesdetails where id=" + detail_id);
-				if (!(result != "-1") || !(result != "0"))
+				result = OperationHistory.RunEntryChange("delete from tblentriesdetails where id=" + detail_id + " and ParentID=" + txt_number.Text, Convert.ToInt64(txt_number.Text), "حذف صف", Convert.ToInt64(detail_id));
+				if (result != "ok")
 				{
 					MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b", "قيد مزدوج", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 					return;
@@ -411,18 +411,6 @@ namespace Station_System.PL
 				catch (Exception ex) { MessageBox.Show(ex.Message); return; }
 				if (result != "-1" && result != "0")
 				{
-					getColumnsName();
-					if (indexRow != "0")
-					{
-						string docid = indexRow;
-						string columnsName = colName;
-						string description = cellsValue;
-						string descriptionNew = cellsNewValues;
-						string thedate = BusinessDate.SqlText(DateTime.Now);
-						string userid = clsSettings.userID.ToString();
-						DateTime now = DateTime.Now;
-						Program.dal.insertAll_intoHistory(docid, "حذف", "قيد مزدوج", columnsName, description, descriptionNew, thedate, userid, BusinessDate.SqlTimestamp(now));
-					}
 					txt_number.Text = "";
 					MessageBox.Show("تمت العملية بنجــــــاح", " الغاء القيد", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 					referesh();
@@ -635,7 +623,7 @@ namespace Station_System.PL
                 }
                 string plan = AccountCeilingPosting.DetailPlan(Convert.ToInt64(cmb_accounts.SelectedValue),
                     num.ToString(CultureInfo.InvariantCulture), num2.ToString(CultureInfo.InvariantCulture), Convert.ToInt64(detail_id));
-                result = AccountCeilingPosting.RunBatch("update tblentriesDetails set amount=convert(float," + num + "),currencyid=" + cmb_currency.SelectedValue.ToString() + ",MCamount=convert(float," + num2 + "),accountID=" + cmb_accounts.SelectedValue.ToString() + ",notes='" + text + txt_Notes.Text + "' where id=" + detail_id, Convert.ToInt64(txt_number.Text), plan);
+                result = AccountCeilingPosting.RunBatch("update tblentriesDetails set amount=convert(float," + num + "),currencyid=" + cmb_currency.SelectedValue.ToString() + ",MCamount=convert(float," + num2 + "),accountID=" + cmb_accounts.SelectedValue.ToString() + ",notes='" + text + txt_Notes.Text + "' where id=" + detail_id + " and ParentID=" + txt_number.Text, Convert.ToInt64(txt_number.Text), plan, Convert.ToInt64(detail_id));
                 if (result != "ok") { MessageBox.Show(result); return; }
 				referesh();
 				MessageBox.Show("تمت العملية بنجاح");
@@ -897,7 +885,9 @@ namespace Station_System.PL
                     array[3] = bl.AddEdite_MixesTies(null,"get_maxEntryID","قيد مزدوج",tx);
                     array[11] = "قيد مزدوج رقم " + array[3];
                 }
+                var history = OperationHistory.CaptureEntry(tx, existing);
                 bl.AddEdite_MixesT(array,"قيد مزدوج",tx);
+                history?.Complete("تعديل");
                 return array[3];
             },plan);
 			dataAcess.Presentation.NativeInputState.Focus(txt_amount);
@@ -1015,18 +1005,6 @@ namespace Station_System.PL
 			catch (Exception ex) { MessageBox.Show(ex.Message); return; }
 			if (result != "-1" && result != "0")
 			{
-				getColumnsName();
-				if (indexRow != "0")
-				{
-					string docid = indexRow;
-					string columnsName = colName;
-					string description = cellsValue;
-					string descriptionNew = cellsNewValues;
-					string thedate = BusinessDate.SqlText(DateTime.Now);
-					string userid = clsSettings.userID.ToString();
-					DateTime now = DateTime.Now;
-					Program.dal.insertAll_intoHistory(docid, "ترحيل", "قيد مزدوج", columnsName, description, descriptionNew, thedate, userid, BusinessDate.SqlTimestamp(now));
-				}
 				txt_number.Text = "";
 				referesh();
 				MessageBox.Show("تمت عملية ترحيل القيد بنجــــــاح", " ترحيل القيد", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
@@ -1269,18 +1247,6 @@ namespace Station_System.PL
 			catch (Exception ex) { MessageBox.Show(ex.Message); return; }
 			if (result != "-1" && result != "0")
 			{
-				getColumnsName();
-				if (indexRow != "0")
-				{
-					string docid = indexRow;
-					string columnsName = colName;
-					string description = cellsValue;
-					string descriptionNew = cellsNewValues;
-					string thedate = BusinessDate.SqlText(DateTime.Now);
-					string userid = clsSettings.userID.ToString();
-					DateTime now = DateTime.Now;
-					Program.dal.insertAll_intoHistory(docid, "الغاء ترحيل", "قيد مزدوج", columnsName, description, descriptionNew, thedate, userid, BusinessDate.SqlTimestamp(now));
-				}
 				txt_number.Text = "";
 				referesh();
 				MessageBox.Show("تمت عملية  الغاء ترحيل القيد بنجــــــاح", " الغاء ترحيل القيد", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);

@@ -183,7 +183,7 @@ namespace Station_System.PL
 					if (dialogResult == DialogResult.Yes)
 					{
 						result = Program.dal.ExecuteCommandCustom("update tblProtectedAccountsExceptions set authuserid=" + cmb_users.SelectedValue.ToString() + ",pername='" + cmb_UserStatu.SelectedValue.ToString() + "',Accountsgroupid=" + cmb_UserGroup.SelectedValue.ToString() + ",notes='" + txt_notes.Text + "',entertime='" + BusinessDate.SqlTimestamp(DateTime.Now) + "' where id=" + proc_id + "  ", dataAcess.ReferenceKind.Permissions);
-						if (Convert.ToInt32(result) > 0)
+						if (result == "1")
 						{
 							MessageBox.Show("تمت العملية بنجــــــاح", "تعديل", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 							refresh();
@@ -211,7 +211,7 @@ namespace Station_System.PL
 			if (MessageBox.Show("سيتم حذف البيانات نهائيا\u064b \n هل انت متأكد؟", "حذف ", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) == DialogResult.Yes && !proc_id.Equals(""))
 			{
 				result = Program.dal.ExecuteCommandCustom("delete from tblProtectedAccountsExceptions where id=" + proc_id + " ", dataAcess.ReferenceKind.Permissions);
-				if (result != "-1" && result != "0")
+				if (result == "1")
 				{
 					MessageBox.Show("  تمت العملية بنجاح", "حذف", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 					refresh();

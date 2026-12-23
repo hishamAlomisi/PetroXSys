@@ -205,9 +205,9 @@ namespace Station_System.PL
 			if (!dataAcess.BranchPermissions.Check(this, "Delete")) return;
 			if (MessageBox.Show("سيتم حذف البيانات نهائيا\u064b \n هل انت متأكد؟", "حذف ", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) == DialogResult.Yes && !proc_id.Equals(""))
 			{
-				result = Program.dal.ExecuteCommandCustom("delete from tbl_users_accounts where usergroupID=" + cmb_group.SelectedValue);
-				result = Program.dal.ExecuteCommandCustom("delete from tbl_Accounts_permessions where groupId=" + cmb_group.SelectedValue);
-				if (!(result != "-1") || !(result != "0"))
+				result = Program.dal.ExecuteCommandCustom("delete from tbl_users_accounts where usergroupID=" + cmb_group.SelectedValue +
+					"; delete from tbl_Accounts_permessions where groupId=" + cmb_group.SelectedValue);
+				if (result != "1")
 				{
 					MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b", " حذف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 					return;
@@ -442,26 +442,23 @@ namespace Station_System.PL
 						new DataTable();
 						if (Requests.getData(string.Concat("select * from tbl_users_accounts where accountgroupID=", cmb_groupAccount.SelectedValue, " and usergroupID<>", cmb_group.SelectedValue)).Rows.Count <= 0)
 						{
-							result = Program.dal.ExecuteCommandCustom(string.Concat("update tbl_Accounts_permessions set accountId=", cmb_founds.SelectedValue, " where groupID=", cmb_group.SelectedValue, " and fatherNumber=1211"));
-							result = Program.dal.ExecuteCommandCustom(string.Concat("update tbl_Accounts_permessions set accountId=", cmb_storages.SelectedValue, " where groupID=", cmb_group.SelectedValue, " and fatherNumber='", Station_System.Properties.Settings.Default.storageID, "'"));
-							result = Program.dal.ExecuteCommandCustom(string.Concat("update tbl_Accounts_permessions set accountId=", cmb_customers.SelectedValue, " where groupID=", cmb_group.SelectedValue, " and fatherNumber='", Station_System.Properties.Settings.Default.cusomersFather, "'"));
-							result = Program.dal.ExecuteCommandCustom(string.Concat("update tbl_Accounts_permessions set accountId=", cmb_mordeen.SelectedValue, " where groupID=", cmb_group.SelectedValue, " and fatherNumber='", Station_System.Properties.Settings.Default.mordenID, "'"));
-							result = Program.dal.ExecuteCommandCustom(string.Concat("update tbl_Accounts_permessions set accountId=", cmb_buyCurrDef.SelectedValue, " where groupID=", cmb_group.SelectedValue, " and fatherNumber='4123'"));
-							result = Program.dal.ExecuteCommandCustom(string.Concat("update tbl_Accounts_permessions set accountId=", cmb_sellCurrDef.SelectedValue, " where groupID=", cmb_group.SelectedValue, " and fatherNumber='4124'"));
-							result = Program.dal.ExecuteCommandCustom(string.Concat("update tbl_Accounts_permessions set accountId=", cmb_Ajoor.SelectedValue, " where groupID=", cmb_group.SelectedValue, " and fatherNumber='4125'"));
-							result = Program.dal.ExecuteCommandCustom(string.Concat("update tbl_Accounts_permessions set accountId=", cmb_exchangePrice.SelectedValue, " where groupID=", cmb_group.SelectedValue, " and fatherNumber='4126'"));
-							s = string.Concat("IF (NOT EXISTS (select * from tbl_Accounts_permessions where groupId=", cmb_group.SelectedValue, " and fathernumber='4127')) begin EXECUTE('insert into tbl_Accounts_permessions values(", cmb_group.SelectedValue, ",", cmb_descAccounts.SelectedValue, ",''4127'')'); end else begin EXECUTE('update tbl_Accounts_permessions set accountId=", cmb_descAccounts.SelectedValue, " where groupId=", cmb_group.SelectedValue, " and fathernumber=''4127''');end ; ");
-							result = Program.dal.ExecuteCommandCustom(s);
-							new DataTable();
-							if (Requests.getData("select * from tbl_users_accounts where usergroupID=" + cmb_group.SelectedValue).Rows.Count <= 0)
-							{
-								result = Program.dal.ExecuteCommandCustom(string.Concat("insert into tbl_users_accounts (usergroupID,accountgroupID) values(", cmb_group.SelectedValue, ",", cmb_groupAccount.SelectedValue, ") "));
-							}
-							else
-							{
-								result = Program.dal.ExecuteCommandCustom(string.Concat("update tbl_users_accounts set accountgroupID=", cmb_groupAccount.SelectedValue, " where usergroupID=", cmb_group.SelectedValue, " "));
-							}
-							if (Convert.ToInt32(result) <= 0)
+							string changes =
+								string.Concat("update tbl_Accounts_permessions set accountId=", cmb_founds.SelectedValue, " where groupID=", cmb_group.SelectedValue, " and fatherNumber=1211") + ";" +
+								string.Concat("update tbl_Accounts_permessions set accountId=", cmb_storages.SelectedValue, " where groupID=", cmb_group.SelectedValue, " and fatherNumber='", Station_System.Properties.Settings.Default.storageID, "'") + ";" +
+								string.Concat("update tbl_Accounts_permessions set accountId=", cmb_customers.SelectedValue, " where groupID=", cmb_group.SelectedValue, " and fatherNumber='", Station_System.Properties.Settings.Default.cusomersFather, "'") + ";" +
+								string.Concat("update tbl_Accounts_permessions set accountId=", cmb_mordeen.SelectedValue, " where groupID=", cmb_group.SelectedValue, " and fatherNumber='", Station_System.Properties.Settings.Default.mordenID, "'") + ";" +
+								string.Concat("update tbl_Accounts_permessions set accountId=", cmb_buyCurrDef.SelectedValue, " where groupID=", cmb_group.SelectedValue, " and fatherNumber='4123'") + ";" +
+								string.Concat("update tbl_Accounts_permessions set accountId=", cmb_sellCurrDef.SelectedValue, " where groupID=", cmb_group.SelectedValue, " and fatherNumber='4124'") + ";" +
+								string.Concat("update tbl_Accounts_permessions set accountId=", cmb_Ajoor.SelectedValue, " where groupID=", cmb_group.SelectedValue, " and fatherNumber='4125'") + ";" +
+								string.Concat("update tbl_Accounts_permessions set accountId=", cmb_exchangePrice.SelectedValue, " where groupID=", cmb_group.SelectedValue, " and fatherNumber='4126'") + ";" +
+								string.Concat("IF NOT EXISTS (SELECT 1 FROM tbl_Accounts_permessions WITH(UPDLOCK,HOLDLOCK) WHERE groupId=", cmb_group.SelectedValue, " AND fatherNumber='4127') ",
+									"INSERT INTO tbl_Accounts_permessions (groupId,accountId,fatherNumber) VALUES(", cmb_group.SelectedValue, ",", cmb_descAccounts.SelectedValue, ",'4127') ",
+									"ELSE UPDATE tbl_Accounts_permessions SET accountId=", cmb_descAccounts.SelectedValue, " WHERE groupId=", cmb_group.SelectedValue, " AND fatherNumber='4127';") +
+								string.Concat("IF NOT EXISTS (SELECT 1 FROM tbl_users_accounts WITH(UPDLOCK,HOLDLOCK) WHERE usergroupID=", cmb_group.SelectedValue, ") ",
+									"INSERT INTO tbl_users_accounts (usergroupID,accountgroupID) VALUES(", cmb_group.SelectedValue, ",", cmb_groupAccount.SelectedValue, ") ",
+									"ELSE UPDATE tbl_users_accounts SET accountgroupID=", cmb_groupAccount.SelectedValue, " WHERE usergroupID=", cmb_group.SelectedValue, ";");
+							result = Program.dal.ExecuteCommandCustom(changes);
+							if (result != "1")
 							{
 								MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b", "تعديل", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 								return;

@@ -160,13 +160,7 @@ namespace Station_System.PL
 				{
 					try
 					{
-						using (SqlCommand sqlCommand = sqlConnection.CreateCommand())
-						{
-							sqlCommand.Transaction = sqlTransaction;
-							sqlCommand.CommandTimeout = 30;
-							sqlCommand.CommandText = "DECLARE @result int; EXEC @result=sys.sp_getapplock\n                            @Resource=N'Station_System.TankDailySales.events',@LockMode=N'Exclusive',\n                            @LockOwner=N'Transaction',@LockTimeout=30000;\n                            IF @result<0 RAISERROR(N'تعذر حفظ الربط بسبب عملية أخرى؛ أعد المحاولة.',16,1);";
-							sqlCommand.ExecuteNonQuery();
-						}
+						LockEvents(sqlTransaction);
 						long num3 = ReadTankMaterial(sqlConnection, sqlTransaction, tankId, updateLock: true);
 						using (DataTable dataTable = ReadPumps(sqlConnection, sqlTransaction, tankId, num3))
 						{
@@ -295,45 +289,57 @@ namespace Station_System.PL
 			}
 		}
 
+		private static void LockEvents(SqlTransaction transaction)
+		{
+			using var command = new SqlCommand(@"DECLARE @result int; EXEC @result=sys.sp_getapplock
+				@Resource=N'Station_System.TankDailySales.events',@LockMode=N'Exclusive',
+				@LockOwner=N'Transaction',@LockTimeout=30000;
+				IF @result<0 RAISERROR(N'تعذر حفظ الربط بسبب عملية أخرى؛ أعد المحاولة.',16,1);",
+				transaction.Connection, transaction);
+			command.ExecuteNonQuery();
+		}
+
 		public static void EditHistory(long linkId, decimal previousRead, decimal currentRead, DateTime effectiveAt)
 		{
 			if (previousRead < 0m || currentRead < previousRead || currentRead > 999999999999999.999m || decimal.Round(previousRead, 3) != previousRead || decimal.Round(currentRead, 3) != currentRead)
 			{
 				throw new ArgumentException("القراءة الحالية يجب ألا تقل عن السابقة، وبثلاث خانات عشرية كحد أقصى.");
 			}
-			using (SqlConnection sqlConnection = TankRepository.OpenConnection())
+			ChangeHistory(linkId, command =>
 			{
-				using (SqlCommand sqlCommand = sqlConnection.CreateCommand())
-				{
-					sqlCommand.CommandTimeout = 30;
-					sqlCommand.CommandType = CommandType.StoredProcedure;
-					sqlCommand.CommandText = "dbo.usp_Station_EditTankPumpLink";
-					sqlCommand.Parameters.Add("@LinkID", SqlDbType.BigInt).Value = linkId;
-					AddRead(sqlCommand, "@PreviousRead");
-					sqlCommand.Parameters["@PreviousRead"].Value = previousRead;
-					AddRead(sqlCommand, "@CurrentRead");
-					sqlCommand.Parameters["@CurrentRead"].Value = currentRead;
-					sqlCommand.Parameters.Add("@EffectiveAt", SqlDbType.DateTime2).Value = effectiveAt;
-					sqlCommand.Parameters.Add("@UserID", SqlDbType.BigInt).Value = Convert.ToInt64(clsSettings.userID, CultureInfo.InvariantCulture);
-					sqlCommand.ExecuteNonQuery();
-				}
-			}
+				AddRead(command, "@PreviousRead");
+				command.Parameters["@PreviousRead"].Value = previousRead;
+				AddRead(command, "@CurrentRead");
+				command.Parameters["@CurrentRead"].Value = currentRead;
+				command.Parameters.Add("@EffectiveAt", SqlDbType.DateTime2).Value = effectiveAt;
+			});
 		}
 
-		public static void DeleteHistory(long linkId)
+		public static void DeleteHistory(long linkId) => ChangeHistory(linkId, null);
+
+		private static void ChangeHistory(long linkId, Action<SqlCommand> edit)
 		{
-			using (SqlConnection sqlConnection = TankRepository.OpenConnection())
-			{
-				using (SqlCommand sqlCommand = sqlConnection.CreateCommand())
-				{
-					sqlCommand.CommandTimeout = 30;
-					sqlCommand.CommandType = CommandType.StoredProcedure;
-					sqlCommand.CommandText = "dbo.usp_Station_DeleteTankPumpLink";
-					sqlCommand.Parameters.Add("@LinkID", SqlDbType.BigInt).Value = linkId;
-					sqlCommand.Parameters.Add("@UserID", SqlDbType.BigInt).Value = Convert.ToInt64(clsSettings.userID, CultureInfo.InvariantCulture);
-					sqlCommand.ExecuteNonQuery();
-				}
-			}
+			using var connection = TankRepository.OpenConnection();
+			using var transaction = connection.BeginTransaction();
+			// Take the procedure's event lock before locking the row for the two snapshots.
+			LockEvents(transaction);
+			var history = OperationHistory.Capture(transaction, "ربط المضخات بالخزانات", linkId, @"
+				SELECT h.id AS [الرقم], h.effectiveAt AS [تاريخ ووقت التحويل], t.tankName AS [الخزان],
+				       p.pumpName AS [المضخة], m.materialName AS [المادة], h.previousRead AS [القراءة السابقة],
+				       h.currentRead AS [القراءة الحالية], CASE WHEN h.isSelected=1 THEN N'بدء استهلاك' ELSE N'إيقاف استهلاك' END AS [الحالة]
+				FROM dbo.tblStation_TankPumpLinkHistory h WITH (UPDLOCK,HOLDLOCK)
+				JOIN dbo.tblStation_Tanks t ON t.id=h.sourceTankID
+				JOIN dbo.tblPumps p ON p.id=h.pumpID
+				JOIN dbo.tblMaterials m ON m.id=h.materialID
+				WHERE h.id=@id AND h.isDeleted=0" + (BranchDatabase.IsInstalled ? " AND h.BranchID=dbo.PetroXCurrentBranchID()" : ""));
+			using var command = new SqlCommand(edit == null ? "dbo.usp_Station_DeleteTankPumpLink" : "dbo.usp_Station_EditTankPumpLink",
+				connection, transaction) { CommandType = CommandType.StoredProcedure, CommandTimeout = QueryTimeout };
+			command.Parameters.Add("@LinkID", SqlDbType.BigInt).Value = linkId;
+			command.Parameters.Add("@UserID", SqlDbType.BigInt).Value = Convert.ToInt64(clsSettings.userID, CultureInfo.InvariantCulture);
+			edit?.Invoke(command);
+			command.ExecuteNonQuery();
+			history.Complete();
+			transaction.Commit();
 		}
 	}
 }

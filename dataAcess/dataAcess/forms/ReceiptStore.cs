@@ -114,9 +114,6 @@ namespace dataAcess.forms
             return t.Rows[0];
         }
 
-        private static string Snapshot(DataRow row) => string.Join("$",row.Table.Columns.Cast<DataColumn>().Take(15)
-            .Select(c => BusinessDate.CellText(row[c], c.ColumnName) ?? Convert.ToString(row[c])));
-
         // Update the voucher, both journal lines and the existing audit record in one transaction.
         public static long Save(long? entry,ReceiptValues values)
         {
@@ -164,16 +161,9 @@ namespace dataAcess.forms
                     cmd.ExecuteNonQuery();
                     if(before!=null)
                     {
-                        string after=values==null ? "" : Snapshot(ReadForChange(cmd, protect: false));
-                        cmd.CommandText=Requests.HistorySql;
-                        cmd.Parameters.AddWithValue("@docId",before[0]);
-                        cmd.Parameters.AddWithValue("@docType","سند قبض عملاء");
-                        cmd.Parameters.AddWithValue("@action",values==null?"حذف":"تعديل");
-                        cmd.Parameters.AddWithValue("@cols",string.Join("$",before.Table.Columns.Cast<DataColumn>().Take(15).Select(c=>c.ColumnName)));
-                        cmd.Parameters.AddWithValue("@old",Snapshot(before));
-                        cmd.Parameters.AddWithValue("@new",after);
-                        cmd.Parameters.AddWithValue("@historyDate",values?.Date ?? BusinessDate.Read(before["التاريخ"]));
-                        cmd.ExecuteNonQuery();
+                        var after = values == null ? null : ReadForChange(cmd, protect: false);
+                        OperationHistory.WriteRows(tx, Convert.ToInt64(before[0]), values == null ? "حذف" : "تعديل",
+                            "سند قبض عملاء", before, after, 15, Convert.ToInt64(clsSettings.userID));
                     }
                     return Convert.ToInt64(entryParameter.Value);
                 }

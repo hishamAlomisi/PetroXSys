@@ -371,7 +371,7 @@ namespace Station_System.PL
 			{
 				msg.errorMsg("يجب تحديد سجل بشكل صحيح");
 			}
-			else if (checkLast() && Requests.deleteWithParam("tblAmanatStore", new string[1] { "id" }, new string[1] { storeEntryID }))
+			else if (checkLast() && AmanatPosting.ConfirmDelete(Convert.ToInt64(storeEntryID), income: false))
 			{
 				pumpIsCleck = false;
 				if (dgvPumps.CurrentRow?.DataBoundItem is DataRowView row) row.Row.Table.Rows.Remove(row.Row);
@@ -427,7 +427,7 @@ namespace Station_System.PL
 			try
 			{
 				if (!dataAcess.TransactionDate.Confirm(this, dtp.Value, editing ? loadedTransactionDate : null)) return;
-				long storeId = AmanatPosting.Save(allQuery.ToString());
+				long storeId = AmanatPosting.Save(allQuery.ToString(), editing ? Convert.ToInt64(storeEntryID) : 0, income: false);
 				if (editing) msg.infMsg();
 				ShowLedger(storeId);
 			}

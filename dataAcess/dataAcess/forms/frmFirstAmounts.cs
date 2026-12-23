@@ -683,7 +683,9 @@ namespace dataAcess.forms
 					using(var command=new System.Data.SqlClient.SqlCommand(allQuery,db,tx))
 					{
 						if(entry==0) return Convert.ToInt64(command.ExecuteScalar());
+						var history = OperationHistory.CaptureEntry(tx, entry);
 						command.ExecuteNonQuery();
+						history.Complete("تعديل");
 						return entry;
 					}
 				},ProposedRow(false));
@@ -816,8 +818,8 @@ namespace dataAcess.forms
 				if (msg.questionWarningMsg("هل ترغب بالغاء ترحيل القيد؟"))
 				{
 					allQuery = "update tblEntries set Notes=N'تم الغاء ترحيل القيد من قبل " + clsSettings.userName.Replace("'","''") + " في " + BusinessDate.DisplayTimestamp(DateTime.Now) + " " + txtAllNote.Text.Replace("'","''") + "',UserID=" + clsSettings.userID + ",Debited=0 where id=" + txtBillNumber.Text + ";";
-					string text = Requests.setDataWithTransaction(allQuery);
-					if (text.ToLower().Contains("ok"))
+					string text = OperationHistory.RunEntryChange(allQuery, Convert.ToInt64(txtBillNumber.Text), "إلغاء الترحيل");
+					if (text == "ok")
 					{
 						msg.infMsg("تمت عملية الغاء الترحيل بنجاح");
 						txtBillNumber.Text = "";
@@ -854,8 +856,8 @@ namespace dataAcess.forms
 				if (msg.questionWarningMsg("هل ترغب بالغاء هذا القيد نهائيا\u064b؟"))
 				{
 					allQuery = "delete from tblEntries  where id=" + txtBillNumber.Text + ";";
-					string text = Requests.setDataWithTransaction(allQuery);
-					if (text.ToLower().Contains("ok"))
+					string text = OperationHistory.RunEntryChange(allQuery, Convert.ToInt64(txtBillNumber.Text));
+					if (text == "ok")
 					{
 						msg.infMsg("تمت عملية الغاء القيد بنجاح");
 						txtBillNumber.Text = "";
@@ -887,7 +889,7 @@ namespace dataAcess.forms
 			if (!dataAcess.BranchPermissions.Check(this, "Edit")) return;
 			if (checkInsertRow(isEdit: true))
 			{
-				string text = AccountCeilingPosting.RunBatch(allQuery,Convert.ToInt64(txtBillNumber.Text),ProposedRow(true));
+				string text = AccountCeilingPosting.RunBatch(allQuery,Convert.ToInt64(txtBillNumber.Text),ProposedRow(true), Convert.ToInt64(processID));
 				if (text == "ok")
 				{
 					refereshRows();
@@ -921,8 +923,8 @@ namespace dataAcess.forms
 					msg.errorMsg("يجب تحديد سجل لحذفه");
 					return;
 				}
-				string text = Requests.setDataWithTransaction("delete from tblEntriesDetails where id=" + processID + " and parentID=" + txtBillNumber.Text);
-				if (text.ToLower().Contains("ok"))
+				string text = OperationHistory.RunEntryChange("delete from tblEntriesDetails where id=" + processID + " and parentID=" + txtBillNumber.Text, Convert.ToInt64(txtBillNumber.Text), "حذف صف", Convert.ToInt64(processID));
+				if (text == "ok")
 				{
 					refereshRows();
 				}

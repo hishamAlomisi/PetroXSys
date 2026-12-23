@@ -122,12 +122,15 @@ COMMIT TRANSACTION;";
                         revision = Convert.ToInt64(command.ExecuteScalar() ?? 0L);
                     if (revision != expectedRevision)
                         throw new InvalidOperationException("عُدّلت إعدادات العرض من جهاز آخر؛ أغلق شاشة الإعدادات وأعد فتحها قبل الحفظ.");
+                    var history = revision == 0 ? null : dataAcess.OperationHistory.CaptureSettings(transaction, "إعدادات العرض", 1,
+                        "SELECT SettingsJson [إعدادات العرض] FROM dbo.tblDisplaySettings WHERE ID=@id");
                     using (var command = new SqlCommand(revision == 0
                         ? "INSERT dbo.tblDisplaySettings(ID,SettingsJson,Revision,UpdatedUtc,UpdatedByUserID) VALUES(1,@json,1,GETUTCDATE(),@actor);"
                         : "UPDATE dbo.tblDisplaySettings SET SettingsJson=@json,Revision=Revision+1,UpdatedUtc=GETUTCDATE(),UpdatedByUserID=@actor WHERE ID=1;", connection, transaction))
                     {
                         AddSettings(command, preferences, userId); command.ExecuteNonQuery();
                     }
+                    history?.Complete("تعديل");
                     SharedDisplaySettings result;
                     using (var command = new SqlCommand("SELECT SettingsJson,Revision,UpdatedUtc FROM dbo.tblDisplaySettings WHERE ID=1;", connection, transaction))
                     using (var reader = command.ExecuteReader()) { reader.Read(); result = Read(reader); }

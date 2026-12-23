@@ -133,10 +133,10 @@ LEFT JOIN dbo.tblUsers u ON u.ID=s.UserID " +
             Version = row.Field<byte[]>("Version")
         };
 
-        public static int Save(AccountCeilingRecord original, AccountCeilingRecord edited, DateTime? historyDate = null)
+        public static int Save(AccountCeilingRecord original, AccountCeilingRecord edited)
         {
             if (original == null && edited == null) return 0;
-            WriteChanges(new[] { (original, edited) }, false, historyDate ?? DateTime.Today);
+            WriteChanges(new[] { (original, edited) }, false);
             return 1;
         }
 
@@ -150,7 +150,7 @@ LEFT JOIN dbo.tblUsers u ON u.ID=s.UserID " +
                     throw new InvalidOperationException("تغيّر حساب أحد سجلات التسقيف.");
                 if (original != null || pair.Value != null) changes.Add((original, pair.Value));
             }
-            if (changes.Count != 0) WriteChanges(changes, true, DateTime.Today);
+            if (changes.Count != 0) WriteChanges(changes, true);
         }
 
         public static void Validate(AccountCeilingRecord edited, AccountCeilingRecord original = null)
@@ -171,7 +171,7 @@ LEFT JOIN dbo.tblUsers u ON u.ID=s.UserID " +
                 throw new InvalidOperationException("تدعم مبالغ التقليص التلقائي 18 خانة صحيحة و10 خانات عشرية.");
         }
 
-        private static void WriteChanges(IEnumerable<(AccountCeilingRecord Original, AccountCeilingRecord Edited)> changes, bool bulk, DateTime historyDate)
+        private static void WriteChanges(IEnumerable<(AccountCeilingRecord Original, AccountCeilingRecord Edited)> changes, bool bulk)
         {
             using var scope = BranchDataScope.UseReferenceData();
             using var db = Open();
@@ -213,7 +213,7 @@ LEFT JOIN dbo.tblUsers u ON u.ID=s.UserID " +
                     using var remove = BranchDatabase.WriteCommand("DELETE dbo.tblAccountsSlating WHERE ID=@id AND CeilingVersion=@version", db, tx);
                     AddIdentity(remove, original);
                     if (remove.ExecuteNonQuery() == 0) throw new InvalidOperationException(Conflict);
-                    History(tx, original.Id, original, null, oldName, null, user, now, historyDate);
+                    History(tx, original.Id, original, null, oldName, null, user);
                     continue;
                 }
                 string name = oldName;
@@ -222,7 +222,7 @@ LEFT JOIN dbo.tblUsers u ON u.ID=s.UserID " +
                     name = CheckAccount(tx, edited.AccountId, bulk, hidden, protectedForEdit);
                 }
                 long idSaved = StoreRow(tx, original, edited, groupId.Value, user, now);
-                History(tx, idSaved, original, edited, oldName, name, user, now, historyDate);
+                History(tx, idSaved, original, edited, oldName, name, user);
             }
             tx.Commit();
         }
@@ -304,22 +304,18 @@ SELECT CASE WHEN @@ROWCOUNT=1 THEN @id END;";
         }
 
         private static void History(SqlTransaction tx, long id, AccountCeilingRecord original, AccountCeilingRecord edited,
-            string oldName, string newName, long user, DateTime now, DateTime date)
+            string oldName, string newName, long user)
         {
-            string Values(AccountCeilingRecord row, string name) => row == null ? "" : string.Join("، ", name, row.Amount,
-                row.Automatic ? AutomaticType : FixedType, row.Automatic ? row.ReductionAmount : null,
-                row.Automatic ? row.ReductionDays : null, row.Automatic && row.StartDate.HasValue ? BusinessDate.Display(row.StartDate.Value) : "", row.Notes);
-            using var command = new SqlCommand(Requests.HistorySql, tx.Connection, tx);
-            command.Parameters.Add("@docId", SqlDbType.BigInt).Value = id;
-            command.Parameters.Add("@action", SqlDbType.NVarChar, 50).Value = original == null ? "إضافة" : edited == null ? "حذف" : "تعديل";
-            command.Parameters.Add("@docType", SqlDbType.NVarChar, 50).Value = "تسقيف الحسابات";
-            command.Parameters.Add("@cols", SqlDbType.NVarChar, 3000).Value = "الحساب، مبلغ التسقيف، نوع التسقيف، مبلغ التقليص، عدد أيام التقليص، تاريخ البدء، ملاحظات";
-            command.Parameters.Add("@old", SqlDbType.NVarChar, 3000).Value = Values(original, oldName);
-            command.Parameters.Add("@new", SqlDbType.NVarChar, 3000).Value = Values(edited, newName);
-            command.Parameters.Add("@historyDate", SqlDbType.DateTime).Value = date.Date;
-            command.Parameters.Add("@user", SqlDbType.BigInt).Value = user;
-            command.Parameters.Add("@time", SqlDbType.VarChar, 30).Value = BusinessDate.SqlTimestamp(now);
-            command.ExecuteNonQuery();
+            string[] Values(AccountCeilingRecord row, string name) => row == null ? null : new[]
+            {
+                name, Convert.ToString(row.Amount, CultureInfo.InvariantCulture), row.Automatic ? AutomaticType : FixedType,
+                row.Automatic ? Convert.ToString(row.ReductionAmount, CultureInfo.InvariantCulture) : "",
+                row.Automatic ? Convert.ToString(row.ReductionDays, CultureInfo.InvariantCulture) : "",
+                row.Automatic && row.StartDate.HasValue ? BusinessDate.Display(row.StartDate.Value) : "", row.Notes
+            };
+            OperationHistory.Write(tx, id, original == null ? "إضافة" : edited == null ? "حذف" : "تعديل", "تسقيف الحسابات",
+                new[] { "الحساب", "مبلغ التسقيف", "نوع التسقيف", "مبلغ التقليص", "عدد أيام التقليص", "تاريخ البدء", "ملاحظات" },
+                Values(original, oldName), Values(edited, newName), user);
         }
     }
 }

@@ -359,7 +359,38 @@ IF ISNULL(@savedEntry,0) <= 0 RAISERROR(N'تعذر تحديد رقم سند ال
 			return false;
 		}
 
-		public string deleted(string acco_id, string pro_type, Form origin = null)
+		// Delete by the selected row key. The account number is a business identifier and can
+		// contain leading zeroes. Do not send it as the bigint key of the multi-purpose sp_delete.
+		public static string DeleteDirectoryAccount(long id, string number)
+		{
+			try
+			{
+				using var db = dataAccessLayer.CreateConnection();
+				BranchDatabase.Open(db);
+				using var tx = db.BeginTransaction(IsolationLevel.Serializable);
+				using var cmd = new SqlCommand(@"SELECT AccountNumber,[System]," +
+					(BranchDatabase.IsInstalled ? "BranchID" : "NULL") + @" FROM dbo.tblAccounts WITH(UPDLOCK,HOLDLOCK) WHERE ID=@id", db, tx);
+				cmd.Parameters.Add("@id", SqlDbType.BigInt).Value = id;
+				using (var row = cmd.ExecuteReader())
+				{
+					if (!row.Read() || Convert.ToString(row[0]).Trim() != number.Trim()) return "تغيّر الحساب المحدد. حدّث الدليل ثم أعد اختياره.";
+					if (row.IsDBNull(1) || Convert.ToInt32(row[1]) == 1) return "0";
+					if (BranchDatabase.IsInstalled && !clsSettings.IsAdministrationBranch && Convert.ToInt64(row[2]) != clsSettings.BranchID)
+						return "لا يمكن حذف حساب لا يتبع فرع تسجيل الدخول الحالي.";
+				}
+				cmd.CommandText = "SELECT TOP (1) ID FROM dbo.tblAccounts WHERE FatherNumber=@number AND ID<>@id";
+				cmd.Parameters.Add("@number", SqlDbType.VarChar, 150).Value = number;
+				if (cmd.ExecuteScalar() != null) return "لا يمكن حذف حساب له حسابات فرعية.";
+				cmd.CommandText = "DELETE FROM dbo.tblAccounts WHERE ID=@id AND [System]<>1; SELECT @@ROWCOUNT;";
+				if (Convert.ToInt32(cmd.ExecuteScalar()) != 1) return "تعذّر حذف الحساب المحدد.";
+				tx.Commit();
+			}
+			catch (SqlException ex) when (ex.Number == 547) { return "الحساب مرتبط بسجلات أخرى ولا يمكن حذفه."; }
+			catch (Exception ex) { return ex.Message; }
+			return "1";
+		}
+
+		public string deleted(string acco_id, string pro_type)
 		{
 			if (acco_id == null)
 			{
@@ -375,8 +406,23 @@ IF ISNULL(@savedEntry,0) <= 0 RAISERROR(N'تعذر تحديد رقم سند ال
 				array[0].Value = acco_id;
 				array[1] = new SqlParameter("@process_type", SqlDbType.VarChar, 50);
 				array[1].Value = pro_type;
-				result = Requests.setDataWithStoredProcedure("sp_delete", array);
-				if (result == "ok" && pro_type == "account") initialClass.AccountDirectorySaved(origin);
+				if (pro_type == "account") throw new InvalidOperationException("اختر الحساب من دليل الحسابات.");
+				if (pro_type == "currency") result = Requests.setDataWithStoredProcedure("sp_delete", array);
+				else
+				{
+					try
+					{
+						using var db = dataAccessLayer.CreateConnection();
+						BranchDatabase.Open(db);
+						using var tx = db.BeginTransaction(IsolationLevel.Serializable);
+						var history = OperationHistory.CaptureEntry(tx, Convert.ToInt64(acco_id));
+						if (history == null) return "0";
+						result = AccountCeilingPosting.CallProcedure(tx, "sp_delete", array);
+						history.Complete("حذف");
+						tx.Commit();
+					}
+					catch (Exception ex) { return ex.Message; }
+				}
 				if (result == "ok" && pro_type == "currency") initialClass.RefreshCurrencies();
 			}
 			if (!(result.ToLower() == "ok"))

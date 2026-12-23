@@ -45,7 +45,9 @@ namespace dataAcess
                 User = clsSettings.userID;
                 if (Branch <= 0 || !long.TryParse(User, out long id) || id <= 0) return;
                 Admin = group == 1 || clsSettings.userName == "مدير النظام" || clsSettings.per_groupName == "مدراء النظام";
-                if (Admin) return;
+                // Offline tools can open an administrative session with no grant store.
+                // The two daily sales overrides then remain unavailable.
+                if (Admin && string.IsNullOrWhiteSpace(dataAccessLayer.con?.ConnectionString)) return;
                 var grants = BranchGrantStore.Load(id, Group, Branch);
                 if (grants != null) Permissions = new PermissionSet(grants);
             }
@@ -88,7 +90,9 @@ namespace dataAcess
         public static bool Allows(string screen, string action)
         {
             var active = Current;
-            return active != null && (active.Admin || active.Permissions?.Allows(screen, action) == true);
+            if (active == null) return false;
+            if (active.Admin && !PermissionCatalog.RequiresExplicitGrant(PermissionCatalog.ScreenKey(screen) + "." + action)) return true;
+            return active.Permissions?.Allows(screen, action) == true;
         }
 
         public static string Route(string screen, string caption)

@@ -165,7 +165,7 @@ namespace Station_System.PL
 			if (selectedRecord == null || MessageBox.Show("سيتم حذف البيانات نهائياً. هل أنت متأكد؟", "حذف", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) != DialogResult.Yes) return;
 			try
 			{
-				AccountCeilingStore.Save(selectedRecord, null, dtp_date.Value);
+				AccountCeilingStore.Save(selectedRecord, null);
 				MessageBox.Show("تمت العملية بنجاح", "حذف", MessageBoxButtons.OK, MessageBoxIcon.Information);
 				refresh();
 			}

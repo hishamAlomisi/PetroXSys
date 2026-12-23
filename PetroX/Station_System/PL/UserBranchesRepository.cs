@@ -142,13 +142,21 @@ WHERE u.ID=@user;", connection);
             command.Parameters.Add("@user", SqlDbType.BigInt).Value = original.UserID;
             command.Parameters.Add("@notes", SqlDbType.NVarChar, NotesLength).Value = string.IsNullOrWhiteSpace(notes) ? (object)DBNull.Value : notes.Trim();
             // Only administration sees and replaces the entire set of mappings.
+            OperationHistory expandedAccess = null;
             if (clsSettings.IsAdministrationBranch)
             {
                 command.CommandText = "SELECT BranchID FROM dbo.tblUsersBranches WHERE UserID=@user";
-                var removed = new List<long>();
+                var existing = new HashSet<long>();
                 using (var reader = command.ExecuteReader())
-                    while (reader.Read()) if (!selected.Contains(reader.GetInt64(0))) removed.Add(reader.GetInt64(0));
-                foreach (long branch in removed)
+                    while (reader.Read()) existing.Add(reader.GetInt64(0));
+                // Expanding an existing branch selection can consist solely of INSERTs.
+                // The UPDATE/DELETE triggers already cover changed notes and removed links.
+                if (existing.Count > 0 && selected.Except(existing).Any())
+                    expandedAccess = OperationHistory.CaptureSettings(transaction, "فروع المستخدم", original.UserID, @"
+                        SELECT ID [الرقم],UserName [المستخدم] FROM dbo.tblUsers WHERE ID=@id;
+                        SELECT b.ID [رقم الفرع],b.BranchNameArabic [اسم الفرع] FROM dbo.tblUsersBranches l
+                        JOIN dbo.tblBranches b ON b.ID=l.BranchID WHERE l.UserID=@id ORDER BY b.ID;");
+                foreach (long branch in existing.Except(selected))
                 {
                     command.CommandText = "DELETE dbo.tblUsersBranches WHERE UserID=@user AND BranchID=@branch";
                     command.Parameters["@branch"].Value = branch;
@@ -166,6 +174,7 @@ IF @@ROWCOUNT=0 INSERT dbo.tblUsersBranches(UserID,BranchID,Notes) VALUES(@user,
 FROM dbo.tblUsers u JOIN dbo.tblBranches b ON b.ID=@branch WHERE u.ID=@user;";
             command.Parameters["@branch"].Value = defaultBranchID.Value;
             command.ExecuteNonQuery();
+            expandedAccess?.Complete("تعديل");
             transaction.Commit();
         }
 

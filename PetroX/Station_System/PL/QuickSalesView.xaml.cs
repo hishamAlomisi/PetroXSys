@@ -62,7 +62,11 @@ namespace Station_System.PL
         {
             // A WindowsFormsHost measured inside the card's scroll viewer otherwise requests the full native grid height.
             HistoryHost.Height = RecordDisplay.ColumnHeaderHeight(preferences.GridHeader) + 3 * RecordDisplay.RowHeight(preferences.GridCell);
-            if (!dailySalesLayout) return;
+            if (!dailySalesLayout)
+            {
+                if (ReturnPayment.Visibility == Visibility.Visible) FitReturnFields(preferences);
+                return;
+            }
             string captionGroup = ((InputField)InvoiceDate.Parent).CaptionGroup;
             double captionWidth = fields.Where(field => field.CaptionGroup == captionGroup)
                 .Max(field => RecordDisplay.CaptionWidth(preferences.Label, field.Caption));
@@ -75,13 +79,73 @@ namespace Station_System.PL
                 InvoiceColumn.MinWidth + 190 + EntryFields.ColumnDefinitions[1].Width.Value + insets);
         }
 
+        private Action fitNarrowFields;
+
+        private void FitReturnFields(DisplayPreferences preferences)
+        {
+            double FieldWidth(FrameworkElement editor, double width) =>
+                RecordDisplay.CaptionWidth(preferences.Label, ((InputField)editor.Parent).Caption) + width;
+            // The date, total and notes use the total's wider caption. The other pair uses the invoice number's.
+            double dateWidth = RecordDisplay.FilterDateWidth(preferences.DateTime);
+            double half = Math.Max(FieldWidth(Total, Math.Max(110, dateWidth * .8 + 24)) / .6,
+                Math.Max(FieldWidth(Number, 94) / .4, FieldWidth(Account, 170) / .75));
+            double typeWidth = FieldWidth(PaymentType, 8 + Math.Max(
+                RecordDisplay.FilterModeWidth(preferences.ComboBox, SalesReturnPayment.Cash),
+                RecordDisplay.FilterModeWidth(preferences.ComboBox, SalesReturnPayment.Deferred)));
+            double numberWidth = FieldWidth(Number, RecordDisplay.FilterModeWidth(preferences.TextBox, "888888"));
+            double preferred = Math.Max(typeWidth / .25, numberWidth / .4);
+            var padding = RecordPage.CardContentMargin;
+            double CardWidth(double column) => Math.Ceiling(column + 6) * 2 + EntryFields.ColumnDefinitions[1].Width.Value
+                + padding.Left + padding.Right + 2;
+            Page.MinimumFieldsWidth = Math.Max(Page.MinimumFieldsWidth, CardWidth(Math.Max(half, preferred * .8)));
+            Page.PreferredCardWidth = Math.Max(1100, CardWidth(preferred));
+            ((InputField)Notes.Parent).MinHeight = 2 * RecordDisplay.FieldHeight(preferences.Label, preferences.TextBox);
+
+            // Fit text on narrow displays without widening the card or changing the shared captions.
+            void Fit(Control editor, DisplayStyle style, double width)
+            {
+                var field = (InputField)editor.Parent;
+                if (field.ActualWidth <= 0) return;
+                double scale = Math.Min(1, field.ActualWidth / width);
+                if (field.CaptionGroup == null) field.FontSize = preferences.Label.FontSize * 96d / 72d * scale;
+                editor.FontSize = style.FontSize * 96d / 72d * scale;
+            }
+            fitNarrowFields = () =>
+            {
+                Fit(PaymentType, preferences.ComboBox, typeWidth);
+                Fit(Number, preferences.TextBox, numberWidth);
+                var style = preferences.DateTime;
+                const double dateInsets = 35; // Calendar button and text insets in RecordDisplay.FilterDateWidth.
+                double textWidth = dateWidth - style.MarginLeft - style.MarginRight - dateInsets;
+                if (InvoiceDate.ActualWidth > dateInsets)
+                    InvoiceDate.FontSize = style.FontSize * 96d / 72d * Math.Min(1, (InvoiceDate.ActualWidth - dateInsets) / textWidth);
+            };
+            fitNarrowFields();
+        }
+
         internal void ConfigureReturn()
         {
             Page.Title="فاتورة مرتجع مبيعات";
             ((TabItem)Tabs.Items[0]).Header="إضافة مرتجع";
             ((TabItem)Tabs.Items[1]).Header="عرض المرتجعات";
             ((InputField)Shift.Parent).Visibility=Visibility.Collapsed;
-            DistributeReturn.Visibility=Visibility.Visible;
+            EntryFields.SizeChanged += (sender, args) => fitNarrowFields?.Invoke();
+            InvoiceDate.SizeChanged += (sender, args) => fitNarrowFields?.Invoke();
+            for (int i = 0; i < ReturnAmounts.ColumnDefinitions.Count; i++)
+                InvoiceHeader.ColumnDefinitions[i].Width = ReturnAmounts.ColumnDefinitions[i].Width;
+            ((InputField)Number.Parent).CaptionGroup = ((InputField)Currency.Parent).CaptionGroup = "ReturnNumber";
+            ReturnPayment.Visibility = ReturnAmounts.Visibility = DistributeReturn.Visibility = Visibility.Visible;
+            foreach (var field in new[] { (InputField)Total.Parent, (InputField)Currency.Parent })
+            {
+                EntryFields.Children.Remove(field);
+                Grid.SetRow(field, 0);
+                ReturnAmounts.Children.Add(field);
+            }
+            Currency.TabIndex = 5;
+            var notes = (InputField)Notes.Parent;
+            Grid.SetColumn(notes, 0);
+            Grid.SetColumnSpan(notes, 3);
+            Grid.SetRowSpan(notes, 1);
             ((InputField)Worker.Parent).Visibility=Visibility.Collapsed;
             ((InputField)Material.Parent).Visibility=Visibility.Collapsed;
             ((InputField)Remaining.Parent).Caption="المبلغ المتبقي";

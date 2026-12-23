@@ -496,8 +496,8 @@ namespace dataAcess.forms
 			}
 			else if (msg.questionMsg("هل ترغب في حذف السجل المحدد؟"))
 			{
-				string text = Requests.setDataWithTransaction("delete from tblBuyCurrencies where entryID=" + EntryID + ";delete from tblEntries where id=" + EntryID + ";");
-				if (text.Contains("ok"))
+				string text = OperationHistory.RunEntryChange("delete from tblBuyCurrencies where entryID=" + EntryID + ";delete from tblEntries where id=" + EntryID + ";", Convert.ToInt64(EntryID));
+				if (text == "ok")
 				{
 					dtViews.Rows.RemoveAt(rowIndex);
 					msg.infMsg("تمت العملية بنجاح", "حذف");

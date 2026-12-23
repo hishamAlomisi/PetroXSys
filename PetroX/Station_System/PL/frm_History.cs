@@ -2,6 +2,8 @@ using System;
 using System.ComponentModel;
 using System.Data;
 using System.Data.SqlClient;
+using System.Globalization;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using dataAcess.Presentation;
@@ -9,47 +11,38 @@ using System.Drawing;
 using System.Windows.Forms;
 using DevComponents.DotNetBar;
 using DevComponents.DotNetBar.Controls;
-using Station_System.BL;
-using Station_System.Properties;
 using dataAcess;
 
 namespace Station_System.PL
 {
 	public class frm_History : dataAcess.BaseForm
 	{
-		private cls_getAccounts bl = new cls_getAccounts();
-
-		// SQL Server 2008 compatible. Normalize the historical audit text to style 112 before
-		// validation so one malformed timestamp cannot prevent other history rows from loading.
+		// EnterTime records the operation. Older TheDate values may belong to the document.
+		// Validate the normalized date and clock before converting on SQL Server 2008.
 		private const string EntryDaySource = @"
-			CROSS APPLY (SELECT REPLACE(LTRIM(RTRIM(CONVERT(varchar(60), tblhistory.EnterTime,126))), 'T',' ') AS stamp) h
+			CROSS APPLY (SELECT REPLACE(LTRIM(RTRIM(CONVERT(nvarchar(60), tblhistory.EnterTime,126))), 'T',' ') AS stamp) h
 			CROSS APPLY (SELECT REPLACE(REPLACE(LEFT(h.stamp,CHARINDEX(' ',h.stamp+' ')-1),'/','.'),'-','.') AS token) t
 			CROSS APPLY (SELECT PARSENAME(t.token,3) AS a, PARSENAME(t.token,2) AS b, PARSENAME(t.token,1) AS c) p
 			CROSS APPLY (SELECT CASE WHEN LEN(p.a)=4 THEN p.a+RIGHT('0'+p.b,2)+RIGHT('0'+p.c,2)
-				WHEN LEN(p.c)=4 AND RIGHT(h.stamp,2) IN ('AM','PM') THEN p.c+RIGHT('0'+p.a,2)+RIGHT('0'+p.b,2)
+				WHEN LEN(p.c)=4 AND RIGHT(h.stamp,2) IN ('AM','PM') AND ISDATE(p.c+RIGHT('0'+p.a,2)+RIGHT('0'+p.b,2))=1
+					THEN p.c+RIGHT('0'+p.a,2)+RIGHT('0'+p.b,2)
 				WHEN LEN(p.c)=4 THEN p.c+RIGHT('0'+p.b,2)+RIGHT('0'+p.a,2)
 				WHEN LEN(t.token)=8 THEN t.token END AS compact) ymd
-			CROSS APPLY (SELECT CONVERT(date,CASE WHEN ymd.compact NOT LIKE '%[^0-9]%' AND ISDATE(ymd.compact)=1
-				THEN ymd.compact END,112) AS Value) entryDay ";
+			CROSS APPLY (SELECT CASE WHEN ymd.compact NOT LIKE '%[^0-9]%' AND ISDATE(ymd.compact)=1
+				THEN ymd.compact+REPLACE(REPLACE(SUBSTRING(h.stamp,CHARINDEX(' ',h.stamp+' '),60),N' ص',' AM'),N' م',' PM') END AS stamp) normalized
+			CROSS APPLY (SELECT CONVERT(datetime,CASE WHEN ISDATE(normalized.stamp)=1 THEN normalized.stamp END) AS Value) entryTime
+			CROSS APPLY (SELECT CONVERT(date,entryTime.Value) AS Value) entryDay ";
 
-		private string date_type;
+		private const string HistoryQuery = @"
+			SELECT tblhistory.ID, tblhistory.DocID, tblhistory.columnsname, tblhistory.Description, tblhistory.DescriptionNew,
+				tblhistory.OpType AS [نوع العملية], tblhistory.DocType AS [نوع المستند], entryTime.Value AS [تاريخ العملية],
+				tblusers.UserName AS [اسم المستخدم]
+			FROM tblhistory LEFT JOIN tblusers ON tblusers.ID=tblhistory.UserID " + EntryDaySource + @"
+			WHERE (@operation IS NULL OR OpType IN (@operation, @operation+N' صف')
+				OR (@operation=N'إلغاء الترحيل' AND OpType IN (N'الغاء ترحيل',N'إلغاء ترحيل',N'الغاء الترحيل')))
+			AND (@document IS NULL OR DocType IN (@document,N'سند '+@document))
+			AND (@userId IS NULL OR tblhistory.UserID=@userId) ";
 
-		private cls_login bl1 = new cls_login();
-
-
-		private string docs;
-
-		private DataTable dtx = new DataTable();
-
-		private string doc;
-
-		private string user;
-
-		private string process;
-
-		private string date;
-
-		private readonly OpeningRecords detailRecords;
 		private DataGridViewRow detailRow;
 		private Font detailFont;
 		private bool bindingHistory;
@@ -103,7 +96,6 @@ namespace Station_System.PL
 
 		public frm_History()
 		{
-			detailRecords = new OpeningRecords(System.Windows.Threading.Dispatcher.CurrentDispatcher, this);
 			InitializeComponent();
 			dataAcess.Presentation.BranchRecordScreen.SetReportAction(this, () => "Refresh");
 			dataAcess.Presentation.BranchRecordScreen.Configure(this, get_Histories, dgv_history);
@@ -114,19 +106,7 @@ namespace Station_System.PL
 
 		private async Task LoadFiltersAsync(CancellationToken token)
 		{
-			DataTable dataTable = new DataTable();
-			dataTable.Columns.Add("id");
-			dataTable.Columns.Add("اسم العملة");
-			dataTable.Rows.Add();
-			dataTable.Rows[0]["id"] = "حذف";
-			dataTable.Rows[0]["اسم العملة"] = "حذف";
-			dataTable.Rows.Add();
-			dataTable.Rows[1]["id"] = "تعديل";
-			dataTable.Rows[1]["اسم العملة"] = "تعديل";
-			cmb_processType.DataSource = dataTable;
-			cmb_processType.DisplayMember = "اسم العملة";
-			cmb_processType.ValueMember = "id";
-			cmb_processType.Text = "";
+			cmb_processType.DataSource = new[] { "حذف", "تعديل", "إضافة", "ترحيل", "إلغاء الترحيل", "طباعة", "حذف صف", "تعديل صف", "إضافة صف" };
 			DataTable dataTable2 = new DataTable();
 			dataTable2.Columns.Add("sho_type");
 			dataTable2.Columns.Add("sho_diplay");
@@ -152,7 +132,11 @@ namespace Station_System.PL
 			cmb_users.DisplayMember = "username";
 			cmb_users.ValueMember = "id";
 			cmb_users.Text = "";
-			bl1.getDocuments(cmb_Documents);
+			using var documents = await ReadReportAsync("SELECT DISTINCT DocType FROM tblHistory WHERE DocType IS NOT NULL ORDER BY DocType", token);
+			cmb_Documents.DataSource = EntryDocumentTypes.Choices("sho_type", "sho_diplay",
+				additionalNames: documents.AsEnumerable().Select(row => DocumentChoice(Convert.ToString(row[0]))));
+			cmb_Documents.DisplayMember = "sho_diplay";
+			cmb_Documents.ValueMember = "sho_type";
 			cmb_Documents.Text = "";
 			cmb_processType.Text = "";
 		}
@@ -181,30 +165,13 @@ namespace Station_System.PL
 			dtp_selected.CustomFormat = "dd/MM/yyyy";
 		}
 
-		public void get_Doucment()
+		private static string DocumentChoice(string value)
 		{
-			if (cmb_Documents.SelectedValue.ToString().Equals("AllDocs"))
-			{
-				docs = "";
-			}
-			else
-			{
-				docs = "  doctype='" + cmb_Documents.SelectedValue.ToString() + "' and ";
-			}
-		}
-
-		public void get_showType()
-		{
-			try
-			{
-				string mode = Convert.ToString(cmb_showType.SelectedValue);
-				if (string.IsNullOrEmpty(mode)) { date_type = "1=0"; return; }
-				if (mode == "between") dtp_selected2.Visible = true;
-				date_type = ReportDateRange.ForMode(mode, dtp_selected.Value, dtp_selected2.Value).Predicate("entryDay.Value");
-			}
-			catch
-			{
-			}
+			const string prefix = "سند ";
+			value = value.Trim();
+			if (value.StartsWith(prefix, StringComparison.Ordinal) && EntryDocumentTypes.Names.Contains(value.Substring(prefix.Length)))
+				return value.Substring(prefix.Length);
+			return value;
 		}
 
 		public void get_selectCurrency()
@@ -254,95 +221,29 @@ namespace Station_System.PL
 
 		private void chk_totales_CheckedChanged(object sender, EventArgs e)
 		{
-			if (chk_process.Checked)
-			{
-				chk_process.TextColor = Color.Black;
-				cmb_processType.Enabled = true;
-				process = " and type='" + cmb_processType.Text + "'";
-			}
-			else if (!chk_process.Checked)
-			{
-				cmb_processType.Enabled = false;
-				process = "";
-				cmb_processType.Text = "";
-				chk_process.TextColor = Color.DarkGray;
-			}
+			chk_process.TextColor = chk_process.Checked ? Color.Black : Color.DarkGray;
+			cmb_processType.Enabled = chk_process.Checked;
+			if (!chk_process.Checked) cmb_processType.Text = "";
 		}
 
 		private void chk_Doc_CheckedChanged(object sender, EventArgs e)
 		{
-			if (!chk_Doc.Checked)
-			{
-				if (!chk_Doc.Checked)
-				{
-					cmb_Documents.Enabled = false;
-					cmb_Documents.Text = "";
-					doc = "";
-					chk_Doc.TextColor = Color.DarkGray;
-				}
-				return;
-			}
-			chk_Doc.TextColor = Color.Black;
-			cmb_Documents.Enabled = true;
-			if (!(cmb_Documents.Text != ""))
-			{
-				doc = " and doctype='k'";
-			}
-			else if (cmb_Documents.SelectedValue.ToString().Equals(dataAcess.EntryDocumentTypes.AllDocuments, StringComparison.OrdinalIgnoreCase))
-			{
-				doc = "";
-			}
-			else
-			{
-				doc = " and doctype='" + cmb_Documents.SelectedValue.ToString() + "'";
-			}
+			chk_Doc.TextColor = chk_Doc.Checked ? Color.Black : Color.DarkGray;
+			cmb_Documents.Enabled = chk_Doc.Checked;
+			if (!chk_Doc.Checked) cmb_Documents.Text = "";
 		}
 
 		private void chk_user_CheckedChanged(object sender, EventArgs e)
 		{
-			if (!chk_user.Checked)
-			{
-				if (!chk_user.Checked)
-				{
-					cmb_users.Enabled = false;
-					cmb_users.Text = "";
-					user = "";
-					chk_user.TextColor = Color.DarkGray;
-				}
-			}
-			else
-			{
-				chk_user.TextColor = Color.Black;
-				cmb_users.Enabled = true;
-				if (cmb_users.Text != "")
-				{
-					user = " and tblhistory.userid=" + cmb_users.SelectedValue.ToString();
-				}
-				else
-				{
-					user = " and tblhistory.userid=0";
-				}
-			}
+			chk_user.TextColor = chk_user.Checked ? Color.Black : Color.DarkGray;
+			cmb_users.Enabled = chk_user.Checked;
+			if (!chk_user.Checked) cmb_users.Text = "";
 		}
 
 		private void chk_date_CheckedChanged(object sender, EventArgs e)
 		{
-			if (chk_date.Checked)
-			{
-				chk_date.TextColor = Color.Black;
-				cmb_showType.Enabled = true;
-				dtp_selected.Enabled = true;
-				dtp_selected2.Enabled = true;
-				date = " and " + date_type;
-			}
-			else if (!chk_date.Checked)
-			{
-				date = "";
-				cmb_showType.Enabled = false;
-				dtp_selected.Enabled = false;
-				dtp_selected2.Enabled = false;
-				chk_date.TextColor = Color.DarkGray;
-			}
+			chk_date.TextColor = chk_date.Checked ? Color.Black : Color.DarkGray;
+			cmb_showType.Enabled = dtp_selected.Enabled = dtp_selected2.Enabled = chk_date.Checked;
 		}
 
 		private void cmb_users_SelectedIndexChanged(object sender, EventArgs e)
@@ -354,80 +255,35 @@ namespace Station_System.PL
 		private async Task LoadHistoriesAsync(CancellationToken token)
 		{
 			using var branchScope = BranchRecordScreen.Use(this, includeBranchColumns: true);
-			checkItems();
-			var rows = await ReadReportAsync("select tblhistory.id,docid,columnsname,Description,DescriptionNew,optype as [نوع العملية],doctype as [نوع المستند],thedate as [تاريخ العملية], username as [اسم المستخدم] from tblhistory JOIN tblusers ON tblusers.id=tblhistory.userid " + (chk_date.Checked ? EntryDaySource : "") + " where 1=1 " + doc + user + process + date + " order by tblhistory.id", token);
+			string period = "";
+			if (chk_date.Checked)
+			{
+				string mode = Convert.ToString(cmb_showType.SelectedValue);
+				period = string.IsNullOrEmpty(mode) ? " AND 1=0" : " AND " +
+					ReportDateRange.ForMode(mode, dtp_selected.Value, dtp_selected2.Value).Predicate("entryDay.Value");
+			}
+			string document = Convert.ToString(cmb_Documents.SelectedValue);
+			bool filterDocument = chk_Doc.Checked && document != EntryDocumentTypes.AllDocuments;
+			var rows = await ReadReportAsync(HistoryQuery + period + " ORDER BY tblhistory.ID", token, false,
+				new SqlParameter("@operation", SqlDbType.NVarChar, 50) { Value = chk_process.Checked ? (object)cmb_processType.Text.Trim() : DBNull.Value },
+				new SqlParameter("@document", SqlDbType.NVarChar, 100) { Value = filterDocument ? (object)document : DBNull.Value },
+				new SqlParameter("@userId", SqlDbType.BigInt) { Value = chk_user.Checked ? (cmb_users.SelectedValue ?? 0L) : DBNull.Value });
 			bindingHistory = true;
 			try
 			{
 				dgv_history.DataSource = rows;
 				for (int i = 0; i < 5; i++) dgv_history.Columns[i].Visible = false;
+				var timestamp = dgv_history.Columns["تاريخ العملية"];
+				timestamp.DefaultCellStyle.Format = BusinessDate.DisplayFormat + " HH:mm:ss";
+				timestamp.DefaultCellStyle.FormatProvider = CultureInfo.InvariantCulture;
+				timestamp.MinimumWidth = TextRenderer.MeasureText("00/00/0000 00:00:00", timestamp.InheritedStyle.Font).Width + 8;
 				dgv_history.ClearSelection();
 			}
 			finally { bindingHistory = false; }
-			await LoadSelectionAsync();
+			select();
 		}
 
-		public void checkItems()
-		{
-			get_showType();
-			if (chk_process.Checked)
-			{
-				process = " and optype='" + cmb_processType.Text + "'";
-			}
-			else if (!chk_process.Checked)
-			{
-				process = "";
-			}
-			if (chk_Doc.Checked)
-			{
-				if (cmb_Documents.Text != "")
-				{
-					if (cmb_Documents.SelectedValue.ToString().Equals(dataAcess.EntryDocumentTypes.AllDocuments, StringComparison.OrdinalIgnoreCase))
-					{
-						doc = "";
-					}
-					else
-					{
-						doc = " and doctype='" + cmb_Documents.SelectedValue.ToString() + "'";
-					}
-				}
-				else
-				{
-					doc = " and doctype='k'";
-				}
-			}
-			else if (!chk_Doc.Checked)
-			{
-				doc = "";
-			}
-			if (chk_user.Checked)
-			{
-				if (cmb_users.Text != "")
-				{
-					user = " and tblhistory.userid=" + cmb_users.SelectedValue.ToString();
-				}
-				else
-				{
-					user = " and tblhistory.userid=0";
-				}
-			}
-			else if (!chk_user.Checked)
-			{
-				user = "";
-			}
-			if (chk_date.Checked)
-			{
-				date = " and " + date_type;
-			}
-			else if (!chk_date.Checked)
-			{
-				date = "";
-			}
-		}
-
-		public void select() => _ = LoadSelectionAsync();
-
-		private async Task LoadSelectionAsync()
+		public void select()
 		{
 			if (bindingHistory || Disposing || IsDisposed) return;
 			var row = dgv_history.CurrentRow;
@@ -435,35 +291,26 @@ namespace Station_System.PL
 			if (hasDetailSelection && ReferenceEquals(row, detailRow)) return;
 			detailRow = row;
 			hasDetailSelection = true;
-			string fields = row == null ? null : Convert.ToString(row.Cells[2].Value);
-			string before = row == null ? null : Convert.ToString(row.Cells[3].Value);
-			string after = row == null ? null : Convert.ToString(row.Cells[4].Value);
-			try
-			{
-				await detailRecords.LoadAsync(token => ReadDetailsAsync(fields, before, after, token), BindDetails);
-			}
-			catch (Exception error)
-			{
-				hasDetailSelection = false;
-				if (!IsDisposed && !Disposing) msg.errorMsg(error.Message);
-			}
+			string Cell(string column) => row == null ? null : Convert.ToString(row.Cells[column].Value);
+			BindDetails(ReadDetails(Cell("columnsname"), Cell("Description"), Cell("DescriptionNew"), Cell("نوع العملية")));
 		}
 
-		private static async Task<DataTable> ReadDetailsAsync(string fields, string before, string after, CancellationToken token)
+		private static DataTable ReadDetails(string fields, string before, string after, string operation)
 		{
-			bool showChange = fields == null || !string.IsNullOrEmpty(after);
-			const string split = " from fn_split(@value,'$')";
-			string columns = "select value as [الحقل],'' as [القيمة]" + (showChange ? ",'' as [القيمة الجديدة]" : "");
-			Task<DataTable> ReadValues(string projection, string value) => ReadReportAsync(projection + split, token,
-				false, new SqlParameter("@value", SqlDbType.NVarChar, -1) { Value = value });
-			var details = await ReadValues(columns, fields ?? "null").ConfigureAwait(false);
-			if (fields == null) return details;
-			using var oldValues = await ReadValues("select value", before).ConfigureAwait(false);
-			using var newValues = showChange ? await ReadValues("select value", after).ConfigureAwait(false) : null;
-			for (int i = 0; i < details.Rows.Count; i++)
+			// Each position identifies the same field in all three snapshots, including empty values.
+			bool showChange = fields == null || operation == "تعديل" || operation == "تعديل صف" || !string.IsNullOrEmpty(after);
+			var details = new DataTable();
+			details.Columns.Add("الحقل");
+			details.Columns.Add("القيمة");
+			if (showChange) details.Columns.Add("القيمة الجديدة");
+			if (string.IsNullOrEmpty(fields)) return details;
+			var names = OperationHistory.Split(fields);
+			var oldValues = OperationHistory.Split(before);
+			var newValues = OperationHistory.Split(after);
+			for (int i = 0; i < names.Length; i++)
 			{
-				if (i < oldValues.Rows.Count) details.Rows[i][1] = oldValues.Rows[i][0];
-				if (newValues != null && i < newValues.Rows.Count) details.Rows[i][2] = newValues.Rows[i][0];
+				var item = details.Rows.Add(names[i], i < oldValues.Length ? oldValues[i] : "");
+				if (showChange) item[2] = i < newValues.Length ? newValues[i] : "";
 			}
 			return details;
 		}
@@ -505,14 +352,7 @@ namespace Station_System.PL
 
 		private async void frm_History_Shown(object sender, EventArgs e)
 		{
-			DataTable dataTable = new DataTable();
-			dataTable.Columns.Add("الحقل");
-			dataTable.Columns.Add("القيمة");
-			dataTable.Columns.Add("القيمة الجديدة");
-			dgv_HistoryDetails.DataSource = dataTable;
-			dgv_HistoryDetails.Columns[0].Width = 180;
-			dgv_HistoryDetails.Columns[1].Width = (dgv_HistoryDetails.Size.Width - 185) / 2;
-			dgv_HistoryDetails.Columns[2].Width = (dgv_HistoryDetails.Size.Width - 185) / 2;
+			BindDetails(ReadDetails(null, null, null, null));
 			await RunReportAsync(async token =>
 			{
 				await LoadFiltersAsync(token);
@@ -524,7 +364,6 @@ namespace Station_System.PL
 		{
 			if (disposing)
 			{
-				detailRecords?.Cancel();
 				detailFont?.Dispose();
 				components?.Dispose();
 			}

@@ -189,6 +189,7 @@ ORDER BY d.materialID;"))
                     LockPosting(connection, transaction);
                     EnsureSchema(connection, transaction);
                     if (existingEntryId > 0) CheckEntry(connection, transaction, existingEntryId, documentType);
+                    var history = dataAcess.OperationHistory.CaptureEntry(transaction, existingEntryId);
                     Dictionary<long, long> previous = ReadPrevious(connection, transaction, existingEntryId, movementMethod);
                     TankAllocationBalances.Validate(connection, transaction, previous, plan, invoiceDate.Date, approval);
                     RemovePrevious(connection, transaction, existingEntryId, previous);
@@ -210,6 +211,7 @@ ORDER BY d.materialID;"))
                     Guid operationId = Guid.NewGuid();
                     foreach (SalesReturnTankAllocation allocation in plan)
                         InsertMovement(connection, transaction, entryId, allocation, invoiceDate.Date, userId, notes, operationId, movementMethod, documentType);
+                    history?.Complete("تعديل");
                     return entryId;
                 },proposedDebits);
         }
@@ -227,10 +229,12 @@ ORDER BY d.materialID;"))
                     LockPosting(connection, transaction);
                     EnsureSchema(connection, transaction);
                     CheckEntry(connection, transaction, entryId, documentType);
+                    var history = dataAcess.OperationHistory.CaptureEntry(transaction, entryId);
                     Dictionary<long, long> previous = ReadPrevious(connection, transaction, entryId, MovementMethodFor(documentType));
                     TankAllocationBalances.Validate(connection, transaction, previous, Array.Empty<SalesReturnTankAllocation>(), DateTime.MinValue);
                     RemovePrevious(connection, transaction, entryId, previous);
                     using (SqlCommand command = Command(connection, transaction, invoiceDeleteSql)) command.ExecuteNonQuery();
+                    history.Complete("حذف");
                     transaction.Commit();
                 }
                 catch { Rollback(transaction); throw; }

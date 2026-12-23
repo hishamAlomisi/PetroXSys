@@ -240,7 +240,7 @@ namespace Station_System.PL
                   insert into tblIncomAmanat (storeEntryID,percents,notes) values(@storeEntryID,{percent},N'{note}');");
             try
             {
-                long storeId = AmanatPosting.Save(query);
+                long storeId = AmanatPosting.Save(query, editing ? record.StoreId : 0, income: true);
                 if(editing) msg.infMsg();
                 ShowLedger(storeId);
             }
@@ -252,7 +252,7 @@ namespace Station_System.PL
             if (!dataAcess.BranchPermissions.Check(this, "Delete")) return;
             var record=CurrentRecord;
             if(record!=null && CheckLast(record,record.AccountId,record.MaterialId) &&
-                Requests.deleteWithParam("tblAmanatStore",new[]{"id"},new[]{record.StoreId.ToString(CultureInfo.InvariantCulture)}))
+                AmanatPosting.ConfirmDelete(record.StoreId, income: true))
             {
                 (view.Ledger.ItemsSource as ObservableCollection<IncomeRecord>)?.Remove(record);
                 ResetEntry();

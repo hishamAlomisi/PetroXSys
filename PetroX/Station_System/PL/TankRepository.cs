@@ -253,6 +253,16 @@ namespace Station_System.PL
 			using (var transaction = connection.BeginTransaction())
 			using (var command = dataAcess.BranchDatabase.ReadCommand(PetroX.Inventory.TankTransferSql.Change, connection, transaction))
 			{
+				// The outgoing movement identifies the complete transfer, including its receiving tank.
+				var history = OperationHistory.Capture(transaction, "تفريغ من خزان لآخر", Convert.ToInt64(record["id"]), @"
+					SELECT m.id AS [الرقم], m.movementDate AS [التاريخ], s.tankName AS [من خزان],
+					       t.tankName AS [إلى خزان], a.materialName AS [المادة], m.quantityLiters AS [الكمية باللتر]
+					FROM dbo.tblStation_TankMovements m WITH (UPDLOCK,HOLDLOCK)
+					JOIN dbo.tblStation_Tanks s ON s.id=m.tankID
+					JOIN dbo.tblStation_Tanks t ON t.id=m.relatedTankID
+					JOIN dbo.tblMaterials a ON a.id=m.materialID
+					WHERE m.id=@id AND m.direction=-1 AND m.movementMethod=N'تفريغ إلى خزان آخر'" +
+					(BranchDatabase.IsInstalled ? " AND m.BranchID=dbo.PetroXCurrentBranchID()" : ""));
 				command.Parameters.Add("@id", SqlDbType.BigInt).Value = record["id"];
 				command.Parameters.Add("@expectedSource", SqlDbType.BigInt).Value = record["sourceTankId"];
 				command.Parameters.Add("@expectedTarget", SqlDbType.BigInt).Value = record["targetTankId"];
@@ -265,6 +275,7 @@ namespace Station_System.PL
 				using (var reader = command.ExecuteReader())
 					while (reader.Read()) capacity.Record(reader.GetInt64(0), reader.GetString(1), reader.GetDecimal(2));
 				capacity.RequireApproval(approval);
+				history.Complete();
 				transaction.Commit();
 			}
 		}

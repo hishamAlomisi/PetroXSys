@@ -28,13 +28,15 @@ namespace Station_System.PL
             public FontWeight Weight => Children.Length == 0 ? FontWeights.Normal : FontWeights.SemiBold;
             public event PropertyChangedEventHandler PropertyChanged;
 
-            internal Grant(PermissionNode definition, Action changed, Grant parent = null)
+            internal Grant(PermissionNode definition, Action changed, bool adminOnly = false, Grant parent = null)
             {
                 this.parent = parent;
                 this.changed = changed;
                 Caption = definition.Caption;
                 Key = definition.Key;
-                Children = definition.Children.Select(item => new Grant(item, changed, this)).ToArray();
+                Children = definition.Children.Select(item => new Grant(item, changed, adminOnly, this))
+                    .Where(item => !adminOnly || item.Children.Length > 0 || PermissionCatalog.RequiresExplicitGrant(item.Key))
+                    .ToArray();
             }
 
             public bool Selected
@@ -83,6 +85,7 @@ namespace Station_System.PL
         {
             public long GroupID { get; set; }
             public long UserID { get; set; }
+            public bool IsAdmin { get; set; }
             public string Caption { get; set; }
         }
 
@@ -96,7 +99,8 @@ namespace Station_System.PL
         private readonly TreeView tree;
         private readonly ListBox destinations, members;
         private readonly TextBlock feedback, memberHeading;
-        private readonly Grant root;
+        private readonly Grant fullTree, adminTree;
+        private Grant Root => Target?.IsAdmin == true ? adminTree : fullTree;
         private DataSet directory;
         private bool selecting, ready, dirty;
         private bool UserMode => kind.SelectedIndex == 1;
@@ -144,12 +148,14 @@ namespace Station_System.PL
             save.Name = "btnSave";
             save.Click += (s, e) => Save(false);
 
-            root = new Grant(PermissionCatalog.Root, () =>
+            void MarkChanged()
             {
                 dirty = true;
                 feedback.Text = "تعديلات غير محفوظة. ستُطبّق الشجرة على الفروع المؤشّرة فقط.";
-            });
-            tree = CreateTree(root);
+            }
+            fullTree = new Grant(PermissionCatalog.Root, MarkChanged);
+            adminTree = new Grant(PermissionCatalog.Root, MarkChanged, adminOnly: true);
+            tree = CreateTree(fullTree);
             var ledger = new Grid { Background = Brushes.White };
             ledger.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(36, GridUnitType.Star) });
             ledger.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(64, GridUnitType.Star) });
@@ -269,9 +275,9 @@ namespace Station_System.PL
         {
             var candidates = UserMode
                 ? directory.Tables["Links"].AsEnumerable().GroupBy(row => Convert.ToInt64(row["UserID"])).Select(rows => new Subject
-                    { UserID = rows.Key, GroupID = Convert.ToInt64(rows.First()["GroupID"]), Caption = Convert.ToString(rows.First()["UserName"]) })
+                    { UserID = rows.Key, GroupID = Convert.ToInt64(rows.First()["GroupID"]), IsAdmin = rows.First().Field<bool>("IsAdmin"), Caption = Convert.ToString(rows.First()["UserName"]) })
                 : directory.Tables["Groups"].AsEnumerable().Select(row => new Subject
-                    { GroupID = Convert.ToInt64(row["GroupID"]), Caption = Convert.ToString(row["GroupName"]) });
+                    { GroupID = Convert.ToInt64(row["GroupID"]), IsAdmin = row.Field<bool>("IsAdmin"), Caption = Convert.ToString(row["GroupName"]) });
             var choices = candidates.ToArray();
             subject.ItemsSource = choices;
             subject.SelectedItem = choices.FirstOrDefault(item => item.UserID == previous?.UserID && item.GroupID == previous.GroupID)
@@ -301,6 +307,10 @@ namespace Station_System.PL
             long branchId = SourceID;
             destinations.Items.Clear();
             members.ItemsSource = null;
+            var root = Root;
+            var top = (TreeViewItem)tree.Items[0];
+            top.Header = root;
+            top.ItemsSource = root.Children;
             root.Read(null);
             if (target == null || branchId == 0)
             {
@@ -327,6 +337,7 @@ namespace Station_System.PL
             feedback.Text = !UserMode ? "تظهر صلاحيات الفرع المختار. حدّد فروع الحفظ لتطبيق الصلاحيات نفسها عليها."
                 : personal ? "للمستخدم صلاحيات مستقلة في هذا الفرع. يمكنك استعادة صلاحيات مجموعته."
                 : "يستخدم صلاحيات مجموعته في هذا الفرع. الحفظ ينشئ له صلاحيات مستقلة في الفروع المؤشّرة.";
+            if (target.IsAdmin) feedback.Text = "تظهر فقط الصلاحيات التي تتطلب منحاً صريحاً لمدراء النظام. " + feedback.Text;
             ready = true;
         }
 
@@ -345,7 +356,7 @@ namespace Station_System.PL
             try
             {
                 var ids = selected.Select(box => (long)box.Tag).ToArray();
-                BranchGrantStore.Save(Target.UserID, Target.GroupID, ids, root.CheckedKeys(), inherit);
+                BranchGrantStore.Save(Target.UserID, Target.GroupID, ids, Root.CheckedKeys(), inherit);
                 saved = true;
                 dirty = false;
                 BranchPermissions.Reload();

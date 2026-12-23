@@ -213,22 +213,49 @@ IF @dailyEventsLock<0 RAISERROR(N'تعذر حفظ تغيير البيع بسبب
 			view.New.IsEnabled = true;
 		}
 
-		private void refColumns()
+		private static bool CanSelectWorker => BranchPermissions.Allows(nameof(frmDailySalse3), "SelectWorker");
+
+		private long SelectedWorkerId => view.Worker.SelectedIndex > 0 ? QuickEntryPumpWorkers.ReadId(view.Worker.SelectedValue) : 0;
+
+		private bool NeedsWorker => SelectedWorkerId == 0 && !CanSelectWorker;
+
+		private static bool CanEditPumpColumn(string column)
 		{
-			dgvPumps.ClearSelection();
-			if (dgvPumps.Columns.Count > 6)
+			switch (column)
 			{
-				for (int i = 0; i < dgvPumps.Columns.Count; i++)
-				{
-					dgvPumps.Columns[i].SortMode = DataGridViewColumnSortMode.NotSortable;
-					dgvPumps.Columns[i].ReadOnly = true;
-				}
-				dgvPumps.Columns[6].ReadOnly = false;
-				dgvPumps.Rows[dgvPumps.Rows.Count - 1].ReadOnly = true;
-				dgvPumps.Rows[dgvPumps.Rows.Count - 1].Frozen = true;
-				dgvPumps.Columns[4].ReadOnly = false;
+				case "القراءة الحالية":
+				case "amanat": return true;
+				case "سعر اللتر": return BranchPermissions.Allows(nameof(frmDailySalse3), "EditPrice");
+				case "اسم العامل": return CanSelectWorker;
+				default: return false;
 			}
-			dgvPumps.ClearSelection();
+		}
+
+		private bool HasRequiredWorker()
+		{
+			if (!NeedsWorker) return true;
+			msg.errorMsg("يجب اختيار عامل محدد قبل إنشاء فاتورة جديدة.");
+			view.Worker.IsEnabled = true;
+			NativeInputState.Focus(view.Worker);
+			return false;
+		}
+
+		private bool CheckPumpEdits(DataTable visible, bool isEdit)
+		{
+			// A grant can be withdrawn while the invoice is open. Compare against the displayed copy before posting.
+			if (!isEdit && !HasRequiredWorker()) return false;
+			bool editPrice = CanEditPumpColumn("سعر اللتر"), selectWorker = CanSelectWorker;
+			foreach (DataRow row in visible.Rows)
+			{
+				if (row.RowState == DataRowState.Deleted || QuickEntryPumpWorkers.ReadId(row["pumpID"]) == 0) continue;
+				if (!editPrice && (!row.HasVersion(DataRowVersion.Original) || QuickEntryPumpWorkers.Number(row["سعر اللتر"]) !=
+					QuickEntryPumpWorkers.Number(row["سعر اللتر", DataRowVersion.Original])))
+					return BranchPermissions.Check(this, "EditPrice");
+				if (!selectWorker && (!row.HasVersion(DataRowVersion.Original) || QuickEntryPumpWorkers.ReadId(row["workerID"]) !=
+					(isEdit ? QuickEntryPumpWorkers.ReadId(row["workerID", DataRowVersion.Original]) : SelectedWorkerId)))
+					return BranchPermissions.Check(this, "SelectWorker");
+			}
+			return true;
 		}
 
 		private void initalData()
@@ -417,6 +444,7 @@ VALUES(@st_EntryID,{pump},{material},CONVERT(float,{Number("القراءة ال�
 			bool writePumpRows;
 			try
 			{
+				if (!CheckPumpEdits((DataTable)dgvPumps.DataSource, isEdit)) return false;
 				postingPumpRows = PostingPumpRows(isEdit);
 				writePumpRows = !isEdit || QuickEntryPumpWorkers.PumpRowsChanged((DataTable)dgvPumps.DataSource, dtBillRows, view.Number.Text);
 			}
@@ -764,7 +792,8 @@ VALUES(@st_EntryID,{pump},{material},CONVERT(float,{Number("القراءة ال�
 
 		private void cmbWorker_SelectedIndexChanged(object sender, EventArgs e)
 		{
-			if (view.Worker.IsKeyboardFocusWithin)
+			// After editing starts the filters are locked. A worker picked for the next invoice must not discard the current edits.
+			if (view.Material.IsEnabled && !string.IsNullOrWhiteSpace(view.Number.Text))
 			{
 				getAllRows(view.Number.Text);
 				hideColumns();
@@ -829,18 +858,19 @@ VALUES(@st_EntryID,{pump},{material},CONVERT(float,{Number("القراءة ال�
 						row.Cells[0].Style.ForeColor = row.DefaultCellStyle.BackColor;
 						continue;
 					}
-					long selected = QuickEntryPumpWorkers.ReadId(row.Cells[8].Value);
+					long selected = QuickEntryPumpWorkers.ReadId(row.Cells["اسم العامل"].Value);
 					DataTable options = QuickEntryPumpWorkers.CreateOptions(dtPumpWorkerAssignments, dtCellWorkers,
 						QuickEntryPumpWorkers.ReadId(row.Cells["pumpID"].Value), selected,
 						view.Number.Text != newInvoiceNumber);
-					if (!options.Rows.Cast<DataRow>().Any(option => QuickEntryPumpWorkers.ReadId(option["id"]) == selected))
+					if (CanSelectWorker && !options.Rows.Cast<DataRow>().Any(option => QuickEntryPumpWorkers.ReadId(option["id"]) == selected))
 						selected = options.Rows.Count > 0 ? (long)options.Rows[0]["id"] : 0;
 					var cell = new DataGridViewComboBoxCell
 					{
 						DataSource = options, DisplayMember = "workerName", ValueMember = "id", ValueType = typeof(long),
-						DisplayStyle = DataGridViewComboBoxDisplayStyle.ComboBox, FlatStyle = FlatStyle.Flat
+						DisplayStyle = CanSelectWorker ? DataGridViewComboBoxDisplayStyle.ComboBox : DataGridViewComboBoxDisplayStyle.Nothing,
+						FlatStyle = FlatStyle.Flat
 					};
-					row.Cells[8] = cell;
+					row.Cells["اسم العامل"] = cell;
 					cell.Value = selected > 0 ? (object)selected : null;
 					SynchronizePumpWorker(row);
 				}
@@ -853,13 +883,13 @@ VALUES(@st_EntryID,{pump},{material},CONVERT(float,{Number("القراءة ال�
 		{
 			if (row.IsNewRow || !dgvPumps.Columns.Contains("pumpID")
 				|| QuickEntryPumpWorkers.ReadId(row.Cells["pumpID"].Value) == 0) return;
-			long selected = QuickEntryPumpWorkers.ReadId(row.Cells[8].Value);
+			long selected = QuickEntryPumpWorkers.ReadId(row.Cells["اسم العامل"].Value);
 			if (QuickEntryPumpWorkers.ReadId(row.Cells["workerID"].Value) != selected) row.Cells["workerID"].Value = selected;
 		}
 
 		private void dgvPumps_WorkerValueChanged(object sender, DataGridViewCellEventArgs e)
 		{
-			if (!configuringPumpWorkers && e.RowIndex >= 0 && e.ColumnIndex == 8)
+			if (!configuringPumpWorkers && e.RowIndex >= 0 && e.ColumnIndex >= 0 && dgvPumps.Columns[e.ColumnIndex].Name == "اسم العامل")
 				SynchronizePumpWorker(dgvPumps.Rows[e.RowIndex]);
 		}
 
@@ -892,8 +922,7 @@ VALUES(@st_EntryID,{pump},{material},CONVERT(float,{Number("القراءة ال�
 					dgvPumps.Columns["pumpID"].Visible = false;
 					dgvPumps.Columns["st_EntryID"].Visible = false;
 					dgvPumps.Columns["materialID"].Visible = false;
-					dgvPumps.Columns[8].ReadOnly = false;
-					dgvPumps.Columns[8].Width = 150;
+					dgvPumps.Columns["اسم العامل"].Width = 150;
 					dgvPumps.Columns["workerID"].Visible = false;
 					dgvPumps.Columns["storageID"].Visible = false;
 					dgvPumps.Columns["lastPrice"].HeaderText = "سعر الشراء";
@@ -914,12 +943,13 @@ VALUES(@st_EntryID,{pump},{material},CONVERT(float,{Number("القراءة ال�
 		private void enableCol(bool enable)
 		{
 			foreach(var input in new System.Windows.UIElement[] {view.InvoiceDate,view.Currency,view.Remaining,view.Paid,view.PaymentType,
-				view.Account,view.Notes,view.Save,view.Cancel,view.Worker,view.Material}) input.IsEnabled=enable;
+				view.Account,view.Notes,view.Save,view.Cancel,view.Material}) input.IsEnabled=enable;
+			view.Worker.IsEnabled = true;
 		}
 
 		private void buttonX1_Click(object sender, EventArgs e)
 		{
-			if (!dataAcess.BranchPermissions.Check(this, "New")) return;
+			if (!dataAcess.BranchPermissions.Check(this, "New") || !HasRequiredWorker()) return;
 			if (beginInsert && reallyAdd)
 			{
 				clickedForEdit = false;
@@ -1003,22 +1033,31 @@ VALUES(@st_EntryID,{pump},{material},CONVERT(float,{Number("القراءة ال�
 				{
 					return;
 				}
-				string text = Requests.setDataWithTransaction(DailySalesEventsLockSql + "if (select count(distinct st_entryID) from tblStation_DailySalse)>1\r\nbegin\r\ndelete from tblEntries where id = " + BillEntryID + ";\r\n                    update tblPumps set currentRead = tblStation_DailySalse.currentRead from tblStation_DailySalse where\r\n                       tblStation_DailySalse.pumpID = tblPumps.id and tblStation_DailySalse.st_EntryID = (select top 1 st_EntryID from tblStation_DailySalse order by id desc);\r\n end else\r\n begin\r\n update tblPumps set currentRead = tblPumps.currentRead - tblStation_DailySalse.deff from tblStation_DailySalse where\r\n     tblStation_DailySalse.pumpID = tblPumps.id and tblStation_DailySalse.st_EntryID = (select top 1 st_EntryID from tblStation_DailySalse order by id desc);\r\n delete from tblEntries where id = " + BillEntryID + ";\r\n                    end\r\n ");
-				if (!text.ToLower().Contains("ok"))
+				string text = DailySalesInvoiceEdit.DeleteSale(Convert.ToInt64(BillEntryID), singlePump: false);
+				if (text != "ok")
 				{
 					msg.errorMsg(text);
 					return;
 				}
 			}
-			if (Requests.getData("select storeEntryID from tblAmanatSpend where lastSellEntryID=" + BillEntryID).Rows.Count > 0)
+			string issueError = null;
+			if (long.TryParse(BillEntryID, out long saleId) && saleId > 0)
 			{
-				if (msg.questionWarningMsg("تم الغاء الفاتورة بنجاح\nهل ترغب في الغاء سندات الصرف من الامانات الخاص بهذه الفاتورة"))
+				using var linked = Requests.GetDataWithParameters("SELECT TOP (1) storeEntryID FROM tblAmanatSpend WHERE lastSellEntryID=@sale",
+					new SqlParameter("@sale", SqlDbType.BigInt) { Value = saleId });
+				if (linked.Columns.Contains("error")) issueError = Convert.ToString(linked.Rows[0][0]);
+				else if (linked.Rows.Count > 0)
 				{
-					Requests.setDataWithTransaction("delete from tblAmanatStore where id=(select storeEntryID from tblAmanatSpend where lastSellEntryID=" + BillEntryID + ");");
-				}
-				else
-				{
-					Requests.setDataWithTransaction("update tblAmanatSpend set lastSellEntryID=0 where lastSellEntryID=" + BillEntryID + ";");
+					if (msg.questionWarningMsg("تم الغاء الفاتورة بنجاح\nهل ترغب في الغاء سندات الصرف من الامانات الخاص بهذه الفاتورة"))
+					{
+						try { AmanatPosting.DeleteSaleIssues(saleId); }
+						catch (Exception ex) { issueError = ex.Message; }
+					}
+					else
+					{
+						string result = Requests.setDataWithTransaction("update tblAmanatSpend set lastSellEntryID=0 where lastSellEntryID=" + saleId + ";");
+						if (result != "ok") issueError = result;
+					}
 				}
 			}
 			dtAllBills.Rows.RemoveAt(billRowIndex);
@@ -1037,7 +1076,8 @@ VALUES(@st_EntryID,{pump},{material},CONVERT(float,{Number("القراءة ال�
 			enableCol(enable: false);
 			BillEntryID = "0";
 			clearAll();
-			msg.infMsg();
+			if (issueError == null) msg.infMsg();
+			else msg.errorMsg("أُلغيت الفاتورة وتعذّرت معالجة سندات صرف الأمانات المرتبطة بها.\n" + issueError);
 		}
 
 		private void cmbCurrencies_SelectedIndexChanged(object sender, EventArgs e)
@@ -1463,6 +1503,12 @@ ORDER BY p.id";
 
 		private void dgvPumps_CellBeginEdit(object sender, DataGridViewCellCancelEventArgs e)
 		{
+			if (e.RowIndex < 0 || e.ColumnIndex < 0 || !CanEditPumpColumn(dgvPumps.Columns[e.ColumnIndex].Name)
+				|| dgvPumps.Rows[e.RowIndex].IsNewRow || QuickEntryPumpWorkers.ReadId(dgvPumps.Rows[e.RowIndex].Cells["pumpID"].Value) == 0)
+			{
+				e.Cancel = true;
+				return;
+			}
 			initialPumpValue = dgvPumps.Rows[e.RowIndex].Cells[e.ColumnIndex].Value;
 			if (clickedForEdit)
 			{
@@ -1479,18 +1525,22 @@ ORDER BY p.id";
 		{
 			try
 			{
-				dgvPumps.DataSource = QuickEntryPumpWorkers.FilterRows(dtBillRows, theNumber,
-					view.Worker.SelectedIndex > 0 ? QuickEntryPumpWorkers.ReadId(view.Worker.SelectedValue) : 0,
-					view.Material.SelectedIndex > 0 ? QuickEntryPumpWorkers.ReadId(view.Material.SelectedValue) : 0,
-					theNumber == newInvoiceNumber, dtPumpWorkerAssignments);
-				materialTotals?.Update(dgvPumps);
-				if (dgvPumps.Columns.Count > 1)
+				bool newInvoice = theNumber == newInvoiceNumber;
+				// Switching to all workers must not expose per-pump defaults on a restricted draft.
+				var visible = newInvoice && NeedsWorker
+					? dtBillRows.Clone()
+					: QuickEntryPumpWorkers.FilterRows(dtBillRows, theNumber, SelectedWorkerId,
+						view.Material.SelectedIndex > 0 ? QuickEntryPumpWorkers.ReadId(view.Material.SelectedValue) : 0,
+						newInvoice, dtPumpWorkerAssignments);
+				visible.AcceptChanges();
+				dgvPumps.DataSource = visible;
+				foreach (DataGridViewColumn column in dgvPumps.Columns)
 				{
-					DataGridViewCellStyle defaultCellStyle = dgvPumps.Columns[4].DefaultCellStyle;
-					Color backColor = (dgvPumps.Columns[6].DefaultCellStyle.BackColor = Color.FromArgb(235,245,255));
-					defaultCellStyle.BackColor = backColor;
-					if (dgvPumps.Rows.Count > 0) dgvPumps.Rows[dgvPumps.Rows.Count - 1].ReadOnly = true;
+					column.ReadOnly = !CanEditPumpColumn(column.Name);
+					column.DefaultCellStyle.BackColor = column.ReadOnly ? Color.Empty : Color.FromArgb(235,245,255);
 				}
+				if (dgvPumps.NewRowIndex >= 0) dgvPumps.Rows[dgvPumps.NewRowIndex].ReadOnly = true;
+				materialTotals?.Update(dgvPumps);
 				if (dgvPumps.Columns.Contains("التاريخ"))
 				{
 					dgvPumps.Columns["التاريخ"].DefaultCellStyle.Format = "dd/MM/yyyy";
@@ -1782,8 +1832,10 @@ WHEN COL_LENGTH(N'dbo.tblDailySalesPaymentDetails',N'SuggestedPrefix') IS NULL T
 						if (generalLines.Any(line => !(line.Kind == DailySalesPaymentKind.Receipt ? receipts : other).Contains(line.AccountId)))
 							throw new InvalidOperationException("تغيرت صلاحية أحد حسابات التوزيع أو فرعه. راجع الحساب المحدد قبل الحفظ.");
 					}
+					var history = OperationHistory.CaptureEntry(transaction, entryId);
 					using var command = BranchDatabase.WriteCommand(sql, connection, transaction);
 					command.ExecuteNonQuery();
+					history?.Complete("تعديل");
 					return "ok";
 				}, ceilingPlan);
 			}

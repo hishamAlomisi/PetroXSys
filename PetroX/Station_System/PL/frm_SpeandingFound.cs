@@ -337,16 +337,7 @@ namespace Station_System.PL
 			else if (MessageBox.Show("سيتم حذف البيانات نهائيا\u064b \n هل انت متأكد؟", "حذف سند صرف ", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) == DialogResult.Yes && process_id != 0.0)
 			{
 				result = bl.deleted(process_id.ToString(), "speanding");
-				getColumnsName();
-				string docid = dgv_currency.CurrentRow.Cells[0].Value.ToString();
-				string columnsName = colName;
-				string description = cellsValue;
-				string descriptionNew = cellsNewValues;
-				string thedate = BusinessDate.SqlText(dtp_date.Value);
-				string userid = clsSettings.userID.ToString();
-				DateTime now = DateTime.Now;
-				Program.dal.insertAll_intoHistory(docid, "حذف", "سند صرف عملاء", columnsName, description, descriptionNew, thedate, userid, BusinessDate.SqlTimestamp(now));
-				if (!(result != "-1") || !(result != "0"))
+				if (result != "1")
 				{
 					MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b", "سند صرف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 					return;
@@ -634,15 +625,6 @@ namespace Station_System.PL
 						MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b", "تعديل سند صرف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 						return;
 					}
-					getNewValue();
-					string docid = rowsIndex;
-					string columnsName = colName;
-					string description = cellsValue;
-					string descriptionNew = cellsNewValues;
-					string thedate = BusinessDate.SqlText(DateTime.Now);
-					string userid = clsSettings.userID.ToString();
-					DateTime now = DateTime.Now;
-					Program.dal.insertAll_intoHistory(docid, "تعديل", "سند صرف عملاء", columnsName, description, descriptionNew, thedate, userid, BusinessDate.SqlTimestamp(now));
 					MessageBox.Show("تمت العملية بنجــــــاح", "تعديل سند صرف عملاء", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 					clrar();
 				}

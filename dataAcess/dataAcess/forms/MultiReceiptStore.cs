@@ -15,7 +15,7 @@ namespace dataAcess.forms
     {
         public long EntryID, Number, FundID, UserID;
         public DateTime Date;
-        public string Notes, FundName, UserName, BranchName;
+        public string Notes, FundName, FundNumber, UserName, BranchName;
         public bool Posted;
         public byte[] Version;
     }
@@ -72,7 +72,7 @@ namespace dataAcess.forms
             string branchName=includeBranchName ? ", b.BranchNameArabic BranchName" : "";
             string branchJoin=includeBranchName ? " LEFT JOIN dbo.tblBranches b ON b.ID=e.BranchID" : "";
             return $@"SELECT e.ID EntryID,e.DocID Number,e.TheDate,e.Notes,e.UserID,e.Debited,
-                h.FundID,h.Version,a.AccountName FundName,u.UserName{branchName}
+                h.FundID,h.Version,a.AccountName FundName,a.AccountNumber FundNumber,u.UserName{branchName}
                 FROM dbo.tblEntries e JOIN {headersTable} h ON h.EntryID=e.ID
                 JOIN dbo.tblAccounts a ON a.ID=h.FundID LEFT JOIN dbo.tblUsers u ON u.ID=e.UserID{branchJoin}";
         }
@@ -180,7 +180,7 @@ namespace dataAcess.forms
                 return new MultiReceiptHeader {EntryID=entry,Number=Convert.ToInt64(reader["Number"]),
                     Date=BusinessDate.Read(reader["TheDate"]).Date,Notes=Convert.ToString(reader["Notes"]),
                     UserID=Convert.ToInt64(reader["UserID"]),Posted=Convert.ToInt32(reader["Debited"])!=0,
-                    FundID=Convert.ToInt64(reader["FundID"]),
+                    FundID=Convert.ToInt64(reader["FundID"]),FundNumber=Convert.ToString(reader["FundNumber"]),
                     Version=(byte[])reader["Version"],FundName=Convert.ToString(reader["FundName"]),UserName=Convert.ToString(reader["UserName"]),
                     BranchName=includeBranchName?reader["BranchName"] as string:null};
             }
@@ -261,6 +261,7 @@ namespace dataAcess.forms
         {
             Write(expected.EntryID,(connection,transaction)=>{
                 var current=Check(connection,transaction,expected); CheckAccount(connection,transaction,fund,true);
+                var before=Snapshot(transaction,current);
                 string fundDetailColumn=isSpending?"CreditDetailID":"DebitDetailID";
                 using(var command=Command(connection,transaction,$@"UPDATE dbo.tblEntries SET TheDate=@date,Notes=@notes,TheYear=YEAR(@date) WHERE ID=@entry;
                     UPDATE {headersTable} SET FundID=@fund WHERE EntryID=@entry;
@@ -270,7 +271,7 @@ namespace dataAcess.forms
                 }
                 foreach(var line in ReadLines(connection,transaction,expected.EntryID))
                     UpdateDetails(connection,transaction,expected.EntryID,line,fund,notes);
-                Audit(connection,transaction,current,"تعديل",current.Notes,notes);
+                Audit(transaction,current.Number,"تعديل",before,Snapshot(transaction,ReadHeader(connection,transaction,current.EntryID,false)));
                 return true;
             });
         }
@@ -315,6 +316,7 @@ namespace dataAcess.forms
             string error=line.Validate(); if(error!=null)throw new InvalidOperationException(error);
             return Write(expected.EntryID,(connection,transaction)=>{
                 var header=Check(connection,transaction,expected);CheckAccount(connection,transaction,line.AccountID,false);
+                var before=line.ID>0 ? Snapshot(transaction,header,line.ID) : null;
                 using(var command=Command(connection,transaction,"",header.EntryID))
                 {
                     LineParameters(command,line,header.FundID,header.Notes,AccountName(connection,transaction,line.AccountID));
@@ -348,7 +350,7 @@ namespace dataAcess.forms
                         SELECT CONVERT(bigint,SCOPE_IDENTITY());";
                     command.CommandText=BranchDatabase.ScopeWrite(command.CommandText);
                     long id=Convert.ToInt64(command.ExecuteScalar());
-                    Audit(connection,transaction,header,line.ID>0?"تعديل صف":"إضافة صف",line.ID.ToString(CultureInfo.InvariantCulture),id.ToString(CultureInfo.InvariantCulture));
+                    Audit(transaction,header.Number,line.ID>0?"تعديل صف":"إضافة صف",before,Snapshot(transaction,header,id));
                     return ReadLines(connection,transaction,header.EntryID).Single(saved=>saved.ID==id);
                 }
             });
@@ -368,6 +370,7 @@ namespace dataAcess.forms
         {
             Write(expected.EntryID,(connection,transaction)=>{
                 var header=Check(connection,transaction,expected);
+                var before=Snapshot(transaction,header,line.ID);
                 using(var command=Command(connection,transaction,$@"DECLARE @debit bigint,@credit bigint;
                     SELECT @debit=DebitDetailID,@credit=CreditDetailID FROM {linesTable} WITH(UPDLOCK,HOLDLOCK)
                     WHERE ID=@id AND EntryID=@entry AND Version=@version;
@@ -380,18 +383,19 @@ namespace dataAcess.forms
                     command.Parameters.Add("@id",SqlDbType.BigInt).Value=line.ID;
                     command.Parameters.Add("@version",SqlDbType.Binary,8).Value=line.Version;command.ExecuteNonQuery();
                 }
-                Audit(connection,transaction,header,"حذف صف",line.ID.ToString(CultureInfo.InvariantCulture),"");return true;
+                Audit(transaction,header.Number,"حذف صف",before,null);return true;
             });
         }
         internal void Delete(MultiReceiptHeader expected)
         {
             Write(expected.EntryID,(connection,transaction)=>{
                 var header=Check(connection,transaction,expected);
-                Audit(connection,transaction,header,"حذف",header.Notes,"");
+                var before=Snapshot(transaction,header);
                 using(var command=Command(connection,transaction,$@"DELETE {linesTable} WHERE EntryID=@entry;
                     DELETE dbo.tblEntriesDetails WHERE ParentID=@entry;
                     DELETE {headersTable} WHERE EntryID=@entry;
                     DELETE dbo.tblEntries WHERE ID=@entry AND DocType=@type;",header.EntryID))command.ExecuteNonQuery();
+                Audit(transaction,header.Number,"حذف",before,null);
                 return true;
             });
         }
@@ -414,7 +418,8 @@ namespace dataAcess.forms
                 using(var command=Command(connection,transaction,$@"UPDATE dbo.tblEntries SET Debited=@posted WHERE ID=@entry;
                     UPDATE {headersTable} SET FundID=FundID WHERE EntryID=@entry;",header.EntryID))
                 {command.Parameters.Add("@posted",SqlDbType.Bit).Value=posted;command.ExecuteNonQuery();}
-                Audit(connection,transaction,header,posted?"ترحيل":"إلغاء الترحيل",header.Posted?"1":"0",posted?"1":"0");return true;
+                Audit(transaction,header.Number,posted?"ترحيل":"إلغاء الترحيل",HeaderSnapshot(header),
+                    HeaderSnapshot(ReadHeader(connection,transaction,header.EntryID,false)));return true;
             });
         }
         internal void Printed(long entry)
@@ -425,17 +430,61 @@ namespace dataAcess.forms
                 return command.ExecuteNonQuery();
             });
         }
-        private void Audit(SqlConnection connection,SqlTransaction transaction,MultiReceiptHeader header,string action,string before,string after)
+        private static Dictionary<string,string> HeaderSnapshot(MultiReceiptHeader header)
         {
-            using(var command=Command(connection,transaction,Requests.HistorySql,header.EntryID))
+            var fields=new Dictionary<string,string>
             {
-                command.Parameters.AddWithValue("@docId",header.Number);command.Parameters.AddWithValue("@action",action);
-                command.Parameters.AddWithValue("@docType",DocumentType);
-                command.Parameters.AddWithValue("@cols","رقم السند$الملاحظات");
-                command.Parameters.AddWithValue("@old",before??"");command.Parameters.AddWithValue("@new",after??"");
-                command.Parameters.Add("@historyDate",SqlDbType.DateTime).Value=header.Date;
-                command.Parameters.AddWithValue("@time",DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss",CultureInfo.InvariantCulture));command.ExecuteNonQuery();
+                ["رقم السند"]=header.Number.ToString(CultureInfo.InvariantCulture),
+                ["تاريخ السند"]=BusinessDate.Display(header.Date),
+                ["رقم حساب الصندوق"]=header.FundNumber,
+                ["الصندوق"]=header.FundName,
+                ["الملاحظات"]=header.Notes,
+                ["حالة الترحيل"]=header.Posted ? "مرحل" : "غير مرحل",
+                ["مستخدم السند"]=header.UserName
+            };
+            if(header.BranchName!=null)fields.Add("الفرع",header.BranchName);
+            return fields;
+        }
+
+        // The edited grid row already contains the user's changes. Read the saved values under
+        // the same transaction as the mutation, including all rows for a whole-document change.
+        private Dictionary<string,string> Snapshot(SqlTransaction transaction,MultiReceiptHeader header,long? lineId=null)
+        {
+            var fields=HeaderSnapshot(header);
+            string filter=lineId.HasValue ? " AND l.ID=@lineId" : "";
+            using var command=Command(transaction.Connection,transaction,$@"SELECT l.ID [رقم الصف],
+                l.Amount [المبلغ],c.CurrencyName [العملة],l.ExchangePrice [سعر الصرف],
+                l.AccountAmount [مبلغ الحساب],ac.CurrencyName [عملة الحساب],l.AccountExchangePrice [سعر صرف الحساب],
+                a.AccountNumber [رقم الحساب],a.AccountName [الحساب],l.Notes [البيان],l.EnterTime [وقت إدخال الصف],u.UserName [مستخدم الصف]
+                FROM {linesTable} l WITH(UPDLOCK,HOLDLOCK)
+                LEFT JOIN dbo.tblAccounts a ON a.ID=l.AccountID
+                LEFT JOIN dbo.tblCurrencies c ON c.ID=l.CurrencyID
+                LEFT JOIN dbo.tblCurrencies ac ON ac.ID=l.AccountCurrencyID
+                LEFT JOIN dbo.tblUsers u ON u.ID=l.UserID
+                WHERE l.EntryID=@entry{filter} ORDER BY l.ID",header.EntryID);
+            if(lineId.HasValue)command.Parameters.Add("@lineId",SqlDbType.BigInt).Value=lineId.Value;
+            using var reader=command.ExecuteReader();
+            int row=0;
+            while(reader.Read())
+            {
+                string suffix=lineId.HasValue ? "" : " ("+(++row).ToString(CultureInfo.InvariantCulture)+")";
+                for(int i=0;i<reader.FieldCount;i++)
+                {
+                    object value=reader[i];
+                    fields.Add(reader.GetName(i)+suffix,value is DateTime time ? BusinessDate.DisplayTimestamp(time) :
+                        value is decimal amount ? amount.ToString("0.##########",CultureInfo.InvariantCulture) :
+                        Convert.ToString(value,CultureInfo.InvariantCulture));
+                }
             }
+            return fields;
+        }
+
+        private void Audit(SqlTransaction transaction,long number,string action,
+            Dictionary<string,string> before,Dictionary<string,string> after)
+        {
+            string[] columns=(before??after).Keys.ToArray();
+            string[] Values(Dictionary<string,string> fields) => fields==null ? null : columns.Select(key=>fields[key]).ToArray();
+            OperationHistory.Write(transaction,number,action,DocumentType,columns,Values(before),Values(after),Convert.ToInt64(clsSettings.userID));
         }
     }
 }

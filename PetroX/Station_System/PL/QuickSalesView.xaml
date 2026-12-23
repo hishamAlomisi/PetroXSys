@@ -22,11 +22,20 @@
                             <ui:DateSelector x:Name="InvoiceDate" KeyboardNavigation.TabIndex="2" AutomationProperties.Name="تاريخ الفاتورة"/>
                         </ui:InputField>
                     </Grid>
-                    <Grid Grid.Row="0">
-                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                        <ui:InputField Caption="الوردية"><ComboBox x:Name="Shift" Style="{StaticResource Choice}" TabIndex="1"/></ui:InputField>
-                        <CheckBox x:Name="DistributeReturn" Grid.Row="1" Visibility="Collapsed" IsChecked="True" Content="توزيع المرتجع" FlowDirection="RightToLeft" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    <ui:InputField Caption="الوردية"><ComboBox x:Name="Shift" Style="{StaticResource Choice}" TabIndex="1"/></ui:InputField>
+                    <Grid x:Name="ReturnPayment" Visibility="Collapsed">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="75*"/><ColumnDefinition Width="6"/><ColumnDefinition Width="25*"/>
+                        </Grid.ColumnDefinitions>
+                        <ui:InputField Grid.Column="2" Caption="نوع الدفع"><ComboBox x:Name="PaymentType" Style="{StaticResource Choice}" TabIndex="3"/></ui:InputField>
+                        <ui:InputField x:Name="AccountField" Caption="حساب الدفع"><ui:AccountEntry x:Name="Account" KeyboardNavigation.TabIndex="4"/></ui:InputField>
                     </Grid>
+                    <Grid x:Name="ReturnAmounts" Grid.Column="2" Grid.Row="1" Visibility="Collapsed">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="40*"/><ColumnDefinition Width="6"/><ColumnDefinition Width="60*"/>
+                        </Grid.ColumnDefinitions>
+                    </Grid>
+                    <CheckBox x:Name="DistributeReturn" Grid.Row="1" Visibility="Collapsed" IsChecked="True" Content="توزيع المرتجع" FlowDirection="RightToLeft" HorizontalAlignment="Right" VerticalAlignment="Center" TabIndex="6"/>
                     <ui:InputField Grid.Column="2" Grid.Row="1" Caption="إجمالي قيمة الفاتورة" CaptionGroup="SalesRight"><ui:NumberBox x:Name="Total" IsReadOnly="True" IsTabStop="False"/></ui:InputField>
                     <ui:InputField Grid.Row="1" Caption="العملة" CaptionGroup="SalesLeft"><ComboBox x:Name="Currency" Style="{StaticResource Choice}" TabIndex="3"/></ui:InputField>
                     <ui:InputField Grid.Column="2" Grid.Row="2" Grid.RowSpan="2" Caption="ملاحظات الفاتورة" VerticalContentAlignment="Top" CaptionGroup="SalesRight" FillAvailableHeight="True" Height="Auto" MinHeight="27">
@@ -36,9 +45,7 @@
                     <ui:InputField Grid.Row="3" Caption="المادة" CaptionGroup="SalesLeft"><ComboBox x:Name="Material" Style="{StaticResource Choice}" TabIndex="10"/></ui:InputField>
                     <StackPanel Visibility="Collapsed">
                         <ui:InputField Caption="المبلغ المدفوع" CaptionGroup="SalesRight"><ui:NumberBox x:Name="Paid" TabIndex="4"/></ui:InputField>
-                        <ui:InputField Caption="نوع الدفع" CaptionGroup="SalesRight"><ComboBox x:Name="PaymentType" Style="{StaticResource Choice}" TabIndex="5"/></ui:InputField>
                         <ui:InputField Caption="المبلغ الفارق" CaptionGroup="SalesLeft"><ui:NumberBox x:Name="Remaining" IsReadOnly="True" IsTabStop="False"/></ui:InputField>
-                        <ui:InputField x:Name="AccountField" Caption="حساب الصندوق" CaptionGroup="SalesLeft"><ui:AccountEntry x:Name="Account" KeyboardNavigation.TabIndex="6"/></ui:InputField>
                         <ui:InputField Caption="حساب العجز" CaptionGroup="SalesLeft"><ui:AccountEntry x:Name="DifferenceAccount" KeyboardNavigation.TabIndex="8"/></ui:InputField>
                     </StackPanel>
                 </Grid>

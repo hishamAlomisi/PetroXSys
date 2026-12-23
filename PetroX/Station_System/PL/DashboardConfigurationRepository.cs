@@ -178,6 +178,14 @@ BEGIN
             if (item.SourceKind == "Builtin" && !CreateDefaults().Any(x => x.BuiltinKey == item.BuiltinKey)) throw new ArgumentException("المصدر الحالي متاح للعناصر الافتراضية فقط.");
             if (item.SortOrder < 0 || item.SortOrder > 1000000) throw new ArgumentException("ترتيب العرض غير صالح.");
         }
+        private static dataAcess.OperationHistory ItemHistory(SqlTransaction transaction, int id) =>
+            dataAcess.OperationHistory.CaptureSettings(transaction, "عناصر لوحة المعلومات", id, @"
+                SELECT ID [الرقم],Title [العنوان],DisplayKind [العرض],SourceKind [المصدر],BuiltinKey [المؤشر],
+                    IsDebit [مدين],IconKey [الأيقونة],Description [الوصف],SortOrder [الترتيب]
+                FROM dbo.tblDashboardItems WITH(UPDLOCK,HOLDLOCK) WHERE ID=@id;
+                SELECT AccountID [رقم الحساب] FROM dbo.tblDashboardItemAccounts WITH(UPDLOCK,HOLDLOCK)
+                WHERE ItemID=@id ORDER BY AccountID;");
+
         public static int SaveItem(DashboardItemDefinition item)
         {
             ValidateItem(item);
@@ -197,6 +205,7 @@ BEGIN
                             { check.Parameters.Add("@id", SqlDbType.Int).Value = item.Id; check.Parameters.Add("@key", SqlDbType.NVarChar, 50).Value = item.BuiltinKey; if (Convert.ToInt32(check.ExecuteScalar()) != 1) throw new ArgumentException("المصدر الحالي متاح للعنصر الافتراضي نفسه فقط."); }
                         string sql = item.Id == 0 ? "INSERT dbo.tblDashboardItems(Title,DisplayKind,SourceKind,BuiltinKey,IsDebit,IconKey,Description,SortOrder) VALUES(@title,@display,@source,@builtin,@debit,@icon,@description,@sort); SELECT CONVERT(int,SCOPE_IDENTITY());"
                             : "UPDATE dbo.tblDashboardItems SET Title=@title,DisplayKind=@display,SourceKind=@source,BuiltinKey=@builtin,IsDebit=@debit,IconKey=@icon,Description=@description,SortOrder=@sort,UpdatedAt=GETDATE() WHERE ID=@id; IF @@ROWCOUNT<>1 RAISERROR(N'العنصر لم يعد موجوداً. حدّث القائمة.',16,1); SELECT @id;";
+                        var history = item.Id == 0 ? null : ItemHistory(transaction, item.Id);
                         int id;
                         using (var command = Command(connection, transaction, sql))
                         {
@@ -216,6 +225,7 @@ BEGIN
                         if (item.SourceKind == "Accounts") foreach (long accountId in item.AccountIds)
                             using (var command = Command(connection, transaction, "INSERT dbo.tblDashboardItemAccounts(ItemID,AccountID) VALUES(@id,@account)"))
                             { command.Parameters.Add("@id", SqlDbType.Int).Value = id; command.Parameters.Add("@account", SqlDbType.BigInt).Value = accountId; command.ExecuteNonQuery(); }
+                        history?.Complete("تعديل");
                         transaction.Commit(); item.Id = id;
                     }
                     catch { transaction.Rollback(); throw; }
@@ -229,8 +239,12 @@ BEGIN
             using (var connection = Open())
             {
                 RequireAdministrator(connection, null); EnsureSchema(connection);
-                using (var command = Command(connection, null, "DELETE dbo.tblDashboardItems WHERE ID=@id"))
+                using var transaction = connection.BeginTransaction();
+                var history = ItemHistory(transaction, itemId);
+                using (var command = Command(connection, transaction, "DELETE dbo.tblDashboardItems WHERE ID=@id"))
                 { command.Parameters.Add("@id", SqlDbType.Int).Value = itemId; if (command.ExecuteNonQuery() != 1) throw new InvalidOperationException("العنصر لم يعد موجوداً. حدّث القائمة."); }
+                history?.Complete("حذف");
+                transaction.Commit();
             }
             NotifyChanged();
         }
@@ -266,11 +280,17 @@ BEGIN
                         if (requested.Except(items.Select(x => x.Id)).Any()) throw new ArgumentException("أحد العناصر لم يعد موجوداً. حدّث القائمة.");
                         using (var check = Command(connection, transaction, "SELECT COUNT(*) FROM dbo.tblUsers WITH(HOLDLOCK) WHERE ID=@user"))
                         { check.Parameters.Add("@user", SqlDbType.BigInt).Value = userId; if (Convert.ToInt32(check.ExecuteScalar()) != 1) throw new ArgumentException("المستخدم لم يعد موجوداً."); }
+                        var history = dataAcess.OperationHistory.CaptureSettings(transaction, "صلاحيات لوحة المعلومات", userId, @"
+                            SELECT u.ID [الرقم],u.UserName [المستخدم],a.ShowDashboard [إظهار اللوحة]
+                            FROM dbo.tblUsers u LEFT JOIN dbo.tblDashboardUserAccess a WITH(UPDLOCK,HOLDLOCK) ON a.UserID=u.ID WHERE u.ID=@id;
+                            SELECT i.Title [العنصر],s.Enabled [مفعّل] FROM dbo.tblDashboardUserItems s
+                            JOIN dbo.tblDashboardItems i ON i.ID=s.ItemID WHERE s.UserID=@id ORDER BY s.ItemID;");
                         using (var command = Command(connection, transaction, "UPDATE dbo.tblDashboardUserAccess WITH(UPDLOCK,HOLDLOCK) SET ShowDashboard=@show,UpdatedAt=GETDATE() WHERE UserID=@user; IF @@ROWCOUNT=0 INSERT dbo.tblDashboardUserAccess(UserID,ShowDashboard) VALUES(@user,@show); DELETE dbo.tblDashboardUserItems WHERE UserID=@user;"))
                         { command.Parameters.Add("@user", SqlDbType.BigInt).Value = userId; command.Parameters.Add("@show", SqlDbType.Bit).Value = showDashboard; command.ExecuteNonQuery(); }
                         foreach (var item in items)
                             using (var command = Command(connection, transaction, "INSERT dbo.tblDashboardUserItems(UserID,ItemID,Enabled) VALUES(@user,@item,@enabled)"))
                             { command.Parameters.Add("@user", SqlDbType.BigInt).Value = userId; command.Parameters.Add("@item", SqlDbType.Int).Value = item.Id; command.Parameters.Add("@enabled", SqlDbType.Bit).Value = requested.Contains(item.Id); command.ExecuteNonQuery(); }
+                        history?.Complete("تعديل");
                         transaction.Commit();
                     }
                     catch { transaction.Rollback(); throw; }

@@ -264,10 +264,11 @@ WHERE u.UserID<>0");
 				MessageBox.Show("خطأ في القيود المفروضة ...\n تاكد من المدخلات وحاول مجددا\u064b\n\n" + proc_id, " حذف", MessageBoxButtons.OK, MessageBoxIcon.Hand);
 				return;
 			}
-			result = Program.dal.ExecuteCommandCustom("delete from tblusers where id=" + proc_id + "; ", dataAcess.ReferenceKind.Permissions);
-			if (result != "" && result.Length <= 2)
+			result = Program.dal.ExecuteCommandCustom("delete from tblusers where id=" + proc_id +
+				"; IF @@ROWCOUNT<>1 RAISERROR(N'تعذر حذف المستخدم المحدد.',16,1);" +
+				"delete from tbl_PermissionsGroup_users where id=" + gu_id + " and userID=" + proc_id + ";", dataAcess.ReferenceKind.Permissions);
+			if (result == "1")
 			{
-				result = Program.dal.ExecuteCommandCustom("delete from tbl_PermissionsGroup_users where id=" + gu_id + " and userID=" + proc_id + "; ", dataAcess.ReferenceKind.Permissions);
 				MessageBox.Show("  تمت العملية بنجاح", "حذف", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 				refresh();
 			}

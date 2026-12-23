@@ -26,7 +26,8 @@ namespace dataAcess
             ["frmBuyCurrencies"] = Voucher,
             ["frmSellCurrencies"] = Voucher,
             ["frmIncomMaterials"] = Voucher,
-            ["frmDailySalse3"] = Invoice + "|PaymentReport=تقرير التدفيع|PrintPaymentReport=طباعة تقرير التدفيع",
+            ["frmDailySalse3"] = Invoice + "|PaymentReport=تقرير التدفيع|PrintPaymentReport=طباعة تقرير التدفيع" +
+                "|EditPrice=تعديل السعر|SelectWorker=اختيار العامل",
             ["frmReturnsMaterials"] = Invoice,
             ["frm_UserBranches"] = Manage + "|Cancel=إلغاء",
             ["frm_BranchDirectory"] = Edit + "|Cancel=إلغاء",

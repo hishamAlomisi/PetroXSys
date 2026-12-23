@@ -274,7 +274,7 @@ namespace dataAcess.forms
 							{
 								result = Requests.setDataWithTransaction("update tblEmployees set accountid=" + cmb_Emploees.SelectedValue.ToString() + ",jop='" + cmb_jobs.Text + "',salary='" + txt_salaries.Text + "',notes='" + txt_notes.Text + "',entertime='" + BusinessDate.SqlTimestamp(DateTime.Now) + "' where id=" + proc_id);
 							}
-							if (Convert.ToInt32(result) > 0)
+							if (result == "ok")
 							{
 								MessageBox.Show("تمت العملية بنجــــــاح", "تعديل", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 								refresh();
@@ -319,7 +319,7 @@ namespace dataAcess.forms
 						{
 							text = Requests.setDataWithTransaction("update tblEmployees set accountid=" + cmb_Emploees.SelectedValue.ToString() + ",jop='" + cmb_jobs.Text + "',salary='" + txt_salaries.Text + "',notes='" + txt_notes.Text + "',entertime='" + BusinessDate.SqlTimestamp(DateTime.Now) + "' where id=" + proc_id);
 						}
-						if (Convert.ToInt32(text) > 0)
+						if (text == "ok")
 						{
 							MessageBox.Show("تمت العملية بنجــــــاح", "تعديل", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 							refresh();
@@ -350,7 +350,7 @@ namespace dataAcess.forms
 			if (MessageBox.Show("سيتم حذف البيانات نهائيا\u064b \n هل انت متأكد؟", "حذف ", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) == DialogResult.Yes && !proc_id.Equals(""))
 			{
 				result = Requests.setDataWithTransaction("delete from tblEmployees where id=" + proc_id + " ");
-				if (result != "-1" && result != "0")
+				if (result == "ok")
 				{
 					MessageBox.Show("  تمت العملية بنجاح", "حذف", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 					refresh();

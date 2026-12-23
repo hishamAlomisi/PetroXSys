@@ -53,12 +53,21 @@ namespace dataAcess.Presentation
                         DECLARE @result int;
                         EXEC @result=sys.sp_getapplock @Resource=@resource,@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=15000;
                         IF @result<0 RAISERROR(N'تعذر حفظ ترتيب التنقل. أعد المحاولة.',16,1);
-                        ELSE DELETE dbo.tblScreenNavigationOrder WHERE ScreenKey=@screen;
                     END;", connection, transaction))
                 {
                     command.Parameters.Add("@resource", SqlDbType.NVarChar, 255).Value = "PetroX.NavigationOrder:" + screen;
                     command.Parameters.Add("@screen", SqlDbType.NVarChar, 180).Value = screen;
                     command.ExecuteNonQuery();
+                }
+                var history = OperationHistory.CaptureSettings(transaction, "ترتيب التنقل", 1, @"
+                    SELECT @screen [الشاشة];
+                    SELECT FieldKey [الحقل],SortOrder [الترتيب] FROM dbo.tblScreenNavigationOrder WITH(UPDLOCK,HOLDLOCK)
+                    WHERE ScreenKey=@screen ORDER BY SortOrder,FieldKey;",
+                    new SqlParameter("@screen", SqlDbType.NVarChar, 180) { Value = screen });
+                using (var clear = new SqlCommand("DELETE dbo.tblScreenNavigationOrder WHERE ScreenKey=@screen", connection, transaction))
+                {
+                    clear.Parameters.Add("@screen", SqlDbType.NVarChar, 180).Value = screen;
+                    clear.ExecuteNonQuery();
                 }
                 using (var command = new SqlCommand(@"INSERT dbo.tblScreenNavigationOrder
                     (ScreenKey,FieldKey,SortOrder,UpdatedByUserID) VALUES(@screen,@field,@position,@user);", connection, transaction))
@@ -72,6 +81,7 @@ namespace dataAcess.Presentation
                         field.Value = fields[index]; position.Value = index; command.ExecuteNonQuery();
                     }
                 }
+                history?.Complete("تعديل");
                 transaction.Commit();
             }
         }

@@ -278,6 +278,10 @@ SELECT @places, @search;"))
                     try
                     {
                         var accounts = ReadAccounts(connection, transaction);
+                        var history = dataAcess.OperationHistory.CaptureSettings(transaction, "التهيئة الأساسية", 1,
+                            "SELECT " + string.Join(",", fields.Select(f => f.Column + " AS [" + f.Caption + "]")) +
+                            ",DisplayDecimalPlaces [المنازل العشرية],AccountSearchMatchAnywhere [البحث بأي جزء] " +
+                            "FROM dbo.tblBasicSystemSettings WITH(UPDLOCK,HOLDLOCK) WHERE ID=@id");
                         using (var command = Command(connection, transaction, "UPDATE dbo.tblBasicSystemSettings SET " +
                             string.Join(",", fields.Select((f, i) => f.Column + "=@p" + i)) +
                             ",DisplayDecimalPlaces=COALESCE(@places,DisplayDecimalPlaces)," +
@@ -298,6 +302,7 @@ SELECT @places, @search;"))
                             }
                             if (command.ExecuteNonQuery() != 1) throw new InvalidOperationException("لم يتم حفظ التهيئة الأساسية.");
                         }
+                        history?.Complete("تعديل");
                         transaction.Commit();
                     }
                     catch { transaction.Rollback(); throw; }

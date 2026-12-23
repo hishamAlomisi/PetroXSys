@@ -55,7 +55,7 @@ FROM dbo.tblAccounts a WHERE " + eligible + " ORDER BY a.AccountNumber,a.ID;", c
             if (editing && original.Row.Field<bool>("IsProtected")) throw new InvalidOperationException(ProtectedBranchMessage);
             bool newAccount = accountID.HasValue && (!editing || original.Row.Field<long?>("AccountID") != accountID);
             using var connection = dataAccessLayer.CreateConnection();
-            connection.Open();
+            BranchDatabase.Open(connection);
             using var transaction = connection.BeginTransaction();
             using var command = new SqlCommand(@"SET ANSI_NULLS ON; SET ANSI_PADDING ON; SET ANSI_WARNINGS ON; SET ARITHABORT ON;
 SET CONCAT_NULL_YIELDS_NULL ON; SET QUOTED_IDENTIFIER ON; SET NUMERIC_ROUNDABORT OFF;

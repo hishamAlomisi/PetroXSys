@@ -132,17 +132,29 @@ namespace dataAcess.forms
 				msg.errorMsg("يجب تحديد صورة");
 				return;
 			}
-			Settings.Default.arabicAddress = txtArabicAddress.Text.Trim();
-			Settings.Default.arabicName = txtArabicName.Text.Trim();
-			Settings.Default.englishAddress = txtEnglishAddress.Text.Trim();
-			Settings.Default.englishName = txtEnglishName.Text.Trim();
-			Settings.Default.tell = txtTell.Text.Trim();
-			if (sourcePath != "" && txtPath.Text != "")
+			try
 			{
-				string reportImage = Convert.ToBase64String(bmpToBytes((Bitmap)Image.FromFile(sourcePath)));
-				Settings.Default.reportImage = reportImage;
+				OperationHistory.SavePreferences(Settings.Default, "بيانات المنشأة", () =>
+				{
+					Settings.Default.arabicAddress = txtArabicAddress.Text.Trim();
+					Settings.Default.arabicName = txtArabicName.Text.Trim();
+					Settings.Default.englishAddress = txtEnglishAddress.Text.Trim();
+					Settings.Default.englishName = txtEnglishName.Text.Trim();
+					Settings.Default.tell = txtTell.Text.Trim();
+					if (sourcePath != "" && txtPath.Text != "")
+					{
+						string reportImage = Convert.ToBase64String(bmpToBytes((Bitmap)Image.FromFile(sourcePath)));
+						Settings.Default.reportImage = reportImage;
+					}
+				},
+				("arabicAddress", "العنوان العربي", true),
+				("arabicName", "الاسم العربي", false),
+				("englishAddress", "العنوان الإنجليزي", true),
+				("englishName", "الاسم الإنجليزي", false),
+				("tell", "الهاتف", true),
+				("reportImage", "صورة التقرير", true));
 			}
-			Settings.Default.Save();
+			catch (Exception ex) { MessageBox.Show(ex.Message); return; }
 			TextBox textBox = txtPassword;
 			bool enabled = (btn_lock.Enabled = false);
 			textBox.Enabled = enabled;

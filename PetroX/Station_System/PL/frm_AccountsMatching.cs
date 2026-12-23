@@ -270,7 +270,7 @@ namespace Station_System.PL
 					if (dialogResult == DialogResult.Yes)
 					{
 						result = Program.dal.ExecuteCommandCustom("update tblConforming set accountid='" + cmb_Accounts.SelectedValue.ToString() + "',balance='" + txt_Amount.Text + "',Currencyid='" + cmb_currency.SelectedValue.ToString() + "',state='" + cmb_statue.Text + "',notes='" + txt_notes.Text + "',userid='" + clsSettings.userID + "',entertime='" + BusinessDate.SqlTimestamp(DateTime.Now) + "',thedate='" + BusinessDate.SqlText(dtp_Matching.Value) + "' where id='" + process_id + "'");
-						if (Convert.ToInt32(result) > 0)
+						if (result == "1")
 						{
 							MessageBox.Show("تمت العملية بنجــــــاح", "تعديل", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 							s = "not";
@@ -298,7 +298,7 @@ namespace Station_System.PL
 			if (bl.checkAccountProteced(cmb_Accounts) && MessageBox.Show("سيتم حذف البيانات نهائيا\u064b \n هل انت متأكد؟", "حذف ", MessageBoxButtons.YesNo, MessageBoxIcon.Exclamation) == DialogResult.Yes && txt_number.Text != "")
 			{
 				result = Program.dal.ExecuteCommandCustom("delete from tblConforming where id='" + process_id + "'");
-				if (result != "-1" && result != "0")
+				if (result == "1")
 				{
 					MessageBox.Show("  تمت العملية بنجاح", "حذف", MessageBoxButtons.OK, MessageBoxIcon.Asterisk);
 					refresh();
