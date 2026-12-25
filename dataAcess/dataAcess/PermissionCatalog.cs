@@ -152,6 +152,7 @@ namespace dataAcess
                 Screen("frm_ChangePassword", "تغيير كلمة المرور", "Save=تغيير كلمة المرور")),
             Menu("Settings", "تهيئة",
                 Screen("frm_BasicSystemSettings", "التهيئة الأساسية للنظام", "Save=حفظ"),
+                Screen("frm_ReportHeaderSettings", "إعدادات ترويسة التقارير", "Save=حفظ|Reset=استخدام ترويسة الإدارة"),
                 Screen("frm_DisplaySettings", "إعدادات العرض", "Save=حفظ|ScreenColor=لون الشاشة|GridColor=لون الجدول|FieldColor=لون حدود الحقول|Foreground=لون النص|Background=لون الخلفية|Spacing=التباعد|Reset=استعادة الإعدادات الافتراضية"),
                 Screen("frm_DashboardItems", "تهيئة عناصر الإحصائية", "New=جديد|Add=إضافة|Edit=تعديل|Delete=حذف|Pick=اختيار الحسابات"),
                 Screen("frm_DashboardPermissions", "صلاحيات الإحصائية", "Save=حفظ|EditItem=تعديل العنصر"),

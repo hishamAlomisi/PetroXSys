@@ -168,6 +168,7 @@ namespace Station_System.PL
             // Configuration, databases and system tools
             ["basicSystemSettingsToolStripMenuItem"] = new Icon(Sliders,JournalMark,Tone.Violet),
             ["displaySettingsToolStripMenuItem"] = new Icon(Screen,"M14,16 H22 M16,14 V18 M14,20 H22 M20,18 V22",Tone.Violet),
+            ["reportHeaderSettingsToolStripMenuItem"] = new Icon(Report,Pencil,Tone.Violet),
             ["dashboardItemsToolStripMenuItem"] = new Icon(Dashboard,Gear,Tone.Violet),
             ["dashboardPermissionsToolStripMenuItem"] = new Icon(Dashboard,ShieldMark,Tone.Violet),
             ["accountNotificationsToolStripMenuItem"] = new Icon(Journal,Bell,Tone.Gold),

@@ -114,7 +114,17 @@ namespace Station_System
             var editorCurrency = fields.FirstOrDefault(field => field.Caption?.Contains("عملة") == true && field.Content is ComboBox)?.Content as ComboBox;
             foreach(var field in fields)
             {
-                var editor=(Control)field.Content;
+                var editor=field.Content as Control;
+                if(editor==null)
+                {
+                    var compositeStyle=p.TextBox;
+                    FontFor(field,p.Label);
+                    field.CaptionMargin=MarginOf(p.Label);
+                    field.EditorMargin=MarginOf(compositeStyle);
+                    field.MinHeight=FieldHeight(p.Label,compositeStyle);
+                    field.ClearValue(FrameworkElement.HeightProperty);
+                    continue;
+                }
                 if (editor is NumberBox amount && !amount.IsReadOnly && NativeAmountEditors.IsAmount(amount.Name, field.Caption))
                     WpfAmountHint.Attach(amount, editorCurrency);
                 var s=editor is DateSelector ? p.DateTime : editor is ComboBox || editor is AccountEntry || editor is BranchAccountEntry ? p.ComboBox : p.TextBox;

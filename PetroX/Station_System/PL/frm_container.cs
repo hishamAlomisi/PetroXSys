@@ -661,6 +661,13 @@ namespace Station_System.PL
 			ts9.DropDownItems.Insert(0, basicSystemSettingsToolStripMenuItem);
 			ts9.DropDownItems.Insert(1, dashboardItemsToolStripMenuItem);
 			ts9.DropDownItems.Insert(2, dashboardPermissionsToolStripMenuItem);
+			var reportHeaderSettingsMenu = new ToolStripMenuItem
+			{
+				Name = "reportHeaderSettingsToolStripMenuItem",
+				Text = "إعدادات ترويسة التقارير"
+			};
+			BindTab(reportHeaderSettingsMenu, typeof(frm_ReportHeaderSettings));
+			ts9.DropDownItems.Insert(1, reportHeaderSettingsMenu);
 			if (clsSettings.IsAdministrationBranch)
 			{
 				var displaySettingsMenu = new ToolStripMenuItem { Name = "displaySettingsToolStripMenuItem", Text = "إعدادات العرض" };
@@ -1340,6 +1347,15 @@ namespace Station_System.PL
 				bool branchSchemaWasInstalled = BranchDatabase.IsInstalled;
 				using var connection = dataAcess.dataAccessLayer.CreateConnection();
 				int count = await DatabaseUpdate.ApplyAsync(connection);
+				try
+				{
+					ReportHeaderSettingsRepository.RefreshCache();
+				}
+				catch (Exception headerCacheError)
+				{
+					dataAcess.ReportHeaderCache.MarkUnavailable();
+					System.Diagnostics.Trace.TraceWarning("Could not refresh the report header cache after database update: {0}", headerCacheError);
+				}
 				if (IsDisposed || Disposing) return;
 				if (count > 0)
 				{
@@ -2529,7 +2545,7 @@ namespace Station_System.PL
 				"تقاريرالبيعوالشراءToolStripMenuItem", "دليلالعملاتToolStripMenuItem", "سندقبضعملاءToolStripMenuItem", "سندصرفعملاءToolStripMenuItem", "القيودالبسيطةToolStripMenuItem", "القيودالمزدوجةToolStripMenuItem", "رصيدافتتاحيToolStripMenuItem", "كشفحسابToolStripMenuItem", "نقديةالصندوقToolStripMenuItem", "تقريردفترالاستاذالعامToolStripMenuItem",
 				"تقريرالأرصدةالشهريةللحساباتToolStripMenuItem", "toolStripMenuItem2", "تقريرفوارقصرفالعملاتToolStripMenuItem", "ميزانالمراجعةToolStripMenuItem", "قيودالاقفالToolStripMenuItem", "قائمةالمركزالماليToolStripMenuItem", "فوارقصرفالعملاتToolStripMenuItem", "قيودالإقفالToolStripMenuItem", "ادارةالفروعToolStripMenuItem",
 				"دليلمجموعاتالمستخدمينToolStripMenuItem", "دليلالمستخدمينToolStripMenuItem", "الصلاحياتToolStripMenuItem", "تغييركلمةالمرورToolStripMenuItem", "toolStripMenuItem20", "معلوماتشخصيةToolStripMenuItem", "قفلالعملياتToolStripMenuItem", "sssToolStripMenuItem", "dssdToolStripMenuItem", "الاعداداتالعامةللنظامToolStripMenuItem",
-				"dashboardItemsToolStripMenuItem", "dashboardPermissionsToolStripMenuItem", "displaySettingsToolStripMenuItem", "basicSystemSettingsToolStripMenuItem", "accountNotificationsToolStripMenuItem", "الاعداداتToolStripMenuItem", "اعداداتالفروعToolStripMenuItem", "عرضالمكوناتToolStripMenuItem", "sQLQUERYToolStripMenuItem", "toolStripMenuItem7", "fffToolStripMenuItem", "tS_open", "ts_Db", "شاشةالمبيعات3ToolStripMenuItem", "فاتورةمرتجعمبيعاتToolStripMenuItem",
+				"dashboardItemsToolStripMenuItem", "dashboardPermissionsToolStripMenuItem", "displaySettingsToolStripMenuItem", "basicSystemSettingsToolStripMenuItem", "reportHeaderSettingsToolStripMenuItem", "accountNotificationsToolStripMenuItem", "الاعداداتToolStripMenuItem", "اعداداتالفروعToolStripMenuItem", "عرضالمكوناتToolStripMenuItem", "sQLQUERYToolStripMenuItem", "toolStripMenuItem7", "fffToolStripMenuItem", "tS_open", "ts_Db", "شاشةالمبيعات3ToolStripMenuItem", "فاتورةمرتجعمبيعاتToolStripMenuItem",
 				"شاشةتسويةالمخزونToolStripMenuItem", "فاتورةشراءمشتقاتنفطيةToolStripMenuItem", "فاتورةتوريدمشتقاتنفطيةToolStripMenuItem", "فاتورةالمشترياتوالتوريدToolStripMenuItem", "اشعاراتتغييراسعاربيعالمشتقاتToolStripMenuItem", "رصيدافتتاحيمشتقاتنفطيةToolStripMenuItem", "العملياتاليوميةToolStripMenuItem", "تهيئةنظامالمحطاتToolStripMenuItem", "tanksSetupToolStripMenuItem", "tankTransferToolStripMenuItem",
 				"tankConsumptionStartToolStripMenuItem", "tankQuantityReportToolStripMenuItem", "اضافةكميةاماناتجديدةToolStripMenuItem", "صرفكميةمنالاماناتToolStripMenuItem", "تقاريرالاماناتToolStripMenuItem", "تقريرحركةالمبيعاتToolStripMenuItem", "تقريرحركةالمشترياتToolStripMenuItem", "تقريرعامالحركةاليوميةToolStripMenuItem", "تقريرالمخزونToolStripMenuItem", "تقريراجوروتكاليفشراءالمشتقاتToolStripMenuItem"
 			};

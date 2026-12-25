@@ -150,6 +150,12 @@ namespace Station_System.PL
 				Program.groupUser_id = dataTypes.getInt(user["UserGroupID"].ToString());
 				Program.Perm_groupID = user.Table.Columns.Contains("gu_id") ? dataTypes.getInt(user["gu_id"].ToString()) : 0;
 				clsSettings.SetLoginBranch(branch.ID, branch.Name, branch.AccountID);
+				try { ReportHeaderSettingsRepository.RefreshCache(); }
+				catch (Exception error)
+				{
+					ReportHeaderCache.MarkUnavailable();
+					System.Diagnostics.Trace.TraceError("تعذر تحميل ترويسات التقارير: " + error);
+				}
 				BranchPermissions.Start(Program.Perm_groupID);
 				initialClass.initalData();
 				using Form form = createForm();

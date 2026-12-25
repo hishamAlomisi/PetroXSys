@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
-using System.Security.Cryptography;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Microsoft.Reporting.WinForms;
@@ -29,46 +31,199 @@ namespace dataAcess
         private static string lastImageStamp;
         private static Snapshot lastImages;
 
-        private static string ImageStamp(string path)
-        {
-            var file = new FileInfo(path);
-            return file.Exists ? file.Length + "/" + file.LastWriteTimeUtc.Ticks : "-";
-        }
-
         internal static Snapshot Read(string directory)
         {
             if (DisplayNumbers.PrintWithoutLetterhead)
-                return new Snapshot { Suppressed = true, Signature = "without-letterhead" };
+                return new Snapshot { Suppressed = true, Signature = "without-letterhead:" + clsSettings.BranchID };
 
-            string portrait = Path.Combine(directory, "Header.png"), landscape = Path.Combine(directory, "WideHeader.png");
+            ReportHeaderRecord header = ReportHeaderCache.GetForBranch(clsSettings.BranchID);
+            if (header == null || !header.HasContent)
+                return new Snapshot { Suppressed = true, Signature = "empty-header:" + clsSettings.BranchID + ":" + (header?.Signature ?? "") };
+
+            string stamp = clsSettings.BranchID.ToString(CultureInfo.InvariantCulture) + "|" + header.Signature;
             lock (imageLock)
             {
-                string stamp = directory + "|" + ImageStamp(portrait) + "|" + ImageStamp(landscape);
                 if (lastImages != null && stamp == lastImageStamp) return lastImages;
-                var result = new Snapshot { Portrait = ReadImage(portrait), Landscape = ReadImage(landscape) };
-                using (var hash = SHA256.Create())
-                    result.Signature = Convert.ToBase64String(hash.ComputeHash(result.Portrait ?? Array.Empty<byte>())) + ":" +
-                        Convert.ToBase64String(hash.ComputeHash(result.Landscape ?? Array.Empty<byte>()));
-                // Retry a temporarily unreadable file even if its timestamp did not change.
-                lastImageStamp = (result.Portrait == null && File.Exists(portrait)) ||
-                    (result.Landscape == null && File.Exists(landscape)) ? null : stamp;
+                var result = new Snapshot
+                {
+                    Portrait = ComposeHeader(header, 2480),
+                    Landscape = ComposeHeader(header, 3508),
+                    Signature = stamp
+                };
+                lastImageStamp = stamp;
                 return lastImages = result;
             }
         }
 
-        private static byte[] ReadImage(string path)
+        internal static byte[] ComposeHeader(ReportHeaderRecord header, int width)
         {
+            float centerWidth = width * .19f;
+            float centerLeft = (width - centerWidth) / 2f;
+            float outerPadding = width * .035f;
+            float gap = width * .018f;
+            float leftStart = outerPadding;
+            float leftEnd = centerLeft - gap;
+            float rightStart = centerLeft + centerWidth + gap;
+            float rightEnd = width - outerPadding;
+            const float textTop = 24f;
+            const float minimumRowHeight = 92f;
+            const float rowGap = 30f;
+            float englishTextWidth = Math.Max(1, leftEnd - leftStart - 79);
+            float rightTextWidth = Math.Max(1, rightEnd - rightStart - 79);
+            string phoneNumber = PhoneNumber(header.Phones);
+            string englishPhone = phoneNumber.Length == 0 ? string.Empty : "Tel: " + phoneNumber;
+            string arabicPhone = phoneNumber.Length == 0 ? string.Empty : "تلفون : " + phoneNumber;
+            float nameHeight, addressHeight, phoneHeight;
+            using (var measureBitmap = new Bitmap(1, 1))
+            using (var measureGraphics = Graphics.FromImage(measureBitmap))
+            {
+                measureGraphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+                nameHeight = Math.Max(minimumRowHeight, Math.Max(
+                    WrappedTextHeight(measureGraphics, header.EnglishName, leftEnd - leftStart, false, true),
+                    WrappedTextHeight(measureGraphics, header.ArabicName, rightEnd - rightStart, true, true)));
+                addressHeight = Math.Max(minimumRowHeight, Math.Max(
+                    WrappedTextHeight(measureGraphics, header.EnglishAddress, englishTextWidth, false, false),
+                    WrappedTextHeight(measureGraphics, header.ArabicAddress, rightTextWidth, true, false)));
+                phoneHeight = Math.Max(minimumRowHeight, Math.Max(
+                    WrappedTextHeight(measureGraphics, englishPhone, englishTextWidth, false, false),
+                    WrappedTextHeight(measureGraphics, arabicPhone, rightTextWidth, true, false)));
+            }
+            float addressTop = textTop + nameHeight + rowGap;
+            float phoneTop = addressTop + addressHeight + rowGap;
+            int height = (int)Math.Ceiling(phoneTop + phoneHeight + 24f);
+            using (var bitmap = new Bitmap(width, height, PixelFormat.Format32bppArgb))
+            using (var graphics = Graphics.FromImage(bitmap))
+            using (var stream = new MemoryStream())
+            {
+                graphics.Clear(Color.White);
+                graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+
+                Color ink = Color.FromArgb(35, 55, 79);
+                Color accent = Color.FromArgb(181, 139, 44);
+
+                DrawHeaderText(graphics, header.EnglishName, new RectangleF(leftStart, textTop, leftEnd - leftStart, nameHeight),
+                    false, true, ink);
+                DrawHeaderText(graphics, header.EnglishAddress, new RectangleF(leftStart + 79, addressTop,
+                    englishTextWidth, addressHeight), false, false, ink);
+                DrawHeaderText(graphics, englishPhone, new RectangleF(leftStart + 79, phoneTop,
+                    englishTextWidth, phoneHeight), false, false, ink);
+                if (!string.IsNullOrWhiteSpace(header.EnglishAddress)) DrawLocationIcon(graphics, leftStart + 10,
+                    addressTop + Math.Max(0, (addressHeight - 38f) / 2f), accent);
+                if (!string.IsNullOrWhiteSpace(header.Phones)) DrawPhoneIcon(graphics, leftStart + 10,
+                    phoneTop + Math.Max(0, (phoneHeight - 36f) / 2f), accent);
+
+                DrawHeaderText(graphics, header.ArabicName, new RectangleF(rightStart, textTop, rightEnd - rightStart, nameHeight),
+                    true, true, ink);
+                DrawHeaderText(graphics, header.ArabicAddress, new RectangleF(rightStart, addressTop,
+                    rightTextWidth, addressHeight), true, false, ink);
+                DrawHeaderText(graphics, arabicPhone, new RectangleF(rightStart, phoneTop,
+                    rightTextWidth, phoneHeight), true, false, ink);
+                if (!string.IsNullOrWhiteSpace(header.ArabicAddress)) DrawLocationIcon(graphics, rightEnd - 61,
+                    addressTop + Math.Max(0, (addressHeight - 38f) / 2f), accent);
+                if (!string.IsNullOrWhiteSpace(header.Phones)) DrawPhoneIcon(graphics, rightEnd - 61,
+                    phoneTop + Math.Max(0, (phoneHeight - 36f) / 2f), accent);
+
+                DrawLogo(graphics, header.CopyLogoPng(), new RectangleF(centerLeft + centerWidth * .06f, 15,
+                    centerWidth * .88f, height - 30));
+                bitmap.Save(stream, ImageFormat.Png);
+                return stream.ToArray();
+            }
+        }
+
+        private static float WrappedTextHeight(Graphics graphics, string text, float width, bool rightToLeft, bool bold)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return 0;
+            using (var font = new Font("Tahoma", 22f, bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel))
+            using (var format = new StringFormat(rightToLeft ? StringFormatFlags.DirectionRightToLeft : 0))
+            {
+                format.Alignment = StringAlignment.Near;
+                format.LineAlignment = StringAlignment.Center;
+                format.Trimming = StringTrimming.None;
+                return (float)Math.Ceiling(graphics.MeasureString(text, font, (int)Math.Max(1, width), format).Height + 8f);
+            }
+        }
+
+        private static string PhoneNumber(string value)
+        {
+            string phone = (value ?? string.Empty).Trim();
+            int colon = phone.IndexOf(':');
+            if (colon >= 0)
+            {
+                string label = phone.Substring(0, colon).Trim();
+                if (string.Equals(label, "Tel", StringComparison.OrdinalIgnoreCase) || label == "تلفون")
+                    phone = phone.Substring(colon + 1).Trim();
+            }
+            return phone;
+        }
+
+        private static void DrawHeaderText(Graphics graphics, string text, RectangleF box, bool rightToLeft, bool bold, Color color)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return;
+            using (var format = new StringFormat(rightToLeft ? StringFormatFlags.DirectionRightToLeft : 0))
+            {
+                // Near follows the reading direction, so it is the right edge for Arabic.
+                format.Alignment = StringAlignment.Near;
+                format.LineAlignment = StringAlignment.Center;
+                format.Trimming = StringTrimming.None;
+                float size = bold ? 54f : 47f;
+                Font font = null;
+                try
+                {
+                    do
+                    {
+                        font?.Dispose();
+                        font = new Font("Tahoma", size, bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel);
+                        if (graphics.MeasureString(text, font, (int)Math.Max(1, box.Width), format).Height <= box.Height || size <= 22f) break;
+                        size -= 2f;
+                    } while (true);
+                    using (var brush = new SolidBrush(color)) graphics.DrawString(text, font, brush, box, format);
+                }
+                finally { font?.Dispose(); }
+            }
+        }
+
+        private static void DrawLogo(Graphics graphics, byte[] logoPng, RectangleF bounds)
+        {
+            if (logoPng == null || logoPng.Length == 0) return;
             try
             {
-                byte[] bytes;
-                using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-                using (var copy = new MemoryStream()) { stream.CopyTo(copy); bytes = copy.ToArray(); }
-                using (var stream = new MemoryStream(bytes))
-                using (var image = Image.FromStream(stream, false, true))
-                    return image.RawFormat.Guid == System.Drawing.Imaging.ImageFormat.Png.Guid ? bytes : null;
+                using (var stream = new MemoryStream(logoPng, false))
+                using (var logo = Image.FromStream(stream, false, true))
+                {
+                    float scale = Math.Min(bounds.Width / logo.Width, bounds.Height / logo.Height);
+                    float width = logo.Width * scale, height = logo.Height * scale;
+                    graphics.DrawImage(logo, new RectangleF(bounds.Left + (bounds.Width - width) / 2,
+                        bounds.Top + (bounds.Height - height) / 2, width, height));
+                }
             }
-            catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException || exception is ArgumentException || exception is OutOfMemoryException)
-            { return null; }
+            catch (Exception error) when (error is ArgumentException || error is OutOfMemoryException || error is ExternalException) { }
+        }
+
+        private static void DrawLocationIcon(Graphics graphics, float left, float top, Color color)
+        {
+            using (var path = new GraphicsPath())
+            using (var brush = new SolidBrush(color))
+            using (var hole = new SolidBrush(Color.White))
+            {
+                path.AddBezier(left + 5, top + 10, left + 5, top + 2, left + 27, top + 2, left + 27, top + 10);
+                path.AddBezier(left + 27, top + 10, left + 27, top + 23, left + 16, top + 34, left + 16, top + 38);
+                path.AddBezier(left + 16, top + 38, left + 16, top + 34, left + 5, top + 23, left + 5, top + 10);
+                graphics.FillPath(brush, path);
+                graphics.FillEllipse(hole, left + 11, top + 8, 10, 10);
+            }
+        }
+
+        private static void DrawPhoneIcon(Graphics graphics, float left, float top, Color color)
+        {
+            using (var pen = new Pen(color, 8f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+            {
+                graphics.DrawArc(pen, left + 6, top + 2, 28, 34, 130, 100);
+                graphics.DrawLine(pen, left + 7, top + 12, left + 14, top + 21);
+                graphics.DrawLine(pen, left + 26, top + 16, left + 34, top + 24);
+            }
         }
 
         internal static void PrepareViewer(ReportViewer viewer, IEnumerable<ReportParameter> initial = null)
@@ -166,7 +321,7 @@ namespace dataAcess
             double width = reportWidth > 0 ? Math.Min(reportWidth, availableWidth) : availableWidth;
             if (width <= 0) return;
             byte[] image = landscape ? snapshot.Landscape : snapshot.Portrait;
-            double ratio = landscape ? 3508d / 379 : 2480d / 379;
+            double ratio = ImageAspectRatio(image, landscape ? 3508 : 2480);
             int slots = 0;
             foreach (var items in xml.Descendants(ns + "ReportItems").ToArray())
             {
@@ -211,6 +366,19 @@ namespace dataAcess
                 images.Add(new XElement(ns + "EmbeddedImage", new XAttribute("Name", ImageName),
                     new XElement(ns + "MIMEType", "image/png"), new XElement(ns + "ImageData", Convert.ToBase64String(image))));
             }
+        }
+
+        private static double ImageAspectRatio(byte[] imageBytes, int fallbackWidth)
+        {
+            if (imageBytes == null || imageBytes.Length == 0) return fallbackWidth / 379d;
+            try
+            {
+                using (var stream = new MemoryStream(imageBytes, false))
+                using (var image = Image.FromStream(stream, false, true))
+                    return image.Height > 0 ? (double)image.Width / image.Height : fallbackWidth / 379d;
+            }
+            catch (Exception error) when (error is ArgumentException || error is OutOfMemoryException || error is ExternalException)
+            { return fallbackWidth / 379d; }
         }
 
         private static bool IsCompanyItem(XElement item, XNamespace ns) =>
@@ -291,5 +459,11 @@ namespace dataAcess
 
         internal static string Size(double value) => value.ToString("0.######", CultureInfo.InvariantCulture) + "cm";
         private static void SetLength(XElement element, XName name, double value) => element.SetElementValue(name, Size(value));
+    }
+
+    public static class ReportHeaderPreview
+    {
+        public static byte[] Render(ReportHeaderRecord header, bool landscape = false) =>
+            header == null || !header.HasContent ? null : PrintHeaderPresentation.ComposeHeader(header, landscape ? 3508 : 2480);
     }
 }
