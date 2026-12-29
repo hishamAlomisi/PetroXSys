@@ -288,7 +288,6 @@ namespace Station_System.PL
 				}
 			};
 			gridReport.CellFormatting += FormatCancellationCell;
-			gridReport.CellContentClick += CancelBalanceAsync;
 			gridReport.CellToolTipTextNeeded += (sender, e) =>
 			{
 				if (TryBalanceOperation(e.ColumnIndex, e.RowIndex, out _)) e.ToolTipText = CancelBalanceCaption;
@@ -543,7 +542,7 @@ namespace Station_System.PL
 				UpdateExplanation();
 				if (ready)
 				{
-					UpdateCancellationColumn(false);
+					RemoveCancellationColumn();
 					ShowStatus("تغيرت خيارات العرض. اضغط عرض التقرير لتحديث النتائج.", error: false);
 				}
 			}
@@ -706,20 +705,14 @@ namespace Station_System.PL
 					column.MinimumWidth = 220;
 				}
 			}
-			UpdateCancellationColumn(balanceOperations.Count != 0 && !dataAcess.clsSettings.IsAdministrationBranch);
+			RemoveCancellationColumn();
 			previous?.Dispose();
 		}
 
-		private void UpdateCancellationColumn(bool available)
+		private void RemoveCancellationColumn()
 		{
 			bool attached = cancelBalanceColumn.DataGridView == gridReport;
-			if (available && !attached)
-			{
-				gridReport.Columns.Add(cancelBalanceColumn);
-				cancelBalanceColumn.DisplayIndex = 0;
-			}
-			else if (!available && attached)
-				gridReport.Columns.Remove(cancelBalanceColumn);
+			if (attached) gridReport.Columns.Remove(cancelBalanceColumn);
 		}
 
 		private bool TryBalanceOperation(int columnIndex, int rowIndex, out Guid operationId)

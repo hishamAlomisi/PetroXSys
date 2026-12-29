@@ -100,6 +100,8 @@ namespace Station_System.PL
             ["تهيئةنظامالمحطاتToolStripMenuItem"] = new Icon(Pump,Gear,Tone.Violet),
             ["tanksSetupToolStripMenuItem"] = new Icon(Tank,Gear,Tone.Violet),
             ["tankTransferToolStripMenuItem"] = new Icon(Tank,Transfer),
+            ["branchMaterialIssueToolStripMenuItem"] = new Icon(Branch,Out,Tone.Gold),
+            ["branchMaterialReceiptToolStripMenuItem"] = new Icon(Branch,In,Tone.Mint),
             ["tankConsumptionStartToolStripMenuItem"] = new Icon(Tank,"M15,13.5 L22,18 15,22.5 Z",Tone.Mint),
             ["tankBalanceToolStripMenuItem"] = new Icon(Tank,Equal,Tone.Mint),
             ["تقريرحركةالمبيعاتToolStripMenuItem"] = new Icon(Report,Out,Tone.Mint),

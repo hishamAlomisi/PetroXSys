@@ -97,9 +97,20 @@ namespace Station_System.PL
 		public frm_History()
 		{
 			InitializeComponent();
+			LockHistoryGrid(dgv_history);
+			LockHistoryGrid(dgv_HistoryDetails);
 			dataAcess.Presentation.BranchRecordScreen.SetReportAction(this, () => "Refresh");
 			dataAcess.Presentation.BranchRecordScreen.Configure(this, get_Histories, dgv_history);
 			layoutSettings.checkTableLay(this);
+		}
+
+		private static void LockHistoryGrid(DataGridView grid)
+		{
+			grid.ReadOnly = true;
+			grid.AllowUserToAddRows = false;
+			grid.AllowUserToDeleteRows = false;
+			foreach (DataGridViewColumn column in grid.Columns) column.ReadOnly = true;
+			grid.ColumnAdded += (sender, args) => args.Column.ReadOnly = true;
 		}
 
 		public void get_accounts2() => _ = RunReportAsync(LoadFiltersAsync);

@@ -412,6 +412,10 @@ namespace Station_System.PL
 
 		private ToolStripMenuItem tankTransferToolStripMenuItem;
 
+		private ToolStripMenuItem branchMaterialIssueToolStripMenuItem;
+
+		private ToolStripMenuItem branchMaterialReceiptToolStripMenuItem;
+
 		private ToolStripMenuItem tankConsumptionStartToolStripMenuItem;
 
 		private const string TankBalanceMenuName = "tankBalanceToolStripMenuItem";
@@ -1669,6 +1673,8 @@ namespace Station_System.PL
 			this.تهيئةنظامالمحطاتToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
 			this.tanksSetupToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
 			this.tankTransferToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+			this.branchMaterialIssueToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
+			this.branchMaterialReceiptToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
 			this.tankConsumptionStartToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
 			this.tankBalanceToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
 			this.tankQuantityReportToolStripMenuItem = new System.Windows.Forms.ToolStripMenuItem();
@@ -2171,10 +2177,10 @@ namespace Station_System.PL
 			this.menuStrip2.Size = new System.Drawing.Size(1710, 34);
 			this.menuStrip2.TabIndex = 2;
 			this.menuStrip2.Text = "menuStrip2";
-			this.المحطاتToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[20]
+			this.المحطاتToolStripMenuItem.DropDownItems.AddRange(new System.Windows.Forms.ToolStripItem[22]
 			{
 				this.شاشةالمبيعات3ToolStripMenuItem, this.فاتورةمرتجعمبيعاتToolStripMenuItem, this.شاشةتسويةالمخزونToolStripMenuItem, this.الخدماتToolStripMenuItem, this.toolStripSeparator1, this.فاتورةشراءمشتقاتنفطيةToolStripMenuItem, this.فاتورةتوريدمشتقاتنفطيةToolStripMenuItem, this.فاتورةصرفمشتقاتToolStripMenuItem, this.فاتورةالمشترياتوالتوريدToolStripMenuItem, this.toolStripSeparator8,
-				this.اشعاراتتغييراسعاربيعالمشتقاتToolStripMenuItem, this.toolStripSeparator17, this.رصيدافتتاحيمشتقاتنفطيةToolStripMenuItem, this.toolStripSeparator18, this.العملياتاليوميةToolStripMenuItem, this.تهيئةنظامالمحطاتToolStripMenuItem, this.tanksSetupToolStripMenuItem, this.tankTransferToolStripMenuItem, this.tankConsumptionStartToolStripMenuItem, this.tankBalanceToolStripMenuItem
+				this.اشعاراتتغييراسعاربيعالمشتقاتToolStripMenuItem, this.toolStripSeparator17, this.رصيدافتتاحيمشتقاتنفطيةToolStripMenuItem, this.toolStripSeparator18, this.العملياتاليوميةToolStripMenuItem, this.تهيئةنظامالمحطاتToolStripMenuItem, this.tanksSetupToolStripMenuItem, this.tankTransferToolStripMenuItem, this.branchMaterialIssueToolStripMenuItem, this.branchMaterialReceiptToolStripMenuItem, this.tankConsumptionStartToolStripMenuItem, this.tankBalanceToolStripMenuItem
 			});
 			this.المحطاتToolStripMenuItem.Font = new System.Drawing.Font("Microsoft Sans Serif", 11f);
 			this.المحطاتToolStripMenuItem.Image = Station_System.Properties.Resources.station_icon;
@@ -2247,6 +2253,14 @@ namespace Station_System.PL
 			this.tankTransferToolStripMenuItem.Size = new System.Drawing.Size(252, 22);
 			this.tankTransferToolStripMenuItem.Text = "تفريغ من خزان لآخر";
 			BindTab(tankTransferToolStripMenuItem, typeof(frm_TankTransfer), TankTransferToolStripMenuItem_Click);
+			this.branchMaterialIssueToolStripMenuItem.Name = "branchMaterialIssueToolStripMenuItem";
+			this.branchMaterialIssueToolStripMenuItem.Size = new System.Drawing.Size(252, 22);
+			this.branchMaterialIssueToolStripMenuItem.Text = "صرف كميات بين الفروع";
+			BindTab(branchMaterialIssueToolStripMenuItem, typeof(frmStationMaterialIssue));
+			this.branchMaterialReceiptToolStripMenuItem.Name = "branchMaterialReceiptToolStripMenuItem";
+			this.branchMaterialReceiptToolStripMenuItem.Size = new System.Drawing.Size(252, 22);
+			this.branchMaterialReceiptToolStripMenuItem.Text = "توريد كميات بين الفروع";
+			BindTab(branchMaterialReceiptToolStripMenuItem, typeof(frmStationMaterialReceipt));
 			this.tankConsumptionStartToolStripMenuItem.Name = "tankConsumptionStartToolStripMenuItem";
 			this.tankConsumptionStartToolStripMenuItem.Size = new System.Drawing.Size(252, 22);
 			this.tankConsumptionStartToolStripMenuItem.Text = "بدء الاستهلاك من خزان";
@@ -2546,7 +2560,7 @@ namespace Station_System.PL
 				"تقريرالأرصدةالشهريةللحساباتToolStripMenuItem", "toolStripMenuItem2", "تقريرفوارقصرفالعملاتToolStripMenuItem", "ميزانالمراجعةToolStripMenuItem", "قيودالاقفالToolStripMenuItem", "قائمةالمركزالماليToolStripMenuItem", "فوارقصرفالعملاتToolStripMenuItem", "قيودالإقفالToolStripMenuItem", "ادارةالفروعToolStripMenuItem",
 				"دليلمجموعاتالمستخدمينToolStripMenuItem", "دليلالمستخدمينToolStripMenuItem", "الصلاحياتToolStripMenuItem", "تغييركلمةالمرورToolStripMenuItem", "toolStripMenuItem20", "معلوماتشخصيةToolStripMenuItem", "قفلالعملياتToolStripMenuItem", "sssToolStripMenuItem", "dssdToolStripMenuItem", "الاعداداتالعامةللنظامToolStripMenuItem",
 				"dashboardItemsToolStripMenuItem", "dashboardPermissionsToolStripMenuItem", "displaySettingsToolStripMenuItem", "basicSystemSettingsToolStripMenuItem", "reportHeaderSettingsToolStripMenuItem", "accountNotificationsToolStripMenuItem", "الاعداداتToolStripMenuItem", "اعداداتالفروعToolStripMenuItem", "عرضالمكوناتToolStripMenuItem", "sQLQUERYToolStripMenuItem", "toolStripMenuItem7", "fffToolStripMenuItem", "tS_open", "ts_Db", "شاشةالمبيعات3ToolStripMenuItem", "فاتورةمرتجعمبيعاتToolStripMenuItem",
-				"شاشةتسويةالمخزونToolStripMenuItem", "فاتورةشراءمشتقاتنفطيةToolStripMenuItem", "فاتورةتوريدمشتقاتنفطيةToolStripMenuItem", "فاتورةالمشترياتوالتوريدToolStripMenuItem", "اشعاراتتغييراسعاربيعالمشتقاتToolStripMenuItem", "رصيدافتتاحيمشتقاتنفطيةToolStripMenuItem", "العملياتاليوميةToolStripMenuItem", "تهيئةنظامالمحطاتToolStripMenuItem", "tanksSetupToolStripMenuItem", "tankTransferToolStripMenuItem",
+				"شاشةتسويةالمخزونToolStripMenuItem", "فاتورةشراءمشتقاتنفطيةToolStripMenuItem", "فاتورةتوريدمشتقاتنفطيةToolStripMenuItem", "فاتورةالمشترياتوالتوريدToolStripMenuItem", "اشعاراتتغييراسعاربيعالمشتقاتToolStripMenuItem", "رصيدافتتاحيمشتقاتنفطيةToolStripMenuItem", "العملياتاليوميةToolStripMenuItem", "تهيئةنظامالمحطاتToolStripMenuItem", "tanksSetupToolStripMenuItem", "tankTransferToolStripMenuItem", "branchMaterialIssueToolStripMenuItem", "branchMaterialReceiptToolStripMenuItem",
 				"tankConsumptionStartToolStripMenuItem", "tankQuantityReportToolStripMenuItem", "اضافةكميةاماناتجديدةToolStripMenuItem", "صرفكميةمنالاماناتToolStripMenuItem", "تقاريرالاماناتToolStripMenuItem", "تقريرحركةالمبيعاتToolStripMenuItem", "تقريرحركةالمشترياتToolStripMenuItem", "تقريرعامالحركةاليوميةToolStripMenuItem", "تقريرالمخزونToolStripMenuItem", "تقريراجوروتكاليفشراءالمشتقاتToolStripMenuItem"
 			};
 		}

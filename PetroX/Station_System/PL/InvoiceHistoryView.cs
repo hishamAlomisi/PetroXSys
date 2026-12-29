@@ -55,6 +55,9 @@ namespace Station_System.PL
             Grid.Dock = DockStyle.None;
             Grid.ReadOnly = true;
             Grid.AllowUserToAddRows = false;
+            Grid.AllowUserToDeleteRows = false;
+            foreach (DataGridViewColumn column in Grid.Columns) column.ReadOnly = true;
+            Grid.ColumnAdded += (sender, args) => args.Column.ReadOnly = true;
             Grid.AutoGenerateColumns = false;
             Grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             Grid.MultiSelect = false;

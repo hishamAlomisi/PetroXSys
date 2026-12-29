@@ -19,6 +19,11 @@ SELECT s.id,s.entryID,s.note,s.billTotal,s.currencyID,s.pushType,s.thetimeID,e.T
             WHERE later.pumpID=original.pumpID AND later.materialID=original.materialID
               AND later.st_EntryID>original.st_EntryID
         )
+        OR EXISTS (
+            SELECT 1 FROM dbo.tblStation_BranchMaterialPumpReadings transfer
+            WHERE transfer.PumpID=original.pumpID AND transfer.MaterialID=original.materialID
+              AND transfer.BranchID=e.BranchID AND transfer.EntryID>e.ID
+        )
     ) THEN 1 ELSE 0 END AS HasLaterSale
 FROM dbo.tblStation_Entries s JOIN dbo.tblEntries e ON e.ID=s.entryID
 LEFT JOIN dbo.tblCurrencies c ON c.ID=s.currencyID
@@ -56,7 +61,7 @@ WHERE s.entryID=@entry";
         {
             var header = ReadHeader(tx.Connection, tx, entry, forUpdate: true);
             if (Convert.ToInt32(header["HasLaterSale"]) != 0)
-                throw new InvalidOperationException("توجد حركة بيع لاحقة لنفس المضخة والمادة. حدّث الفواتير وأعد المحاولة.");
+                throw new InvalidOperationException("توجد حركة بيع أو تحويل لاحقة لنفس المضخة والمادة. حدّث الحركات وأعد المحاولة.");
             if (!singlePump) return;
             using var check = BranchDatabase.ReadCommand("SELECT TOP (1) 1 FROM dbo.tblAmanatSpend WHERE lastSellEntryID" +
                 (deleting ? ">=" : ">") + "@entry", tx.Connection, tx);
@@ -111,7 +116,7 @@ WHERE s.entryID=@entry";
         {
             if (!PaymentsOnly) return;
             if (pumpsChanged)
-                throw new InvalidOperationException("توجد عملية بيع لاحقة لنفس المضخة والمادة. أعد بيانات المضخات والكميات إلى قيمها الأصلية لتعديل توزيع الدفع فقط.");
+                throw new InvalidOperationException("توجد حركة بيع أو تحويل لاحقة لنفس المضخة والمادة. أعد بيانات المضخات والكميات إلى قيمها الأصلية لتعديل توزيع الدفع فقط.");
             if (date.Date != BusinessDate.Read(header["TheDate"]).Date || shift != Convert.ToInt64(header["thetimeID"]) ||
                 currency != CurrencyId || NormalizeNotes(notes) != NormalizeNotes(Convert.ToString(header["note"])))
                 throw new InvalidOperationException("يمكن تعديل توزيع الدفع فقط لفاتورة سابقة. أعد التاريخ والوردية والعملة وملاحظات الفاتورة إلى قيمها الأصلية.");
@@ -124,7 +129,7 @@ WHERE s.entryID=@entry";
             // Another invoice may have been posted while the payment dialog was open.
             var current = ReadHeader(connection, transaction, EntryId, forUpdate: true);
             if (!PaymentsOnly && Convert.ToInt32(current["HasLaterSale"]) != 0)
-                throw new InvalidOperationException("أُضيفت عملية بيع لاحقة. أعد فتح الفاتورة لتعديل توزيع الدفع فقط.");
+                throw new InvalidOperationException("أُضيفت حركة بيع أو تحويل لاحقة. أعد فتح الفاتورة لتعديل توزيع الدفع فقط.");
             foreach (string field in new[] { "id", "billTotal", "TheDate", "thetimeID", "currencyID", "note" })
                 if (!Equals(header[field], current[field]))
                     throw new InvalidOperationException("تغيرت بيانات الفاتورة. حدّث السجلات ثم أعد فتح الفاتورة.");

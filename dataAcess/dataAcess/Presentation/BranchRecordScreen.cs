@@ -72,6 +72,28 @@ namespace dataAcess.Presentation
             screens.GetOrCreateValue(screen).ReportAction = action ?? throw new ArgumentNullException(nameof(action));
         }
 
+        private static void MakeReportGridReadOnly(Forms.DataGridView grid)
+        {
+            grid.ReadOnly = true;
+            grid.AllowUserToAddRows = false;
+            grid.AllowUserToDeleteRows = false;
+            foreach (Forms.DataGridViewColumn column in grid.Columns) column.ReadOnly = true;
+            grid.ColumnAdded += (sender, args) => args.Column.ReadOnly = true;
+        }
+
+        private static void MakeReportGridReadOnly(Wpf.DataGrid grid)
+        {
+            grid.IsReadOnly = true;
+            grid.CanUserAddRows = false;
+            grid.CanUserDeleteRows = false;
+            foreach (Wpf.DataGridColumn column in grid.Columns) column.IsReadOnly = true;
+            grid.AutoGeneratingColumn += (sender, args) => args.Column.IsReadOnly = true;
+            grid.Columns.CollectionChanged += (sender, args) =>
+            {
+                foreach (Wpf.DataGridColumn column in grid.Columns) column.IsReadOnly = true;
+            };
+        }
+
         public static void ConfigureReport(Forms.Form screen, Action refresh, params Forms.DataGridView[] grids)
         {
             var state = screens.GetOrCreateValue(screen);
@@ -79,6 +101,7 @@ namespace dataAcess.Presentation
             state.IsReport = true;
             foreach (Forms.DataGridView grid in grids)
             {
+                MakeReportGridReadOnly(grid);
                 state.NativeGrids.Add(grid);
                 WatchNativeGrid(screen, grid, false);
             }
@@ -99,7 +122,10 @@ namespace dataAcess.Presentation
             state.Refresh = refresh;
             state.IsReport = true;
             foreach (Wpf.DataGrid grid in grids)
+            {
+                MakeReportGridReadOnly(grid);
                 WatchWpfGrid(screen, grid, false, null);
+            }
             AccountDirectoryUpdates.WatchResults(screen, names =>
             {
                 if (BranchPermissions.Allows(screen.GetType().Name, state.RefreshPermission) &&

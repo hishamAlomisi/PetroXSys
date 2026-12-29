@@ -118,23 +118,69 @@ namespace Station_System
 
         internal static void PaintEmptyRows(DataGridView grid,Graphics graphics,Rectangle clip,Rectangle bounds)
         {
-            if(grid.Rows.Count>0 && !grid.Rows[grid.Rows.Count-1].Displayed) return;
-            int y=grid.Rows.Count==0 ? grid.ColumnHeadersHeight : grid.GetRowDisplayRectangle(grid.Rows.Count-1,false).Bottom;
-            int height=grid.RowTemplate.Height;
-            if(y<0 || height<1 || y>=clip.Bottom) return;
-            using(var stripe=new SolidBrush(grid.AlternatingRowsDefaultCellStyle.BackColor))
-            using(var rule=new Pen(grid.GridColor))
+            if(grid==null || graphics==null || bounds.Width<=0 || bounds.Height<=0)return;
+            var paint=Rectangle.Intersect(bounds,clip);
+            if(paint.Width<=0 || paint.Height<=0)return;
+            Color background=OpaqueColor(grid.RowsDefaultCellStyle.BackColor,
+                OpaqueColor(grid.DefaultCellStyle.BackColor,
+                OpaqueColor(grid.BackgroundColor,SystemColors.Window)));
+            Color alternate=OpaqueColor(grid.AlternatingRowsDefaultCellStyle.BackColor,background);
+            int bodyTop=Math.Max(bounds.Top,grid.ColumnHeadersHeight);
+            if(bodyTop<paint.Bottom)
             {
-                for(int top=y+(grid.Rows.Count%2==0 ? height : 0);top<clip.Bottom;top+=height*2)
-                    graphics.FillRectangle(stripe,bounds.Left,top,bounds.Width,height);
+                int dataLeft=bounds.Left+(grid.RowHeadersVisible && grid.RightToLeft!=RightToLeft.Yes ? grid.RowHeadersWidth : 0);
+                int dataRight=bounds.Right-(grid.RowHeadersVisible && grid.RightToLeft==RightToLeft.Yes ? grid.RowHeadersWidth : 0);
+                int first=bounds.Right,last=bounds.Left;
                 foreach(DataGridViewColumn column in grid.Columns)
                 {
                     if(!column.Visible) continue;
                     var rect=grid.GetColumnDisplayRectangle(column.Index,false);
-                    if(rect.Width>0) graphics.DrawLine(rule,rect.Left,y,rect.Left,bounds.Bottom);
+                    if(rect.Width<=0)continue;
+                    first=Math.Min(first,rect.Left);
+                    last=Math.Max(last,rect.Right);
+                }
+                using(var baseBrush=new SolidBrush(background))
+                {
+                    int left= Math.Max(dataLeft,paint.Left),leftEnd=Math.Min(first,paint.Right);
+                    if(first>dataLeft && leftEnd>left)
+                        graphics.FillRectangle(baseBrush,Rectangle.FromLTRB(left,bodyTop,leftEnd,paint.Bottom));
+                    int right=Math.Max(last,paint.Left),rightEnd=Math.Min(dataRight,paint.Right);
+                    if(last<dataRight && rightEnd>right)
+                        graphics.FillRectangle(baseBrush,Rectangle.FromLTRB(right,bodyTop,rightEnd,paint.Bottom));
+                }
+            }
+            if(grid.Rows.Count>0 && !grid.Rows[grid.Rows.Count-1].Displayed)return;
+            DataGridViewRow lastRow=grid.Rows.Count==0 ? null : grid.Rows[grid.Rows.Count-1];
+            int y=lastRow==null ? grid.ColumnHeadersHeight : grid.GetRowDisplayRectangle(lastRow.Index,false).Bottom;
+            int height=lastRow==null ? grid.RowTemplate.Height : lastRow.Height;
+            if(height<1)height=grid.RowTemplate.Height;
+            if(y<0 || height<1 || y>=paint.Bottom)return;
+            int top=Math.Max(y,paint.Top);
+            using(var baseBrush=new SolidBrush(background))
+            using(var stripe=new SolidBrush(alternate))
+            using(var rule=new Pen(grid.GridColor))
+            {
+                graphics.FillRectangle(baseBrush,Rectangle.FromLTRB(paint.Left,top,paint.Right,paint.Bottom));
+                int firstStripe=y+(grid.Rows.Count%2==0 ? height : 0);
+                for(int stripeTop=firstStripe;stripeTop<paint.Bottom;stripeTop+=height*2)
+                {
+                    int clippedTop=Math.Max(stripeTop,paint.Top);
+                    int clippedBottom=Math.Min(stripeTop+height,paint.Bottom);
+                    if(clippedBottom>clippedTop)
+                        graphics.FillRectangle(stripe,Rectangle.FromLTRB(paint.Left,clippedTop,paint.Right,clippedBottom));
+                }
+                foreach(DataGridViewColumn column in grid.Columns)
+                {
+                    if(!column.Visible) continue;
+                    var rect=grid.GetColumnDisplayRectangle(column.Index,false);
+                    if(rect.Width>0 && rect.Left>=paint.Left && rect.Left<paint.Right)
+                        graphics.DrawLine(rule,rect.Left,y,rect.Left,paint.Bottom);
                 }
             }
         }
+
+        private static Color OpaqueColor(Color value,Color fallback)
+        { return value.IsEmpty || value.A<255 ? fallback : value; }
 
         protected override void OnCellPainting(DataGridViewCellPaintingEventArgs e)
         {

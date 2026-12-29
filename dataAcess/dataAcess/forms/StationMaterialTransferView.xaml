@@ -1,0 +1,41 @@
+<UserControl x:Class="dataAcess.forms.StationMaterialTransferView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="clr-namespace:dataAcess.Presentation"
+    HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+    <UserControl.Resources><ui:RecordStyleResources/></UserControl.Resources>
+    <Grid x:Name="Fields" HorizontalAlignment="Center" FlowDirection="RightToLeft">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <ui:InputField Grid.Column="0" Caption="رقم المستند"><ui:NumberBox x:Name="Number" IsReadOnly="True" IsTabStop="False"/></ui:InputField>
+        <ui:InputField Grid.Column="2" Caption="التاريخ"><ui:DateSelector x:Name="EntryDate" AutomationProperties.Name="تاريخ التحويل"/></ui:InputField>
+        <ui:InputField Grid.Column="4" Caption="الكمية"><ui:NumberBox x:Name="Quantity"/></ui:InputField>
+
+        <ui:InputField Grid.Row="1" Grid.Column="0" Caption="المادة"><ComboBox x:Name="Material" Style="{StaticResource Choice}"/></ui:InputField>
+        <ui:InputField Grid.Row="1" Grid.Column="2" x:Name="SourceStorageField" Caption="المخزون المصدر"><ComboBox x:Name="SourceStorage" Style="{StaticResource Choice}"/></ui:InputField>
+        <ui:InputField Grid.Row="1" Grid.Column="4" x:Name="SourceTankField" Caption="خزان المصدر"><ComboBox x:Name="SourceTank" Style="{StaticResource Choice}"/></ui:InputField>
+
+        <ui:InputField Grid.Row="2" Grid.Column="0" x:Name="CounterpartField" Caption="الفرع الآخر"><ComboBox x:Name="CounterpartBranch" Style="{StaticResource Choice}"/></ui:InputField>
+        <ui:InputField Grid.Row="2" Grid.Column="2" x:Name="DestinationStorageField" Caption="مخزون الفرع الهدف"><ComboBox x:Name="DestinationStorage" Style="{StaticResource Choice}"/></ui:InputField>
+        <ui:InputField Grid.Row="2" Grid.Column="4" x:Name="DestinationTankField" Caption="خزان الفرع الهدف"><ComboBox x:Name="DestinationTank" Style="{StaticResource Choice}"/></ui:InputField>
+
+        <StackPanel Grid.Row="3" Grid.ColumnSpan="5" Orientation="Horizontal" FlowDirection="RightToLeft" Margin="0,3,0,3">
+            <CheckBox x:Name="PumpEnabled" Content="صرف من مضخة" VerticalAlignment="Center" Margin="4,0,10,0"/>
+            <ui:InputField x:Name="PumpField" Caption="المضخة" Width="300" IsEnabled="False"><ComboBox x:Name="Pump" Style="{StaticResource Choice}"/></ui:InputField>
+            <ui:InputField x:Name="WorkerField" Caption="العامل" Width="300" Margin="10,0,0,0" IsEnabled="False"><ComboBox x:Name="Worker" Style="{StaticResource Choice}"/></ui:InputField>
+        </StackPanel>
+
+        <ui:InputField Grid.Row="4" Grid.Column="0" Caption="اسم السائق"><TextBox x:Name="DriverName" Style="{StaticResource TextEntry}"/></ui:InputField>
+        <ui:InputField Grid.Row="4" Grid.Column="2" Caption="هاتف السائق"><TextBox x:Name="DriverPhone" Style="{StaticResource TextEntry}"/></ui:InputField>
+        <ui:InputField Grid.Row="4" Grid.Column="4" Caption="رقم الشاحنة"><TextBox x:Name="TruckNumber" Style="{StaticResource TextEntry}"/></ui:InputField>
+
+        <ui:InputField Grid.Row="5" Grid.ColumnSpan="5" Caption="ملاحظات" VerticalContentAlignment="Top" FillAvailableHeight="True" Height="Auto" MinHeight="58">
+            <TextBox x:Name="Notes" Style="{StaticResource TextEntry}" TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" MinHeight="58"/>
+        </ui:InputField>
+    </Grid>
+</UserControl>

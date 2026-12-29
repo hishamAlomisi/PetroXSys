@@ -101,6 +101,8 @@ namespace dataAcess
                 Screen("frmPumps", "تهيئة المواد والمضخات والعمال", "EditMaterial=تعديل مادة|DeleteMaterial=حذف مادة|AddMaterial=إضافة مادة|DeletePump=حذف مضخة|EditPump=تعديل مضخة|AddPump=إضافة مضخة|AddWorker=إضافة عامل|DeleteWorker=حذف عامل|EditWorker=تعديل عامل|DeleteLink=حذف ربط|AddLink=إضافة ربط|EditLink=تعديل ربط"),
                 Screen("frm_TanksSetup", "تهيئة الخزانات", "Add=إضافة|Edit=تعديل|Delete=حذف|Fetch=جلب كمية المخزون|ExceedTank=السماح بتجاوز كميات الخزانات"),
                 Screen("frm_TankTransfer", "تفريغ من خزان لآخر", "Add=تفريغ|Edit=تعديل|Delete=حذف", dated: true),
+                Screen("frmStationMaterialIssue", "صرف كميات بين الفروع", "Add=إضافة|Edit=تعديل|Delete=حذف|Print=طباعة|Search=بحث|Refresh=تحديث|Exit=خروج", dated: true),
+                Screen("frmStationMaterialReceipt", "توريد كميات بين الفروع", "Add=إضافة|Edit=تعديل|Delete=حذف|Print=طباعة|Search=بحث|Refresh=تحديث|Exit=خروج", dated: true),
                 Screen("frm_TankConsumptionStart", "بدء الاستهلاك من خزان", "Add=حفظ|SelectAll=تحديد الكل|History=سجل الربط|EditHistory=تعديل الربط|DeleteHistory=حذف الربط", dated: true),
                 Screen("TankBalance", "موازنة الخزانات")),
             Menu("Trust", "الأمانات",

@@ -106,8 +106,11 @@ namespace Station_System.PL
                 UseMnemonic = false }, 0, 0);
 
             var grid = new RecordLedger("dailySalesPaymentReport", this) { Dock = DockStyle.Fill, ReadOnly = true,
-                AllowUserToAddRows = false, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, DataSource = report.Rows,
+                AllowUserToAddRows = false, AllowUserToDeleteRows = false,
+                AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, DataSource = report.Rows,
                 AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.DisplayedCellsExceptHeaders, Margin = Padding.Empty };
+            foreach (DataGridViewColumn column in grid.Columns) column.ReadOnly = true;
+            grid.ColumnAdded += (sender, args) => args.Column.ReadOnly = true;
             grid.Columns["Account"].HeaderText = "الحساب";
             grid.Columns["Amount"].HeaderText = "المبلغ";
             grid.Columns["Amount"].DefaultCellStyle.Format = DisplayNumbers.Mask;
